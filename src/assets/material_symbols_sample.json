@@ -1,0 +1,62 @@
+{
+  "categories": [
+    {
+      "name": "action",
+      "icons": [
+        {
+          "icon": "account_balance",
+          "name": "Conta Bancária"
+        },
+        {
+          "icon": "account_balance_wallet",
+          "name": "Carteira"
+        },
+        {
+          "icon": "credit_card",
+          "name": "Cartão de Crédito"
+        },
+        {
+          "icon": "payment",
+          "name": "Pagamento"
+        },
+        {
+          "icon": "receipt",
+          "name": "Recibo"
+        },
+        {
+          "icon": "shopping_cart",
+          "name": "Carrinho de Compras"
+        },
+        {
+          "icon": "home",
+          "name": "Casa"
+        },
+        {
+          "icon": "work",
+          "name": "Trabalho"
+        }
+      ]
+    },
+    {
+      "name": "content",
+      "icons": [
+        {
+          "icon": "add",
+          "name": "Adicionar"
+        },
+        {
+          "icon": "remove",
+          "name": "Remover"
+        },
+        {
+          "icon": "save",
+          "name": "Salvar"
+        },
+        {
+          "icon": "send",
+          "name": "Enviar"
+        }
+      ]
+    }
+  ]
+}

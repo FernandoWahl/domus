@@ -1,0 +1,16 @@
+# Documentação — Domus
+
+Índice da documentação do projeto. Cada arquivo cobre uma área; leia na ordem abaixo se for a primeira vez no projeto.
+
+| Doc | Conteúdo |
+|---|---|
+| [01-visao-geral.md](./01-visao-geral.md) | O que é o Domus, a persona Cato, roadmap macro |
+| [02-stack.md](./02-stack.md) | Stack técnica (front, back, IA) e convenções de código |
+| [03-ambiente-local.md](./03-ambiente-local.md) | Como rodar o projeto localmente (Supabase + front) |
+| [04-database.md](./04-database.md) | Schema do banco, tabelas, funções, RLS |
+| [05-cato-ia.md](./05-cato-ia.md) | Arquitetura de IA/RAG da persona Cato |
+| [06-status-e-pendencias.md](./06-status-e-pendencias.md) | O que já funciona, o que falta, dívidas técnicas conhecidas |
+
+## Contexto rápido
+
+Domus é um gestor financeiro familiar (Vue 3 + TailAdmin + Supabase). Este projeto (`domus-recreate`) é uma reconstrução do código-fonte original: o front foi copiado do projeto antigo sem alterações de funcionalidade, e o schema do banco foi **reconstruído do zero em uma única migration** (`supabase/migrations/20260903012708_initial_schema.sql`), corrigindo bugs pontuais do schema antigo (detalhes em [06-status-e-pendencias.md](./06-status-e-pendencias.md)).

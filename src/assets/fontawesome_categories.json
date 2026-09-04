@@ -1,0 +1,219 @@
+{
+  "categories": [
+    {
+      "name": "Financeiro",
+      "icons": [
+        { "icon": "md-creditcard", "name": "Cartão de Crédito" },
+        { "icon": "md-accountbalancewallet", "name": "Carteira" },
+        { "icon": "md-monetizationon", "name": "Moedas" },
+        { "icon": "md-attachmoney", "name": "Dinheiro" },
+        { "icon": "md-savings", "name": "Poupança" },
+        { "icon": "md-trendingup", "name": "Gráfico Alta" },
+        { "icon": "md-trendingdown", "name": "Gráfico Baixa" },
+        { "icon": "md-receipt", "name": "Recibo" },
+        { "icon": "md-calculate", "name": "Calculadora" },
+        { "icon": "md-accountbalance", "name": "Banco" },
+        { "icon": "md-payment", "name": "Pagamento" },
+        { "icon": "md-requestquote", "name": "Orçamento" },
+        { "icon": "md-pricechange", "name": "Preço" },
+        { "icon": "md-sell", "name": "Venda" }
+      ]
+    },
+    {
+      "name": "Casa",
+      "icons": [
+        { "icon": "md-home", "name": "Casa" },
+        { "icon": "md-bed", "name": "Quarto" },
+        { "icon": "md-kitchen", "name": "Cozinha" },
+        { "icon": "md-garage", "name": "Garagem" },
+        { "icon": "md-chair", "name": "Sala" },
+        { "icon": "md-bathtub", "name": "Banheiro" },
+        { "icon": "md-balcony", "name": "Varanda" },
+        { "icon": "md-yard", "name": "Jardim" },
+        { "icon": "md-doorfront", "name": "Porta" },
+        { "icon": "md-window", "name": "Janela" },
+        { "icon": "md-stairs", "name": "Escada" },
+        { "icon": "md-roofing", "name": "Telhado" }
+      ]
+    },
+    {
+      "name": "Transporte",
+      "icons": [
+        { "icon": "md-directionscar", "name": "Carro" },
+        { "icon": "md-directionsbus", "name": "Ônibus" },
+        { "icon": "md-directionsbike", "name": "Bicicleta" },
+        { "icon": "md-bikescooter", "name": "Moto" },
+        { "icon": "md-flight", "name": "Avião" },
+        { "icon": "md-train", "name": "Trem" },
+        { "icon": "md-directionssubway", "name": "Metrô" },
+        { "icon": "md-localtaxi", "name": "Táxi" },
+        { "icon": "md-electricscooter", "name": "Patinete" },
+        { "icon": "md-directionsboat", "name": "Barco" },
+        { "icon": "md-localgasstation", "name": "Posto de Gasolina" },
+        { "icon": "md-carrepair", "name": "Oficina" }
+      ]
+    },
+    {
+      "name": "Alimentação",
+      "icons": [
+        { "icon": "md-restaurant", "name": "Restaurante" },
+        { "icon": "md-localcafe", "name": "Café" },
+        { "icon": "md-localpizza", "name": "Pizza" },
+        { "icon": "md-fastfood", "name": "Fast Food" },
+        { "icon": "md-eco", "name": "Fruta" },
+        { "icon": "md-shoppingcart", "name": "Supermercado" },
+        { "icon": "md-icecream", "name": "Sorvete" },
+        { "icon": "md-cake", "name": "Bolo" },
+        { "icon": "md-winebar", "name": "Vinho" },
+        { "icon": "md-coffee", "name": "Café" },
+        { "icon": "md-breakfastdining", "name": "Café da Manhã" },
+        { "icon": "md-dinnerdining", "name": "Jantar" },
+        { "icon": "md-lunchdining", "name": "Almoço" },
+        { "icon": "md-bakerydining", "name": "Padaria" }
+      ]
+    },
+    {
+      "name": "Lazer",
+      "icons": [
+        { "icon": "md-movie", "name": "Cinema" },
+        { "icon": "md-subscriptions", "name": "Streaming" },
+        { "icon": "md-gamepad", "name": "Jogos" },
+        { "icon": "md-musicnote", "name": "Música" },
+        { "icon": "md-book", "name": "Livro" },
+        { "icon": "md-monitorheart", "name": "Academia" },
+        { "icon": "md-cameraalt", "name": "Fotografia" },
+        { "icon": "md-sports", "name": "Esportes" },
+        { "icon": "md-beachaccess", "name": "Praia" },
+        { "icon": "md-park", "name": "Parque" },
+        { "icon": "md-theaters", "name": "Teatro" },
+        { "icon": "md-museum", "name": "Museu" },
+        { "icon": "md-festival", "name": "Festival" },
+        { "icon": "md-nightlife", "name": "Vida Noturna" },
+        { "icon": "md-casino", "name": "Casino" }
+      ]
+    },
+    {
+      "name": "Saúde",
+      "icons": [
+        { "icon": "md-favorite", "name": "Saúde" },
+        { "icon": "md-medication", "name": "Medicamentos" },
+        { "icon": "md-localhospital", "name": "Hospital" },
+        { "icon": "md-healing", "name": "Tratamento" },
+        { "icon": "md-visibility", "name": "Oftalmologista" },
+        { "icon": "md-psychology", "name": "Psicologia" },
+        { "icon": "md-spa", "name": "Spa" },
+        { "icon": "md-vaccines", "name": "Vacinas" },
+        { "icon": "md-bloodtype", "name": "Exame de Sangue" },
+        { "icon": "md-emergency", "name": "Emergência" },
+        { "icon": "md-medicalinformation", "name": "Dentista" },
+        { "icon": "md-localpharmacy", "name": "Farmácia" }
+      ]
+    },
+    {
+      "name": "Trabalho",
+      "icons": [
+        { "icon": "md-work", "name": "Trabalho" },
+        { "icon": "md-laptop", "name": "Computador" },
+        { "icon": "md-business", "name": "Escritório" },
+        { "icon": "md-group", "name": "Equipe" },
+        { "icon": "md-assessment", "name": "Relatórios" },
+        { "icon": "md-meetingroom", "name": "Reunião" },
+        { "icon": "md-presenttoall", "name": "Apresentação" },
+        { "icon": "md-assignment", "name": "Tarefa" },
+        { "icon": "md-schedule", "name": "Agenda" },
+        { "icon": "md-email", "name": "Email" },
+        { "icon": "md-phone", "name": "Telefone" },
+        { "icon": "md-print", "name": "Impressão" }
+      ]
+    },
+    {
+      "name": "Educação",
+      "icons": [
+        { "icon": "md-school", "name": "Escola" },
+        { "icon": "md-book", "name": "Livro" },
+        { "icon": "md-locallibrary", "name": "Biblioteca" },
+        { "icon": "md-science", "name": "Ciência" },
+        { "icon": "md-calculate", "name": "Matemática" },
+        { "icon": "md-language", "name": "Idiomas" },
+        { "icon": "md-history", "name": "História" },
+        { "icon": "md-public", "name": "Geografia" },
+        { "icon": "md-palette", "name": "Arte" },
+        { "icon": "md-musicnote", "name": "Música" },
+        { "icon": "md-sports", "name": "Educação Física" },
+        { "icon": "md-star", "name": "Formatura" }
+      ]
+    },
+    {
+      "name": "Tecnologia",
+      "icons": [
+        { "icon": "md-computer", "name": "Computador" },
+        { "icon": "md-smartphone", "name": "Smartphone" },
+        { "icon": "md-tablet", "name": "Tablet" },
+        { "icon": "md-watch", "name": "Smartwatch" },
+        { "icon": "md-headphones", "name": "Fones" },
+        { "icon": "md-camera", "name": "Câmera" },
+        { "icon": "md-tv", "name": "TV" },
+        { "icon": "md-gamepad", "name": "Console" },
+        { "icon": "md-router", "name": "Roteador" },
+        { "icon": "md-memory", "name": "Memória" },
+        { "icon": "md-storage", "name": "Armazenamento" },
+        { "icon": "md-cloud", "name": "Nuvem" }
+      ]
+    },
+    {
+      "name": "Compras",
+      "icons": [
+        { "icon": "md-shoppingcart", "name": "Carrinho" },
+        { "icon": "md-store", "name": "Loja" },
+        { "icon": "md-localmall", "name": "Shopping" },
+        { "icon": "md-checkroom", "name": "Roupas" },
+        { "icon": "md-squarefoot", "name": "Sapatos" },
+        { "icon": "md-diamond", "name": "Joias" },
+        { "icon": "md-face", "name": "Perfume" },
+        { "icon": "md-cardgiftcard", "name": "Presente" },
+        { "icon": "md-discount", "name": "Desconto" },
+        { "icon": "md-localoffer", "name": "Promoção" },
+        { "icon": "md-receipt", "name": "Nota Fiscal" },
+        { "icon": "md-shoppingbag", "name": "Sacola" }
+      ]
+    },
+    {
+      "name": "Serviços",
+      "icons": [
+        { "icon": "md-cleaningservices", "name": "Limpeza" },
+        { "icon": "md-plumbing", "name": "Encanamento" },
+        { "icon": "md-electricbolt", "name": "Elétrica" },
+        { "icon": "md-construction", "name": "Construção" },
+        { "icon": "md-security", "name": "Segurança" },
+        { "icon": "md-deliverydining", "name": "Entrega" },
+        { "icon": "md-locallaundryservice", "name": "Lavanderia" },
+        { "icon": "md-contentcut", "name": "Cabelereiro" },
+        { "icon": "md-spa", "name": "Massagem" },
+        { "icon": "md-pets", "name": "Veterinário" },
+        { "icon": "md-healthandsafety", "name": "Seguro" },
+        { "icon": "md-gavel", "name": "Jurídico" }
+      ]
+    },
+    {
+      "name": "Geral",
+      "icons": [
+        { "icon": "md-star", "name": "Favorito" },
+        { "icon": "md-favorite", "name": "Coração" },
+        { "icon": "md-cardgiftcard", "name": "Presente" },
+        { "icon": "md-event", "name": "Calendário" },
+        { "icon": "md-schedule", "name": "Relógio" },
+        { "icon": "md-locationon", "name": "Localização" },
+        { "icon": "md-phone", "name": "Telefone" },
+        { "icon": "md-email", "name": "Email" },
+        { "icon": "md-search", "name": "Buscar" },
+        { "icon": "md-settings", "name": "Configurações" },
+        { "icon": "md-help", "name": "Ajuda" },
+        { "icon": "md-info", "name": "Informação" },
+        { "icon": "md-warning", "name": "Aviso" },
+        { "icon": "md-error", "name": "Erro" },
+        { "icon": "md-check", "name": "Confirmar" },
+        { "icon": "md-close", "name": "Fechar" }
+      ]
+    }
+  ]
+}

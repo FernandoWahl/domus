@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Código de confirmação</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f4f4f5; font-family:Helvetica, Arial, sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5; padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px; width:100%; background-color:#ffffff; border-radius:16px; border:1px solid #e4e4e7; overflow:hidden;">
+
+          <!-- Header -->
+          <tr>
+            <td align="center" style="background-color:#09090b; padding:32px 24px;">
+              <table role="presentation" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td valign="middle" style="padding-right:10px;">
+                    <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M6 26H26V16C26 10.477 21.523 6 16 6C10.477 6 6 10.477 6 16V26Z" stroke="#F59E0B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M16 6V13" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle cx="16" cy="20" r="3" fill="#6366F1"/>
+                    </svg>
+                  </td>
+                  <td valign="middle">
+                    <span style="font-size:22px; font-weight:700; letter-spacing:0.05em; color:#ffffff;">DOMUS</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:36px 32px 24px 32px;">
+              <h1 style="margin:0 0 12px 0; font-size:20px; line-height:28px; color:#18181b; font-weight:700;">Confirme que é você</h1>
+              <p style="margin:0 0 24px 0; font-size:14px; line-height:22px; color:#52525b;">
+                Pra continuar com essa ação sensível na sua conta, digite o código abaixo:
+              </p>
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+                <tr>
+                  <td align="center" style="border-radius:8px; background-color:#f4f4f5; border:1px dashed #d4d4d8; padding:16px 32px;">
+                    <span style="font-size:32px; font-weight:700; letter-spacing:0.3em; color:#18181b; font-family:'Courier New', monospace;">{{ .Token }}</span>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:24px 0 0 0; font-size:12px; line-height:18px; color:#a1a1aa; text-align:center;">
+                Este código expira em pouco tempo e só pode ser usado uma vez.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="padding:20px 32px 32px 32px; border-top:1px solid #e4e4e7;">
+              <p style="margin:0; font-size:12px; line-height:18px; color:#a1a1aa;">
+                Se você não solicitou este código, ignore este e-mail e considere trocar sua senha.
+              </p>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

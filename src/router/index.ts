@@ -1,0 +1,302 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuth } from '@/composables/useAuth'
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    // Redirect root to dashboard
+    {
+      path: '/',
+      redirect: '/dashboard'
+    },
+    // Domus Routes - VISÃO GERAL
+    {
+      path: '/dashboard',
+      name: 'Dashboard',
+      component: () => import('../views/Overview/Dashboard.vue'),
+      meta: { title: 'Dashboard', requiresAuth: true }
+    },
+    {
+      path: '/chat',
+      name: 'Chat',
+      component: () => import('../views/Overview/Chat.vue'),
+      meta: { title: 'Chat', requiresAuth: true }
+    },
+    // Domus Routes - FINANCEIRO
+    {
+      path: '/transactions/income',
+      name: 'TransactionsIncome',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Receitas', requiresAuth: true }
+    },
+    {
+      path: '/transactions/expense',
+      name: 'TransactionsExpense',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Despesas', requiresAuth: true }
+    },
+    {
+      path: '/transactions/transfer',
+      name: 'TransactionsTransfer',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Transferências', requiresAuth: true }
+    },
+    {
+      path: '/transactions/statement',
+      name: 'TransactionsStatement',
+      component: () => import('../views/Financial/Statement.vue'),
+      meta: { title: 'Extrato', requiresAuth: true }
+    },
+    {
+      path: '/subscriptions',
+      name: 'Subscriptions',
+      component: () => import('../views/Financial/Subscriptions.vue'),
+      meta: { title: 'Assinaturas', requiresAuth: true }
+    },
+    {
+      path: '/accounts',
+      name: 'Accounts',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Contas', requiresAuth: true }
+    },
+    {
+      path: '/accounts/new',
+      name: 'AccountsNew',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Nova Conta', requiresAuth: true }
+    },
+    {
+      path: '/accounts/:id/edit',
+      name: 'AccountEdit',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Editar Conta', requiresAuth: true }
+    },
+    {
+      path: '/credit-cards',
+      name: 'CreditCards',
+      component: () => import('../views/Financial/CreditCards.vue'),
+      meta: { title: 'Cartões', requiresAuth: true }
+    },
+    {
+      path: '/credit-cards/new',
+      name: 'CreditCardsNew',
+      component: () => import('../views/Financial/CreditCards.vue'),
+      meta: { title: 'Novo Cartão', requiresAuth: true }
+    },
+    {
+      path: '/credit-cards/edit/:id',
+      name: 'CreditCardsEdit',
+      component: () => import('../views/Financial/CreditCards.vue'),
+      meta: { title: 'Editar Cartão', requiresAuth: true }
+    },
+    {
+      path: '/credit-cards/:id/invoices',
+      name: 'CreditCardInvoices',
+      component: () => import('../views/Financial/Invoices.vue'),
+      meta: { title: 'Faturas do Cartão', requiresAuth: true, parent: 'Cartões' }
+    },
+    {
+      path: '/accounts/:id/transactions/statement',
+      name: 'AccountStatement',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Extrato da Conta', requiresAuth: true, parent: 'Contas' }
+    },
+    {
+      path: '/accounts/:id/view',
+      name: 'AccountView',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Visualizar Conta', requiresAuth: true, parent: 'Contas' }
+    },
+    {
+      path: '/accounts/transactions/statement/income',
+      name: 'AccountTransactionIncome',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Nova Receita', requiresAuth: true, parent: 'Contas' }
+    },
+    {
+      path: '/accounts/transactions/statement/expense',
+      name: 'AccountTransactionExpense',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Nova Despesa', requiresAuth: true, parent: 'Contas' }
+    },
+    {
+      path: '/accounts/transactions/statement/transfer',
+      name: 'AccountTransactionTransfer',
+      component: () => import('../views/Financial/Accounts.vue'),
+      meta: { title: 'Nova Transferência', requiresAuth: true, parent: 'Contas' }
+    },
+
+    {
+      path: '/planning',
+      name: 'Planning',
+      component: () => import('../views/Financial/Planning.vue'),
+      meta: { title: 'Planejamento', requiresAuth: true }
+    },
+    // Domus Routes - GESTÃO
+    {
+      path: '/categories',
+      name: 'Categories',
+      component: () => import('../views/Management/Categories.vue'),
+      meta: { title: 'Categorias', requiresAuth: true }
+    },
+    {
+      path: '/categories/new',
+      name: 'CategoriesNew',
+      component: () => import('../views/Management/Categories.vue'),
+      meta: { title: 'Nova Categoria', requiresAuth: true }
+    },
+    {
+      path: '/categories/edit/:id',
+      name: 'CategoriesEdit',
+      component: () => import('../views/Management/Categories.vue'),
+      meta: { title: 'Editar Categoria', requiresAuth: true }
+    },
+    {
+      path: '/tags',
+      name: 'Tags',
+      component: () => import('../views/Management/Tags.vue'),
+      meta: { title: 'Tags', requiresAuth: true }
+    },
+    {
+      path: '/tags/new',
+      name: 'TagsNew',
+      component: () => import('../views/Management/Tags.vue'),
+      meta: { title: 'Nova Tag', requiresAuth: true }
+    },
+    {
+      path: '/tags/edit/:id',
+      name: 'TagsEdit',
+      component: () => import('../views/Management/Tags.vue'),
+      meta: { title: 'Editar Tag', requiresAuth: true }
+    },
+    // Configurações
+    {
+      path: '/settings',
+      redirect: '/settings/preferences'
+    },
+    {
+      path: '/settings/user-profile',
+      name: 'UserProfile',
+      component: () => import('../views/Management/Settings/UserProfile.vue'),
+      meta: { title: 'Perfil do Usuário', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/my-spaces',
+      name: 'MySpaces',
+      component: () => import('../views/Management/Settings/MySpaces.vue'),
+      meta: { title: 'Meus Espaços', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/preferences',
+      name: 'Preferences',
+      component: () => import('../views/Management/Settings/Preferences.vue'),
+      meta: { title: 'Preferências', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/members',
+      name: 'Members',
+      component: () => import('../views/Management/Settings/Members.vue'),
+      meta: { title: 'Membros', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/institutions',
+      name: 'Institutions',
+      component: () => import('../views/Management/Settings/Institutions.vue'),
+      meta: { title: 'Instituições', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/signin',
+      name: 'Signin',
+      component: () => import('../views/Auth/Signin.vue'),
+      meta: { title: 'Signin' }
+    },
+    {
+      path: '/invite',
+      name: 'Invite',
+      component: () => import('../views/Auth/Invite.vue'),
+      meta: { title: 'Aceitar Convite' }
+    },
+    {
+      path: '/signup',
+      name: 'Signup',
+      component: () => import('../views/Auth/Signup.vue'),
+      meta: { title: 'Signup' }
+    },
+    {
+      path: '/reset-password',
+      name: 'ResetPassword',
+      component: () => import('../views/Auth/ResetPassword.vue'),
+      meta: { title: 'Reset Password' }
+    },
+    {
+      path: '/update-password',
+      name: 'UpdatePassword',
+      component: () => import('../views/Auth/UpdatePassword.vue'),
+      meta: { title: 'Update Password' }
+    },
+    {
+      path: '/error-404',
+      name: 'Error404',
+      component: () => import('../views/Errors/FourZeroFour.vue'),
+      meta: { title: 'Error 404' }
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      redirect: '/error-404'
+    }
+  ]
+})
+
+router.beforeEach(async (to) => {
+  const { isAuthenticated, loading } = useAuth()
+  
+  // Skip auth check for UpdatePassword (handles its own auth)
+  if (to.name === 'UpdatePassword') {
+    document.title = `${to.meta.title} | Domus - O seu lar, organizado`
+    return true
+  }
+  
+  // Wait for auth to initialize
+  while (loading.value) {
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+
+  // Update document title
+  document.title = `${to.meta.title} | Domus - O seu lar, organizado`
+
+  // Redirect to login if not authenticated (except for auth pages)
+  if (!isAuthenticated.value && to.name !== 'Signin' && to.name !== 'Signup' && to.name !== 'ResetPassword' && to.name !== 'Invite') {
+    return '/signin'
+  }
+
+  // Check if user has access to workspaces (except for auth pages and my-spaces)
+  if (isAuthenticated.value && to.name !== 'MySpaces' && to.name !== 'UserProfile' && to.name !== 'Signin' && to.name !== 'Signup' && to.name !== 'ResetPassword' && to.name !== 'Invite') {
+    const { useAuth } = await import('@/composables/useAuth')
+    const { supabase } = await import('@/lib/supabase')
+    const { user } = useAuth()
+    
+    if (user.value) {
+      try {
+        const { data } = await supabase
+          .from('workspace_members')
+          .select('id')
+          .eq('user_id', user.value.id)
+          .limit(1)
+        
+        // Se não tem nenhum workspace, redirecionar para my-spaces
+        if (!data || data.length === 0) {
+          return '/settings/my-spaces'
+        }
+      } catch (err) {
+        console.error('Erro ao verificar workspaces:', err)
+      }
+    }
+  }
+
+  // Redirect to dashboard if authenticated and trying to access auth pages
+  if (isAuthenticated.value && (to.name === 'Signin' || to.name === 'Signup' || to.name === 'ResetPassword')) {
+    return '/'
+  }
+})
+
+export default router

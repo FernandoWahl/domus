@@ -1,0 +1,89 @@
+import { ref, computed } from 'vue'
+import { supabase } from '@/lib/supabase'
+import type { User, Session } from '@supabase/supabase-js'
+
+const user = ref<User | null>(null)
+const session = ref<Session | null>(null)
+const loading = ref(true)
+
+interface SignUpData {
+  email: string
+  password: string
+  fullName: string
+  familyName: string
+}
+
+export const useAuth = () => {
+  const isAuthenticated = computed(() => !!user.value)
+
+  const signIn = async (email: string, password: string) => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+    
+    if (error) throw error
+    return data
+  }
+
+  const signUp = async (signUpData: SignUpData) => {
+    const { data, error } = await supabase.auth.signUp({
+      email: signUpData.email,
+      password: signUpData.password,
+      options: {
+        data: {
+          full_name: signUpData.fullName,
+          family_name: signUpData.familyName,
+        },
+      },
+    })
+    
+    if (error) throw error
+    return data
+  }
+
+  const signOut = async () => {
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error && error.status !== 403) throw error
+    } catch (err: any) {
+      // Se der erro 403 ou session missing, apenas limpar estado local
+      if (err?.status === 403 || err?.message?.includes('session')) {
+        console.warn('Sessão já expirada, limpando estado local')
+      } else {
+        throw err
+      }
+    }
+    // Sempre limpar estado local
+    user.value = null
+    isAuthenticated.value = false
+  }
+
+  const initialize = async () => {
+    loading.value = true
+    
+    // Get initial session
+    const { data: { session: initialSession } } = await supabase.auth.getSession()
+    session.value = initialSession
+    user.value = initialSession?.user ?? null
+    
+    // Listen for auth changes
+    supabase.auth.onAuthStateChange((_event, newSession) => {
+      session.value = newSession
+      user.value = newSession?.user ?? null
+    })
+    
+    loading.value = false
+  }
+
+  return {
+    user: computed(() => user.value),
+    session: computed(() => session.value),
+    isAuthenticated,
+    loading: computed(() => loading.value),
+    signIn,
+    signUp,
+    signOut,
+    initialize,
+  }
+}
