@@ -1,18 +1,16 @@
 <template>
   <div class="relative" ref="dropdownRef">
     <button
-      class="flex items-center text-gray-700 dark:text-gray-400"
+      class="flex h-11 items-center gap-2 rounded-lg border border-gray-200 bg-transparent px-2.5 text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400 dark:hover:bg-white/[0.05]"
       @click.prevent="toggleDropdown"
     >
-      <span class="mr-3">
-        <UserAvatar
-          :email="user?.email"
-          :name="user?.user_metadata?.full_name"
-          :size="44"
-        />
-      </span>
+      <UserAvatar
+        :email="user?.email"
+        :name="user?.user_metadata?.full_name"
+        :size="32"
+      />
 
-      <span class="block mr-1 font-medium text-theme-sm">
+      <span class="hidden font-medium text-theme-sm sm:block">
         {{ firstName }}
       </span>
 
@@ -22,18 +20,25 @@
     <!-- Dropdown Start -->
     <div
       v-if="dropdownOpen"
-      class="absolute right-0 mt-[17px] flex w-[260px] flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-dark"
+      class="absolute right-0 mt-[17px] flex w-[260px] flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
     >
-      <div>
-        <span class="block font-medium text-gray-700 text-theme-sm dark:text-gray-400">
-          {{ user?.user_metadata?.full_name || 'Usuário' }}
-        </span>
-        <span class="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">
-          {{ user?.email }}
-        </span>
+      <div class="flex items-center gap-3 pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
+        <UserAvatar
+          :email="user?.email"
+          :name="user?.user_metadata?.full_name"
+          :size="44"
+        />
+        <div class="min-w-0">
+          <span class="block truncate font-medium text-gray-800 text-theme-sm dark:text-white/90">
+            {{ user?.user_metadata?.full_name || 'Usuário' }}
+          </span>
+          <span class="mt-0.5 block truncate text-theme-xs text-gray-500 dark:text-gray-400">
+            {{ user?.email }}
+          </span>
+        </div>
       </div>
 
-      <ul class="flex flex-col gap-1 pt-4 pb-3 border-b border-gray-200 dark:border-gray-800">
+      <ul class="flex flex-col gap-1 pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
         <li v-for="item in menuItems" :key="item.href">
           <router-link
             :to="item.href"
@@ -49,7 +54,7 @@
       </ul>
       <button
         @click="handleSignOut"
-        class="flex items-center gap-3 px-3 py-2 mt-3 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+        class="flex items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
       >
         <LogoutIcon
           class="text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-300"
@@ -62,7 +67,7 @@
 </template>
 
 <script setup lang="ts">
-import { UserCircleIcon, ChevronDownIcon, LogoutIcon, SettingsIcon, InfoCircleIcon, HomeIcon } from '@/icons'
+import { UserCircleIcon, ChevronDownIcon, LogoutIcon, HomeIcon } from '@/icons'
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
@@ -82,7 +87,6 @@ const firstName = computed(() => {
 const menuItems = [
   { href: '/settings/user-profile', icon: UserCircleIcon, text: 'Editar perfil' },
   { href: '/settings/my-spaces', icon: HomeIcon, text: 'Meus Espaços' },
-  // { href: '/settings', icon: SettingsIcon, text: 'Configurações' },
 ]
 
 const toggleDropdown = () => {
@@ -99,7 +103,6 @@ const handleSignOut = async () => {
     router.push('/signin')
   } catch (error: any) {
     console.error('Erro ao fazer logout:', error)
-    // Se der erro 403 ou session_not_found, limpar sessão local e redirecionar
     if (error?.code === 'session_not_found' || error?.status === 403) {
       localStorage.clear()
       router.push('/signin')

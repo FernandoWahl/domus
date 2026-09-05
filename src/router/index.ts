@@ -4,17 +4,17 @@ import { useAuth } from '@/composables/useAuth'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    // Redirect root to dashboard
+    // Redirect root to resumo
     {
       path: '/',
-      redirect: '/dashboard'
+      redirect: '/resumo'
     },
     // Domus Routes - VISÃO GERAL
     {
-      path: '/dashboard',
-      name: 'Dashboard',
+      path: '/resumo',
+      name: 'Resumo',
       component: () => import('../views/Overview/Dashboard.vue'),
-      meta: { title: 'Dashboard', requiresAuth: true }
+      meta: { title: 'Resumo', requiresAuth: true }
     },
     {
       path: '/chat',

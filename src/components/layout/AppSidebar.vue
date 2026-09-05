@@ -287,8 +287,8 @@ const menuGroups = [
     items: [
       {
         icon: GridIcon,
-        name: "Dashboard",
-        path: "/dashboard",
+        name: "Resumo",
+        path: "/resumo",
       },
       {
         icon: ChatIcon,

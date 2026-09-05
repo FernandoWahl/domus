@@ -1,28 +1,596 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div
-      class="min-h-screen rounded-2xl border border-gray-200 bg-white px-5 py-7 dark:border-gray-800 dark:bg-white/[0.03] xl:px-10 xl:py-12"
-    >
-      <div class="mx-auto w-full max-w-[630px] text-center">
-        <h3
-          class="mb-4 font-semibold text-gray-800 text-theme-xl dark:text-white/90 sm:text-2xl"
-        >
-          Dashboard
-        </h3>
+    <div class="mb-6">
+      <MonthCarousel v-model="selectedMonth" full-width bordered />
+    </div>
 
-        <p class="text-sm text-gray-500 dark:text-gray-400 sm:text-base">
-          Resumo do dia. Saldo total, gráficos de fluxo de caixa e alertas.
-        </p>
+    <div v-if="loading" class="flex items-center justify-center py-24">
+      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
+    </div>
+
+    <div v-else class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <!-- Coluna principal -->
+      <div class="xl:col-span-2 space-y-6">
+        <!-- Card Saldo -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-2M11 12h9m0 0l-3-3m3 3l-3 3" /></svg>
+            Saldo
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Inicial</span>
+              <p class="text-xl font-bold text-gray-800 dark:text-white mt-1">{{ formatCurrency(saldoInicial) }}</p>
+            </div>
+            <div>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Atual</span>
+              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</p>
+            </div>
+            <div>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Previsto</span>
+              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoPrevisto)">{{ formatCurrency(saldoPrevisto) }}</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visão geral -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
+            <div class="flex items-center gap-2 mb-1">
+              <div class="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+              </div>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo nas contas</span>
+            </div>
+            <p class="text-lg font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</p>
+            <p class="text-xs mt-1" :class="trendClass(saldoAtualChange, true)">{{ trendLabel(saldoAtualChange) }} vs mês anterior</p>
+          </div>
+          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
+            <div class="flex items-center gap-2 mb-1">
+              <div class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m0 0l-6-6m6 6l6-6" /></svg>
+              </div>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total recebido</span>
+            </div>
+            <p class="text-lg font-bold mt-1 text-emerald-600 dark:text-emerald-400">{{ formatCurrency(totalRecebido) }}</p>
+            <p class="text-xs mt-1" :class="trendClass(totalRecebidoChange, true)">{{ trendLabel(totalRecebidoChange) }} vs mês anterior</p>
+          </div>
+          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
+            <div class="flex items-center gap-2 mb-1">
+              <div class="w-7 h-7 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20V4m0 0l-6 6m6-6l6 6" /></svg>
+              </div>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total gasto</span>
+            </div>
+            <p class="text-lg font-bold mt-1 text-red-600 dark:text-red-400">{{ formatCurrency(totalGasto) }}</p>
+            <p class="text-xs mt-1" :class="trendClass(totalGastoChange, false)">{{ trendLabel(totalGastoChange) }} vs mês anterior</p>
+          </div>
+          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
+            <div class="flex items-center gap-2 mb-1">
+              <div class="w-7 h-7 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              </div>
+              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total faturas</span>
+            </div>
+            <p class="text-lg font-bold mt-1 text-gray-800 dark:text-white">{{ formatCurrency(totalFaturas) }}</p>
+            <p class="text-xs mt-1" :class="trendClass(totalFaturasChange, false)">{{ trendLabel(totalFaturasChange) }} vs mês anterior</p>
+          </div>
+        </div>
+
+        <!-- Ranking categorias -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+            Ranking categorias
+          </h3>
+          <div v-if="categoryRanking.length > 0">
+            <apexchart type="bar" height="220" :options="categoryChartOptions" :series="categoryChartSeries" />
+          </div>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhum gasto categorizado neste mês.</p>
+        </div>
+
+        <!-- Tabela Contas -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M4 18h16M6 18v-7m4 7v-7m4 7v-7m4 7v-7M4 11l8-6 8 6" /></svg>
+            Contas
+          </h3>
+          <div v-if="accounts.length > 0" class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
+                  <th class="pb-2 font-medium">Descrição</th>
+                  <th class="pb-2 font-medium text-right">Receitas</th>
+                  <th class="pb-2 font-medium text-right">Despesas</th>
+                  <th class="pb-2 font-medium text-right">Saldo</th>
+                  <th class="pb-2 font-medium text-right">Previsto</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="account in accounts" :key="account.id" class="border-b border-gray-50 dark:border-gray-700/50">
+                  <td class="py-2.5 flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0">
+                      <img
+                        v-if="account.institutions?.logo_base64"
+                        :src="account.institutions.logo_base64"
+                        alt=""
+                        class="w-5 h-5 rounded object-cover"
+                      />
+                      <svg v-else class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                      </svg>
+                    </div>
+                    <span class="text-gray-800 dark:text-white">{{ account.name }}</span>
+                  </td>
+                  <td class="py-2.5 text-right text-emerald-600 dark:text-emerald-400">{{ formatCurrency(accountBalances[account.id]?.receitas || 0) }}</td>
+                  <td class="py-2.5 text-right text-red-600 dark:text-red-400">{{ formatCurrency(accountBalances[account.id]?.despesas || 0) }}</td>
+                  <td class="py-2.5 text-right font-medium" :class="balanceColorClass(accountBalances[account.id]?.saldo_atual || 0)">{{ formatCurrency(accountBalances[account.id]?.saldo_atual || 0) }}</td>
+                  <td class="py-2.5 text-right text-gray-500 dark:text-gray-400">{{ formatCurrency(accountPrevisto[account.id] || 0) }}</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr class="font-semibold text-gray-800 dark:text-white border-t border-gray-200 dark:border-gray-600">
+                  <td class="pt-2.5">Total</td>
+                  <td class="pt-2.5 text-right text-emerald-600 dark:text-emerald-400">{{ formatCurrency(totalReceitasContas) }}</td>
+                  <td class="pt-2.5 text-right text-red-600 dark:text-red-400">{{ formatCurrency(totalDespesasContas) }}</td>
+                  <td class="pt-2.5 text-right" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</td>
+                  <td class="pt-2.5 text-right" :class="balanceColorClass(saldoPrevisto)">{{ formatCurrency(saldoPrevisto) }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhuma conta cadastrada.</p>
+        </div>
+      </div>
+
+      <!-- Coluna lateral -->
+      <div class="space-y-6">
+        <!-- Orçamentos de despesas -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            Orçamentos de despesas
+          </h3>
+          <div v-if="budgets.length > 0" class="space-y-4">
+            <div v-for="budget in budgets" :key="budget.budget_id" class="flex items-center gap-3">
+              <div
+                class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                :style="{ backgroundColor: (budget.color || '#6b7280') + '33' }"
+              >
+                <VIcon :name="budgetIconSlug(budget)" class="w-4 h-4" :style="{ color: budget.color || '#6b7280' }" />
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between mb-1.5 text-sm">
+                  <span class="text-gray-700 dark:text-gray-300 truncate">{{ budget.name }}</span>
+                  <span class="text-gray-500 dark:text-gray-400 shrink-0 ml-2">{{ formatCurrency(budget.current_spent) }}</span>
+                </div>
+                <div class="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
+                  <div
+                    class="h-2 rounded-full transition-all duration-300"
+                    :class="budgetUsageColor(budget)"
+                    :style="{ width: `${Math.min(budgetUsagePercentage(budget), 100)}%` }"
+                  ></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhum orçamento cadastrado ainda.</p>
+        </div>
+
+        <!-- Despesas por recorrência -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            Despesas por recorrência
+          </h3>
+          <div v-if="recurrenceTotal > 0" class="recurrence-donut">
+            <apexchart type="donut" height="240" :options="recurrenceChartOptions" :series="recurrenceChartSeries" />
+          </div>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhuma despesa neste mês.</p>
+        </div>
+
+        <!-- Fluxo de caixa -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+            Cartões
+          </h3>
+          <div v-if="creditCards.length > 0">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-gray-500 dark:text-gray-400">Limite total</span>
+                <span class="font-medium text-gray-800 dark:text-white">{{ formatCurrency(cardsLimitTotal) }}</span>
+              </div>
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-gray-500 dark:text-gray-400">Total faturas a pagar</span>
+                <span class="font-medium text-red-600 dark:text-red-400">{{ formatCurrency(totalFaturas) }}</span>
+              </div>
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-gray-500 dark:text-gray-400">Limite total disponível</span>
+                <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ formatCurrency(cardsLimitDisponivel) }}</span>
+              </div>
+            </div>
+
+            <div class="border-t border-gray-100 dark:border-gray-700 mt-4 pt-4 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura total</p>
+                <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ currentMonthLabel }}</p>
+              </div>
+              <p class="text-xl font-bold text-gray-800 dark:text-white">{{ formatCurrency(totalFaturas) }}</p>
+            </div>
+          </div>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhum cartão cadastrado.</p>
+        </div>
       </div>
     </div>
   </AdminLayout>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
-import AdminLayout from "@/components/layout/AdminLayout.vue";
-import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import { ref, computed, onMounted, watch } from 'vue';
+import { storeToRefs } from 'pinia';
+import AdminLayout from '@/components/layout/AdminLayout.vue';
+import MonthCarousel from '@/components/common/MonthCarousel.vue';
+import { supabase } from '@/lib/supabase';
+import { useWorkspaceStore } from '@/stores/workspace';
 
-const currentPageTitle = ref("Dashboard");
+const workspaceStore = useWorkspaceStore();
+const { currentWorkspace } = storeToRefs(workspaceStore);
+
+const loading = ref(false);
+const selectedMonth = ref(new Date());
+
+const accounts = ref<any[]>([]);
+const accountBalances = ref<Record<string, any>>({});
+const accountPrevisto = ref<Record<string, number>>({});
+
+const saldoAtualPrev = ref(0);
+const categoryRanking = ref<{ name: string; color: string; total: number }[]>([]);
+const budgets = ref<any[]>([]);
+
+const totalRecebido = ref(0);
+const totalGasto = ref(0);
+const totalRecebidoPrev = ref(0);
+const totalGastoPrev = ref(0);
+const totalFaturas = ref(0);
+const totalFaturasPrev = ref(0);
+
+const recurrenceTotals = ref({ fixa: 0, parcelada: 0, variavel: 0 });
+
+const creditCards = ref<any[]>([]);
+const cardsLimitTotal = ref(0);
+
+const formatCurrency = (value: number) => {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL'
+  }).format(value || 0);
+};
+
+const balanceColorClass = (value: number) => {
+  if (value > 0) return 'text-emerald-600 dark:text-emerald-400';
+  if (value < 0) return 'text-red-600 dark:text-red-400';
+  return 'text-gray-800 dark:text-white';
+};
+
+const pctChange = (curr: number, prev: number) => {
+  if (prev === 0) return curr === 0 ? 0 : 100;
+  return ((curr - prev) / Math.abs(prev)) * 100;
+};
+
+// upIsGood=true: subir é bom (saldo/recebido) -> verde. upIsGood=false: subir é ruim (gasto/faturas) -> vermelho.
+const trendClass = (change: number, upIsGood: boolean) => {
+  const isUp = change >= 0;
+  const good = isUp === upIsGood;
+  return good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
+};
+
+const trendLabel = (change: number) => {
+  const sign = change >= 0 ? '▲' : '▼';
+  return `${sign} ${Math.abs(Math.round(change))}%`;
+};
+
+const saldoAtual = computed(() => {
+  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.saldo_atual || 0), 0);
+});
+
+const saldoInicial = computed(() => {
+  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.initial_balance || 0), 0);
+});
+
+const saldoPrevisto = computed(() => {
+  return accounts.value.reduce((sum, acc) => {
+    const atual = accountBalances.value[acc.id]?.saldo_atual || 0;
+    const previsto = accountPrevisto.value[acc.id] || 0;
+    return sum + atual + previsto;
+  }, 0);
+});
+
+const totalReceitasContas = computed(() => {
+  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.receitas || 0), 0);
+});
+
+const totalDespesasContas = computed(() => {
+  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.despesas || 0), 0);
+});
+
+const saldoAtualChange = computed(() => pctChange(saldoAtual.value, saldoAtualPrev.value));
+const totalRecebidoChange = computed(() => pctChange(totalRecebido.value, totalRecebidoPrev.value));
+const totalGastoChange = computed(() => pctChange(totalGasto.value, totalGastoPrev.value));
+const totalFaturasChange = computed(() => pctChange(totalFaturas.value, totalFaturasPrev.value));
+
+const budgetUsagePercentage = (budget: any) => {
+  const limit = Number(budget.amount_limit) || 0;
+  const spent = Number(budget.current_spent) || 0;
+  if (limit === 0) return 0;
+  return Math.round((spent / limit) * 100);
+};
+
+// budget.icon vem de coalesce(icon_slug da categoria/orçamento, nome da tag) — só é um slug
+// válido do oh-vue-icons (VIcon) quando tem hífen; senão cai no ícone padrão.
+const budgetIconSlug = (budget: any) => {
+  const icon = budget.icon;
+  return typeof icon === 'string' && icon.includes('-') ? icon : 'md-category';
+};
+
+const budgetUsageColor = (budget: any) => {
+  const percentage = budgetUsagePercentage(budget);
+  if (percentage >= 90) return 'bg-red-500';
+  if (percentage >= 70) return 'bg-yellow-500';
+  return 'bg-blue-500';
+};
+
+const categoryChartOptions = computed(() => ({
+  chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+  plotOptions: { bar: { horizontal: true, borderRadius: 4, distributed: true } },
+  colors: categoryRanking.value.map(c => c.color || '#6b7280'),
+  dataLabels: {
+    enabled: true,
+    formatter: (val: number) => formatCurrency(val),
+    style: { fontSize: '11px' }
+  },
+  xaxis: {
+    categories: categoryRanking.value.map(c => c.name),
+    labels: { formatter: (val: number) => formatCurrency(Number(val)) }
+  },
+  legend: { show: false },
+  tooltip: { y: { formatter: (val: number) => formatCurrency(val) } }
+}));
+
+const categoryChartSeries = computed(() => [
+  { name: 'Gasto', data: categoryRanking.value.map(c => c.total) }
+]);
+
+const recurrenceTotal = computed(() => recurrenceTotals.value.fixa + recurrenceTotals.value.parcelada + recurrenceTotals.value.variavel);
+
+const recurrenceChartOptions = computed(() => ({
+  chart: { fontFamily: 'inherit', foreColor: '#9ca3af' },
+  labels: ['Fixas', 'Parceladas', 'Variáveis'],
+  colors: ['#3b82f6', '#f59e0b', '#ef4444'],
+  legend: { position: 'bottom', labels: { colors: '#9ca3af' } },
+  dataLabels: {
+    formatter: (val: number) => `${Math.round(val)}%`,
+    style: { colors: ['#ffffff'] },
+    dropShadow: { enabled: true, top: 0, left: 0, blur: 2, opacity: 0.45 }
+  },
+  plotOptions: {
+    pie: {
+      donut: {
+        labels: {
+          show: true,
+          total: { show: true, label: 'Total', color: '#9ca3af', formatter: () => formatCurrency(recurrenceTotal.value) },
+          value: { color: '#e5e7eb', formatter: (val: string) => formatCurrency(Number(val)) }
+        }
+      }
+    }
+  },
+  tooltip: { y: { formatter: (val: number) => formatCurrency(val) } }
+}));
+
+const recurrenceChartSeries = computed(() => [
+  recurrenceTotals.value.fixa,
+  recurrenceTotals.value.parcelada,
+  recurrenceTotals.value.variavel
+]);
+
+const cardsLimitDisponivel = computed(() => cardsLimitTotal.value - totalFaturas.value);
+
+const currentMonthLabel = computed(() => {
+  const label = selectedMonth.value.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+});
+
+const toMonthParam = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}-01`;
+};
+
+const fetchAll = async () => {
+  if (!currentWorkspace.value) return;
+  const workspaceId = currentWorkspace.value.id;
+
+  loading.value = true;
+  try {
+    const selMonth = selectedMonth.value;
+    const currentMonthStart = new Date(selMonth.getFullYear(), selMonth.getMonth(), 1);
+    const currentMonthEnd = new Date(selMonth.getFullYear(), selMonth.getMonth() + 1, 0, 23, 59, 59, 999);
+    const prevMonthDate = new Date(selMonth.getFullYear(), selMonth.getMonth() - 1, 1);
+    const prevMonthEnd = new Date(selMonth.getFullYear(), selMonth.getMonth(), 0, 23, 59, 59, 999);
+
+    const currentMonth = selMonth.getMonth() + 1;
+    const currentYear = selMonth.getFullYear();
+    const prevMonth = prevMonthDate.getMonth() + 1;
+    const prevYear = prevMonthDate.getFullYear();
+
+    const [
+      accountsRes,
+      balancesRes,
+      prevBalancesRes,
+      pendingTxRes,
+      categorySpendingRes,
+      categoriesRes,
+      budgetsRes,
+      tagSpendingRes,
+      currentTxRes,
+      prevTxRes,
+      invoicesRes,
+      prevInvoicesRes,
+      creditCardsRes
+    ] = await Promise.all([
+      supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).order('name', { ascending: true }),
+      supabase.rpc('get_balances_for_month', { p_month: toMonthParam(currentMonthStart), p_workspace_id: workspaceId }),
+      supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevMonthDate), p_workspace_id: workspaceId }),
+      supabase.from('transactions').select('account_id, amount, type').eq('workspace_id', workspaceId).eq('done', false).not('account_id', 'is', null)
+        .gte('date', currentMonthStart.toISOString()).lte('date', currentMonthEnd.toISOString()),
+      supabase.rpc('get_monthly_category_spending', { p_workspace_id: workspaceId, p_month: toMonthParam(currentMonthStart) }),
+      supabase.from('categories').select('id, name, color, type').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`),
+      // get_budget_status trava o "gasto atual" no mês corrente (view usa now()) — busca os orçamentos crus
+      // aqui e recalcula o gasto pro mês selecionado a partir do categorySpendingRes/tagSpendingRes abaixo.
+      supabase.from('budgets').select('id, category_id, tag_id, amount_limit, icon_slug, color, categories (name, icon_slug, color), tags (name, color)').eq('workspace_id', workspaceId),
+      supabase.from('transaction_tags').select('tag_id, transactions!inner (amount, type, date, workspace_id)')
+        .eq('transactions.workspace_id', workspaceId).eq('transactions.type', 'expense')
+        .gte('transactions.date', currentMonthStart.toISOString()).lte('transactions.date', currentMonthEnd.toISOString()),
+      supabase.from('transactions').select('amount, type, date, installment_group_id, subscription_id').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
+        .gte('date', currentMonthStart.toISOString()).lte('date', currentMonthEnd.toISOString()),
+      supabase.from('transactions').select('amount, type').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
+        .gte('date', prevMonthDate.toISOString()).lte('date', prevMonthEnd.toISOString()),
+      supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', currentMonth).eq('year', currentYear),
+      supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', prevMonth).eq('year', prevYear),
+      supabase.from('credit_cards').select('id, limit_amount').eq('workspace_id', workspaceId)
+    ]);
+
+    accounts.value = accountsRes.data || [];
+
+    // Saldos por conta (mês atual) — mesmo padrão de Accounts.vue: mapeia chaves da RPC (en) pra pt.
+    const balances: Record<string, any> = {};
+    const currentKey = toMonthParam(currentMonthStart).substring(0, 7);
+    accounts.value.forEach(acc => {
+      balances[acc.id] = { receitas: 0, despesas: 0, saldo_atual: Number(acc.initial_balance) || 0, initial_balance: Number(acc.initial_balance) || 0 };
+    });
+    (balancesRes.data || []).forEach((item: any) => {
+      const itemKey = String(item.month).substring(0, 7);
+      const parsed = {
+        receitas: Number(item.income || 0),
+        despesas: Number(item.expenses || 0),
+        saldo_atual: Number(item.saldo_atual || 0),
+        initial_balance: Number(item.initial_balance || 0)
+      };
+      balances[item.account_id] = itemKey === currentKey ? parsed : { ...parsed, receitas: 0, despesas: 0 };
+    });
+    accountBalances.value = balances;
+
+    // Saldo total do mês anterior (só o agregado, pra badge de tendência).
+    saldoAtualPrev.value = (prevBalancesRes.data || []).reduce((sum: number, item: any) => sum + Number(item.saldo_atual || 0), 0);
+
+    // Previsto por conta: saldo_atual + transações pendentes (done=false) do mês, income soma / expense subtrai.
+    const previsto: Record<string, number> = {};
+    (pendingTxRes.data || []).forEach((tx: any) => {
+      const signed = tx.type === 'expense' ? -Number(tx.amount) : Number(tx.amount);
+      previsto[tx.account_id] = (previsto[tx.account_id] || 0) + signed;
+    });
+    accountPrevisto.value = previsto;
+
+    // Ranking categorias: RPC devolve total por categoria-raiz, junta com nome/cor localmente.
+    const categoriesById: Record<string, any> = {};
+    (categoriesRes.data || []).forEach((c: any) => { categoriesById[c.id] = c; });
+    const ranking = (categorySpendingRes.data || [])
+      .map((item: any) => {
+        const cat = categoriesById[item.category_id];
+        if (!cat || cat.type === 'income') return null;
+        return { name: cat.name, color: cat.color, total: Number(item.total_amount || 0) };
+      })
+      .filter((c: any) => c && c.total > 0)
+      .sort((a: any, b: any) => b.total - a.total)
+      .slice(0, 5);
+    categoryRanking.value = ranking as any;
+
+    // Gasto por categoria (mesmo mapa da ranking, chave = categoria raiz) e por tag, pro mês selecionado.
+    const categorySpendingById: Record<string, number> = {};
+    (categorySpendingRes.data || []).forEach((item: any) => { categorySpendingById[item.category_id] = Number(item.total_amount || 0); });
+    const tagSpendingById: Record<string, number> = {};
+    (tagSpendingRes.data || []).forEach((row: any) => {
+      const amount = Number(row.transactions?.amount || 0);
+      tagSpendingById[row.tag_id] = (tagSpendingById[row.tag_id] || 0) + amount;
+    });
+
+    // Orçamentos: top 4 por % de uso. get_budget_status trava o gasto no mês corrente (view usa now()),
+    // então recalcula aqui a partir dos mapas acima pra respeitar o mês selecionado no carrossel.
+    budgets.value = (budgetsRes.data || [])
+      .map((b: any) => ({
+        budget_id: b.id,
+        name: b.categories?.name || b.tags?.name || 'Orçamento',
+        icon: b.icon_slug || b.categories?.icon_slug || null,
+        color: b.color || b.categories?.color || b.tags?.color || null,
+        amount_limit: Number(b.amount_limit) || 0,
+        current_spent: b.category_id ? (categorySpendingById[b.category_id] || 0) : (tagSpendingById[b.tag_id] || 0)
+      }))
+      .sort((a: any, b: any) => budgetUsagePercentage(b) - budgetUsagePercentage(a))
+      .slice(0, 4);
+
+    // Total recebido/gasto do mês + classificação por recorrência — uma query só reaproveitada nos 2.
+    let recebido = 0;
+    let gasto = 0;
+    const recurrence = { fixa: 0, parcelada: 0, variavel: 0 };
+
+    (currentTxRes.data || []).forEach((tx: any) => {
+      const amount = Number(tx.amount) || 0;
+      if (tx.type === 'income') {
+        recebido += amount;
+      } else if (tx.type === 'expense') {
+        gasto += amount;
+        if (tx.installment_group_id) recurrence.parcelada += amount;
+        else if (tx.subscription_id) recurrence.fixa += amount;
+        else recurrence.variavel += amount;
+      }
+    });
+    totalRecebido.value = recebido;
+    totalGasto.value = gasto;
+    recurrenceTotals.value = recurrence;
+
+    let recebidoPrev = 0;
+    let gastoPrev = 0;
+    (prevTxRes.data || []).forEach((tx: any) => {
+      const amount = Number(tx.amount) || 0;
+      if (tx.type === 'income') recebidoPrev += amount;
+      else if (tx.type === 'expense') gastoPrev += amount;
+    });
+    totalRecebidoPrev.value = recebidoPrev;
+    totalGastoPrev.value = gastoPrev;
+
+    totalFaturas.value = (invoicesRes.data || []).reduce((sum: number, inv: any) => sum + Number(inv.total_amount || 0), 0);
+    totalFaturasPrev.value = (prevInvoicesRes.data || []).reduce((sum: number, inv: any) => sum + Number(inv.total_amount || 0), 0);
+
+    creditCards.value = creditCardsRes.data || [];
+    cardsLimitTotal.value = creditCards.value.reduce((sum: number, c: any) => sum + (Number(c.limit_amount) || 0), 0);
+  } catch (err) {
+    console.error('Erro ao carregar resumo:', err);
+  } finally {
+    loading.value = false;
+  }
+};
+
+onMounted(() => {
+  if (currentWorkspace.value) fetchAll();
+});
+
+watch(currentWorkspace, (newWorkspace) => {
+  if (newWorkspace) fetchAll();
+});
+
+watch(selectedMonth, () => {
+  fetchAll();
+});
 </script>
+
+<style>
+/* src/assets/main.css força .apexcharts-text pra dark:!fill-gray-400 (!important) globalmente,
+   deixando o texto do centro do donut com pouco contraste no card escuro. Sobrescreve só aqui
+   com especificidade maior (classe repetida) pra vencer independente da ordem de carga do CSS. */
+.recurrence-donut.recurrence-donut .apexcharts-text {
+  fill: #374151 !important;
+}
+.dark .recurrence-donut.recurrence-donut .apexcharts-text {
+  fill: #f3f4f6 !important;
+}
+</style>

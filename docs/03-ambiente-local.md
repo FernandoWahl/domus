@@ -59,10 +59,10 @@ Servidor sobe na porta padrão do Vite (`5173`, a menos que já esteja em uso).
 Depois de um `supabase db reset` a base fica vazia (só categorias/instituições globais). Pra ter um usuário pronto pra logar e dados realistas em todas as telas:
 
 ```bash
-supabase db reset && npm run db:seed
+npm run db:reset-seed
 ```
 
-Cria o usuário `teste@domus.dev` / `Teste@123` (já confirmado, com workspace próprio) e popula contas, cartão de crédito, tags, orçamentos, assinaturas, ~4 meses de transações (incluindo faturas de cartão, uma compra parcelada e uma transferência entre contas). Não é reentrante: rodar `npm run db:seed` de novo sem resetar a base falha de propósito (evita duplicar dados) — repita o `supabase db reset` antes.
+Cria o usuário `teste@domus.dev` / `Teste@123` (já confirmado, com workspace próprio) e popula contas, cartão de crédito, tags, orçamentos, assinaturas, ~4 meses de transações (incluindo faturas de cartão, uma compra parcelada e uma transferência entre contas). O seed não é reentrante: rodar `npm run db:seed` sozinho de novo sem resetar a base falha de propósito (evita duplicar dados) — por isso `db:reset` sempre faz `supabase db reset && npm run db:seed` junto.
 
 ## 5. (Opcional) Edge Functions
 

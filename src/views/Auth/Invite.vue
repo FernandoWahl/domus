@@ -202,7 +202,7 @@ const completeInvite = async () => {
     successMessage.value = 'Convite aceito com sucesso! Redirecionando...'
     
     setTimeout(() => {
-      router.push('/dashboard')
+      router.push('/resumo')
     }, 2000)
 
   } catch (err: any) {
