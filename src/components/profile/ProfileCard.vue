@@ -7,11 +7,11 @@
       
       <div v-else class="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
         <div class="flex flex-col items-center w-full gap-6 xl:flex-row">
-          <div
-            class="w-20 h-20 overflow-hidden border border-gray-200 rounded-full dark:border-gray-800"
-          >
-            <img :src="gravatarUrl" :alt="profile.full_name || 'Usuário'" />
-          </div>
+          <UserAvatar
+            :email="profile.email"
+            :name="profile.full_name"
+            :size="80"
+          />
           <div class="order-3 xl:order-2">
             <h4
               class="mb-2 text-lg font-semibold text-center text-gray-800 dark:text-white/90 xl:text-left"
@@ -252,8 +252,9 @@ import { useProfile } from '@/composables/useProfile'
 import { useNotification } from '@/composables/useNotification'
 import { supabase } from '@/lib/supabase'
 import Modal from './Modal.vue'
+import UserAvatar from '@/components/common/UserAvatar.vue'
 
-const { profile, gravatarUrl, fetchProfile, updateProfile, loading } = useProfile()
+const { profile, fetchProfile, updateProfile, loading } = useProfile()
 const { success, error } = useNotification()
 
 const isProfileInfoModal = ref(false)

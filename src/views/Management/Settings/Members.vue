@@ -75,13 +75,11 @@
           class="flex items-center justify-between p-4 bg-gray-50 rounded-lg dark:bg-gray-800/50"
         >
           <div class="flex items-center gap-4">
-            <div class="w-10 h-10 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700">
-              <img 
-                :src="getGravatarUrl(member.profile?.email)" 
-                :alt="member.profile?.full_name || 'Usuário'"
-                class="w-full h-full object-cover"
-              />
-            </div>
+            <UserAvatar
+              :email="member.profile?.email"
+              :name="member.profile?.full_name"
+              :size="40"
+            />
             <div>
               <div class="flex items-center gap-2">
                 <h4 class="font-medium text-gray-900 dark:text-white">
@@ -494,7 +492,7 @@ import { useAuth } from "@/composables/useAuth";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useToast } from "@/composables/useToast";
 import { storeToRefs } from 'pinia';
-import md5 from 'md5';
+import UserAvatar from '@/components/common/UserAvatar.vue';
 
 const currentPageTitle = ref("Membros");
 const { user } = useAuth();
@@ -607,12 +605,6 @@ const fetchMembers = async () => {
   } finally {
     loading.value = false;
   }
-};
-
-const getGravatarUrl = (email: string) => {
-  if (!email) return '/images/user/owner.jpg';
-  const hash = md5(email.toLowerCase().trim());
-  return `https://www.gravatar.com/avatar/${hash}?d=identicon&s=40`;
 };
 
 const translateRole = (role: string) => {

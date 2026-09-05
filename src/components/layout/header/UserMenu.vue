@@ -4,8 +4,12 @@
       class="flex items-center text-gray-700 dark:text-gray-400"
       @click.prevent="toggleDropdown"
     >
-      <span class="mr-3 overflow-hidden rounded-full h-11 w-11">
-        <img :src="avatarUrl" :alt="user?.user_metadata?.full_name || 'User'" class="w-full h-full object-cover" />
+      <span class="mr-3">
+        <UserAvatar
+          :email="user?.email"
+          :name="user?.user_metadata?.full_name"
+          :size="44"
+        />
       </span>
 
       <span class="block mr-1 font-medium text-theme-sm">
@@ -59,24 +63,16 @@
 
 <script setup lang="ts">
 import { UserCircleIcon, ChevronDownIcon, LogoutIcon, SettingsIcon, InfoCircleIcon, HomeIcon } from '@/icons'
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
-import md5 from 'md5'
+import UserAvatar from '@/components/common/UserAvatar.vue'
 
 const router = useRouter()
 const { user, signOut } = useAuth()
 
 const dropdownOpen = ref(false)
 const dropdownRef = ref(null)
-
-const avatarUrl = computed(() => {
-  const email = user.value?.email
-  if (!email) return '/images/user/default-avatar.png'
-  
-  const hash = md5(email.toLowerCase().trim())
-  return `https://www.gravatar.com/avatar/${hash}?s=44&d=identicon`
-})
 
 const firstName = computed(() => {
   const fullName = user.value?.user_metadata?.full_name

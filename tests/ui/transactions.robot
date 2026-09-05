@@ -74,6 +74,42 @@ Criar Despesa Via Modal De Transacao Aparece No Extrato
     Wait For Elements State    text=Mercado QA    visible    timeout=20s
     Get Text    text=Alimentação    contains    Alimentação
 
+Criar Compra Parcelada Via Modal Gera Transacoes Corretas
+    [Documentation]    Regressão: create_installment_transaction() existia no
+    ...                banco (testada isolada via API, tests/api/transactions_api.robot)
+    ...                mas não tinha nenhum ponto de chamada na UI. Corrigido:
+    ...                campo "Parcelas" no TransactionModal, só aparece pra
+    ...                despesa via conta bancária (a RPC não suporta cartão).
+    Go To    ${BASE_URL}/accounts
+    Click    button[title="Novo"]
+    Click    text=Nova Despesa
+    Wait For Elements State    [role="dialog"] >> text=Nova Transação    visible
+
+    Fill Text    [role="dialog"] input[placeholder="0,00"] >> nth=0    100,00
+    Fill Text    [role="dialog"] input[placeholder^="Ex:"]    Parcelado QA
+    Click    [role="dialog"] input[placeholder="Buscar categoria..."]
+    Type Text    [role="dialog"] input[placeholder="Buscar categoria..."]    Alimenta
+    Select Dropdown Item Via Mousedown    [role="dialog"] >> text=Alimentação
+    Click    [role="dialog"] input[placeholder="Buscar conta..."]
+    Type Text    [role="dialog"] input[placeholder="Buscar conta..."]    Transacoes A
+    Select Dropdown Item Via Mousedown    [role="dialog"] >> text=Conta Transacoes A
+    Fill Text    [role="dialog"] input[title="Número de parcelas"]    3
+
+    Click    button[type="submit"]
+    Wait For Elements State    text=Compra parcelada em 3x criada com sucesso!    visible    timeout=10s
+    Wait Until Path Is    /accounts
+
+    ${headers}=    Create Supabase Session    ${TOKEN}
+    ${resp}=    GET
+    ...    url=${SUPABASE_URL}/rest/v1/transactions?workspace_id=eq.${WORKSPACE_ID}&merchant_name=eq.Parcelado QA&select=amount,installment_number,installment_total,installment_group_id&order=installment_number
+    ...    headers=${headers}
+    Length Should Be    ${resp.json()}    3
+    Should Be Equal As Numbers    ${resp.json()[0]}[amount]    33.34
+    Should Be Equal As Numbers    ${resp.json()[1]}[amount]    33.33
+    Should Be Equal As Numbers    ${resp.json()[2]}[amount]    33.33
+    Should Be Equal As Integers    ${resp.json()[0]}[installment_total]    3
+    Should Not Be Equal    ${resp.json()[0]}[installment_group_id]    ${NONE}
+
 Criar Transferencia Entre Contas Via Modal
     Go To    ${BASE_URL}/accounts
     Click    button[title="Novo"]

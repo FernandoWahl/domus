@@ -162,6 +162,41 @@ Usuario B Nao Le Edita Ou Apaga Conta De A Via REST Direto
     ${resp}=    GET    url=${SUPABASE_URL}/rest/v1/accounts?id=eq.${account_id}&select=id    headers=${headers_a}
     Length Should Be    ${resp.json()}    1
 
+Excluir Conta Com Assinatura Vinculada Nao Quebra Check Constraint (Regressao Do Fix)
+    [Documentation]    subscriptions_account_id_fkey usava ON DELETE SET NULL —
+    ...                parecia razoável, mas numa assinatura vinculada a conta
+    ...                (credit_card_id já é null) isso deixava os dois campos
+    ...                nulos e violava sub_source_check (erro 23514) na hora de
+    ...                excluir a conta. CORRIGIDO na migration 20260905010000:
+    ...                trocado pra CASCADE, mesma decisão já tomada pro cartão
+    ...                (migration 20260905000000).
+    ${headers}=    Create Supabase Session    ${USER_A_TOKEN}
+    ${body}=    Create Dictionary
+    ...    p_id=${NONE}    p_name=Conta Com Assinatura QA    p_type=checking
+    ...    p_initial_balance=0    p_overdraft_limit=0    p_is_default=${False}
+    ...    p_exclude_from_totals=${False}    p_institution_id=${NONE}    p_additional_info=${NONE}
+    ...    p_workspace_id=${WORKSPACE_A_ID}
+    ${resp}=    POST    ${SUPABASE_URL}/rest/v1/rpc/upsert_account    headers=${headers}    json=${body}
+    ${account_id}=    Set Variable    ${resp.json()}
+
+    ${sub}=    Create Dictionary
+    ...    workspace_id=${WORKSPACE_A_ID}    name=Assinatura Vinculada A Conta QA    amount=19.90
+    ...    account_id=${account_id}    frequency=monthly    next_due_date=2026-01-10
+    ${resp}=    POST    ${SUPABASE_URL}/rest/v1/subscriptions    headers=${headers}    json=${sub}
+    ...    expected_status=any
+    Status Should Be    201    ${resp}
+    ${resp}=    GET
+    ...    url=${SUPABASE_URL}/rest/v1/subscriptions?account_id=eq.${account_id}&select=id
+    ...    headers=${headers}
+    ${sub_id}=    Set Variable    ${resp.json()[0]}[id]
+
+    ${resp}=    DELETE    url=${SUPABASE_URL}/rest/v1/accounts?id=eq.${account_id}    headers=${headers}
+    ...    expected_status=any
+    Status Should Be    204    ${resp}
+
+    ${resp}=    GET    url=${SUPABASE_URL}/rest/v1/subscriptions?id=eq.${sub_id}&select=id    headers=${headers}
+    Length Should Be    ${resp.json()}    0
+
 Upsert Account Rejeita Workspace Alheio (Regressao Do Fix)
     [Documentation]    ACHADO NESTE AUDIT, CORRIGIDO (migration 20260904160000):
     ...                upsert_account é SECURITY DEFINER e não checava

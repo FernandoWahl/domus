@@ -280,7 +280,7 @@
               <span class="text-sm font-medium text-white">Fatura</span>
               <span class="text-lg font-bold text-white">{{ formatCurrency(card.invoices?.[0]?.total_amount || 0) }}</span>
             </div>
-            
+
             <div class="flex items-center justify-between">
               <button
                 @click="goToInvoices(card.id)"
@@ -935,6 +935,14 @@ const fetchCards = async () => {
 
   loading.value = true;
   try {
+    // Fatura do mês selecionado no carousel — não necessariamente a "open"
+    // (mês passado pode estar 'closed'/'paid', mês futuro pode nem ter
+    // invoice criada ainda). Sem "!inner" o join é left: o cartão aparece
+    // mesmo sem invoice pro mês (invoices vem vazio), em vez de sumir da
+    // lista.
+    const month = selectedMonth.value.getMonth() + 1;
+    const year = selectedMonth.value.getFullYear();
+
     const { data, error } = await supabase
       .from('credit_cards')
       .select(`
@@ -944,7 +952,7 @@ const fetchCards = async () => {
           slug,
           logo_base64
         ),
-        invoices!inner (
+        invoices (
           id,
           total_amount,
           status,
@@ -954,7 +962,8 @@ const fetchCards = async () => {
         )
       `)
       .eq('workspace_id', currentWorkspace.value.id)
-      .eq('invoices.status', 'open')
+      .eq('invoices.month', month)
+      .eq('invoices.year', year)
       .order('name', { ascending: true });
 
     if (error) throw error;
@@ -1472,6 +1481,11 @@ watch(currentWorkspace, (newWorkspace) => {
     fetchInstitutions();
     fetchAccounts();
   }
+});
+
+// Recarrega a fatura exibida quando o usuário troca de mês no carousel
+watch(selectedMonth, () => {
+  fetchCards();
 });
 
 // Watcher para controlar modal via rotas

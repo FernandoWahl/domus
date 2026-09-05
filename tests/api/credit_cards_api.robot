@@ -125,6 +125,42 @@ Usuario B Nao Le Edita Ou Apaga Cartao De A Via REST Direto
     ${resp}=    GET    url=${SUPABASE_URL}/rest/v1/credit_cards?id=eq.${card_id}&select=id    headers=${headers_a}
     Length Should Be    ${resp.json()}    1
 
+Excluir Cartao Com Assinatura Vinculada Nao Quebra Com Erro De FK (Regressao Do Fix)
+    [Documentation]    subscriptions_credit_card_id_fkey não tinha ON DELETE
+    ...                CASCADE (só account_id tinha) — excluir um cartão com
+    ...                assinatura vinculada quebrava com erro de FK cru pro
+    ...                usuário em vez de ser tratado. CORRIGIDO na migration
+    ...                20260905000000: agora a assinatura é removida junto
+    ...                (cascade), igual já acontecia com fatura/transações.
+    ${headers}=    Create Supabase Session    ${USER_A_TOKEN}
+    ${body}=    Create Dictionary
+    ...    p_name=Cartao Com Assinatura QA    p_workspace_id=${WORKSPACE_A_ID}
+    ...    p_institution_id=${NONE}    p_limit_amount=500    p_closing_day=1    p_due_day=10
+    ...    p_default_payment_account_id=${NONE}    p_color=#000000    p_brand=${NONE}
+    ...    p_initial_balance=0    p_adjust_due_date_to_business_day=${False}
+    ...    p_is_closing_date_dynamic=${False}    p_closing_days_buffer=${NONE}
+    ...    p_is_main=${False}    p_last_4_digits=${NONE}
+    ${resp}=    POST    ${SUPABASE_URL}/rest/v1/rpc/create_credit_card_complete    headers=${headers}    json=${body}
+    ${card_id}=    Set Variable    ${resp.json()}[id]
+
+    ${sub}=    Create Dictionary
+    ...    workspace_id=${WORKSPACE_A_ID}    name=Assinatura Vinculada Ao Cartao QA    amount=29.90
+    ...    credit_card_id=${card_id}    frequency=monthly    next_due_date=2026-01-10
+    ${resp}=    POST    ${SUPABASE_URL}/rest/v1/subscriptions    headers=${headers}    json=${sub}
+    ...    expected_status=any
+    Status Should Be    201    ${resp}
+    ${resp}=    GET
+    ...    url=${SUPABASE_URL}/rest/v1/subscriptions?credit_card_id=eq.${card_id}&select=id
+    ...    headers=${headers}
+    ${sub_id}=    Set Variable    ${resp.json()[0]}[id]
+
+    ${resp}=    DELETE    url=${SUPABASE_URL}/rest/v1/credit_cards?id=eq.${card_id}    headers=${headers}
+    ...    expected_status=any
+    Status Should Be    204    ${resp}
+
+    ${resp}=    GET    url=${SUPABASE_URL}/rest/v1/subscriptions?id=eq.${sub_id}&select=id    headers=${headers}
+    Length Should Be    ${resp.json()}    0
+
 Create Credit Card Complete Rejeita Workspace Alheio (Regressao Do Fix)
     [Documentation]    Mesma classe de falha do upsert_account, CORRIGIDA
     ...                (migration 20260904160000): create_credit_card_complete

@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from './useAuth'
-import md5 from 'md5'
+import { getGravatarUrl } from './useGravatar'
 
 export function useProfile() {
   const { user } = useAuth()
@@ -28,11 +28,9 @@ export function useProfile() {
     return parts.slice(1).join(' ') || ''
   })
 
-  // Gerar URL do Gravatar
+  // Gerar URL do Gravatar (d=404 quando não houver avatar cadastrado)
   const gravatarUrl = computed(() => {
-    if (!profile.value.email) return '/images/user/owner.jpg'
-    const hash = md5(profile.value.email.toLowerCase().trim())
-    return `https://www.gravatar.com/avatar/${hash}?d=identicon&s=80`
+    return getGravatarUrl(profile.value.email, 80) || '/images/user/owner.jpg'
   })
 
   // Buscar dados do perfil

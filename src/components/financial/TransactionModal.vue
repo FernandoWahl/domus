@@ -234,6 +234,22 @@
                       </select>
                     </div>
 
+                    <!-- Installments (só despesa via conta bancária — create_installment_transaction não suporta cartão) -->
+                    <div class="col-span-1" v-if="form.type === 'expense' && paymentMethod === 'account' && !isEditing">
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Parcelas</label>
+                      <input
+                        v-model.number="form.installments"
+                        type="number"
+                        min="1"
+                        max="60"
+                        title="Número de parcelas"
+                        class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:focus:border-brand-800"
+                      />
+                      <p v-if="form.installments > 1" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ form.installments }}x de {{ formatCurrencyShort(form.amount / form.installments) }} — resto fica na 1ª parcela
+                      </p>
+                    </div>
+
                     <!-- Source Account (Reused Account Selection) -->
                     <div class="col-span-1" v-if="(paymentMethod === 'account' || form.type === 'transfer') && !initialAccountId">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ form.type === 'transfer' ? 'Conta de Origem' : 'Conta' }}</label>
@@ -635,8 +651,14 @@ const form = ref({
   account_id: '' as string | null,
   destination_account_id: '' as string | null,
   credit_card_id: '' as string | null,
-  created_at: new Date().toISOString()
+  created_at: new Date().toISOString(),
+  // Parcelamento (create_installment_transaction) — 1 = transação normal
+  installments: 1
 });
+
+const formatCurrencyShort = (value: number) => {
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
+};
 
 // UI State for Selection
 const paymentMethod = ref(''); // 'account' | 'credit_card'
@@ -874,11 +896,13 @@ const handlePaymentMethodChange = () => {
     } else if (paymentMethod.value === 'credit_card') {
         form.value.account_id = null;
         accountSearch.value = '';
+        form.value.installments = 1; // create_installment_transaction não suporta cartão
     } else {
         form.value.account_id = null;
         form.value.credit_card_id = null;
         accountSearch.value = '';
         creditCardSearch.value = '';
+        form.value.installments = 1;
     }
 };
 
@@ -965,6 +989,10 @@ const handleSubmit = async () => {
             showError('Selecione um cartão de crédito.');
             return;
         }
+        if (form.value.installments > 1 && (!Number.isInteger(form.value.installments) || form.value.installments > 60)) {
+            showError('Número de parcelas inválido (máximo 60).');
+            return;
+        }
     } else {
         // Validation for Transfer
         if (!form.value.account_id) {
@@ -997,6 +1025,39 @@ const handleSubmit = async () => {
              if (error) throw error;
              success('Transferência realizada com sucesso!');
 
+        } else if (form.value.type === 'expense' && form.value.installments > 1 && !isEditing.value) {
+            // Compra parcelada (create_installment_transaction) — só despesa
+            // via conta bancária, gera 1 transação por parcela vinculada por
+            // installment_group_id. Editar uma parcela isolada não é suportado
+            // (campo Parcelas some no modo edição, ver template).
+            const { data: groupId, error } = await supabase.rpc('create_installment_transaction', {
+                p_workspace_id: currentWorkspace.value.id,
+                p_account_id: form.value.account_id,
+                p_category_id: form.value.category_id || null,
+                p_merchant_name: form.value.description,
+                p_amount_total: form.value.amount,
+                p_installments_count: form.value.installments,
+                p_first_due_date: form.value.due_date || form.value.date,
+                p_description: form.value.description
+            });
+
+            if (error) throw error;
+
+            if (form.value.tags.length > 0 && groupId) {
+                const { data: installmentTxs } = await supabase
+                    .from('transactions')
+                    .select('id')
+                    .eq('installment_group_id', groupId);
+
+                if (installmentTxs?.length) {
+                    const tagInserts = installmentTxs.flatMap(tx =>
+                        form.value.tags.map(tagId => ({ transaction_id: tx.id, tag_id: tagId }))
+                    );
+                    await supabase.from('transaction_tags').insert(tagInserts);
+                }
+            }
+
+            success(`Compra parcelada em ${form.value.installments}x criada com sucesso!`);
         } else {
             // Normal Insert (Income/Expense)
             const payload: TransactionPayload = {
@@ -1087,7 +1148,8 @@ watch(() => props.isOpen, (newVal) => {
                 account_id: tx.account_id,
                 destination_account_id: null,
                 credit_card_id: tx.credit_card_id,
-                created_at: tx.created_at || new Date().toISOString()
+                created_at: tx.created_at || new Date().toISOString(),
+                installments: 1
             };
             
             // Set payment method state
@@ -1140,7 +1202,8 @@ watch(() => props.isOpen, (newVal) => {
                 account_id: props.initialAccountId || null,
                 destination_account_id: null,
                 credit_card_id: null,
-                created_at: new Date().toISOString()
+                created_at: new Date().toISOString(),
+                installments: 1
             };
             categorySearch.value = '';
             
@@ -1188,6 +1251,11 @@ watch(() => form.value.type, (newType) => {
         paymentMethod.value = 'account';
         form.value.credit_card_id = null;
         creditCardSearch.value = '';
+    }
+
+    // Parcelamento só existe pra despesa
+    if (newType !== 'expense') {
+        form.value.installments = 1;
     }
 
     emit('type-change', newType);

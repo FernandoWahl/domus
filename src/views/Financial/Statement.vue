@@ -183,7 +183,7 @@
                         </span>
                   </div>
                   <div class="flex items-center gap-2 text-xs text-gray-500">
-                    <span>{{ tx.accounts?.name || 'Conta' }}</span>
+                    <span>{{ tx.accounts?.name || tx.credit_cards?.name || 'Conta' }}</span>
                     <span v-if="tx.installments" class="text-xs text-gray-400 ml-1">
                          ({{ tx.installment_number }}/{{ tx.installment_total }})
                     </span>
@@ -557,7 +557,7 @@
                         </span>
                   </div>
                   <div class="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
-                    <span>{{ tx.accounts?.name || 'Conta' }}</span>
+                    <span>{{ tx.accounts?.name || tx.credit_cards?.name || 'Conta' }}</span>
                     <span class="w-1 h-1 bg-gray-300 rounded-full"></span>
                     <span class="text-[10px] uppercase font-bold tracking-wider" :class="{
                         'text-emerald-600 dark:text-emerald-400': tx.type === 'income',

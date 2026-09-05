@@ -74,7 +74,7 @@
       <div v-if="!loading && filteredAccounts.length > 0" class="mb-8">
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Total</span>
-             <div class="text-2xl font-bold" :class="totalBalance >= 0 ? 'text-gray-900 dark:text-white' : 'text-red-500'">
+             <div class="text-2xl font-bold" :class="totalBalanceColorClass">
                 {{ formatCurrency(totalBalance) }}
              </div>
         </div>
@@ -205,7 +205,7 @@
               <div class="flex items-baseline justify-end gap-2">
                 <h2 
                   class="text-2xl font-bold"
-                  :class="getMonthlyBalance(account.id) < 0 ? 'text-red-400' : 'text-white'"
+                  :class="accountBalanceColorClass(account.id)"
                 >
                   {{ formatCurrency(getMonthlyBalance(account.id)) }}
                 </h2>
@@ -530,7 +530,7 @@
           <div class="grid grid-cols-2 gap-4">
             <div class="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Saldo Atual</p>
-              <p class="text-xl font-bold" :class="getMonthlyBalance(viewModal.account.id) < 0 ? 'text-red-500' : 'text-green-500'">
+              <p class="text-xl font-bold" :class="accountBalanceColorClassModal(viewModal.account.id)">
                 {{ formatCurrency(getMonthlyBalance(viewModal.account.id)) }}
               </p>
             </div>
@@ -869,6 +869,26 @@ const getMonthlyData = (accountId: string) => {
 
 const getMonthlyBalance = (accountId: string) => {
   return monthlyBalances.value[accountId]?.saldo_atual ?? 0;
+};
+
+// Mesmo critério 3 estados do Saldo Total (positivo verde, negativo
+// vermelho, zero cor normal) — reaproveitado nos cards de conta e no modal
+// de detalhes, que antes só tratavam negativo/não-negativo (nunca ficavam
+// verdes de fato).
+const accountBalanceColorClass = (accountId: string) => {
+  const balance = getMonthlyBalance(accountId);
+  if (balance > 0) return 'text-green-400';
+  if (balance < 0) return 'text-red-400';
+  return 'text-white';
+};
+
+// Mesma lógica, tons -500 pro modal de detalhes (fundo claro, precisa de
+// mais contraste que os cards escuros acima).
+const accountBalanceColorClassModal = (accountId: string) => {
+  const balance = getMonthlyBalance(accountId);
+  if (balance > 0) return 'text-green-500';
+  if (balance < 0) return 'text-red-500';
+  return 'text-gray-900 dark:text-white';
 };
 
 const fetchMonthlyBalances = async () => {
@@ -1250,6 +1270,12 @@ const totalBalance = computed(() => {
         const data = getMonthlyData(account.id);
         return sum + data.saldo_atual;
     }, 0);
+});
+
+const totalBalanceColorClass = computed(() => {
+    if (totalBalance.value > 0) return 'text-green-500 dark:text-green-400';
+    if (totalBalance.value < 0) return 'text-red-500';
+    return 'text-gray-900 dark:text-white';
 });
 
 const getTypeLabel = (type: string) => {
