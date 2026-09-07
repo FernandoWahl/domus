@@ -1,0 +1,22 @@
+<template>
+  <button
+    class="hidden lg:flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-transparent text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
+    :title="showBalances ? 'Ocultar saldos' : 'Exibir saldos'"
+    @click="handleToggle"
+  >
+    <VIcon :name="showBalances ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+  </button>
+</template>
+
+<script setup lang="ts">
+import { useAuth } from '@/composables/useAuth'
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility'
+
+const { user } = useAuth()
+const { showBalances, toggleBalanceVisibility } = useBalanceVisibility()
+
+const handleToggle = () => {
+  if (!user.value) return
+  toggleBalanceVisibility(user.value.id)
+}
+</script>

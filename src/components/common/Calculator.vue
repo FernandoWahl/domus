@@ -2,7 +2,7 @@
   <Teleport to="body">
     <div
       v-if="show"
-      class="fixed inset-0 flex items-center justify-center z-[99999]"
+      class="fixed inset-0 flex items-center justify-center z-[100000]"
     >
     <div
       class="fixed inset-0 bg-black/50 backdrop-blur-sm"

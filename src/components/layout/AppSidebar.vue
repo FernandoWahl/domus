@@ -15,7 +15,7 @@
   >
     <div
       :class="[
-        'py-8 flex',
+        'py-8 hidden lg:flex',
         !isExpanded && !isHovered ? 'lg:justify-center' : 'justify-start',
       ]"
     >
@@ -78,7 +78,7 @@
         !currentWorkspace ? 'opacity-50 pointer-events-none' : ''
       ]"
     >
-      <nav class="mb-6">
+      <nav class="mb-6 pt-[5px] lg:pt-0">
         <div class="flex flex-col gap-4">
           <div v-for="(menuGroup, groupIndex) in menuGroups" :key="groupIndex">
             <h2
@@ -140,6 +140,7 @@
                 <router-link
                   v-else-if="item.path"
                   :to="item.path"
+                  @click="closeMobileMenu"
                   :class="[
                     'menu-item group',
                     {
@@ -155,7 +156,8 @@
                         : 'menu-item-icon-inactive',
                     ]"
                   >
-                    <component :is="item.icon" />
+                    <VIcon v-if="typeof item.icon === 'string'" :name="item.icon" />
+                    <component v-else :is="item.icon" />
                   </span>
                   <span
                     v-if="isExpanded || isHovered || isMobileOpen"
@@ -179,6 +181,7 @@
                       <li v-for="subItem in item.subItems" :key="subItem.name">
                         <router-link
                           :to="subItem.path"
+                          @click="closeMobileMenu"
                           :class="[
                             'menu-dropdown-item',
                             {
@@ -262,7 +265,6 @@ import {
   HorizontalDots,
   PageIcon,
   TableIcon,
-  ListIcon,
   PlugInIcon,
   HomeIcon,
   UserGroupIcon,
@@ -280,6 +282,12 @@ const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
 const { isExpanded, isMobileOpen, isHovered, openSubmenu } = useSidebar();
+
+// No mobile o menu é um drawer sobreposto — clicar num item navega mas
+// ficava aberto por cima da tela nova até o usuário fechar na mão.
+const closeMobileMenu = () => {
+  isMobileOpen.value = false;
+};
 
 const menuGroups = [
   {
@@ -301,30 +309,24 @@ const menuGroups = [
     title: "FINANCEIRO",
     items: [
       {
-        icon: ListIcon,
-        name: "Transações",
-        subItems: [
-          {
-            name: "Receitas",
-            path: "/transactions/income",
-            icon: "fa-plus-circle"
-          },
-          {
-            name: "Despesas", 
-            path: "/transactions/expense",
-            icon: "fa-minus-circle"
-          },
-          {
-            name: "Transferências",
-            path: "/transactions/transfer",
-            icon: "fa-share"
-          },
-          {
-            name: "Extrato",
-            path: "/transactions/statement",
-            icon: "fa-file-alt"
-          }
-        ]
+        icon: "fa-plus-circle",
+        name: "Receitas",
+        path: "/transactions/income",
+      },
+      {
+        icon: "fa-minus-circle",
+        name: "Despesas",
+        path: "/transactions/expense",
+      },
+      {
+        icon: "fa-share",
+        name: "Transferências",
+        path: "/transactions/transfer",
+      },
+      {
+        icon: "fa-file-alt",
+        name: "Extrato",
+        path: "/transactions/statement",
       },
       // {
       //   icon: RefreshIcon,
@@ -377,7 +379,9 @@ const menuGroups = [
   },
 ];
 
-const isActive = (path) => route.path === path;
+// Rotas aninhadas (ex: /credit-cards/:id/statement) marcam o item pai do
+// menu como ativo também, não só o match exato do path.
+const isActive = (path) => route.path === path || (path !== '/' && route.path.startsWith(`${path}/`));
 
 const toggleSubmenu = (groupIndex, itemIndex) => {
   const key = `${groupIndex}-${itemIndex}`;

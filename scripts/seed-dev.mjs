@@ -78,6 +78,9 @@ const counts = {
   installments: 0,
   transfers: 0,
   invoicesTouched: new Set(),
+  invoicesPaid: 0,
+  invoicesAdvanced: 0,
+  installmentPlans: 0,
 };
 
 function fail(message) {
@@ -137,6 +140,25 @@ async function insertTransaction(workspaceId, fields) {
 async function attachTag(transactionId, tagId) {
   const { error } = await userClient.from('transaction_tags').insert({ transaction_id: transactionId, tag_id: tagId });
   if (error) throw error;
+}
+
+// invoices.total_amount não tem trigger — todo insert/edição de transação
+// linkada a fatura precisa ajustar manualmente (mesmo padrão de
+// CardTransactionModal.vue/RegisterInvoicePaymentModal.vue). delta positivo
+// soma (despesa), negativo desconta (pagamento/estorno).
+async function adjustInvoiceTotal(invoiceId, delta) {
+  const { data: invoiceRow, error: readErr } = await userClient
+    .from('invoices')
+    .select('total_amount')
+    .eq('id', invoiceId)
+    .single();
+  if (readErr) throw readErr;
+
+  const { error: updErr } = await userClient
+    .from('invoices')
+    .update({ total_amount: Number(invoiceRow.total_amount) + delta })
+    .eq('id', invoiceId);
+  if (updErr) throw updErr;
 }
 
 // ---------------------------------------------------------------------------
@@ -209,6 +231,7 @@ async function fetchCategories() {
       streaming: byKey.get('Streaming:expense'),
       contasFixas: byKey.get('Contas Fixas:expense'),
       outros: byKey.get('Outros:expense'),
+      pagamentoCartao: byKey.get('Pagamento de Cartão:expense'),
     },
     income: {
       salario: byKey.get('Salário:income'),
@@ -230,7 +253,7 @@ async function fetchInstitutions() {
 // Passo B1-B5 — contas, cartão, tags, orçamentos, assinaturas
 // ---------------------------------------------------------------------------
 
-async function createAccounts(workspaceId, institutions) {
+async function createAccounts(workspaceId, institutions, categories) {
   const specs = [
     { key: 'checking', name: 'Conta Corrente', type: 'checking', institution_id: institutions.itau, initial: randomAmount(3000, 6000), isDefault: true, overdraft: 500 },
     { key: 'investment', name: 'Reserva de Emergência', type: 'investment', institution_id: institutions.inter, initial: randomAmount(10000, 20000), isDefault: false, overdraft: 0 },
@@ -254,6 +277,27 @@ async function createAccounts(workspaceId, institutions) {
     if (error) throw error;
     accounts[spec.key] = data;
     counts.accounts += 1;
+
+    // upsert_account cria a transação "Saldo Inicial" com category_id null
+    // (RPC não tem esse parâmetro) — mas categoria é obrigatória pra
+    // receita/despesa na regra de negócio do app (TransactionModal bloqueia
+    // salvar sem categoria). Backfill aqui pra a transação nascer consistente.
+    const initialCategoryId = spec.initial >= 0 ? categories.income.outros : categories.expense.outros;
+    if (initialCategoryId) {
+      const { data: accRow, error: accErr } = await userClient
+        .from('accounts')
+        .select('initial_balance_transaction_id')
+        .eq('id', data)
+        .single();
+      if (accErr) throw accErr;
+      if (accRow.initial_balance_transaction_id) {
+        const { error: txErr } = await userClient
+          .from('transactions')
+          .update({ category_id: initialCategoryId })
+          .eq('id', accRow.initial_balance_transaction_id);
+        if (txErr) throw txErr;
+      }
+    }
   }
   return accounts;
 }
@@ -446,23 +490,17 @@ async function createTransactionsOverMonths(workspaceId, accounts, cardId, categ
       }
     }
 
-    // Despesas de cartão — linkadas a fatura de verdade (get_or_create_invoice_for_card),
-    // diferente da UI atual (TransactionModal.vue não seta invoice_id — gap
-    // conhecido, fora de escopo aqui). Sem isso a tela de Faturas ficaria vazia.
+    // Despesas de cartão — linkadas a fatura de verdade
+    // (get_or_create_invoice_for_card, mesma RPC que a self-heal de status
+    // roda). userClient basta: a policy de insert em invoices (migration
+    // 20260906030000) fechou o gap que antes obrigava service_role aqui.
     const cardExpenseCount = 5 + Math.floor(Math.random() * 4); // 5-8
     for (let i = 0; i < cardExpenseCount; i++) {
       const day = 1 + Math.floor(Math.random() * 28);
       const txDate = new Date(year, month, day);
       const amount = randomAmount(30, 600);
 
-      // get_or_create_invoice_for_card roda com direitos do invocador (não é
-      // SECURITY DEFINER) e a tabela invoices não tem policy de INSERT —
-      // só funciona hoje quando chamada de dentro de create_credit_card_complete
-      // (que É security definer). Gap real do backend, fora de escopo corrigir
-      // aqui; usa-se service_role (bypassa RLS) só nesta chamada e no update
-      // de total_amount logo abaixo, pra conseguir popular faturas de meses
-      // anteriores mesmo assim.
-      const { data: invoiceId, error: invErr } = await adminClient.rpc('get_or_create_invoice_for_card', {
+      const { data: invoiceId, error: invErr } = await userClient.rpc('get_or_create_invoice_for_card', {
         p_card_id: cardId,
         p_date: isoDate(txDate),
       });
@@ -480,19 +518,7 @@ async function createTransactionsOverMonths(workspaceId, accounts, cardId, categ
         invoice_id: invoiceId,
       });
 
-      const { data: invoiceRow, error: readErr } = await adminClient
-        .from('invoices')
-        .select('total_amount')
-        .eq('id', invoiceId)
-        .single();
-      if (readErr) throw readErr;
-
-      const { error: updErr } = await adminClient
-        .from('invoices')
-        .update({ total_amount: Number(invoiceRow.total_amount) + amount })
-        .eq('id', invoiceId);
-      if (updErr) throw updErr;
-
+      await adjustInvoiceTotal(invoiceId, amount);
       counts.invoicesTouched.add(invoiceId);
 
       if (tagIds.length && Math.random() < 0.3) {
@@ -537,6 +563,131 @@ async function createTransfer(workspaceId, accounts) {
 }
 
 // ---------------------------------------------------------------------------
+// Passo B9 — pagar/parcelar faturas (mesma lógica de "Registrar Pagamento" e
+// "Parcelar Fatura" da UI — RegisterInvoicePaymentModal.vue e
+// create_invoice_installment_plan)
+// ---------------------------------------------------------------------------
+
+// Regra de negócio confirmada: pagamento NUNCA muda o status da fatura — só
+// total_amount. Status open/closed é 100% self-heal por data
+// (get_or_create_invoice_for_card, já disparado pra cada compra em
+// createTransactionsOverMonths). 'paid' não é setado por nenhum fluxo real do
+// app, então o seed também não seta.
+//
+// Varia os cenários pra cobrir a tela de Faturas / os modais de pagamento:
+// - fatura fechada mais antiga: paga parcial + parcela o restante
+//   (create_invoice_installment_plan, com um "juros" leve pra aparecer na
+//   revisão do parcelamento).
+// - fatura fechada intermediária: quitada 100% (Pagamento de Fatura).
+// - fatura fechada mais recente: paga só uma parte, sobra "Restante da
+//   fatura" sem parcelar (cenário de "rolar restante" pro usuário testar).
+// - fatura aberta (mês atual): recebe um adiantamento parcial
+//   (Adiantamento de Fatura) sem fechar.
+async function settleInvoices(workspaceId, accounts, categories, cardId) {
+  const { data: card, error: cardErr } = await userClient
+    .from('credit_cards')
+    .select('id, default_payment_account_id')
+    .eq('id', cardId)
+    .single();
+  if (cardErr) throw cardErr;
+  const payingAccountId = card.default_payment_account_id || accounts.checking;
+
+  const { data: invoices, error: invErr } = await userClient
+    .from('invoices')
+    .select('id, month, year, total_amount, due_date, status')
+    .eq('credit_card_id', cardId)
+    .order('year', { ascending: true })
+    .order('month', { ascending: true });
+  if (invErr) throw invErr;
+
+  const closed = (invoices ?? []).filter((inv) => inv.status === 'closed' && Number(inv.total_amount) > 0);
+  const open = (invoices ?? []).find((inv) => inv.status === 'open' && Number(inv.total_amount) > 0);
+
+  // Duas pernas ligadas (mesmo padrão de RegisterInvoicePaymentModal.vue):
+  // dinheiro sai da conta (expense) e credita a fatura no cartão (income,
+  // credit_card_id+invoice_id) — link via transfers, não type='transfer'.
+  const payInvoice = async (invoice, amount, merchantName) => {
+    const date = invoice.due_date || isoDate(new Date());
+    const originId = await insertTransaction(workspaceId, {
+      amount,
+      merchant_name: merchantName,
+      date,
+      category_id: categories.expense.pagamentoCartao,
+      type: 'expense',
+      done: true,
+      account_id: payingAccountId,
+      credit_card_id: null,
+    });
+    const cardTxId = await insertTransaction(workspaceId, {
+      amount,
+      merchant_name: merchantName,
+      date,
+      category_id: categories.expense.pagamentoCartao,
+      type: 'income',
+      done: true,
+      account_id: null,
+      credit_card_id: cardId,
+      invoice_id: invoice.id,
+    });
+    const { error: linkErr } = await userClient.from('transfers').insert({
+      workspace_id: workspaceId,
+      origin_transaction_id: originId,
+      destination_transaction_id: cardTxId,
+      description: merchantName,
+    });
+    if (linkErr) throw linkErr;
+    await adjustInvoiceTotal(invoice.id, -amount);
+  };
+
+  for (let i = 0; i < closed.length; i++) {
+    const invoice = closed[i];
+    const total = Number(invoice.total_amount);
+
+    if (i === 0) {
+      // Mais antiga — paga 40% e parcela o restante em 3x com juros leve.
+      const paidNow = Math.round(total * 0.4 * 100) / 100;
+      await payInvoice(invoice, paidNow, 'Pagamento de Fatura');
+      counts.invoicesAdvanced += 1;
+
+      const remaining = Math.round((total - paidNow) * 100) / 100;
+      if (remaining > 0.01) {
+        const installmentAmount = Math.round(((remaining / 3) * 1.05) * 100) / 100; // ~5% de juros
+        const { error: planErr } = await userClient.rpc('create_invoice_installment_plan', {
+          p_workspace_id: workspaceId,
+          p_credit_card_id: cardId,
+          p_invoice_id: invoice.id,
+          p_down_payment_account_id: null,
+          p_down_payment_amount: 0,
+          p_installment_amount: installmentAmount,
+          p_installments_count: 3,
+          p_first_installment_date: isoDate(new Date()),
+          p_notes: null,
+        });
+        if (planErr) throw planErr;
+        counts.installmentPlans += 1;
+      }
+    } else if (i === closed.length - 1 && closed.length > 1) {
+      // Mais recente fechada — paga só uma parte, deixa restante em aberto.
+      const paidNow = Math.round(total * 0.6 * 100) / 100;
+      await payInvoice(invoice, paidNow, 'Pagamento de Fatura');
+      counts.invoicesAdvanced += 1;
+    } else {
+      // Intermediárias — quitadas 100%.
+      await payInvoice(invoice, total, 'Pagamento de Fatura');
+      counts.invoicesPaid += 1;
+    }
+  }
+
+  if (open) {
+    const advance = Math.round(Number(open.total_amount) * 0.3 * 100) / 100;
+    if (advance > 0.01) {
+      await payInvoice(open, advance, 'Adiantamento de Fatura');
+      counts.invoicesAdvanced += 1;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -549,7 +700,7 @@ async function main() {
   const institutions = await fetchInstitutions();
 
   console.log('Criando contas...');
-  const accounts = await createAccounts(workspace.id, institutions);
+  const accounts = await createAccounts(workspace.id, institutions, categories);
 
   console.log('Criando cartão de crédito...');
   const cardId = await createCreditCard(workspace.id, institutions, accounts.checking);
@@ -572,6 +723,9 @@ async function main() {
   console.log('Criando transferência...');
   await createTransfer(workspace.id, accounts);
 
+  console.log('Pagando/parcelando faturas...');
+  await settleInvoices(workspace.id, accounts, categories, cardId);
+
   console.log('\n✔ Seed concluído!\n');
   console.log(`Login:     ${TEST_EMAIL}`);
   console.log(`Senha:     ${TEST_PASSWORD}`);
@@ -586,6 +740,9 @@ async function main() {
   console.log(`  Parcelas (compra parcelada): ${counts.installments}`);
   console.log(`  Transferências: ${counts.transfers}`);
   console.log(`  Faturas com dado: ${counts.invoicesTouched.size}`);
+  console.log(`  Faturas quitadas: ${counts.invoicesPaid}`);
+  console.log(`  Faturas com pagamento parcial/adiantamento: ${counts.invoicesAdvanced}`);
+  console.log(`  Parcelamentos de fatura: ${counts.installmentPlans}`);
 }
 
 main().catch((err) => {

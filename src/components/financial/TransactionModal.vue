@@ -24,7 +24,7 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-[800px] max-w-[90vw] h-[90vh] flex flex-col transform overflow-hidden rounded-2xl bg-white dark:bg-gray-900 p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-gray-800">
+            <DialogPanel class="w-[960px] max-w-[90vw] max-h-[90vh] flex flex-col transform overflow-hidden rounded-2xl bg-white dark:bg-gray-900 p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-gray-800">
               
               <!-- Header -->
               <div class="flex items-center justify-between mb-4">
@@ -73,10 +73,8 @@
               <form @submit.prevent="handleSubmit" class="flex-1 flex flex-col min-h-0 space-y-4">
                 <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar -mr-2">
                   <div class="space-y-4">
-                <div class="grid grid-cols-2 gap-6">
-                    
-                    
-
+                <!-- Grupo: Valor / Descrição / Categoria -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <!-- Amount -->
                     <div class="col-span-1">
                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
@@ -104,7 +102,7 @@
                     </div>
 
                     <!-- Description -->
-                    <div class="col-span-1">
+                    <div class="col-span-1 sm:col-span-2">
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Descrição</label>
                       <input
                         v-model="form.description"
@@ -114,9 +112,34 @@
                         class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
                       />
                     </div>
+                </div>
+
+                <!-- Grupo: Vencimento / Categoria / Juros -->
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4" v-if="form.type !== 'transfer'">
+                    <!-- Due Date -->
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vencimento</label>
+                        <div class="relative">
+                            <flat-pickr
+                                v-model="form.due_date"
+                                :config="flatpickrConfig"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                                placeholder="dd/mm/aaaa"
+                                @input="applyDateMask"
+                            />
+                            <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
+                              <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                              </svg>
+                            </span>
+                        </div>
+                    </div>
 
                     <!-- Category -->
-                    <div class="col-span-1" v-if="form.type !== 'transfer'">
+                    <div class="col-span-1">
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
                       <div class="relative">
                         <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
@@ -138,7 +161,7 @@
                            class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
                           autocomplete="off"
                         />
-                        
+
                         <!-- Dropdown -->
                         <div
                           v-if="showCategoryDropdown"
@@ -173,30 +196,8 @@
                     </div>
                   </div>
 
-                    <!-- Due Date -->
-                    <div class="col-span-1" v-if="form.type !== 'transfer'">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vencimento</label>
-                        <div class="relative">
-                            <flat-pickr
-                                v-model="form.due_date"
-                                :config="flatpickrConfig"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                                placeholder="dd/mm/aaaa"
-                                @input="applyDateMask"
-                            />
-                            <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
-                              <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                              </svg>
-                            </span>
-                        </div>
-                    </div>
-
                     <!-- Fees -->
-                    <div class="col-span-1" v-if="form.type !== 'transfer'">
+                    <div class="col-span-1">
                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Juros / Multa</label>
                        <div class="relative">
                           <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
@@ -218,24 +219,14 @@
                           </button>
                        </div>
                     </div>
+                </div>
 
-                     <!-- Payment Method -->
-                    <div class="col-span-1" v-if="allowedMethods.length > 1 && form.type !== 'transfer'">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Método de Pagamento</label>
-                      <select
-                        v-model="paymentMethod"
-                        @change="handlePaymentMethodChange"
-                        required
-                        class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                      >
-                        <option value="">Selecione o método</option>
-                        <option value="account" v-if="allowedMethods.includes('account')">Conta Bancária</option>
-                        <option value="credit_card" v-if="form.type === 'expense' && allowedMethods.includes('credit_card')">Cartão de Crédito</option>
-                      </select>
-                    </div>
-
-                    <!-- Installments (só despesa via conta bancária — create_installment_transaction não suporta cartão) -->
-                    <div class="col-span-1" v-if="form.type === 'expense' && paymentMethod === 'account' && !isEditing">
+                <!-- Parcelas (só cartão de crédito — parcelamento não existe em conta bancária) -->
+                <div
+                  class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4"
+                  v-if="form.type === 'expense' && paymentMethod === 'credit_card' && !isEditing"
+                >
+                    <div class="col-span-1">
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Parcelas</label>
                       <input
                         v-model.number="form.installments"
@@ -249,9 +240,30 @@
                         {{ form.installments }}x de {{ formatCurrencyShort(form.amount / form.installments) }} — resto fica na 1ª parcela
                       </p>
                     </div>
+                </div>
+
+                <!-- Grupo: Método de Pagamento / Conta / Cartão / Conta de Destino -->
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                     <!-- Payment Method -->
+                    <div v-if="allowedMethods.length > 1 && form.type !== 'transfer'" :class="paymentMethod ? '' : 'sm:col-span-2'">
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Método de Pagamento</label>
+                      <select
+                        v-model="paymentMethod"
+                        @change="handlePaymentMethodChange"
+                        required
+                        class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                      >
+                        <option value="">Selecione o método</option>
+                        <option value="account" v-if="allowedMethods.includes('account')">Conta Bancária</option>
+                        <option value="credit_card" v-if="form.type === 'expense' && allowedMethods.includes('credit_card')">Cartão de Crédito</option>
+                      </select>
+                    </div>
 
                     <!-- Source Account (Reused Account Selection) -->
-                    <div class="col-span-1" v-if="(paymentMethod === 'account' || form.type === 'transfer') && !initialAccountId">
+                    <div
+                      v-if="(paymentMethod === 'account' || form.type === 'transfer') && !initialAccountId"
+                      :class="form.type === 'transfer' || allowedMethods.length > 1 ? '' : 'sm:col-span-2'"
+                    >
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ form.type === 'transfer' ? 'Conta de Origem' : 'Conta' }}</label>
                         <div class="relative">
                           <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
@@ -276,7 +288,7 @@
                             class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
                             autocomplete="off"
                           />
-                          
+
                           <!-- Dropdown -->
                           <div
                             v-if="showAccountDropdown"
@@ -312,7 +324,7 @@
                     </div>
 
                     <!-- Destination Account (Only for Transfer) -->
-                    <div class="col-span-1" v-if="form.type === 'transfer'">
+                    <div v-if="form.type === 'transfer'">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta de Destino</label>
                         <div class="relative">
                           <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
@@ -336,7 +348,7 @@
                             class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
                             autocomplete="off"
                           />
-                          
+
                           <!-- Dropdown -->
                           <div
                             v-if="showDestinationAccountDropdown"
@@ -372,7 +384,7 @@
                     </div>
 
                     <!-- Credit Card Selection -->
-                    <div class="col-span-1" v-if="paymentMethod === 'credit_card'">
+                    <div v-if="paymentMethod === 'credit_card'" :class="allowedMethods.length > 1 ? '' : 'sm:col-span-2'">
                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</label>
                         <div class="relative">
                           <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
@@ -392,7 +404,7 @@
                             class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
                             autocomplete="off"
                           />
-                          
+
                           <!-- Dropdown -->
                           <div
                             v-if="showCreditCardDropdown"
@@ -426,7 +438,7 @@
 
                 
                 <!-- Tags -->
-                <div v-if="availableTags.length > 0" class="mt-6">
+                <div v-if="availableTags.length > 0" class="mt-4">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags</label>
                     <TagMultiSelect
                         v-model="form.tags"
@@ -434,24 +446,10 @@
                     />
                 </div>
 
-                <!-- Status & Effective Date -->
-                <div class="mt-6">
-                    <!-- Status (Done) -->
-                    <div class="flex items-center justify-between bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-300 dark:border-gray-600">
-                        <span class="text-sm font-medium text-gray-900 dark:text-gray-300">
-                            {{ form.done ? 'Efetivada' : 'Pendente' }}
-                        </span>
-                        <label class="relative inline-flex items-center cursor-pointer">
-                            <input type="checkbox" v-model="form.done" class="sr-only peer">
-                            <div 
-                                class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
-                                :class="form.done ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
-                            ></div>
-                        </label>
-                    </div>
-
+                <!-- Data Efetivação / Data de Lançamento / Status -->
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <!-- Effective Date (Conditional) -->
-                    <div v-if="form.done" class="animate-in fade-in slide-in-from-top-2 duration-200 mt-4">
+                    <div class="col-span-1" v-if="form.done">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
                         <div class="relative w-full">
                             <flat-pickr
@@ -471,57 +469,134 @@
                             </span>
                         </div>
                     </div>
-                </div>
 
-                 <!-- Launch Date (created_at) -->
-                <div class="mt-6" v-if="form.type !== 'transfer'">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data de Lançamento</label>
-                     <div class="relative w-full">
-                        <flat-pickr
-                            v-model="form.created_at"
-                            :config="launchDateConfig"
-                            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                            placeholder="dd/mm/aaaa hh:mm"
-                        />
-                         <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
-                            <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                        </span>
+                     <!-- Launch Date (created_at) -->
+                    <div class="col-span-1" v-if="form.type !== 'transfer'">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data de Lançamento</label>
+                         <div class="relative w-full">
+                            <flat-pickr
+                                v-model="form.created_at"
+                                :config="launchDateConfig"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                                placeholder="dd/mm/aaaa hh:mm"
+                            />
+                             <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
+                                <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Status (Done) -->
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">&nbsp;</label>
+                        <div class="flex items-center justify-between bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-300 dark:border-gray-600 h-11">
+                            <span class="text-sm font-medium text-gray-900 dark:text-gray-300">
+                                {{ form.done ? 'Efetivada' : 'Pendente' }}
+                            </span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" v-model="form.done" class="sr-only peer">
+                                <div
+                                    class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
+                                    :class="form.done ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
+                                ></div>
+                            </label>
+                        </div>
                     </div>
                 </div>
-                
-                 <!-- Notes -->
-                <div class="mt-6" v-if="form.type !== 'transfer'">
-                   <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
-                   <textarea
-                     v-model="form.notes"
-                     rows="3"
-                     class="w-full px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:text-white resize-none"
-                     placeholder="Detalhes adicionais..."
-                   ></textarea>
+
+                <!-- Observações + Recibo -->
+                <div class="mt-4 grid grid-cols-1 gap-4" :class="form.type !== 'transfer' ? 'sm:grid-cols-2' : ''">
+                    <div class="flex flex-col">
+                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
+                       <textarea
+                         v-model="form.notes"
+                         rows="3"
+                         class="w-full flex-1 px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:text-white resize-none"
+                         placeholder="Detalhes adicionais..."
+                       ></textarea>
+                    </div>
+
+                    <div v-if="form.type !== 'transfer'" class="flex flex-col">
+                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Recibo / Comprovante</label>
+
+                       <!-- Recibo já existente (edição) -->
+                       <div
+                         v-if="form.receipt_url && !removeExistingReceipt"
+                         class="flex flex-1 items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
+                       >
+                           <span class="text-sm text-gray-600 dark:text-gray-300">Recibo anexado</span>
+                           <div class="flex gap-3">
+                               <button type="button" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline" @click="viewReceipt(form.receipt_url)">Ver</button>
+                               <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="removeExistingReceipt = true">Remover</button>
+                           </div>
+                       </div>
+
+                       <!-- Arquivo novo já selecionado -->
+                       <div
+                         v-else-if="selectedReceiptFile"
+                         class="flex flex-1 items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
+                       >
+                           <span class="text-sm text-gray-600 dark:text-gray-300 truncate">{{ selectedReceiptFile.name }}</span>
+                           <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline shrink-0 ml-3" @click="clearSelectedReceiptFile">Remover</button>
+                       </div>
+
+                       <!-- Dropzone (arrastar e soltar ou clicar) -->
+                       <label
+                         v-else
+                         for="receipt-file-input"
+                         class="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-2 border-2 border-dashed rounded-xl cursor-pointer transition-colors"
+                         :class="isDraggingReceipt ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-brand-400 dark:hover:border-brand-500'"
+                         @dragover.prevent="isDraggingReceipt = true"
+                         @dragleave.prevent="isDraggingReceipt = false"
+                         @drop.prevent="onReceiptDrop"
+                       >
+                           <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-1-7.874A5 5 0 0115.9 6L16 6a5 5 0 011 9.9M12 12v9m0-9l-3 3m3-3l3 3" />
+                           </svg>
+                           <span class="text-sm text-gray-600 dark:text-gray-300 text-center">
+                               Arraste um arquivo aqui ou <span class="text-brand-600 dark:text-brand-400 font-medium">clique para selecionar</span>
+                           </span>
+                           <input
+                             id="receipt-file-input"
+                             ref="receiptFileInputRef"
+                             type="file"
+                             accept="image/jpeg,image/png,image/webp,application/pdf"
+                             class="hidden"
+                             @change="onReceiptFileSelected"
+                           />
+                       </label>
+                       <p class="text-xs text-gray-500 mt-1">Imagem (JPG, PNG, WEBP) ou PDF, até 10MB.</p>
+                    </div>
                 </div>
                 </div>
                 </div>
                 <!-- Footer Actions -->
-                <div class="mt-8 flex justify-end gap-3 pt-6 border-t border-gray-100 dark:border-gray-800">
+                <div class="mt-1 flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
                   <button
                     type="button"
-                    class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
                     @click="closeModal"
                     :disabled="loading"
                   >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                     Cancelar
                   </button>
                   <button
                     type="submit"
-                    class="px-4 py-2 text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="loading"
                   >
-                    <span v-if="loading" class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
+                    <svg v-if="!loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span v-else class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
                     {{ isEditing ? 'Salvar Alterações' : 'Criar Transação' }}
                   </button>
                 </div>
@@ -566,6 +641,14 @@ const props = defineProps({
       type: String,
       default: null
   },
+  initialAmount: {
+      type: Number,
+      default: null
+  },
+  initialDescription: {
+      type: String,
+      default: null
+  },
   transactionToEdit: {
       type: Object,
       default: null
@@ -601,6 +684,7 @@ interface Tag {
 interface Account {
     id: string;
     name: string;
+    archived?: boolean;
     institutions?: {
         logo_base64?: string;
     };
@@ -610,6 +694,7 @@ interface CreditCard {
     id: string;
     name: string;
     brand?: string;
+    archived?: boolean;
 }
 
 interface TransactionPayload {
@@ -653,8 +738,18 @@ const form = ref({
   credit_card_id: '' as string | null,
   created_at: new Date().toISOString(),
   // Parcelamento (create_installment_transaction) — 1 = transação normal
-  installments: 1
+  installments: 1,
+  // Path no bucket "receipts" (não é uma URL de verdade — bucket é privado,
+  // a leitura é sempre via signed URL gerada na hora, ver viewReceipt()).
+  receipt_url: null as string | null
 });
+
+// Anexo de recibo — upload só acontece no Salvar (evita arquivo órfão no
+// storage se o usuário cancelar o modal antes de submeter).
+const selectedReceiptFile = ref<File | null>(null);
+const removeExistingReceipt = ref(false);
+const RECEIPT_MAX_SIZE_BYTES = 10 * 1024 * 1024;
+const RECEIPT_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 const formatCurrencyShort = (value: number) => {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -664,6 +759,11 @@ const formatCurrencyShort = (value: number) => {
 const paymentMethod = ref(''); // 'account' | 'credit_card'
 const accountSearch = ref('');
 const destinationAccountSearch = ref('');
+// IDs das 2 transações + linha de transfers ligadas à transferência em edição
+// (transactions não guarda destination_account_id — só existe via a tabela
+// transfers, que liga as 2 pontas). Usado pra popular "Conta de Destino" e
+// pra decidir, no submit, se é update (edição) em vez de criar via RPC.
+const editingTransferIds = ref<{ transferId: string; originTransactionId: string; destinationTransactionId: string } | null>(null);
 const creditCardSearch = ref('');
 const showAccountDropdown = ref(false);
 const showDestinationAccountDropdown = ref(false);
@@ -750,24 +850,28 @@ const availableCategories = computed(() => {
 });
 
 const filteredAccounts = computed(() => {
-    if (!accountSearch.value) return accounts.value;
-    return accounts.value.filter(acc => acc.name.toLowerCase().includes(accountSearch.value.toLowerCase()));
+    // Esconde contas arquivadas das opções, exceto a que já está selecionada
+    // (edição de transação antiga não pode "perder" a conta no picker).
+    let list = accounts.value.filter(acc => !acc.archived || acc.id === form.value.account_id);
+    if (!accountSearch.value) return list;
+    return list.filter(acc => acc.name.toLowerCase().includes(accountSearch.value.toLowerCase()));
 });
 
 const filteredDestinationAccounts = computed(() => {
+    let list = accounts.value.filter(acc => !acc.archived || acc.id === form.value.destination_account_id);
     // Exclude source account from destination list
-    let list = accounts.value;
     if (form.value.account_id) {
         list = list.filter(a => a.id !== form.value.account_id);
     }
-    
+
     if (!destinationAccountSearch.value) return list;
     return list.filter(acc => acc.name.toLowerCase().includes(destinationAccountSearch.value.toLowerCase()));
 });
 
 const filteredCreditCards = computed(() => {
-    if (!creditCardSearch.value) return creditCards.value;
-    return creditCards.value.filter(card => card.name.toLowerCase().includes(creditCardSearch.value.toLowerCase()));
+    let list = creditCards.value.filter(card => !card.archived || card.id === form.value.credit_card_id);
+    if (!creditCardSearch.value) return list;
+    return list.filter(card => card.name.toLowerCase().includes(creditCardSearch.value.toLowerCase()));
 });
 
 // Category Methods
@@ -893,10 +997,10 @@ const handlePaymentMethodChange = () => {
     if (paymentMethod.value === 'account') {
         form.value.credit_card_id = null;
         creditCardSearch.value = '';
+        form.value.installments = 1; // parcelamento é conceito de cartão, não de conta
     } else if (paymentMethod.value === 'credit_card') {
         form.value.account_id = null;
         accountSearch.value = '';
-        form.value.installments = 1; // create_installment_transaction não suporta cartão
     } else {
         form.value.account_id = null;
         form.value.credit_card_id = null;
@@ -956,6 +1060,58 @@ const fetchDependencies = async () => {
     }
 };
 
+const isDraggingReceipt = ref(false);
+const receiptFileInputRef = ref<HTMLInputElement | null>(null);
+
+const validateReceiptFile = (file: File): boolean => {
+    if (!RECEIPT_ACCEPTED_TYPES.includes(file.type)) {
+        showError('Formato inválido. Envie uma imagem (JPG, PNG, WEBP) ou PDF.');
+        return false;
+    }
+    if (file.size > RECEIPT_MAX_SIZE_BYTES) {
+        showError('Arquivo muito grande. Tamanho máximo: 10MB.');
+        return false;
+    }
+    return true;
+};
+
+const onReceiptFileSelected = (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] || null;
+    if (!file) {
+        selectedReceiptFile.value = null;
+        return;
+    }
+    if (!validateReceiptFile(file)) {
+        input.value = '';
+        return;
+    }
+    selectedReceiptFile.value = file;
+};
+
+const onReceiptDrop = (event: DragEvent) => {
+    isDraggingReceipt.value = false;
+    const file = event.dataTransfer?.files?.[0] || null;
+    if (!file || !validateReceiptFile(file)) return;
+    selectedReceiptFile.value = file;
+};
+
+const clearSelectedReceiptFile = () => {
+    selectedReceiptFile.value = null;
+    if (receiptFileInputRef.value) receiptFileInputRef.value.value = '';
+};
+
+// Bucket "receipts" é privado — link de visualização precisa de uma signed
+// URL gerada na hora do clique (não dá pra guardar uma URL fixa funcional).
+const viewReceipt = async (path: string) => {
+    const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 60);
+    if (error || !data) {
+        showError('Não foi possível abrir o recibo.');
+        return;
+    }
+    window.open(data.signedUrl, '_blank');
+};
+
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
     
@@ -1011,7 +1167,48 @@ const handleSubmit = async () => {
 
     loading.value = true;
     try {
-        if (form.value.type === 'transfer') {
+        if (form.value.type === 'transfer' && isEditing.value && editingTransferIds.value) {
+             // Editar transferência = UPDATE direto nos 2 lados + na linha de
+             // transfers. NÃO pode chamar create_transfer aqui — isso criaria
+             // uma transferência NOVA duplicada, deixando a original intacta
+             // (bug corrigido: o código antigo chamava create_transfer sempre,
+             // mesmo editando).
+             const { originTransactionId, destinationTransactionId, transferId } = editingTransferIds.value;
+             const description = form.value.description || 'Transferência';
+
+             const { error: originError } = await supabase
+                .from('transactions')
+                .update({
+                    account_id: form.value.account_id,
+                    amount: -Math.abs(form.value.amount),
+                    date: form.value.date,
+                    merchant_name: description,
+                    notes: form.value.notes || null
+                })
+                .eq('id', originTransactionId);
+             if (originError) throw originError;
+
+             const { error: destError } = await supabase
+                .from('transactions')
+                .update({
+                    account_id: form.value.destination_account_id,
+                    amount: Math.abs(form.value.amount),
+                    date: form.value.date,
+                    merchant_name: description,
+                    notes: form.value.notes || null
+                })
+                .eq('id', destinationTransactionId);
+             if (destError) throw destError;
+
+             const { error: transferError } = await supabase
+                .from('transfers')
+                .update({ description })
+                .eq('id', transferId);
+             if (transferError) throw transferError;
+
+             success('Transferência atualizada com sucesso!');
+
+        } else if (form.value.type === 'transfer') {
              // Handle Transfer via RPC
              const { error } = await supabase.rpc('create_transfer', {
                 p_workspace_id: currentWorkspace.value.id,
@@ -1020,24 +1217,27 @@ const handleSubmit = async () => {
                 p_amount: form.value.amount,
                 p_date: form.value.date,
                 p_description: form.value.description || 'Transferência',
+                p_notes: form.value.notes || null,
              });
-             
+
              if (error) throw error;
              success('Transferência realizada com sucesso!');
 
         } else if (form.value.type === 'expense' && form.value.installments > 1 && !isEditing.value) {
-            // Compra parcelada (create_installment_transaction) — só despesa
-            // via conta bancária, gera 1 transação por parcela vinculada por
-            // installment_group_id. Editar uma parcela isolada não é suportado
-            // (campo Parcelas some no modo edição, ver template).
-            const { data: groupId, error } = await supabase.rpc('create_installment_transaction', {
+            // Compra parcelada (create_installment_transaction_card) — só
+            // cartão de crédito (parcelamento não existe em conta bancária).
+            // Gera 1 transação por parcela, cada uma na fatura do mês
+            // correspondente, vinculadas por installment_group_id. Editar uma
+            // parcela isolada não é suportado (campo Parcelas some no modo
+            // edição, ver template).
+            const { data: groupId, error } = await supabase.rpc('create_installment_transaction_card', {
                 p_workspace_id: currentWorkspace.value.id,
-                p_account_id: form.value.account_id,
+                p_credit_card_id: form.value.credit_card_id,
                 p_category_id: form.value.category_id || null,
                 p_merchant_name: form.value.description,
                 p_amount_total: form.value.amount,
                 p_installments_count: form.value.installments,
-                p_first_due_date: form.value.due_date || form.value.date,
+                p_first_purchase_date: form.value.due_date || form.value.date,
                 p_description: form.value.description
             });
 
@@ -1110,6 +1310,20 @@ const handleSubmit = async () => {
                      }));
                      await supabase.from('transaction_tags').insert(tagInserts);
                  }
+
+                 // Handle Receipt
+                 if (selectedReceiptFile.value) {
+                     if (isEditing.value && props.transactionToEdit?.receipt_url) {
+                         await supabase.storage.from('receipts').remove([props.transactionToEdit.receipt_url]);
+                     }
+                     const path = `${currentWorkspace.value.id}/${transactionId}/${crypto.randomUUID()}-${selectedReceiptFile.value.name}`;
+                     const { error: uploadError } = await supabase.storage.from('receipts').upload(path, selectedReceiptFile.value);
+                     if (uploadError) throw uploadError;
+                     await supabase.from('transactions').update({ receipt_url: path }).eq('id', transactionId);
+                 } else if (removeExistingReceipt.value && props.transactionToEdit?.receipt_url) {
+                     await supabase.storage.from('receipts').remove([props.transactionToEdit.receipt_url]);
+                     await supabase.from('transactions').update({ receipt_url: null }).eq('id', transactionId);
+                 }
             }
         }
 
@@ -1134,6 +1348,19 @@ watch(() => props.isOpen, (newVal) => {
     if (newVal) {
         if (props.transactionToEdit) {
             const tx = props.transactionToEdit;
+
+            // Reseta os campos de busca (categoria/conta/cartão/destino) antes
+            // de carregar os dados da transação editada — sem isso, texto
+            // digitado numa abertura anterior do modal (ex: criar uma nova
+            // transação e cancelar) ficava selecionado por engano se a
+            // categoria/conta/cartão real da transação editada ainda não
+            // tivesse carregado (lookup abaixo retorna undefined e o valor
+            // antigo simplesmente não era sobrescrito).
+            categorySearch.value = '';
+            accountSearch.value = '';
+            creditCardSearch.value = '';
+            destinationAccountSearch.value = '';
+
             form.value = {
                 type: tx.type,
                 amount: Math.abs(tx.amount),
@@ -1149,9 +1376,13 @@ watch(() => props.isOpen, (newVal) => {
                 destination_account_id: null,
                 credit_card_id: tx.credit_card_id,
                 created_at: tx.created_at || new Date().toISOString(),
-                installments: 1
+                installments: 1,
+                receipt_url: tx.receipt_url || null
             };
-            
+            editingTransferIds.value = null;
+            selectedReceiptFile.value = null;
+            removeExistingReceipt.value = false;
+
             // Set payment method state
             if (tx.account_id) {
                 paymentMethod.value = 'account';
@@ -1176,6 +1407,48 @@ watch(() => props.isOpen, (newVal) => {
             const card = creditCards.value.find(c => c.id === tx.credit_card_id);
             if (card) creditCardSearch.value = card.name;
 
+            // Transferência: account_id/destination_account_id não existem na
+            // linha crua da transação (cada lado é uma transaction separada,
+            // ligada via transfers.origin_transaction_id/destination_transaction_id).
+            // Busca a outra ponta pra descobrir origem/destino de verdade —
+            // sem isso "Conta de Destino" sempre ficava vazia, e "Conta de
+            // Origem" mostrava a conta errada quando o usuário clicava editar
+            // no lado de ENTRADA da transferência.
+            if (tx.type === 'transfer') {
+                (async () => {
+                    const { data: transferRow } = await supabase
+                        .from('transfers')
+                        .select('id, origin_transaction_id, destination_transaction_id')
+                        .or(`origin_transaction_id.eq.${tx.id},destination_transaction_id.eq.${tx.id}`)
+                        .single();
+                    if (!transferRow) return;
+
+                    editingTransferIds.value = {
+                        transferId: transferRow.id,
+                        originTransactionId: transferRow.origin_transaction_id,
+                        destinationTransactionId: transferRow.destination_transaction_id
+                    };
+
+                    const { data: sides } = await supabase
+                        .from('transactions')
+                        .select('id, account_id')
+                        .in('id', [transferRow.origin_transaction_id, transferRow.destination_transaction_id]);
+                    if (!sides) return;
+
+                    const originSide = sides.find(s => s.id === transferRow.origin_transaction_id);
+                    const destSide = sides.find(s => s.id === transferRow.destination_transaction_id);
+
+                    form.value.account_id = originSide?.account_id ?? null;
+                    form.value.destination_account_id = destSide?.account_id ?? null;
+
+                    const originAcc = accounts.value.find(a => a.id === originSide?.account_id);
+                    accountSearch.value = originAcc ? originAcc.name : '';
+
+                    const destAcc = accounts.value.find(a => a.id === destSide?.account_id);
+                    destinationAccountSearch.value = destAcc ? destAcc.name : '';
+                })();
+            }
+
             // Fetch Tags
             (async () => {
                 const { data } = await supabase
@@ -1188,10 +1461,11 @@ watch(() => props.isOpen, (newVal) => {
             })();
         } else {
             // Reset
+            editingTransferIds.value = null;
             form.value = {
                 type: props.initialType,
-                amount: 0,
-                description: '',
+                amount: props.initialAmount ?? 0,
+                description: props.initialDescription ?? '',
                 date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
                 category_id: '',
                 done: true,
@@ -1203,10 +1477,26 @@ watch(() => props.isOpen, (newVal) => {
                 destination_account_id: null,
                 credit_card_id: null,
                 created_at: new Date().toISOString(),
-                installments: 1
+                installments: 1,
+                receipt_url: null
             };
+            selectedReceiptFile.value = null;
+            removeExistingReceipt.value = false;
             categorySearch.value = '';
-            
+
+            // Prefill vindo do "Reajustar Saldo" (Contas): tenta achar uma
+            // categoria de ajuste já existente pro tipo — se não achar,
+            // segue sem categoria (usuário escolhe na hora).
+            if (props.initialDescription) {
+                const match = categories.value.find(c =>
+                    c.type === props.initialType && c.name.toLowerCase().includes('ajuste')
+                );
+                if (match) {
+                    form.value.category_id = match.id;
+                    categorySearch.value = match.name;
+                }
+            }
+
             // Set initial payment method based on restrictions or initialAccountId
             if (props.initialType === 'transfer') {
                  // For transfer, we just default the source account if provided

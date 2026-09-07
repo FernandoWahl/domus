@@ -33,9 +33,9 @@
             </button>
           </div>
 
-          <!-- Busca -->
-          <div class="flex-1 max-w-md w-full">
-            <div class="relative">
+          <!-- Busca + Toggle Ativas/Arquivadas -->
+          <div class="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-md">
+            <div class="relative flex-1">
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -56,6 +56,17 @@
                 </svg>
               </button>
             </div>
+
+            <button
+              @click="statusFilter = statusFilter === 'active' ? 'archived' : 'active'"
+              :class="statusFilter === 'archived'
+                ? 'bg-brand-500 border-brand-500 text-white'
+                : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'"
+              class="h-11 w-11 flex items-center justify-center border rounded-lg transition-colors shrink-0"
+              :title="statusFilter === 'archived' ? 'Mostrando arquivadas — clique para ver ativas' : 'Ver contas arquivadas'"
+            >
+              <ArchiveIcon class="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -74,8 +85,18 @@
       <div v-if="!loading && filteredAccounts.length > 0" class="mb-8">
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Total</span>
-             <div class="text-2xl font-bold" :class="totalBalanceColorClass">
-                {{ formatCurrency(totalBalance) }}
+             <div class="flex items-center gap-2 min-h-9">
+               <div class="text-2xl font-bold" :class="totalBalanceColorClass">
+                  {{ isBalanceRevealed('total') ? formatCurrency(totalBalance) : '••••••' }}
+               </div>
+               <button
+                 v-if="!showBalances"
+                 @click="toggleBalanceReveal('total')"
+                 class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+                 :title="isBalanceRevealed('total') ? 'Ocultar saldo' : 'Exibir saldo'"
+               >
+                 <VIcon :name="isBalanceRevealed('total') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+               </button>
              </div>
         </div>
       </div>
@@ -114,6 +135,19 @@
                 >
                   Principal
                 </div>
+                <div v-if="account.exclude_from_totals" class="relative group shrink-0">
+                  <div
+                    title="Excluído dos totais"
+                    class="p-0.5 bg-amber-500/20 text-amber-300 rounded-full flex items-center justify-center"
+                  >
+                    <VIcon name="fa-ban" class="size-2.5" />
+                  </div>
+                  <div
+                    class="pointer-events-none absolute left-1/2 bottom-full z-20 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-900 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-black"
+                  >
+                    Excluído dos totais
+                  </div>
+                </div>
               </div>
             </div>
             
@@ -148,31 +182,86 @@
                 <!-- Dropdown Menu Ações -->
                 <div
                   v-if="activeActionsDropdown === account.id"
-                  class="absolute right-0 top-full mt-1 w-32 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10"
+                  class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
                 >
+                  <template v-if="!account.archived">
+                    <button
+                      @click.stop="goToAccountTransactions(account, '/transactions/statement')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-file-alt" class="w-4 h-4" />
+                      Extrato
+                    </button>
+                    <button
+                      @click.stop="goToAccountTransactions(account, '/transactions/income')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-plus-circle" class="w-4 h-4" />
+                      Receita
+                    </button>
+                    <button
+                      @click.stop="goToAccountTransactions(account, '/transactions/expense')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-minus-circle" class="w-4 h-4" />
+                      Despesa
+                    </button>
+                    <button
+                      @click.stop="goToAccountTransactions(account, '/transactions/transfer')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-share" class="w-4 h-4" />
+                      Transferência
+                    </button>
+                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                    <button
+                      @click.stop="openAdjustBalanceModal(account)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-balance-scale" class="w-4 h-4" />
+                      Reajustar Saldo
+                    </button>
+                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                    <button
+                      @click.stop="openEditModal(account)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      Editar
+                    </button>
+                    <button
+                      @click.stop="confirmArchive(account)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <ArchiveIcon class="w-4 h-4" />
+                      Arquivar
+                    </button>
+                    <button
+                      @click.stop="confirmDelete(account)"
+                      class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Excluir
+                    </button>
+                  </template>
                   <button
-                    @click.stop="openEditModal(account)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-t-lg flex items-center gap-2"
+                    v-else
+                    @click.stop="unarchiveAccount(account)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    Editar
-                  </button>
-                  <button
-                    @click.stop="confirmDelete(account)"
-                    class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-b-lg flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                    Excluir
+                    <ArchiveIcon class="w-4 h-4" />
+                    Desarquivar
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
+          <template v-if="!account.archived">
           <!-- Informações Financeiras -->
           <div class="space-y-3 mb-6">
             <div class="flex justify-between items-center">
@@ -202,15 +291,38 @@
             <!-- Saldo -->
             <div class="mt-auto text-right">
               <p class="text-sm text-white/70 mb-1">Saldo Atual</p>
-              <div class="flex items-baseline justify-end gap-2">
-                <h2 
+              <div class="flex items-center justify-end gap-2 min-h-9">
+                <h2
                   class="text-2xl font-bold"
                   :class="accountBalanceColorClass(account.id)"
                 >
-                  {{ formatCurrency(getMonthlyBalance(account.id)) }}
+                  {{ isBalanceRevealed(account.id) ? formatCurrency(getMonthlyBalance(account.id)) : '••••••' }}
                 </h2>
+                <button
+                  v-if="!showBalances"
+                  @click.stop="toggleBalanceReveal(account.id)"
+                  class="p-1.5 text-white/60 hover:text-white rounded-lg transition-colors"
+                  :title="isBalanceRevealed(account.id) ? 'Ocultar saldo' : 'Exibir saldo'"
+                >
+                  <VIcon :name="isBalanceRevealed(account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+                </button>
               </div>
             </div>
+          </div>
+          </template>
+
+          <!-- Estado Arquivada -->
+          <div v-else class="border-t border-white/20 pt-4 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-white/60">
+              <ArchiveIcon class="w-4 h-4" />
+              <span class="text-sm">Arquivada em {{ formatArchivedDate(account.archived_at) }}</span>
+            </div>
+            <button
+              @click.stop="unarchiveAccount(account)"
+              class="px-3 py-1.5 text-sm font-medium text-white bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
+            >
+              Desarquivar
+            </button>
           </div>
 
         </div>
@@ -253,7 +365,7 @@
         </div>
 
         <form @submit.prevent="saveAccount" class="space-y-4">
-          <div class="grid grid-cols-2 gap-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
             <select
@@ -356,7 +468,7 @@
           </div>
           </div>
           
-          <div class="grid grid-cols-2 gap-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div v-if="modal.form.type === 'checking'">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite de Cheque Especial</label>
               <div class="relative">
@@ -482,6 +594,51 @@
       </div>
     </div>
     </Teleport>
+
+    <!-- Modal de Arquivamento -->
+    <Teleport to="body">
+    <div
+      v-if="archiveModal.show"
+      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-[100002]"
+    >
+      <div
+        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
+        @click="closeArchiveModal"
+      ></div>
+      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Arquivar Conta</h3>
+          <button @click="closeArchiveModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="mb-6">
+          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja arquivar a conta:</p>
+          <p class="font-semibold text-gray-900 dark:text-white">"{{ archiveModal.account?.name }}"</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">Ela some da lista principal e das opções de nova transação, mas as transações já lançadas continuam intactas. Você pode desarquivar quando quiser.</p>
+        </div>
+
+        <div class="flex justify-end gap-3">
+          <button
+            @click="closeArchiveModal"
+            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+          >
+            Cancelar
+          </button>
+          <button
+            @click="archiveAccount"
+            :disabled="archiveModal.loading"
+            class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
+          >
+            {{ archiveModal.loading ? 'Arquivando...' : 'Arquivar' }}
+          </button>
+        </div>
+      </div>
+    </div>
+    </Teleport>
       <!-- Modal de Visualização de Conta -->
     <Teleport to="body">
     <div
@@ -527,12 +684,22 @@
           </div>
 
           <!-- Grid de Informações Financeiras -->
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Saldo Atual</p>
-              <p class="text-xl font-bold" :class="accountBalanceColorClassModal(viewModal.account.id)">
-                {{ formatCurrency(getMonthlyBalance(viewModal.account.id)) }}
-              </p>
+              <div class="flex items-center gap-2 min-h-7">
+                <p class="text-xl font-bold" :class="accountBalanceColorClassModal(viewModal.account.id)">
+                  {{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(getMonthlyBalance(viewModal.account.id)) : '••••••' }}
+                </p>
+                <button
+                  v-if="!showBalances"
+                  @click.stop="toggleBalanceReveal(viewModal.account.id)"
+                  class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+                  :title="isBalanceRevealed(viewModal.account.id) ? 'Ocultar saldo' : 'Exibir saldo'"
+                >
+                  <VIcon :name="isBalanceRevealed(viewModal.account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
+                </button>
+              </div>
             </div>
              <div class="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
               <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Saldo Inicial</p>
@@ -568,14 +735,36 @@
               <span class="font-medium text-gray-900 dark:text-white">{{ formatCurrency(viewModal.account.overdraft_limit) }}</span>
             </div>
             
-             <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-800">
+             <div class="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-800">
               <span class="text-gray-500 dark:text-gray-400">Conta Padrão</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ viewModal.account.is_default ? 'Sim' : 'Não' }}</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  :checked="viewModal.account.is_default"
+                  @change="updateAccountFlag('is_default', ($event.target as HTMLInputElement).checked)"
+                  class="sr-only peer"
+                >
+                <div
+                  class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
+                  :class="viewModal.account.is_default ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
+                ></div>
+              </label>
             </div>
-            
-            <div class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-800">
+
+            <div class="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-800">
               <span class="text-gray-500 dark:text-gray-400">Excluir dos Totais</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ viewModal.account.exclude_from_totals ? 'Sim' : 'Não' }}</span>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input
+                  type="checkbox"
+                  :checked="viewModal.account.exclude_from_totals"
+                  @change="updateAccountFlag('exclude_from_totals', ($event.target as HTMLInputElement).checked)"
+                  class="sr-only peer"
+                >
+                <div
+                  class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
+                  :class="viewModal.account.exclude_from_totals ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
+                ></div>
+              </label>
             </div>
 
             <div v-if="viewModal.account.additional_info" class="pt-2">
@@ -642,45 +831,32 @@
       @close="closeCalculator"
       @confirm="confirmCalculatorValue"
     />
-    <Teleport to="body">
-    <div
-      v-if="statementModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-[100000]"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="closeStatementModal"
-      ></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col relative z-10 min-h-[400px]">
-        <div class="flex items-center justify-between mb-6">
-          <h3 class="text-xl font-semibold text-gray-800 dark:text-white">
-            Extrato: {{ statementModal.account?.name }}
-          </h3>
-          <button @click="closeStatementModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        
-        <div class="flex-1 w-full overflow-y-auto custom-scrollbar text-gray-500 dark:text-gray-400">
-           <FinancialStatement v-if="statementModal.account?.id" embedded :account-id="statementModal.account.id" />
-        </div>
-      </div>
-    </div>
-    </Teleport>
-
     <!-- Transaction Modal -->
     <Teleport to="body">
         <TransactionModal
             :is-open="showTransactionModal"
             :initial-type="transactionModalType"
+            :initial-account-id="prefilledAccountId"
+            :initial-amount="prefilledAmount"
+            :initial-description="prefilledDescription"
             :allowed-methods="['account']"
             @close="handleCloseTransactionModal"
             @save="handleTransactionSaved"
             @type-change="handleTransactionTypeChange"
         />
     </Teleport>
+
+    <!-- Modal de Reajuste de Saldo -->
+    <BalanceAdjustmentModal
+      :show="adjustBalanceModal.show"
+      title="Reajustar Saldo"
+      :entity-name="adjustBalanceModal.account?.name || ''"
+      :entity-subtitle="adjustBalanceMonthLabel"
+      :current-balance="adjustBalanceCurrent"
+      :loading="adjustBalanceLoading"
+      @close="closeAdjustBalanceModal"
+      @save="handleAdjustBalanceSave"
+    />
   </AdminLayout>
 
   <!-- Floating Action Menu -->
@@ -790,8 +966,10 @@ import { useAuth } from '@/composables/useAuth';
 import { storeToRefs } from 'pinia';
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
-import FinancialStatement from '@/views/Financial/Statement.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
+import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import { ArchiveIcon } from '@/icons';
 
 defineOptions({
   name: 'AccountsList'
@@ -804,17 +982,40 @@ const workspaceStore = useWorkspaceStore();
 const { user } = useAuth();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { error: showError } = useToast();
+const { showBalances } = useBalanceVisibility();
+
+// Revelação individual de saldo quando a preferência global está oculta —
+// não persiste, é só enquanto a tela estiver aberta.
+const revealedBalances = ref<Record<string, boolean>>({});
+const isBalanceRevealed = (id: string) => showBalances.value || !!revealedBalances.value[id];
+const toggleBalanceReveal = (id: string) => {
+  revealedBalances.value[id] = !revealedBalances.value[id];
+};
 
 const loading = ref(false);
 const accounts = ref<any[]>([]);
 const institutions = ref<any[]>([]);
 const monthlyBalances = ref<Record<string, any>>({});
 const searchQuery = ref('');
+const statusFilter = ref<'active' | 'archived'>('active');
 const activeFilters = ref<string[]>([]);
 const activeActionsDropdown = ref<string | null>(null);
 const showFabMenu = ref(false);
 const showTransactionModal = ref(false);
 const transactionModalType = ref<'income' | 'expense' | 'transfer'>('expense');
+const prefilledAccountId = ref<string | undefined>(undefined);
+const prefilledAmount = ref<number | undefined>(undefined);
+const prefilledDescription = ref<string | undefined>(undefined);
+
+const adjustBalanceModal = ref<{ show: boolean; account: any }>({ show: false, account: null });
+const adjustBalanceLoading = ref(false);
+const adjustBalanceCurrent = computed(() =>
+  adjustBalanceModal.value.account ? getMonthlyBalance(adjustBalanceModal.value.account.id) : 0
+);
+const adjustBalanceMonthLabel = computed(() => {
+  const label = selectedMonth.value.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+});
 
 const toggleFabMenu = () => {
   showFabMenu.value = !showFabMenu.value;
@@ -838,7 +1039,16 @@ const openNewIncome = () => {
 };
 
 const handleCloseTransactionModal = () => {
-    router.push('/accounts');
+    showTransactionModal.value = false;
+    prefilledAccountId.value = undefined;
+    prefilledAmount.value = undefined;
+    prefilledDescription.value = undefined;
+    // Fluxo antigo (FAB) navega pra sub-rota ao abrir — sair dela também via
+    // rota. Se já estivermos em /accounts (ex: aberto via Reajustar Saldo),
+    // não há navegação real a fazer.
+    if (route.path !== '/accounts') {
+        router.push('/accounts');
+    }
 };
 
 const handleTransactionTypeChange = (type: 'income' | 'expense') => {
@@ -999,6 +1209,10 @@ watch(selectedMonth, () => {
   fetchMonthlyBalances();
 });
 
+watch(statusFilter, () => {
+  fetchAccounts();
+});
+
 watch(accounts, () => {
   if (accounts.value.length > 0) {
     fetchMonthlyBalances();
@@ -1051,22 +1265,130 @@ const deleteModal = ref({
   account: null
 });
 
+const archiveModal = ref<{ show: boolean; loading: boolean; account: any }>({
+  show: false,
+  loading: false,
+  account: null
+});
+
 const viewModal = ref({
   show: false,
   account: null as any
 });
 
-const statementModal = ref({
-  show: false,
-  account: null as any
-});
-
 const openStatementModal = (account: any) => {
-  router.push(`/accounts/${account.id}/transactions/statement`);
+  router.push(`/transactions/statement?account=${account.id}`);
 };
 
-const closeStatementModal = () => {
-    router.push('/accounts');
+const updateAccountFlag = async (field: 'is_default' | 'exclude_from_totals', value: boolean) => {
+  if (!viewModal.value.account) return;
+  const accountId = viewModal.value.account.id;
+
+  try {
+    const { error } = await supabase
+      .from('accounts')
+      .update({ [field]: value })
+      .eq('id', accountId);
+
+    if (error) throw error;
+
+    await fetchAccounts();
+    const updated = accounts.value.find(a => a.id === accountId);
+    if (updated) viewModal.value.account = updated;
+  } catch (err) {
+    console.error(`Erro ao atualizar ${field}:`, err);
+    showError('Erro ao salvar alteração. Tente novamente.');
+  }
+};
+
+const goToAccountTransactions = (account: any, path: string) => {
+  activeActionsDropdown.value = null;
+  router.push(`${path}?account=${account.id}`);
+};
+
+const openAdjustBalanceModal = (account: any) => {
+  activeActionsDropdown.value = null;
+  adjustBalanceModal.value = { show: true, account };
+};
+
+const closeAdjustBalanceModal = () => {
+  adjustBalanceModal.value.show = false;
+  adjustBalanceModal.value.account = null;
+};
+
+const handleAdjustBalanceSave = async ({ option, newBalance, diff }: BalanceAdjustmentPayload) => {
+  const account = adjustBalanceModal.value.account;
+  if (!account || !currentWorkspace.value) return;
+
+  // "Eu mesmo quero criar" / "Vou criar uma transferência" — devolve o
+  // controle pro usuário no formulário normal de transação, já com a conta
+  // selecionada. Não é o modal quem grava nada nesses 2 casos.
+  if (option === 'manual' || option === 'transfer') {
+    prefilledAccountId.value = account.id;
+    prefilledAmount.value = Math.abs(diff);
+    prefilledDescription.value = 'Ajuste de Saldo';
+    transactionModalType.value = option === 'transfer' ? 'transfer' : (diff >= 0 ? 'income' : 'expense');
+    showTransactionModal.value = true;
+    closeAdjustBalanceModal();
+    return;
+  }
+
+  if (option === 'auto' && Math.abs(diff) < 0.005) {
+    closeAdjustBalanceModal();
+    return;
+  }
+
+  adjustBalanceLoading.value = true;
+  try {
+    if (option === 'auto') {
+      const adjustType = diff >= 0 ? 'income' : 'expense';
+      const { data: adjustCategory } = await supabase
+        .from('categories')
+        .select('id')
+        .is('workspace_id', null)
+        .eq('type', adjustType)
+        .eq('name', 'Ajuste de Saldo')
+        .maybeSingle();
+      const { error } = await supabase.from('transactions').insert({
+        workspace_id: currentWorkspace.value.id,
+        account_id: account.id,
+        amount: Math.abs(diff),
+        type: adjustType,
+        category_id: adjustCategory?.id || null,
+        merchant_name: 'Ajuste de Saldo',
+        date: new Date().toISOString(),
+        done: true,
+      });
+      if (error) throw error;
+    } else if (option === 'initial') {
+      // account.initial_balance é o valor real e original da conta
+      // (independe do mês selecionado no carousel) — soma a diferença do
+      // ajuste direto nele, sem criar transação nova.
+      const newInitialBalance = account.initial_balance + diff;
+      const { error } = await supabase.rpc('upsert_account', {
+        p_id: account.id,
+        p_name: account.name,
+        p_type: account.type,
+        p_initial_balance: newInitialBalance,
+        p_overdraft_limit: account.overdraft_limit || 0,
+        p_is_default: account.is_default,
+        p_exclude_from_totals: account.exclude_from_totals,
+        p_institution_id: account.institution_id,
+        p_additional_info: account.additional_info,
+        p_workspace_id: currentWorkspace.value.id,
+      });
+      if (error) throw error;
+    }
+
+    await fetchAccounts();
+    await fetchMonthlyBalances();
+    closeAdjustBalanceModal();
+  } catch (err) {
+    console.error('Erro ao reajustar saldo:', err);
+    showError('Erro ao reajustar saldo. Tente novamente.');
+  } finally {
+    adjustBalanceLoading.value = false;
+  }
 };
 
 // Deep linking for modals
@@ -1083,7 +1405,6 @@ const syncModalsWithRoute = () => {
     if (name === 'AccountTransactionIncome') {
         transactionModalType.value = 'income';
         showTransactionModal.value = true;
-        statementModal.value = { show: false, account: null };
         viewModal.value = { show: false, account: null };
         modal.value.show = false;
         return;
@@ -1092,7 +1413,6 @@ const syncModalsWithRoute = () => {
     if (name === 'AccountTransactionExpense') {
         transactionModalType.value = 'expense';
         showTransactionModal.value = true;
-        statementModal.value = { show: false, account: null };
         viewModal.value = { show: false, account: null };
         modal.value.show = false;
         return;
@@ -1101,35 +1421,33 @@ const syncModalsWithRoute = () => {
     if (name === 'AccountTransactionTransfer') {
         transactionModalType.value = 'transfer';
         showTransactionModal.value = true;
-        statementModal.value = { show: false, account: null };
         viewModal.value = { show: false, account: null };
         modal.value.show = false;
         return;
     }
 
+    // Link/favorito antigo pro extrato embutido — redireciona pra tela de
+    // Extrato de verdade, já filtrada por essa conta.
+    if (name === 'AccountStatement' && id) {
+        router.replace(`/transactions/statement?account=${id}`);
+        return;
+    }
+
     if (id) {
         if (accounts.value.length === 0) return;
-        
+
         const account = accounts.value.find(a => a.id === id);
         if (account) {
-            if (name === 'AccountStatement') {
-                statementModal.value = { show: true, account };
-                viewModal.value = { show: false, account: null };
-                modal.value.show = false;
-                showTransactionModal.value = false;
-            } else if (name === 'AccountView') {
+            if (name === 'AccountView') {
                 viewModal.value = { show: true, account };
-                statementModal.value = { show: false, account: null };
                 modal.value.show = false;
                 showTransactionModal.value = false;
             } else if (name === 'AccountEdit') {
                 handleFillEditModal(account);
-                statementModal.value = { show: false, account: null };
                 viewModal.value = { show: false, account: null };
             }
         }
     } else {
-        statementModal.value = { show: false, account: null };
         viewModal.value = { show: false, account: null };
         modal.value.show = false;
         showTransactionModal.value = false;
@@ -1290,6 +1608,11 @@ const formatCurrency = (value: number) => {
   }).format(value || 0);
 };
 
+const formatArchivedDate = (isoDate: string | null) => {
+  if (!isoDate) return '';
+  return new Date(isoDate).toLocaleDateString('pt-BR');
+};
+
 const toggleActionsDropdown = (accountId: string) => {
   activeActionsDropdown.value = activeActionsDropdown.value === accountId ? null : accountId;
 };
@@ -1387,6 +1710,7 @@ const fetchAccounts = async () => {
         )
       `)
       .eq('workspace_id', currentWorkspace.value.id)
+      .eq('archived', statusFilter.value === 'archived')
       .order('name', { ascending: true });
 
     if (accountsError) throw accountsError;
@@ -1570,6 +1894,59 @@ const deleteAccount = async () => {
     console.error('Erro ao excluir conta:', err);
   } finally {
     deleteModal.value.loading = false;
+  }
+};
+
+const confirmArchive = (account: any) => {
+  archiveModal.value = {
+    show: true,
+    loading: false,
+    account
+  };
+  activeActionsDropdown.value = null;
+};
+
+const closeArchiveModal = () => {
+  archiveModal.value.show = false;
+  archiveModal.value.account = null;
+};
+
+const archiveAccount = async () => {
+  if (!archiveModal.value.account) return;
+
+  archiveModal.value.loading = true;
+  try {
+    const { error } = await supabase
+      .from('accounts')
+      .update({ archived: true, archived_at: new Date().toISOString() })
+      .eq('id', archiveModal.value.account.id);
+
+    if (error) throw error;
+
+    await fetchAccounts();
+    closeArchiveModal();
+  } catch (err) {
+    console.error('Erro ao arquivar conta:', err);
+    showError('Erro ao arquivar conta. Tente novamente.');
+  } finally {
+    archiveModal.value.loading = false;
+  }
+};
+
+const unarchiveAccount = async (account: any) => {
+  activeActionsDropdown.value = null;
+  try {
+    const { error } = await supabase
+      .from('accounts')
+      .update({ archived: false, archived_at: null })
+      .eq('id', account.id);
+
+    if (error) throw error;
+
+    await fetchAccounts();
+  } catch (err) {
+    console.error('Erro ao desarquivar conta:', err);
+    showError('Erro ao desarquivar conta. Tente novamente.');
   }
 };
 

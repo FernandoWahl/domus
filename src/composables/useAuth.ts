@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
+import { useBalanceVisibility } from './useBalanceVisibility'
 import type { User, Session } from '@supabase/supabase-js'
 
 const user = ref<User | null>(null)
@@ -61,18 +62,21 @@ export const useAuth = () => {
 
   const initialize = async () => {
     loading.value = true
-    
+    const { loadBalanceVisibility } = useBalanceVisibility()
+
     // Get initial session
     const { data: { session: initialSession } } = await supabase.auth.getSession()
     session.value = initialSession
     user.value = initialSession?.user ?? null
-    
+    if (user.value) loadBalanceVisibility(user.value.id)
+
     // Listen for auth changes
     supabase.auth.onAuthStateChange((_event, newSession) => {
       session.value = newSession
       user.value = newSession?.user ?? null
+      if (user.value) loadBalanceVisibility(user.value.id)
     })
-    
+
     loading.value = false
   }
 

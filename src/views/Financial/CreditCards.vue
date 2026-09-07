@@ -4,14 +4,14 @@
     <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
       <!-- Header com busca -->
       <div class="mb-6 space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
           <p class="text-sm text-gray-500 dark:text-gray-400">
             Gerencie seus cartões de crédito, limites e faturas.
           </p>
-          
-          <!-- Busca -->
-          <div class="flex-1 max-w-md">
-            <div class="relative">
+
+          <!-- Busca + Toggle Ativos/Arquivados -->
+          <div class="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-md">
+            <div class="relative flex-1">
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -32,6 +32,17 @@
                 </svg>
               </button>
             </div>
+
+            <button
+              @click="statusFilter = statusFilter === 'active' ? 'archived' : 'active'"
+              :class="statusFilter === 'archived'
+                ? 'bg-brand-500 border-brand-500 text-white'
+                : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'"
+              class="h-11 w-11 flex items-center justify-center border rounded-lg transition-colors shrink-0"
+              :title="statusFilter === 'archived' ? 'Mostrando arquivados — clique para ver ativos' : 'Ver cartões arquivados'"
+            >
+              <ArchiveIcon class="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -72,9 +83,17 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                 </svg>
               </div>
-              <div>
-                <h3 class="text-base font-bold text-white">{{ card.name }}</h3>
-                <p class="text-sm text-white/70">{{ card.brand || 'Cartão' }}</p>
+              <div class="min-w-0">
+                <h3 class="text-base font-bold text-white truncate">{{ card.name }}</h3>
+                <div class="flex items-center gap-2 mt-0.5">
+                  <p class="text-sm text-white/70 truncate">{{ card.brand || 'Cartão' }}</p>
+                  <div
+                    v-if="card.is_main"
+                    class="px-2 py-0.5 bg-green-500/20 text-green-300 text-[10px] font-bold uppercase tracking-wider rounded-md border border-green-500/30 shrink-0"
+                  >
+                    Principal
+                  </div>
+                </div>
               </div>
             </div>
             
@@ -144,8 +163,18 @@
                 <!-- Dropdown Menu Ações -->
                 <div
                   v-if="activeActionsDropdown === card.id"
-                  class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10"
+                  class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
                 >
+                  <template v-if="!card.archived">
+                  <button
+                    @click="openRegisterPayment(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Registrar Pagamento
+                  </button>
                   <button
                     @click="adjustInvoice(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -165,15 +194,6 @@
                     Parcelar Fatura
                   </button>
                   <button
-                    @click="editClosing(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    Editar Fechamento
-                  </button>
-                  <button
                     @click="invoiceHistory(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -182,6 +202,7 @@
                     </svg>
                     Histórico de Faturas
                   </button>
+                  <!-- Gráficos: ainda não implementado, escondido por enquanto
                   <button
                     @click="showCharts(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -191,6 +212,7 @@
                     </svg>
                     Gráficos
                   </button>
+                  -->
                   <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
                   <button
                     @click="openEditModal(card)"
@@ -202,32 +224,49 @@
                     Editar
                   </button>
                   <button
+                    @click="confirmArchive(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <ArchiveIcon class="w-4 h-4" />
+                    Arquivar
+                  </button>
+                  <button
                     @click="confirmDelete(card)"
-                    class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-b-lg flex items-center gap-2"
+                    class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
                     Excluir
                   </button>
+                  </template>
+                  <button
+                    v-else
+                    @click="unarchiveCard(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <ArchiveIcon class="w-4 h-4" />
+                    Desarquivar
+                  </button>
                 </div>
               </div>
             </div>
           </div>
 
+          <template v-if="!card.archived">
           <!-- Informações Financeiras -->
           <div class="grid grid-cols-3 gap-4 mb-4">
             <div>
               <p class="text-xs text-white/60 mb-1">Limite</p>
-              <p class="text-sm font-semibold text-white">{{ formatCurrency(card.limit_amount) }}</p>
+              <p class="text-sm font-semibold text-white">{{ isBalanceRevealed(card.id) ? formatCurrency(card.limit_amount) : '••••••' }}</p>
             </div>
             <div>
               <p class="text-xs text-white/60 mb-1">Em aberto</p>
-              <p class="text-sm font-semibold text-orange-300">{{ formatCurrency(card.invoices?.[0]?.total_amount || 0) }}</p>
+              <p class="text-sm font-semibold text-orange-300">{{ isBalanceRevealed(card.id) ? formatCurrency(card.invoices?.[0]?.total_amount || 0) : '••••••' }}</p>
             </div>
             <div>
               <p class="text-xs text-white/60 mb-1">Disponível</p>
-              <p class="text-sm font-semibold text-green-300">{{ formatCurrency((card.limit_amount || 0) - (card.invoices?.[0]?.total_amount || 0)) }}</p>
+              <p class="text-sm font-semibold text-green-300">{{ isBalanceRevealed(card.id) ? formatCurrency((card.limit_amount || 0) - (card.invoices?.[0]?.total_amount || 0)) : '••••••' }}</p>
             </div>
           </div>
 
@@ -276,14 +315,33 @@
 
           <!-- Seção da Fatura -->
           <div class="border-t border-white/20 pt-4">
-            <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center justify-between mb-1">
               <span class="text-sm font-medium text-white">Fatura</span>
-              <span class="text-lg font-bold text-white">{{ formatCurrency(card.invoices?.[0]?.total_amount || 0) }}</span>
+              <div class="flex items-center gap-2">
+                <span class="text-lg font-bold text-white">{{ isBalanceRevealed(card.id) ? formatCurrency(card.invoices?.[0]?.total_amount || 0) : '••••••' }}</span>
+                <button
+                  v-if="!showBalances"
+                  @click.stop="toggleBalanceReveal(card.id)"
+                  class="p-1 text-white/60 hover:text-white rounded-lg transition-colors"
+                  :title="isBalanceRevealed(card.id) ? 'Ocultar saldo' : 'Exibir saldo'"
+                >
+                  <VIcon :name="isBalanceRevealed(card.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+                </button>
+              </div>
             </div>
+            <div v-if="isBalanceRevealed(card.id) && (getInvoiceBreakdown(card.invoices?.[0]?.id).refunded > 0.005 || getInvoiceBreakdown(card.invoices?.[0]?.id).paid > 0.005)" class="flex items-center justify-end gap-3 mb-3 text-xs">
+              <span v-if="getInvoiceBreakdown(card.invoices?.[0]?.id).refunded > 0.005" class="text-amber-300">
+                Estornos: {{ formatCurrency(getInvoiceBreakdown(card.invoices?.[0]?.id).refunded) }}
+              </span>
+              <span v-if="getInvoiceBreakdown(card.invoices?.[0]?.id).paid > 0.005" class="text-emerald-300">
+                Pago: {{ formatCurrency(getInvoiceBreakdown(card.invoices?.[0]?.id).paid) }}
+              </span>
+            </div>
+            <div v-else class="mb-3"></div>
 
             <div class="flex items-center justify-between">
               <button
-                @click="goToInvoices(card.id)"
+                @click="openRegisterPayment(card.id)"
                 class="flex items-center gap-2 text-blue-300 hover:text-blue-200 text-sm font-medium underline transition-colors"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -310,13 +368,20 @@
               </span>
             </div>
           </div>
+          </template>
 
-          <!-- Badge Principal -->
-          <div
-            v-if="card.is_main"
-            class="absolute top-4 right-4 px-2 py-1 bg-green-500 text-white text-xs font-medium rounded-full"
-          >
-            Principal
+          <!-- Estado Arquivado -->
+          <div v-else class="border-t border-white/20 pt-4 flex items-center justify-between">
+            <div class="flex items-center gap-2 text-white/60">
+              <ArchiveIcon class="w-4 h-4" />
+              <span class="text-sm">Arquivado em {{ formatArchivedDate(card.archived_at) }}</span>
+            </div>
+            <button
+              @click="unarchiveCard(card)"
+              class="px-3 py-1.5 text-sm font-medium text-white bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
+            >
+              Desarquivar
+            </button>
           </div>
         </div>
       </div>
@@ -362,7 +427,7 @@
             <div class="relative">
               <input
                 v-model="accountSearch"
-                @focus="showAccountDropdown = true"
+                @focus="showAccountDropdown = true; filterAccounts()"
                 @blur="hideAccountDropdown"
                 @input="filterAccounts"
                 type="text"
@@ -525,7 +590,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="flex items-center gap-2">
               <CheckboxSingle
                 v-model="modal.form.adjust_due_date_to_business_day"
@@ -542,7 +607,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 {{ modal.form.is_closing_date_dynamic ? 'Dias antes do vencimento' : 'Dia Fechamento' }}
@@ -704,18 +769,154 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal de Confirmação de Arquivamento -->
+    <div
+      v-if="archiveModal.show"
+      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
+    >
+      <div
+        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
+        @click="closeArchiveModal"
+      ></div>
+      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Arquivar Cartão</h3>
+          <button @click="closeArchiveModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="mb-6">
+          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja arquivar o cartão:</p>
+          <p class="font-semibold text-gray-900 dark:text-white">"{{ archiveModal.card?.name }}"</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">Ele some da lista principal e das opções de nova despesa, mas faturas e transações já lançadas continuam intactas. Você pode desarquivar quando quiser.</p>
+        </div>
+
+        <div class="flex justify-end gap-3">
+          <button
+            @click="closeArchiveModal"
+            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+          >
+            Cancelar
+          </button>
+          <button
+            @click="archiveCard"
+            :disabled="archiveModal.loading"
+            class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
+          >
+            {{ archiveModal.loading ? 'Arquivando...' : 'Arquivar' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </AdminLayout>
 
-  <!-- Floating Action Button -->
-  <button
-    @click="openCreateModal"
-    class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 group"
-    title="Novo Cartão"
-  >
-    <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-    </svg>
-  </button>
+  <!-- Floating Action Menu -->
+  <div class="fixed bottom-6 right-6 flex flex-col items-end space-y-4 z-[99999]" v-click-outside="() => showFabMenu = false">
+    <Transition
+      enter-active-class="transition-all duration-200 ease-out"
+      enter-from-class="opacity-0 translate-y-4 scale-95"
+      enter-to-class="opacity-100 translate-y-0 scale-100"
+      leave-active-class="transition-all duration-150 ease-in"
+      leave-from-class="opacity-100 translate-y-0 scale-100"
+      leave-to-class="opacity-0 translate-y-4 scale-95"
+    >
+      <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
+        <!-- Novo Cartão -->
+        <button @click="openCreateModal" class="flex items-center gap-3 group mr-2">
+          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Novo Cartão</span>
+          <div class="w-10 h-10 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+          </div>
+        </button>
+
+        <!-- Despesa de Cartão -->
+        <button @click="openNewCardTransaction('expense')" class="flex items-center gap-3 group mr-2">
+          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Despesa de Cartão</span>
+          <div class="w-10 h-10 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
+          </div>
+        </button>
+
+        <!-- Estorno de Cartão -->
+        <button @click="openNewCardTransaction('income')" class="flex items-center gap-3 group mr-2">
+          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Estorno de Cartão</span>
+          <div class="w-10 h-10 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+          </div>
+        </button>
+      </div>
+    </Transition>
+
+    <!-- Main FAB -->
+    <button
+      @click="toggleFabMenu"
+      class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 transform"
+      :class="{ 'rotate-45': showFabMenu }"
+      title="Novo"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+      </svg>
+    </button>
+
+    <!-- Backdrop for mobile/click-outside -->
+    <div
+        v-if="showFabMenu"
+        class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40"
+        @click="showFabMenu = false"
+    ></div>
+  </div>
+
+  <!-- Modal de Despesa/Estorno de Cartão -->
+  <Teleport to="body">
+    <CardTransactionModal
+      :is-open="showCardTransactionModal"
+      :initial-type="cardTransactionType"
+      :preset-credit-card-id="cardTransactionPresetId"
+      :initial-amount="cardTransactionPrefilledAmount"
+      :initial-description="cardTransactionPrefilledDescription"
+      @close="closeCardTransactionModal"
+      @save="handleCardTransactionSaved"
+    />
+  </Teleport>
+
+  <!-- Reajustar Fatura -->
+  <BalanceAdjustmentModal
+    :show="adjustInvoiceModal.show"
+    title="Reajustar Fatura"
+    :entity-name="adjustInvoiceModal.card?.name || ''"
+    entity-subtitle="Fatura do mês selecionado"
+    :current-balance="adjustInvoiceCurrent"
+    :loading="adjustInvoiceLoading"
+    balance-label="Total da fatura atual"
+    :show-transfer-option="false"
+    :show-initial-option="false"
+    @close="closeAdjustInvoiceModal"
+    @save="handleAdjustInvoiceSave"
+  />
+
+  <!-- Registrar Pagamento -->
+  <RegisterInvoicePaymentModal
+    :show="registerPaymentModal.show"
+    :card="registerPaymentModal.card"
+    :invoice="registerPaymentModal.invoice"
+    @close="closeRegisterPaymentModal"
+    @save="handleRegisterPaymentSaved"
+    @parcelar="handleGoToParcelarFromPayment"
+  />
+
+  <!-- Parcelar Fatura -->
+  <ParcelarFaturaModal
+    :show="parcelarFaturaModal.show"
+    :card="parcelarFaturaModal.card"
+    :invoice="parcelarFaturaModal.invoice"
+    @close="closeParcelarFaturaModal"
+    @save="handleParcelarFaturaSaved"
+  />
 </template>
 
 <script setup lang="ts">
@@ -732,6 +933,12 @@ import { useAuth } from '@/composables/useAuth';
 import { storeToRefs } from 'pinia';
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
+import { ArchiveIcon } from '@/icons';
+import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
+import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
+import RegisterInvoicePaymentModal from '@/components/financial/RegisterInvoicePaymentModal.vue';
+import ParcelarFaturaModal from '@/components/financial/ParcelarFaturaModal.vue';
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
 
 const route = useRoute();
 const router = useRouter();
@@ -740,14 +947,42 @@ const workspaceStore = useWorkspaceStore();
 // const { user } = useAuth(); // Unused
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { success: toastSuccess, error: toastError } = useToast();
+const { showBalances } = useBalanceVisibility();
+
+// Revelação individual quando a preferência global está oculta — não
+// persiste, só enquanto a tela estiver aberta (mesmo padrão de Accounts.vue).
+const revealedBalances = ref<Record<string, boolean>>({});
+const isBalanceRevealed = (id: string) => showBalances.value || !!revealedBalances.value[id];
+const toggleBalanceReveal = (id: string) => {
+  revealedBalances.value[id] = !revealedBalances.value[id];
+};
 
 const loading = ref(false);
 const cards = ref<any[]>([]);
+const invoiceBreakdown = ref<Record<string, { paid: number; refunded: number }>>({});
 const institutions = ref<any[]>([]);
 const accounts = ref<any[]>([]);
 const searchQuery = ref('');
+const statusFilter = ref<'active' | 'archived'>('active');
 const activeAddDropdown = ref<string | null>(null);
 const activeActionsDropdown = ref<string | null>(null);
+const showFabMenu = ref(false);
+const showCardTransactionModal = ref(false);
+const cardTransactionType = ref<'expense' | 'income'>('expense');
+const cardTransactionPresetId = ref<string | undefined>(undefined);
+const cardTransactionPrefilledAmount = ref<number | undefined>(undefined);
+const cardTransactionPrefilledDescription = ref<string | undefined>(undefined);
+
+// Reajustar Fatura (BalanceAdjustmentModal — mesmo componente do "Reajustar
+// Saldo" de Accounts.vue, sem a opção de transferência, que não existe pra
+// cartão).
+const adjustInvoiceModal = ref<{ show: boolean; card: any }>({ show: false, card: null });
+const adjustInvoiceLoading = ref(false);
+const adjustInvoiceCurrent = computed(() => adjustInvoiceModal.value.card?.invoices?.[0]?.total_amount || 0);
+
+// Registrar Pagamento / Parcelar Fatura
+const registerPaymentModal = ref<{ show: boolean; card: any; invoice: any }>({ show: false, card: null, invoice: null });
+const parcelarFaturaModal = ref<{ show: boolean; card: any; invoice: any }>({ show: false, card: null, invoice: null });
 
 const closeAddDropdown = () => {
   activeAddDropdown.value = null;
@@ -763,7 +998,11 @@ const deleteModal = ref({
   card: null
 });
 
-
+const archiveModal = ref<{ show: boolean; loading: boolean; card: any }>({
+  show: false,
+  loading: false,
+  card: null
+});
 
 const selectedMonth = ref(new Date());
 
@@ -962,18 +1201,57 @@ const fetchCards = async () => {
         )
       `)
       .eq('workspace_id', currentWorkspace.value.id)
+      .eq('archived', statusFilter.value === 'archived')
       .eq('invoices.month', month)
       .eq('invoices.year', year)
       .order('name', { ascending: true });
 
     if (error) throw error;
     cards.value = data || [];
+    await fetchInvoiceBreakdowns(cards.value.map((c: any) => c.invoices?.[0]?.id).filter(Boolean));
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
   } finally {
     loading.value = false;
   }
 };
+
+// Estorno e pagamento são a mesma "forma" no banco (type='income',
+// credit_card_id+invoice_id) — o que diferencia é o pagamento estar linkado
+// em "transfers" (perna de uma conta pagando a fatura). Sem esse link, é
+// estorno de compra (CardTransactionModal.vue).
+const fetchInvoiceBreakdowns = async (invoiceIds: string[]) => {
+  invoiceBreakdown.value = {};
+  if (!invoiceIds.length) return;
+
+  const { data: credits, error: creditsErr } = await supabase
+    .from('transactions')
+    .select('id, invoice_id, amount')
+    .eq('type', 'income')
+    .in('invoice_id', invoiceIds);
+  if (creditsErr || !credits?.length) return;
+
+  const creditIds = credits.map((c: any) => c.id);
+  const { data: transfers } = await supabase
+    .from('transfers')
+    .select('destination_transaction_id')
+    .in('destination_transaction_id', creditIds);
+  const paidTxIds = new Set((transfers || []).map((t: any) => t.destination_transaction_id));
+
+  const breakdown: Record<string, { paid: number; refunded: number }> = {};
+  for (const c of credits) {
+    if (!breakdown[c.invoice_id]) breakdown[c.invoice_id] = { paid: 0, refunded: 0 };
+    if (paidTxIds.has(c.id)) {
+      breakdown[c.invoice_id].paid += Number(c.amount);
+    } else {
+      breakdown[c.invoice_id].refunded += Number(c.amount);
+    }
+  }
+  invoiceBreakdown.value = breakdown;
+};
+
+const getInvoiceBreakdown = (invoiceId: string | undefined) =>
+  (invoiceId && invoiceBreakdown.value[invoiceId]) || { paid: 0, refunded: 0 };
 
 const fetchInstitutions = async () => {
   try {
@@ -1000,9 +1278,10 @@ const fetchAccounts = async () => {
     const { data, error } = await supabase
       .from('accounts')
       .select(`
-        id, 
-        name, 
+        id,
+        name,
         type,
+        archived,
         institutions (
           name,
           logo_base64
@@ -1013,7 +1292,7 @@ const fetchAccounts = async () => {
 
     if (error) throw error;
     accounts.value = data || [];
-    filteredAccounts.value = data || [];
+    filterAccounts();
   } catch (err) {
     console.error('Erro ao buscar contas:', err);
   }
@@ -1074,7 +1353,9 @@ const getBrandIcon = (brandName: string) => {
 
 const filterAccounts = () => {
   const search = accountSearch.value.toLowerCase();
-  filteredAccounts.value = accounts.value.filter(account => 
+  // Esconde contas arquivadas, exceto a já selecionada como conta padrão (edição).
+  const visible = accounts.value.filter(account => !account.archived || account.id === modal.value.form.default_payment_account_id);
+  filteredAccounts.value = visible.filter(account =>
     account.name.toLowerCase().includes(search)
   );
 };
@@ -1291,7 +1572,7 @@ const goToInvoices = (cardId: string) => {
 };
 
 const goToStatement = (cardId: string) => {
-  router.push(`/transactions/statement?card=${cardId}`);
+  router.push(`/credit-cards/${cardId}/statement`);
 };
 
 const goToAccount = (accountId: string) => {
@@ -1312,46 +1593,183 @@ const toggleActionsDropdown = (cardId: string) => {
 };
 
 const addExpense = (cardId: string) => {
-  // TODO: Implementar adição de despesa
-  console.log('Adicionar despesa para cartão:', cardId);
   activeAddDropdown.value = null;
+  openCardTransactionModal('expense', cardId);
 };
 
 const addRefund = (cardId: string) => {
-  // TODO: Implementar adição de estorno
-  console.log('Adicionar estorno para cartão:', cardId);
   activeAddDropdown.value = null;
+  openCardTransactionModal('income', cardId);
+};
+
+const toggleFabMenu = () => {
+  showFabMenu.value = !showFabMenu.value;
+};
+
+const openCardTransactionModal = (type: 'expense' | 'income', presetCardId?: string) => {
+  showFabMenu.value = false;
+  cardTransactionType.value = type;
+  cardTransactionPresetId.value = presetCardId;
+  showCardTransactionModal.value = true;
+};
+
+const openNewCardTransaction = (type: 'expense' | 'income') => {
+  openCardTransactionModal(type);
+};
+
+const closeCardTransactionModal = () => {
+  showCardTransactionModal.value = false;
+  cardTransactionPresetId.value = undefined;
+  cardTransactionPrefilledAmount.value = undefined;
+  cardTransactionPrefilledDescription.value = undefined;
+};
+
+const handleCardTransactionSaved = () => {
+  showCardTransactionModal.value = false;
+  cardTransactionPresetId.value = undefined;
+  cardTransactionPrefilledAmount.value = undefined;
+  cardTransactionPrefilledDescription.value = undefined;
+  fetchCards();
 };
 
 const adjustInvoice = (cardId: string) => {
-  // TODO: Implementar reajuste de fatura
-  console.log('Reajustar fatura para cartão:', cardId);
   activeActionsDropdown.value = null;
+  const card = cards.value.find((c: any) => c.id === cardId);
+  if (!card) return;
+  adjustInvoiceModal.value = { show: true, card };
+};
+
+const closeAdjustInvoiceModal = () => {
+  adjustInvoiceModal.value = { show: false, card: null };
+};
+
+const handleAdjustInvoiceSave = async ({ option, newBalance, diff }: BalanceAdjustmentPayload) => {
+  const card = adjustInvoiceModal.value.card;
+  const invoice = card?.invoices?.[0];
+  if (!card || !invoice) {
+    toastError('Não há fatura pro mês selecionado nesta tela — mude o mês no carrossel antes de reajustar.');
+    closeAdjustInvoiceModal();
+    return;
+  }
+
+  // "Eu mesmo quero criar" — devolve o controle pro usuário no
+  // CardTransactionModal, já com o cartão e o valor/descrição preenchidos.
+  if (option === 'manual') {
+    cardTransactionPresetId.value = card.id;
+    cardTransactionPrefilledAmount.value = Math.abs(diff);
+    cardTransactionPrefilledDescription.value = 'Ajuste de Fatura';
+    cardTransactionType.value = diff >= 0 ? 'expense' : 'income';
+    showCardTransactionModal.value = true;
+    closeAdjustInvoiceModal();
+    return;
+  }
+
+  if (Math.abs(diff) < 0.005) {
+    closeAdjustInvoiceModal();
+    return;
+  }
+
+  adjustInvoiceLoading.value = true;
+  try {
+    if (option === 'auto') {
+      // Fatura devendo mais (diff >= 0) = despesa que faltou lançar;
+      // devendo menos (diff < 0) = estorno que faltou lançar.
+      const adjustType = diff >= 0 ? 'expense' : 'income';
+      const { data: adjustCategory } = await supabase
+        .from('categories')
+        .select('id')
+        .is('workspace_id', null)
+        .eq('type', adjustType)
+        .eq('name', 'Ajuste de Saldo')
+        .maybeSingle();
+      const { error } = await supabase.from('transactions').insert({
+        workspace_id: currentWorkspace.value.id,
+        credit_card_id: card.id,
+        invoice_id: invoice.id,
+        amount: Math.abs(diff),
+        type: adjustType,
+        category_id: adjustCategory?.id || null,
+        merchant_name: 'Ajuste de Fatura',
+        date: new Date().toISOString(),
+        done: true,
+      });
+      if (error) throw error;
+      const { error: updErr } = await supabase
+        .from('invoices')
+        .update({ total_amount: newBalance })
+        .eq('id', invoice.id);
+      if (updErr) throw updErr;
+    }
+    toastSuccess('Fatura reajustada com sucesso!');
+    closeAdjustInvoiceModal();
+    fetchCards();
+  } catch (err: any) {
+    toastError(err?.message || 'Erro ao reajustar fatura.');
+  } finally {
+    adjustInvoiceLoading.value = false;
+  }
+};
+
+const openRegisterPayment = (cardId: string) => {
+  activeActionsDropdown.value = null;
+  const card = cards.value.find((c: any) => c.id === cardId);
+  const invoice = card?.invoices?.[0];
+  if (!card || !invoice) {
+    toastError('Não há fatura pro mês selecionado nesta tela — mude o mês no carrossel antes de registrar pagamento.');
+    return;
+  }
+  registerPaymentModal.value = { show: true, card, invoice };
+};
+
+const closeRegisterPaymentModal = () => {
+  registerPaymentModal.value = { show: false, card: null, invoice: null };
+};
+
+const handleGoToParcelarFromPayment = () => {
+  const { card, invoice } = registerPaymentModal.value;
+  closeRegisterPaymentModal();
+  openParcelarFatura(card, invoice);
+};
+
+const handleRegisterPaymentSaved = () => {
+  closeRegisterPaymentModal();
+  fetchCards();
+};
+
+const openParcelarFatura = (card: any, invoice: any) => {
+  parcelarFaturaModal.value = { show: true, card, invoice };
+};
+
+const closeParcelarFaturaModal = () => {
+  parcelarFaturaModal.value = { show: false, card: null, invoice: null };
+};
+
+const handleParcelarFaturaSaved = () => {
+  closeParcelarFaturaModal();
+  fetchCards();
 };
 
 const installInvoice = (cardId: string) => {
-  // TODO: Implementar parcelamento de fatura
-  console.log('Parcelar fatura para cartão:', cardId);
   activeActionsDropdown.value = null;
-};
-
-const editClosing = (cardId: string) => {
-  // TODO: Implementar edição de fechamento
-  console.log('Editar fechamento para cartão:', cardId);
-  activeActionsDropdown.value = null;
+  const card = cards.value.find((c: any) => c.id === cardId);
+  const invoice = card?.invoices?.[0];
+  if (!card || !invoice) {
+    toastError('Não há fatura pro mês selecionado nesta tela — mude o mês no carrossel antes de parcelar.');
+    return;
+  }
+  openParcelarFatura(card, invoice);
 };
 
 const invoiceHistory = (cardId: string) => {
-  // TODO: Implementar histórico de faturas
-  console.log('Histórico de faturas para cartão:', cardId);
   activeActionsDropdown.value = null;
+  goToInvoices(cardId);
 };
 
-const showCharts = (cardId: string) => {
-  // TODO: Implementar gráficos
-  console.log('Gráficos para cartão:', cardId);
-  activeActionsDropdown.value = null;
-};
+// Gráficos: ainda não implementado, botão escondido por enquanto (ver template).
+// const showCharts = (cardId: string) => {
+//   console.log('Gráficos para cartão:', cardId);
+//   activeActionsDropdown.value = null;
+// };
 
 const confirmDelete = (card: any) => {
   deleteModal.value = {
@@ -1389,6 +1807,66 @@ const deleteCard = async () => {
   } finally {
     deleteModal.value.loading = false;
   }
+};
+
+const confirmArchive = (card: any) => {
+  archiveModal.value = {
+    show: true,
+    loading: false,
+    card
+  };
+  activeActionsDropdown.value = null;
+};
+
+const closeArchiveModal = () => {
+  archiveModal.value.show = false;
+  archiveModal.value.card = null;
+};
+
+const archiveCard = async () => {
+  if (!archiveModal.value.card) return;
+
+  archiveModal.value.loading = true;
+  try {
+    const { error } = await supabase
+      .from('credit_cards')
+      .update({ archived: true, archived_at: new Date().toISOString() })
+      .eq('id', archiveModal.value.card.id);
+
+    if (error) throw error;
+
+    toastSuccess('Cartão arquivado com sucesso');
+    closeArchiveModal();
+    await fetchCards();
+  } catch (error: any) {
+    console.error('Erro ao arquivar cartão:', error);
+    toastError('Erro ao arquivar cartão: ' + (error.message || 'Erro desconhecido'));
+  } finally {
+    archiveModal.value.loading = false;
+  }
+};
+
+const unarchiveCard = async (card: any) => {
+  activeActionsDropdown.value = null;
+  try {
+    const { error } = await supabase
+      .from('credit_cards')
+      .update({ archived: false, archived_at: null })
+      .eq('id', card.id);
+
+    if (error) throw error;
+
+    toastSuccess('Cartão desarquivado com sucesso');
+    await fetchCards();
+  } catch (error: any) {
+    console.error('Erro ao desarquivar cartão:', error);
+    toastError('Erro ao desarquivar cartão: ' + (error.message || 'Erro desconhecido'));
+  }
+};
+
+const formatArchivedDate = (isoDate: string | null) => {
+  if (!isoDate) return '';
+  return new Date(isoDate).toLocaleDateString('pt-BR');
 };
 
 onMounted(() => {
@@ -1485,6 +1963,10 @@ watch(currentWorkspace, (newWorkspace) => {
 
 // Recarrega a fatura exibida quando o usuário troca de mês no carousel
 watch(selectedMonth, () => {
+  fetchCards();
+});
+
+watch(statusFilter, () => {
   fetchCards();
 });
 

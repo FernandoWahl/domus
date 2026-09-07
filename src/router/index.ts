@@ -96,6 +96,12 @@ const router = createRouter({
       meta: { title: 'Faturas do Cartão', requiresAuth: true, parent: 'Cartões' }
     },
     {
+      path: '/credit-cards/:id/statement',
+      name: 'CreditCardStatement',
+      component: () => import('../views/Financial/Statement.vue'),
+      meta: { title: 'Extrato do Cartão', requiresAuth: true, parent: 'Cartões' }
+    },
+    {
       path: '/accounts/:id/transactions/statement',
       name: 'AccountStatement',
       component: () => import('../views/Financial/Accounts.vue'),

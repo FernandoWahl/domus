@@ -438,7 +438,7 @@ const fetchAll = async () => {
       prevInvoicesRes,
       creditCardsRes
     ] = await Promise.all([
-      supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).order('name', { ascending: true }),
+      supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).eq('archived', false).order('name', { ascending: true }),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(currentMonthStart), p_workspace_id: workspaceId }),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevMonthDate), p_workspace_id: workspaceId }),
       supabase.from('transactions').select('account_id, amount, type').eq('workspace_id', workspaceId).eq('done', false).not('account_id', 'is', null)
@@ -457,7 +457,7 @@ const fetchAll = async () => {
         .gte('date', prevMonthDate.toISOString()).lte('date', prevMonthEnd.toISOString()),
       supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', currentMonth).eq('year', currentYear),
       supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', prevMonth).eq('year', prevYear),
-      supabase.from('credit_cards').select('id, limit_amount').eq('workspace_id', workspaceId)
+      supabase.from('credit_cards').select('id, limit_amount').eq('workspace_id', workspaceId).eq('archived', false)
     ]);
 
     accounts.value = accountsRes.data || [];

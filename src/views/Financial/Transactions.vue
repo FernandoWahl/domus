@@ -14,6 +14,28 @@
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto">
+            <!-- Search -->
+            <div class="relative w-full max-w-md">
+            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+                v-model="searchQuery"
+                type="text"
+                placeholder="Buscar por nome, conta ou categoria..."
+                class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            />
+            <button
+                v-if="searchQuery"
+                @click="searchQuery = ''"
+                class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            </div>
+
             <!-- Tag Filter -->
             <div class="relative">
                 <button 
@@ -86,27 +108,17 @@
                 <div v-if="isTagFilterOpen" class="fixed inset-0 z-40" @click="isTagFilterOpen = false"></div>
             </div>
 
-            <!-- Search -->
-            <div class="relative w-full max-w-md">
-            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="Buscar por nome, conta ou categoria..."
-                class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-            />
+            <!-- Account/Credit Card Filter -->
+            <AccountCardFilter v-model="accountCardFilter" />
+
+            <!-- Clear All Filters (só aparece com algum filtro ativo) -->
             <button
-                v-if="searchQuery"
-                @click="searchQuery = ''"
-                class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              v-if="selectedTags.length > 0 || accountCardFilter.scope !== 'all' || searchQuery"
+              @click="clearAllFilters"
+              class="h-11 flex items-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors whitespace-nowrap"
             >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
+              Limpar Filtros
             </button>
-            </div>
         </div>
       </div>
 
@@ -224,9 +236,10 @@
                 </div>
                 
                 <div @click.stop>
-                  <DropdownMenu 
-                    :menuItems="GetTransactionActions(tx)" 
+                  <DropdownMenu
+                    :menuItems="GetTransactionActions(tx)"
                     buttonClass="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                    menuClass="absolute right-0 z-40 w-44 p-2 space-y-1 bg-white border border-gray-200 top-full rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
                   />
                 </div>
               </div>
@@ -237,22 +250,65 @@
     
     </div>
 
-    <!-- FAB for Creating Transaction -->
-    <button
-        @click="openTransactionModal"
-        class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 group"
-        title="Nova Transação"
-    >
-        <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-        </svg>
-    </button>
+    <!-- Floating Action Menu -->
+    <div class="fixed bottom-6 right-6 flex flex-col items-end space-y-4 z-[99999]" v-click-outside="() => showFabMenu = false">
+      <Transition
+        enter-active-class="transition-all duration-200 ease-out"
+        enter-from-class="opacity-0 translate-y-4 scale-95"
+        enter-to-class="opacity-100 translate-y-0 scale-100"
+        leave-active-class="transition-all duration-150 ease-in"
+        leave-from-class="opacity-100 translate-y-0 scale-100"
+        leave-to-class="opacity-0 translate-y-4 scale-95"
+      >
+        <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
+          <!-- Nova Receita -->
+          <button @click="openNewTransaction('income')" class="flex items-center gap-3 group mr-2">
+            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Receita</span>
+            <div class="w-10 h-10 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
+            </div>
+          </button>
+
+          <!-- Nova Despesa -->
+          <button @click="openNewTransaction('expense')" class="flex items-center gap-3 group mr-2">
+            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Despesa</span>
+            <div class="w-10 h-10 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
+            </div>
+          </button>
+
+          <!-- Nova Transferência -->
+          <button @click="openNewTransaction('transfer')" class="flex items-center gap-3 group mr-2">
+            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Transferência</span>
+            <div class="w-10 h-10 bg-blue-500 hover:bg-blue-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+            </div>
+          </button>
+        </div>
+      </Transition>
+
+      <!-- Main FAB -->
+      <button
+          @click="toggleFabMenu"
+          class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 transform"
+          :class="{ 'rotate-45': showFabMenu }"
+          title="Nova Transação"
+      >
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+          </svg>
+      </button>
+
+      <!-- Backdrop for mobile/click-outside -->
+      <div v-if="showFabMenu" class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40" @click="showFabMenu = false"></div>
+    </div>
 
     <!-- Transaction Modal -->
     <Teleport to="body">
         <TransactionModal
             :is-open="showTransactionModal"
             :initial-type="transactionModalType"
+            :transaction-to-edit="editingTransaction"
             :allowed-methods="['account']"
             @close="handleCloseTransactionModal"
             @save="handleTransactionSaved"
@@ -271,7 +327,7 @@
       ></div>
 
       <!-- Modal Content -->
-      <div class="relative w-full max-w-md h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
+      <div class="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
             <!-- Close Button -->
             <button class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="isDetailsModalOpen = false">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -343,9 +399,9 @@
 
                     <div class="flex justify-between items-center" v-if="selectedTransaction?.receipt_url">
                         <span class="text-sm text-gray-500">Comprovante</span>
-                        <a :href="selectedTransaction.receipt_url" target="_blank" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">
+                        <button type="button" @click="viewReceipt(selectedTransaction.receipt_url)" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">
                             Visualizar Recibo
-                        </a>
+                        </button>
                     </div>
 
                     <div class="flex justify-between items-center" v-if="selectedTransaction?.created_at">
@@ -472,6 +528,98 @@
          </div>
     </div>
 
+    <!-- Modal de Exclusão -->
+    <Teleport to="body">
+      <div
+        v-if="deleteModal.show"
+        class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]"
+      >
+        <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="closeDeleteModal"></div>
+        <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">Excluir Transação</h3>
+            <button @click="closeDeleteModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div class="mb-6">
+            <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir a transação:</p>
+            <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.transaction?.merchant_name || deleteModal.transaction?.description || 'Sem descrição' }}"</p>
+            <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita.</p>
+          </div>
+          <div class="flex justify-end gap-3">
+            <button
+              @click="closeDeleteModal"
+              class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+            >
+              Cancelar
+            </button>
+            <button
+              @click="confirmDeleteTransaction"
+              :disabled="deleteModal.loading"
+              class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
+            >
+              {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- Alterar Valor (calculadora rápida) -->
+    <Calculator
+      :show="showValueCalculator"
+      :initial-value="valueCalculatorTransaction ? Math.abs(Number(valueCalculatorTransaction.amount)) : 0"
+      @close="closeValueCalculator"
+      @confirm="confirmValueChange"
+    />
+
+    <!-- Despesa Cartão (converter transação de conta em despesa de cartão) -->
+    <Teleport to="body">
+      <div
+        v-if="showCardExpenseModal"
+        class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]"
+      >
+        <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="closeCardExpenseModal"></div>
+        <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Despesa Cartão</h3>
+            <button @click="closeCardExpenseModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div class="mb-6">
+            <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">Escolha o cartão que vai receber esta despesa. A transação sai da conta bancária e entra na fatura do cartão escolhido.</p>
+            <select
+              v-model="cardExpenseSelectedCardId"
+              class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            >
+              <option value="" disabled>Selecione um cartão</option>
+              <option v-for="card in creditCardsForPicker" :key="card.id" :value="card.id">
+                {{ card.name }}{{ card.last_4_digits ? ` •••• ${card.last_4_digits}` : '' }}
+              </option>
+            </select>
+            <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
+          </div>
+          <div class="flex justify-end gap-3">
+            <button
+              @click="closeCardExpenseModal"
+              class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+            >
+              Cancelar
+            </button>
+            <button
+              @click="confirmCardExpense"
+              :disabled="cardExpenseLoading || !cardExpenseSelectedCardId"
+              class="px-4 py-2 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50"
+            >
+              {{ cardExpenseLoading ? 'Convertendo...' : 'Converter' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
   </AdminLayout>
 </template>
 
@@ -488,6 +636,9 @@ import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import Button from '@/components/ui/Button.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
+import Calculator from '@/components/common/Calculator.vue';
+import AccountCardFilter, { type AccountCardFilterValue } from '@/components/financial/AccountCardFilter.vue';
+import vClickOutside from '@/components/common/v-click-outside.vue';
 
 const route = useRoute();
 const workspaceStore = useWorkspaceStore();
@@ -504,10 +655,32 @@ const isDetailsModalOpen = ref(false);
 const selectedTransaction = ref<any>(null);
 
 const showTransactionModal = ref(false);
+const editingTransaction = ref<any>(null);
+const showFabMenu = ref(false);
+const fabTransactionType = ref<'income' | 'expense' | 'transfer' | null>(null);
+
+// Exclusão
+const deleteModal = ref<{ show: boolean; loading: boolean; transaction: any }>({ show: false, loading: false, transaction: null });
+
+// Alterar valor (calculadora rápida)
+const showValueCalculator = ref(false);
+const valueCalculatorTransaction = ref<any>(null);
+
+// Despesa Cartão (converter transação de conta em despesa de cartão)
+const showCardExpenseModal = ref(false);
+const cardExpenseTransaction = ref<any>(null);
+const cardExpenseSelectedCardId = ref('');
+const cardExpenseLoading = ref(false);
+const creditCardsForPicker = ref<any[]>([]);
 
 // Tag Filter State
 const selectedTags = ref<string[]>([]);
 const isTagFilterOpen = ref(false);
+const initialAccountQuery = route.query.account as string | undefined;
+const accountCardFilter = ref<AccountCardFilterValue>(
+  initialAccountQuery ? { scope: 'account', id: initialAccountQuery }
+  : { scope: 'all', id: null }
+);
 const tagSearchQuery = ref('');
 const lastProcessedTag = ref<string | null>(null);
 
@@ -534,6 +707,8 @@ const transactionType = computed(() => {
 });
 
 const transactionModalType = computed<'income' | 'expense' | 'transfer'>(() => {
+  if (editingTransaction.value) return editingTransaction.value.type;
+  if (fabTransactionType.value) return fabTransactionType.value;
   return transactionType.value === 'all' ? 'expense' : transactionType.value;
 });
 
@@ -680,51 +855,193 @@ const getIconStyle = (tx: any) => {
 };
 
 const GetTransactionActions = (tx: any) => [
-  { 
-    label: 'Editar', 
+  {
+    label: 'Editar',
     icon: 'md-edit',
-    onClick: () => handleEdit(tx) 
+    onClick: () => handleEdit(tx)
   },
-  { 
-    label: 'Duplicar', 
+  {
+    label: 'Duplicar',
     icon: 'md-contentcopy',
-    onClick: () => handleDuplicate(tx) 
+    onClick: () => handleDuplicate(tx)
   },
-  { 
-    label: 'Alterar Valor', 
+  {
+    label: 'Alterar Valor',
     icon: 'md-attachmoney',
-    onClick: () => handleChangeValue(tx) 
+    onClick: () => handleChangeValue(tx)
   },
-  { 
-    label: 'Despesa Cartão', 
+  // Só despesa de conta pode virar despesa de cartão — receita e
+  // transferência não têm conversão pra cartão.
+  ...(tx.type === 'expense' && tx.account_id ? [{
+    label: 'Despesa Cartão',
     icon: 'md-creditcard',
-    onClick: () => handleCardExpense(tx) 
-  },
-  { 
-    label: 'Excluir', 
+    onClick: () => handleCardExpense(tx)
+  }] : []),
+  {
+    label: 'Excluir',
     icon: 'md-delete',
-    onClick: () => handleDelete(tx) 
+    onClick: () => handleDelete(tx)
   }
 ];
 
 const handleEdit = (tx: any) => {
-  console.log('Edit', tx);
+  isDetailsModalOpen.value = false;
+  editingTransaction.value = tx;
+  showTransactionModal.value = true;
 };
 
 const handleDelete = (tx: any) => {
-  console.log('Delete', tx);
+  isDetailsModalOpen.value = false;
+  deleteModal.value = { show: true, loading: false, transaction: tx };
+};
+
+const closeDeleteModal = () => {
+  deleteModal.value.show = false;
+};
+
+// Bucket "receipts" é privado — precisa de signed URL gerada na hora do
+// clique, não dá pra usar o path guardado como href fixo.
+const viewReceipt = async (path: string) => {
+  const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 60);
+  if (error || !data) {
+    toast.error('Não foi possível abrir o recibo.');
+    return;
+  }
+  window.open(data.signedUrl, '_blank');
+};
+
+const confirmDeleteTransaction = async () => {
+  const tx = deleteModal.value.transaction;
+  if (!tx) return;
+  deleteModal.value.loading = true;
+  try {
+    const { error } = await supabase.from('transactions').delete().eq('id', tx.id);
+    if (error) throw error;
+    toast.success('Transação excluída com sucesso!');
+    deleteModal.value.show = false;
+    fetchTransactions();
+  } catch (err: any) {
+    const msg = err?.code === '23503'
+      ? 'Não é possível excluir: esta transação está vinculada a outro registro (ex: saldo inicial de uma conta).'
+      : (err?.message || 'Erro ao excluir transação.');
+    toast.error(msg);
+  } finally {
+    deleteModal.value.loading = false;
+  }
 };
 
 const handleChangeValue = (tx: any) => {
-  console.log('Change Value', tx);
+  isDetailsModalOpen.value = false;
+  valueCalculatorTransaction.value = tx;
+  showValueCalculator.value = true;
 };
 
-const handleDuplicate = (tx: any) => {
-  console.log('Duplicate', tx);
+const closeValueCalculator = () => {
+  showValueCalculator.value = false;
+  valueCalculatorTransaction.value = null;
 };
 
-const handleCardExpense = (tx: any) => {
-  console.log('Card Expense', tx);
+const confirmValueChange = async (value: number) => {
+  const tx = valueCalculatorTransaction.value;
+  if (!tx) return;
+  try {
+    const { error } = await supabase.from('transactions').update({ amount: value }).eq('id', tx.id);
+    if (error) throw error;
+    toast.success('Valor atualizado com sucesso!');
+    showValueCalculator.value = false;
+    valueCalculatorTransaction.value = null;
+    fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao atualizar valor.');
+  }
+};
+
+const handleDuplicate = async (tx: any) => {
+  if (tx.type === 'transfer') {
+    toast.warning('Duplicar transferências não é suportado.');
+    return;
+  }
+  try {
+    let invoiceId: string | null = null;
+    if (tx.credit_card_id) {
+      const { data, error: invErr } = await supabase.rpc('get_or_create_invoice_for_card', {
+        p_card_id: tx.credit_card_id,
+        p_date: tx.date
+      });
+      if (invErr) throw invErr;
+      invoiceId = data;
+    }
+    const { error } = await supabase.from('transactions').insert({
+      workspace_id: tx.workspace_id,
+      account_id: tx.account_id,
+      credit_card_id: tx.credit_card_id,
+      category_id: tx.category_id,
+      amount: tx.amount,
+      type: tx.type,
+      date: tx.date,
+      merchant_name: tx.merchant_name,
+      notes: tx.notes,
+      fees: tx.fees || 0,
+      invoice_id: invoiceId,
+      done: false
+    });
+    if (error) throw error;
+    toast.success('Transação duplicada com sucesso!');
+    fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao duplicar transação.');
+  }
+};
+
+const handleCardExpense = async (tx: any) => {
+  if (tx.type !== 'expense' || !tx.account_id) {
+    toast.warning('Só é possível converter despesas de conta bancária em despesa de cartão.');
+    return;
+  }
+  isDetailsModalOpen.value = false;
+  cardExpenseTransaction.value = tx;
+  cardExpenseSelectedCardId.value = '';
+  showCardExpenseModal.value = true;
+  if (creditCardsForPicker.value.length === 0 && currentWorkspace.value) {
+    const { data } = await supabase
+      .from('credit_cards')
+      .select('id, name, last_4_digits')
+      .eq('workspace_id', currentWorkspace.value.id)
+      .eq('archived', false)
+      .order('name', { ascending: true });
+    creditCardsForPicker.value = data || [];
+  }
+};
+
+const closeCardExpenseModal = () => {
+  showCardExpenseModal.value = false;
+  cardExpenseTransaction.value = null;
+};
+
+const confirmCardExpense = async () => {
+  const tx = cardExpenseTransaction.value;
+  if (!tx || !cardExpenseSelectedCardId.value) return;
+  cardExpenseLoading.value = true;
+  try {
+    const { data: invoiceId, error: invErr } = await supabase.rpc('get_or_create_invoice_for_card', {
+      p_card_id: cardExpenseSelectedCardId.value,
+      p_date: tx.date
+    });
+    if (invErr) throw invErr;
+    const { error } = await supabase
+      .from('transactions')
+      .update({ account_id: null, credit_card_id: cardExpenseSelectedCardId.value, invoice_id: invoiceId })
+      .eq('id', tx.id);
+    if (error) throw error;
+    toast.success('Transação convertida para despesa de cartão!');
+    showCardExpenseModal.value = false;
+    cardExpenseTransaction.value = null;
+    fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao converter para cartão.');
+  } finally {
+    cardExpenseLoading.value = false;
+  }
 };
 
 const openDetailsModal = (tx: any) => {
@@ -741,6 +1058,12 @@ const toggleTag = (tagId: string) => {
     } else {
         selectedTags.value.push(tagId);
     }
+};
+
+const clearAllFilters = () => {
+    selectedTags.value = [];
+    accountCardFilter.value = { scope: 'all', id: null };
+    searchQuery.value = '';
 };
 
 // Data Fetching
@@ -782,11 +1105,13 @@ const fetchTransactions = async () => {
     // Apply Type Filter
     if (transactionType.value !== 'all') {
       query = query.eq('type', transactionType.value);
-      
-      // Filter out transactions without account (e.g. Credit Card) for specific views
-      if (['expense', 'income', 'transfer'].includes(transactionType.value)) {
-          query = query.not('account_id', 'is', null);
-      }
+    }
+
+    // Cartão fica de fora dessas telas por enquanto (parte de cartão ainda
+    // não pronta pra Receitas/Despesas/Transferências/Extrato) — só conta.
+    query = query.is('credit_card_id', null);
+    if (accountCardFilter.value.scope === 'account') {
+      query = query.eq('account_id', accountCardFilter.value.id);
     }
 
     const { data, error } = await query;
@@ -802,28 +1127,46 @@ const fetchTransactions = async () => {
   }
 };
 
-const openTransactionModal = () => {
+const toggleFabMenu = () => {
+  showFabMenu.value = !showFabMenu.value;
+};
+
+const openNewTransaction = (type: 'income' | 'expense' | 'transfer') => {
+  showFabMenu.value = false;
+  editingTransaction.value = null;
+  fabTransactionType.value = type;
   showTransactionModal.value = true;
 };
 
 const handleCloseTransactionModal = () => {
   showTransactionModal.value = false;
+  editingTransaction.value = null;
+  fabTransactionType.value = null;
 };
 
 const handleTransactionSaved = () => {
   showTransactionModal.value = false;
+  editingTransaction.value = null;
+  fabTransactionType.value = null;
   fetchTransactions();
 };
 
 // Watches
-watch([currentWorkspace, selectedMonth, transactionType], () => {
+watch([currentWorkspace, selectedMonth, transactionType, accountCardFilter], () => {
     fetchTransactions();
-}, { immediate: true });
+}, { immediate: true, deep: true });
 
-// Reset filters when changing views (transaction type)
-watch(transactionType, () => {
+// Reset filters when changing views (transaction type) — a menos que a
+// navegação já traga um filtro de conta/cartão explícito na URL (ex: atalho
+// "Receita"/"Despesa" no dropdown de ações de uma conta específica).
+watch([transactionType, () => route.query.account], ([, accountQuery]) => {
     searchQuery.value = '';
     selectedTags.value = [];
+    if (accountQuery) {
+        accountCardFilter.value = { scope: 'account', id: accountQuery as string };
+    } else {
+        accountCardFilter.value = { scope: 'all', id: null };
+    }
 });
 
 // Handle URL Tag Parameter

@@ -67,6 +67,29 @@ Extrato Acumula Saldo De Meses Anteriores Corretamente
     Should Not Be Equal    ${row}    ${NONE}
     Should Be Equal As Numbers    ${row}[saldo_atual]    500
 
+Extrato Filtra Por Conta Ou Cartao E Recalcula Saldo
+    [Documentation]    Cria uma conta com receita de 500 e um cartão com
+    ...                despesa de 200, ambos no mês corrente. Na tela
+    ...                agregada (/transactions/statement, sem conta na rota),
+    ...                filtrar especificamente pela CONTA deve mostrar só a
+    ...                receita (saldo 500,00); filtrar pelo CARTÃO deve
+    ...                mostrar só a despesa (saldo -200,00). Cobre a RPC
+    ...                get_balance_before_date estendida em
+    ...                supabase/migrations/20260905030000_add_account_card_scope_to_balance_rpc.sql.
+    ${account_id}=    Create Test Account    Conta Filtro QA    ${0}
+    ${card_id}=    Create Test Credit Card    Cartao Filtro QA    ${account_id}
+    Create Test Transaction    ${account_id}    500    income    Receita Filtro QA
+    Create Test Card Transaction    ${card_id}    200    expense    Despesa Filtro QA
+
+    Go To    ${BASE_URL}/transactions/statement
+    Click    css=[title="Filtrar por conta ou cartão"]
+    Click    css=[data-testid="account-card-filter-panel"] >> text=Conta Filtro QA
+    Statement Should Show Balances    0,00    500,00
+
+    Click    css=[title="Filtrar por conta ou cartão"]
+    Click    css=[data-testid="account-card-filter-panel"] >> text=Cartao Filtro QA
+    Statement Should Show Balances    0,00    200,00
+
 
 *** Keywords ***
 Setup Logged In User
@@ -100,6 +123,30 @@ Create Test Account
     ${resp}=    POST    ${SUPABASE_URL}/rest/v1/rpc/upsert_account    headers=${AUTH_HEADERS}    json=${body}
     Status Should Be    200    ${resp}
     RETURN    ${resp.json()}
+
+Create Test Credit Card
+    [Documentation]    Cria um cartão de crédito isolado no workspace da
+    ...                suíte via RPC create_credit_card_complete.
+    [Arguments]    ${name}    ${default_payment_account_id}
+    ${body}=    Create Dictionary
+    ...    p_name=${name}    p_workspace_id=${WORKSPACE_ID}    p_institution_id=${NONE}
+    ...    p_limit_amount=${1000}    p_closing_day=${20}    p_due_day=${27}
+    ...    p_default_payment_account_id=${default_payment_account_id}    p_color=#000000    p_brand=visa
+    ...    p_initial_balance=${0}    p_adjust_due_date_to_business_day=${False}
+    ...    p_is_closing_date_dynamic=${False}    p_closing_days_buffer=${NONE}
+    ...    p_is_main=${True}    p_last_4_digits=9999
+    ${resp}=    POST    ${SUPABASE_URL}/rest/v1/rpc/create_credit_card_complete    headers=${AUTH_HEADERS}    json=${body}
+    Status Should Be    200    ${resp}
+    RETURN    ${resp.json()}[id]
+
+Create Test Card Transaction
+    [Documentation]    Insere uma transação de cartão direto via REST.
+    [Arguments]    ${card_id}    ${amount}    ${type}    ${merchant_name}
+    ${tx}=    Create Dictionary
+    ...    workspace_id=${WORKSPACE_ID}    credit_card_id=${card_id}
+    ...    amount=${amount}    type=${type}    merchant_name=${merchant_name}
+    ${resp}=    POST    ${SUPABASE_URL}/rest/v1/transactions    headers=${AUTH_HEADERS}    json=${tx}
+    Status Should Be    201    ${resp}
 
 Create Test Transaction
     [Documentation]    Insere uma transação direto via REST (sem passar pelo

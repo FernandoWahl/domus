@@ -51,6 +51,18 @@
             {{ item.text }}
           </router-link>
         </li>
+        <li class="lg:hidden">
+          <button
+            @click="handleToggleBalances"
+            class="flex w-full items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+          >
+            <VIcon
+              :name="showBalances ? 'fa-eye' : 'fa-eye-slash'"
+              class="text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-300"
+            />
+            {{ showBalances ? 'Ocultar saldos' : 'Exibir saldos' }}
+          </button>
+        </li>
       </ul>
       <button
         @click="handleSignOut"
@@ -68,16 +80,30 @@
 
 <script setup lang="ts">
 import { UserCircleIcon, ChevronDownIcon, LogoutIcon, HomeIcon } from '@/icons'
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
+import { useSidebar } from '@/composables/useSidebar'
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 
 const router = useRouter()
 const { user, signOut } = useAuth()
+const { isMobileOpen } = useSidebar()
+const { showBalances, toggleBalanceVisibility } = useBalanceVisibility()
+
+const handleToggleBalances = () => {
+  if (!user.value) return
+  toggleBalanceVisibility(user.value.id)
+}
 
 const dropdownOpen = ref(false)
 const dropdownRef = ref(null)
+
+// Exclusão mútua com o menu lateral (mobile): abrir um fecha o outro.
+watch(isMobileOpen, (open) => {
+  if (open) dropdownOpen.value = false
+})
 
 const firstName = computed(() => {
   const fullName = user.value?.user_metadata?.full_name
@@ -91,6 +117,7 @@ const menuItems = [
 
 const toggleDropdown = () => {
   dropdownOpen.value = !dropdownOpen.value
+  if (dropdownOpen.value) isMobileOpen.value = false
 }
 
 const closeDropdown = () => {

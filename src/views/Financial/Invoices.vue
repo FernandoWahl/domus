@@ -30,48 +30,9 @@
         </div>
       </div>
 
-      <!-- Filtros -->
-      <div class="mb-6 flex flex-col sm:flex-row gap-3">
-        <div class="flex-1">
-          <select
-            v-model="statusFilter"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option value="">Todos os status</option>
-            <option value="open">Abertas</option>
-            <option value="closed">Fechadas</option>
-            <option value="paid">Pagas</option>
-          </select>
-        </div>
-        <div class="flex-1">
-          <select
-            v-model="selectedMonth"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option :value="null">Todos os meses</option>
-            <option v-for="month in months" :key="month.value" :value="month.value">
-              {{ month.label }}
-            </option>
-          </select>
-        </div>
-        <div class="flex-1">
-          <select
-            v-model="selectedYear"
-            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option :value="null">Todos os anos</option>
-            <option v-for="year in years" :key="year.value" :value="year.value">
-              {{ year.label }}
-            </option>
-          </select>
-        </div>
-        <button
-          v-if="selectedMonth || selectedYear"
-          @click="clearFilters"
-          class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 dark:text-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 transition-colors"
-        >
-          Limpar
-        </button>
+      <!-- Filtro de Ano -->
+      <div class="mb-6">
+        <YearCarousel v-model="selectedYear" full-width bordered />
       </div>
 
       <!-- Loading -->
@@ -79,44 +40,44 @@
         <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
       </div>
 
-      <!-- Lista de Faturas -->
-      <div v-else-if="filteredInvoices.length > 0" class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <!-- Lista de Faturas (sempre os 12 meses do ano escolhido) -->
+      <div v-else-if="filteredInvoices.length > 0" class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
         <div
           v-for="invoice in filteredInvoices"
-          :key="invoice.id"
-          class="p-4 bg-white border border-gray-200 rounded-xl hover:shadow-md transition-shadow dark:bg-gray-800 dark:border-gray-700"
+          :key="invoice.id || `${invoice.year}-${invoice.month}`"
+          class="flex items-center justify-between gap-4 p-4 border-b last:border-0 border-gray-100 dark:border-gray-800"
         >
-          <div class="flex items-start justify-between mb-3">
-            <div>
-              <h4 class="font-medium text-gray-900 dark:text-white">
-                {{ getInvoiceTitle(invoice) }}
-              </h4>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                {{ formatCurrency(invoice.total_amount) }}
-              </p>
+          <div class="flex items-center gap-4 min-w-0">
+            <div class="w-36 shrink-0 whitespace-nowrap font-medium text-gray-900 dark:text-white">
+              {{ getInvoiceTitle(invoice) }}
             </div>
             <span
+              v-if="invoice.status !== 'none'"
               :class="getStatusBadgeClass(invoice.status)"
-              class="px-2 py-1 text-xs font-medium rounded-full"
+              class="px-2 py-1 text-xs font-medium rounded-full shrink-0"
             >
               {{ getStatusLabel(invoice.status) }}
             </span>
-          </div>
-          
-          <div class="space-y-2 text-sm text-gray-600 dark:text-gray-400">
-            <div class="flex items-center gap-2">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-              <span>Vence: {{ formatDate(invoice.due_date) }}</span>
-            </div>
+            <span class="text-sm text-gray-500 dark:text-gray-400 shrink-0">
+              {{ isPastDue(invoice.due_date) ? 'Venceu' : 'Vence' }}: {{ invoice.due_date ? formatDate(invoice.due_date) : '—' }}
+            </span>
           </div>
 
-          <!-- Botão Ver Transações -->
-          <div class="pt-3 border-t border-gray-200 dark:border-gray-700 mt-3">
+          <div class="flex items-center gap-4 shrink-0">
+            <div class="flex flex-col items-end gap-0.5">
+              <span class="font-semibold text-gray-900 dark:text-white">
+                {{ formatCurrency(invoice.total_amount) }}
+              </span>
+              <span v-if="getBreakdown(invoice).refunded > 0.005" class="text-xs text-amber-600 dark:text-amber-400">
+                Estornos: {{ formatCurrency(getBreakdown(invoice).refunded) }}
+              </span>
+              <span v-if="getBreakdown(invoice).paid > 0.005" class="text-xs text-emerald-600 dark:text-emerald-400">
+                Pago: {{ formatCurrency(getBreakdown(invoice).paid) }}
+              </span>
+            </div>
             <button
               @click="viewTransactions(invoice)"
-              class="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 dark:text-brand-400 dark:bg-brand-900/20 dark:hover:bg-brand-900/30 transition-colors"
+              class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 dark:text-brand-400 dark:bg-brand-900/20 dark:hover:bg-brand-900/30 transition-colors whitespace-nowrap"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -136,7 +97,7 @@
           Nenhuma fatura encontrada
         </h3>
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ statusFilter ? 'Tente ajustar o filtro' : 'Este cartão ainda não possui faturas' }}
+          Este cartão ainda não possui faturas
         </p>
       </div>
     </div>
@@ -199,38 +160,58 @@ import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import YearCarousel from "@/components/common/YearCarousel.vue";
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';
-import { useInvoiceFilters } from '@/composables/useInvoiceFilters';
-
 const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
-const { selectedMonth, selectedYear, months, years, filterInvoices, clearFilters } = useInvoiceFilters();
+// Tela sempre mostra um ano fechado (12 meses) — nada de "Todos os anos",
+// nada de filtro por mês. Começa no ano atual.
+const selectedYear = ref(new Date().getFullYear());
 
 const currentPageTitle = ref("Faturas do Cartão");
 const loading = ref(false);
 const loadingInvoices = ref(false);
 const creditCard = ref(null);
 const invoices = ref([]);
-const statusFilter = ref('');
 
 const cardId = route.params.id as string;
 
 // Computed
-const filteredInvoices = computed(() => {
-  let result = invoices.value;
-  
-  if (statusFilter.value) {
-    result = result.filter(invoice => invoice.status === statusFilter.value);
+
+// Sempre os 12 meses do ano escolhido — usa a fatura real quando existe,
+// senão sintetiza zerada: mês futuro (ou o atual) ainda não tem fatura
+// gerada, mas conta como "Aberta" (é o mesmo que vai acontecer quando a
+// fatura de verdade for criada). Mês passado sem fatura real fica sem badge.
+const yearInvoices = computed(() => {
+  const realByMonth = new Map(
+    invoices.value.filter(inv => inv.year === selectedYear.value).map(inv => [inv.month, inv])
+  );
+
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const currentMonth = today.getMonth() + 1;
+
+  const months12 = [];
+  for (let month = 12; month >= 1; month--) {
+    const isFutureOrCurrent = (selectedYear.value as number) > currentYear
+      || ((selectedYear.value as number) === currentYear && month >= currentMonth);
+    months12.push(realByMonth.get(month) || {
+      id: null,
+      month,
+      year: selectedYear.value,
+      status: isFutureOrCurrent ? 'open' : 'none',
+      total_amount: 0,
+      due_date: null,
+      credit_card_id: cardId,
+    });
   }
-  
-  // Aplicar filtros de mês e ano
-  result = filterInvoices(result);
-  
-  return result;
+  return months12;
 });
+
+const filteredInvoices = computed(() => yearInvoices.value);
 
 // Methods
 const formatCurrency = (value: number) => {
@@ -242,6 +223,13 @@ const formatCurrency = (value: number) => {
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('pt-BR');
+};
+
+const isPastDue = (dateString: string | null) => {
+  if (!dateString) return false;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return new Date(dateString) < today;
 };
 
 const getInvoiceTitle = (invoice: any) => {
@@ -256,7 +244,8 @@ const getStatusLabel = (status: string) => {
   const labels = {
     open: 'Aberta',
     closed: 'Fechada',
-    paid: 'Paga'
+    paid: 'Paga',
+    none: 'Sem Fatura'
   };
   return labels[status] || status;
 };
@@ -265,7 +254,8 @@ const getStatusBadgeClass = (status: string) => {
   const classes = {
     open: 'text-blue-700 bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20',
     closed: 'text-yellow-700 bg-yellow-100 dark:text-yellow-400 dark:bg-yellow-900/20',
-    paid: 'text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-900/20'
+    paid: 'text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-900/20',
+    none: 'text-gray-500 bg-gray-100 dark:text-gray-400 dark:bg-gray-800'
   };
   return classes[status] || 'text-gray-700 bg-gray-100 dark:text-gray-400 dark:bg-gray-900/20';
 };
@@ -306,12 +296,54 @@ const fetchInvoices = async () => {
 
     if (error) throw error;
     invoices.value = data || [];
+    await fetchInvoiceBreakdowns();
   } catch (error) {
     console.error('Erro ao buscar faturas:', error);
   } finally {
     loadingInvoices.value = false;
   }
 };
+
+// Estorno e pagamento são a mesma "forma" no banco (type='income',
+// credit_card_id+invoice_id — CardTransactionModal.vue/
+// RegisterInvoicePaymentModal.vue) — o que diferencia é só o pagamento estar
+// linkado em "transfers" (perna de uma conta pagando a fatura). Sem esse
+// link, é estorno de compra.
+const invoiceBreakdown = ref<Record<string, { paid: number; refunded: number }>>({});
+
+const fetchInvoiceBreakdowns = async () => {
+  invoiceBreakdown.value = {};
+  const invoiceIds = invoices.value.map((inv: any) => inv.id).filter(Boolean);
+  if (!invoiceIds.length) return;
+
+  const { data: credits, error: creditsErr } = await supabase
+    .from('transactions')
+    .select('id, invoice_id, amount')
+    .eq('credit_card_id', cardId)
+    .eq('type', 'income')
+    .in('invoice_id', invoiceIds);
+  if (creditsErr || !credits?.length) return;
+
+  const creditIds = credits.map((c: any) => c.id);
+  const { data: transfers } = await supabase
+    .from('transfers')
+    .select('destination_transaction_id')
+    .in('destination_transaction_id', creditIds);
+  const paidTxIds = new Set((transfers || []).map((t: any) => t.destination_transaction_id));
+
+  const breakdown: Record<string, { paid: number; refunded: number }> = {};
+  for (const c of credits) {
+    if (!breakdown[c.invoice_id]) breakdown[c.invoice_id] = { paid: 0, refunded: 0 };
+    if (paidTxIds.has(c.id)) {
+      breakdown[c.invoice_id].paid += Number(c.amount);
+    } else {
+      breakdown[c.invoice_id].refunded += Number(c.amount);
+    }
+  }
+  invoiceBreakdown.value = breakdown;
+};
+
+const getBreakdown = (invoice: any) => invoiceBreakdown.value[invoice.id] || { paid: 0, refunded: 0 };
 
 const isTransactionsModalOpen = ref(false);
 const selectedInvoiceForModal = ref<any>(null);
@@ -321,6 +353,12 @@ const loadingInvoiceTransactions = ref(false);
 const viewTransactions = async (invoice: any) => {
   selectedInvoiceForModal.value = invoice;
   isTransactionsModalOpen.value = true;
+  invoiceTransactions.value = [];
+
+  // Fatura sintética ("Sem Fatura") não tem id real — não existe transação
+  // pra buscar, pula a query.
+  if (!invoice.id) return;
+
   loadingInvoiceTransactions.value = true;
   try {
     const { data, error } = await supabase

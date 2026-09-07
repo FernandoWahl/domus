@@ -198,7 +198,7 @@
         </div>
 
         <form @submit.prevent="saveSubscription" class="space-y-4">
-          <div class="grid grid-cols-2 gap-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
               <input
@@ -962,8 +962,9 @@ const fetchAccounts = async () => {
     const { data, error } = await supabase
       .from('accounts')
       .select(`
-        id, 
+        id,
         name,
+        archived,
         institutions (
           logo_base64
         )
@@ -973,7 +974,7 @@ const fetchAccounts = async () => {
 
     if (error) throw error;
     accounts.value = data || [];
-    filteredAccounts.value = data || [];
+    filterAccounts();
   } catch (err) {
     console.error('Erro ao buscar contas:', err);
   }
@@ -985,13 +986,13 @@ const fetchCreditCards = async () => {
   try {
     const { data, error } = await supabase
       .from('credit_cards')
-      .select('id, name, brand')
+      .select('id, name, brand, archived')
       .eq('workspace_id', currentWorkspace.value.id)
       .order('name');
 
     if (error) throw error;
     creditCards.value = data || [];
-    filteredCreditCards.value = data || [];
+    filterCreditCards();
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
   }
@@ -1098,13 +1099,11 @@ const getSelectedCreditCard = () => {
 
 const filterAccounts = () => {
   const search = accountSearch.value.toLowerCase();
-  if (!search) {
-    filteredAccounts.value = accounts.value;
-  } else {
-    filteredAccounts.value = accounts.value.filter(acc => 
-      acc.name.toLowerCase().includes(search)
-    );
-  }
+  // Esconde contas arquivadas, exceto a já selecionada na assinatura (edição).
+  const visible = accounts.value.filter(acc => !acc.archived || acc.id === modal.value.form.account_id);
+  filteredAccounts.value = search
+    ? visible.filter(acc => acc.name.toLowerCase().includes(search))
+    : visible;
 };
 
 const selectAccount = (account: any) => {
@@ -1126,13 +1125,11 @@ const hideAccountDropdown = () => {
 
 const filterCreditCards = () => {
   const search = creditCardSearch.value.toLowerCase();
-  if (!search) {
-    filteredCreditCards.value = creditCards.value;
-  } else {
-    filteredCreditCards.value = creditCards.value.filter(card => 
-      card.name.toLowerCase().includes(search)
-    );
-  }
+  // Esconde cartões arquivados, exceto o já selecionado na assinatura (edição).
+  const visible = creditCards.value.filter(card => !card.archived || card.id === modal.value.form.credit_card_id);
+  filteredCreditCards.value = search
+    ? visible.filter(card => card.name.toLowerCase().includes(search))
+    : visible;
 };
 
 const selectCreditCard = (card: any) => {
