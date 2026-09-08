@@ -79,26 +79,6 @@
       <!-- Loading -->
       <LoadingSpinner v-if="loading" />
 
-      <!-- Total Balance Card -->
-      <div v-if="!loading && filteredAccounts.length > 0" class="mb-8">
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
-             <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Total</span>
-             <div class="flex items-center gap-2 min-h-9">
-               <div class="text-2xl font-bold" :class="totalBalanceColorClass">
-                  {{ isBalanceRevealed('total') ? formatCurrency(totalBalance) : '••••••' }}
-               </div>
-               <button
-                 v-if="!showBalances"
-                 @click="toggleBalanceReveal('total')"
-                 class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
-                 :title="isBalanceRevealed('total') ? 'Ocultar saldo' : 'Exibir saldo'"
-               >
-                 <VIcon :name="isBalanceRevealed('total') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-               </button>
-             </div>
-        </div>
-      </div>
-
       <!-- Grid de Contas -->
       <CardGrid v-if="!loading && filteredAccounts.length > 0">
         <div
@@ -325,6 +305,26 @@
 
         </div>
       </CardGrid>
+
+      <!-- Total Balance Card -->
+      <div v-if="!loading && filteredAccounts.length > 0" class="mt-6">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
+             <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Total</span>
+             <div class="flex items-center gap-2 min-h-9">
+               <div class="text-2xl font-bold" :class="totalBalanceColorClass">
+                  {{ isBalanceRevealed('total') ? formatCurrency(totalBalance) : '••••••' }}
+               </div>
+               <button
+                 v-if="!showBalances"
+                 @click="toggleBalanceReveal('total')"
+                 class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+                 :title="isBalanceRevealed('total') ? 'Ocultar saldo' : 'Exibir saldo'"
+               >
+                 <VIcon :name="isBalanceRevealed('total') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+               </button>
+             </div>
+        </div>
+      </div>
 
       <!-- Empty State -->
       <EmptyState

@@ -16,29 +16,59 @@
 
       <LoadingSpinner v-if="loading" />
 
-      <CardGrid v-else-if="institutions.length > 0">
-        <ListCard v-for="institution in institutions" :key="institution.id">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center gap-3 flex-1">
-              <div class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center p-2">
-                <img :src="institution.logo_base64" :alt="institution.name" class="w-full h-full object-contain" />
+      <template v-else-if="institutions.length > 0">
+        <div v-if="customInstitutions.length > 0" class="mb-8">
+          <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3">
+            Criadas por você
+          </h3>
+          <CardGrid>
+            <ListCard v-for="institution in customInstitutions" :key="institution.id">
+              <div class="flex items-start justify-between">
+                <div class="flex items-center gap-3 flex-1">
+                  <div class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center p-2">
+                    <img :src="institution.logo_base64" :alt="institution.name" class="w-full h-full object-contain" />
+                  </div>
+                  <div class="flex-1">
+                    <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
+                      {{ institution.name }}
+                    </h4>
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                      {{ institution.slug }}
+                    </p>
+                  </div>
+                </div>
+                <div v-if="institution.created_by === user?.id" class="flex items-center gap-1">
+                  <IconButton icon="edit" title="Editar instituição" @click="openEditModal(institution)" />
+                  <IconButton icon="delete" variant="danger" title="Excluir instituição" @click="confirmDelete(institution)" />
+                </div>
               </div>
-              <div class="flex-1">
-                <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
-                  {{ institution.name }}
-                </h4>
-                <p class="text-sm text-gray-500 dark:text-gray-400">
-                  {{ institution.slug }}
-                </p>
+            </ListCard>
+          </CardGrid>
+        </div>
+
+        <div v-if="globalInstitutions.length > 0">
+          <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3">
+            Globais
+          </h3>
+          <CardGrid>
+            <ListCard v-for="institution in globalInstitutions" :key="institution.id">
+              <div class="flex items-center gap-3 flex-1">
+                <div class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center p-2">
+                  <img :src="institution.logo_base64" :alt="institution.name" class="w-full h-full object-contain" />
+                </div>
+                <div class="flex-1">
+                  <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
+                    {{ institution.name }}
+                  </h4>
+                  <p class="text-sm text-gray-500 dark:text-gray-400">
+                    {{ institution.slug }}
+                  </p>
+                </div>
               </div>
-            </div>
-            <div class="flex items-center gap-1">
-              <IconButton icon="edit" title="Editar instituição" @click="openEditModal(institution)" />
-              <IconButton icon="delete" variant="danger" title="Excluir instituição" @click="confirmDelete(institution)" />
-            </div>
-          </div>
-        </ListCard>
-      </CardGrid>
+            </ListCard>
+          </CardGrid>
+        </div>
+      </template>
 
       <EmptyState
         v-else
@@ -115,8 +145,12 @@ import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/composables/useAuth';
+import { useToast } from '@/composables/useToast';
+import { useWorkspaceStore } from '@/stores/workspace';
 
 const { user } = useAuth();
+const { error: showError } = useToast();
+const workspaceStore = useWorkspaceStore();
 const currentPageTitle = ref('Instituições');
 const loading = ref(false);
 const institutions = ref([]);
@@ -148,6 +182,14 @@ const generateSlug = (name: string): string => {
     .replace(/-+/g, '-')
     .trim();
 };
+
+const customInstitutions = computed(() =>
+  institutions.value.filter((institution: any) => institution.workspace_id)
+);
+
+const globalInstitutions = computed(() =>
+  institutions.value.filter((institution: any) => !institution.workspace_id)
+);
 
 const sanitizedSvgPreview = computed(() =>
   DOMPurify.sanitize(modal.value.form.svg, { USE_PROFILES: { svg: true, svgFilters: true } })
@@ -218,16 +260,21 @@ const saveInstitution = async () => {
     const logoBase64 = svgToBase64(modal.value.form.svg);
 
     if (modal.value.isEdit) {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('institutions')
         .update({
           name: modal.value.form.name,
           slug,
           logo_base64: logoBase64
         })
-        .eq('id', modal.value.institutionId);
+        .eq('id', modal.value.institutionId)
+        .select();
 
       if (error) throw error;
+      if (!data || data.length === 0) {
+        showError('Você não tem permissão para editar esta instituição.');
+        return;
+      }
     } else {
       const { error } = await supabase
         .from('institutions')
@@ -235,7 +282,8 @@ const saveInstitution = async () => {
           name: modal.value.form.name,
           slug,
           logo_base64: logoBase64,
-          created_by: user.value?.id
+          created_by: user.value?.id,
+          workspace_id: workspaceStore.currentWorkspace?.id
         });
 
       if (error) throw error;
@@ -268,12 +316,17 @@ const deleteInstitution = async () => {
 
   deleteModal.value.loading = true;
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('institutions')
       .delete()
-      .eq('id', deleteModal.value.institution.id);
+      .eq('id', deleteModal.value.institution.id)
+      .select();
 
     if (error) throw error;
+    if (!data || data.length === 0) {
+      showError('Você não tem permissão para excluir esta instituição.');
+      return;
+    }
 
     await fetchInstitutions();
     closeDeleteModal();

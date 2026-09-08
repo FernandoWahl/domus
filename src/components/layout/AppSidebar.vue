@@ -392,7 +392,7 @@ const menuGroups = [
           { name: "Perfil do Usuário", path: "/settings/user-profile", icon: UserCircleIcon },
           { name: "Membros", path: "/settings/members", icon: UserGroupIcon },
           { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
-          // { name: "Instituições", path: "/settings/institutions", icon: BoxCubeIcon },
+          { name: "Instituições", path: "/settings/institutions", icon: BoxCubeIcon },
           // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },
         ],
       },
