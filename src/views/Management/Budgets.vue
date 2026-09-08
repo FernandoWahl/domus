@@ -1,59 +1,35 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
+    <PageCard bare>
       <!-- Header -->
       <div class="mb-6 space-y-4">
         <p class="text-sm text-gray-500 dark:text-gray-400">
           Defina metas de gasto ou de recebimento e acompanhe o quanto já foi usado em cada período.
         </p>
 
-        <!-- Toggle Despesas / Receitas -->
-        <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
-          <button
-            type="button"
-            @click="typeTab = 'expense'"
-            class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="typeTab === 'expense' ? 'bg-white dark:bg-gray-700 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-          >
-            Despesas
-            <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ expenseBudgets.length }}</span>
-          </button>
-          <button
-            type="button"
-            @click="typeTab = 'income'"
-            class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="typeTab === 'income' ? 'bg-white dark:bg-gray-700 text-green-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-          >
-            Receitas
-            <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ incomeBudgets.length }}</span>
-          </button>
-        </div>
+        <PillTabs
+          v-model="typeTab"
+          :options="[
+            { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: expenseBudgets.length },
+            { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: incomeBudgets.length },
+          ]"
+        />
 
         <!-- Mês (linha própria — o carrossel é sempre w-full internamente) -->
         <MonthCarousel v-model="selectedMonth" full-width bordered />
       </div>
 
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
-      <div v-else-if="activeBudgets.length === 0" class="text-center py-12">
-        <svg class="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">
-          {{ typeTab === 'expense' ? 'Nenhum orçamento de despesa' : 'Nenhum orçamento de receita' }}
-        </h3>
-        <p class="text-gray-500 dark:text-gray-400">Use o botão "+" pra criar o primeiro.</p>
-      </div>
+      <EmptyState
+        v-else-if="activeBudgets.length === 0"
+        :title="typeTab === 'expense' ? 'Nenhum orçamento de despesa' : 'Nenhum orçamento de receita'"
+        description='Use o botão "+" pra criar o primeiro.'
+      />
 
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          v-for="b in activeBudgets"
-          :key="b.budget_id"
-          class="p-4 bg-gray-50 rounded-xl dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700"
-        >
+      <CardGrid v-else>
+        <ListCard v-for="b in activeBudgets" :key="b.budget_id">
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center gap-3 min-w-0">
               <div
@@ -72,15 +48,9 @@
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <button @click="goToTransactions(b)" class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Ver lançamentos">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-              </button>
-              <button @click="openEditModal(b)" class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Editar">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-              </button>
-              <button @click="confirmDelete(b)" class="p-1.5 text-gray-400 hover:text-red-500" title="Excluir">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-              </button>
+              <IconButton icon="view" title="Ver lançamentos" @click="goToTransactions(b)" />
+              <IconButton icon="edit" title="Editar" @click="openEditModal(b)" />
+              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(b)" />
             </div>
           </div>
 
@@ -106,20 +76,10 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[11px] text-gray-400">Usado</span>
-            <span class="text-xs font-semibold" :class="usageTextColor(b)">{{ Math.round(usagePercentage(b)) }}%</span>
-          </div>
-          <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-            <div
-              class="h-2 rounded-full transition-all duration-300"
-              :class="usageColor(b)"
-              :style="{ width: `${Math.min(usagePercentage(b), 100)}%` }"
-            ></div>
-          </div>
-        </div>
-      </div>
-    </div>
+          <ProgressBar :value="usagePercentage(b)" label="Usado" />
+        </ListCard>
+      </CardGrid>
+    </PageCard>
 
     <!-- FAB -->
     <div class="fixed bottom-6 right-6 flex flex-col items-end space-y-4 z-[99999]" v-click-outside="() => showFabMenu = false">
@@ -158,51 +118,30 @@
     </div>
 
     <!-- Modal Criar/Editar -->
-    <div v-if="modal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[99999]">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="closeModal"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[520px] max-w-[92vw] max-h-[90vh] overflow-y-auto relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ modal.isEdit ? 'Editar Orçamento' : 'Novo Orçamento' }}</h3>
-          <button @click="closeModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-
+    <BaseModal :show="modal.show" size="md" :title="modal.isEdit ? 'Editar Orçamento' : 'Novo Orçamento'" @close="closeModal">
         <form @submit.prevent="saveBudget" class="space-y-4">
-          <!-- Toggle Receita/Despesa -->
-          <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
-            <button type="button" @click="setFormType('income')" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-              :class="modal.form.type === 'income' ? 'bg-white dark:bg-gray-700 text-green-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'">
-              Receita
-            </button>
-            <button type="button" @click="setFormType('expense')" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-              :class="modal.form.type === 'expense' ? 'bg-white dark:bg-gray-700 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'">
-              Despesa
-            </button>
-          </div>
+          <PillTabs
+            full-width
+            :model-value="modal.form.type"
+            @update:model-value="(v) => setFormType(v as 'income' | 'expense')"
+            :options="[
+              { value: 'income', label: 'Receita', activeColor: 'text-green-600' },
+              { value: 'expense', label: 'Despesa', activeColor: 'text-red-500' },
+            ]"
+          />
 
           <!-- Vincular a: categoria ou tag -->
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vincular a</label>
-            <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit mb-3">
-              <button
-                type="button"
-                @click="setLinkMode('category')"
-                class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                :class="modal.form.linkMode === 'category' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-              >
-                Categoria
-              </button>
-              <button
-                v-if="modal.form.type === 'expense'"
-                type="button"
-                @click="setLinkMode('tag')"
-                class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                :class="modal.form.linkMode === 'tag' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-              >
-                Tag
-              </button>
-            </div>
+            <PillTabs
+              class="mb-3"
+              :model-value="modal.form.linkMode"
+              @update:model-value="(v) => setLinkMode(v as 'category' | 'tag')"
+              :options="[
+                { value: 'category', label: 'Categoria' },
+                ...(modal.form.type === 'expense' ? [{ value: 'tag', label: 'Tag' }] : []),
+              ]"
+            />
 
             <!-- Busca de categoria -->
             <div v-if="modal.form.linkMode === 'category'" class="relative">
@@ -296,40 +235,17 @@
           <!-- Meta -->
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</label>
-            <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit mb-2">
-              <button
-                type="button"
-                @click="modal.form.limitMode = 'fixed'"
-                class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                :class="modal.form.limitMode === 'fixed' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-              >
-                Valor fixo
-              </button>
-              <button
-                v-if="modal.form.type === 'expense'"
-                type="button"
-                @click="modal.form.limitMode = 'percentage'"
-                class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                :class="modal.form.limitMode === 'percentage' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-              >
-                % de orçamento de receita
-              </button>
-            </div>
+            <PillTabs
+              class="mb-2"
+              :model-value="modal.form.limitMode"
+              @update:model-value="(v) => (modal.form.limitMode = v)"
+              :options="[
+                { value: 'fixed', label: 'Valor fixo' },
+                ...(modal.form.type === 'expense' ? [{ value: 'percentage', label: '% de orçamento de receita' }] : []),
+              ]"
+            />
 
-            <div v-if="modal.form.limitMode === 'fixed'" class="relative">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-sm">R$</span>
-              <input
-                type="text"
-                :value="formattedAmountLimit"
-                @input="handleAmountLimitInput"
-                placeholder="0,00"
-                required
-                class="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-              <button @click="openCalculator" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                <VIcon name="fa-calculator" class="w-4 h-4" />
-              </button>
-            </div>
+            <CurrencyInput v-if="modal.form.limitMode === 'fixed'" v-model="modal.form.amount_limit" required />
             <div v-else class="space-y-3">
               <select v-model="modal.form.income_budget_id" required class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
                 <option value="" disabled>Selecione um orçamento de receita</option>
@@ -377,59 +293,34 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-2">
-            <button type="button" @click="closeModal" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">
-              Cancelar
-            </button>
-            <button type="submit" :disabled="modal.loading" class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50">
+            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Orçamento') }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal Exclusão -->
-    <div v-if="deleteModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="closeDeleteModal"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">Excluir Orçamento</h3>
-          <button @click="closeDeleteModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir o orçamento:</p>
-          <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.budget?.name }}"</p>
-          <p v-if="deleteModal.dependents.length > 0" class="text-sm text-amber-600 dark:text-amber-400 mt-2">
-            ⚠️ {{ deleteModal.dependents.length }} orçamento(s) usam este como referência de % de receita
-            ({{ deleteModal.dependents.map((d: any) => d.name).join(', ') }}) — eles ficam sem meta definida depois de excluir.
-          </p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita.</p>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button @click="closeDeleteModal" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">Cancelar</button>
-          <button @click="deleteBudget" :disabled="deleteModal.loading" class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50">
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmModal
+      :show="deleteModal.show"
+      title="Excluir Orçamento"
+      :message="`Tem certeza que deseja excluir o orçamento: &quot;${deleteModal.budget?.name}&quot;`"
+      :loading="deleteModal.loading"
+      @cancel="closeDeleteModal"
+      @confirm="deleteBudget"
+    >
+      <template #extra>
+        <p v-if="deleteModal.dependents.length > 0" class="text-sm text-amber-600 dark:text-amber-400 mt-2">
+          ⚠️ {{ deleteModal.dependents.length }} orçamento(s) usam este como referência de % de receita
+          ({{ deleteModal.dependents.map((d: any) => d.name).join(', ') }}) — eles ficam sem meta definida depois de excluir.
+        </p>
+      </template>
+    </ConfirmModal>
 
     <!-- Modal Ver Lançamentos -->
-    <div v-if="transactionsModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="transactionsModal.show = false"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[480px] max-w-[92vw] max-h-[85vh] overflow-y-auto relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Lançamentos — {{ transactionsModal.budget?.name }}</h3>
-          <button @click="transactionsModal.show = false" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-
-        <div v-if="transactionsModal.loading" class="flex items-center justify-center py-10">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-        </div>
+    <BaseModal :show="transactionsModal.show" size="md" :title="`Lançamentos — ${transactionsModal.budget?.name || ''}`" @close="transactionsModal.show = false">
+        <LoadingSpinner v-if="transactionsModal.loading" size="md" />
 
         <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
           Nenhum lançamento nesse período ainda.
@@ -451,17 +342,9 @@
             </span>
           </div>
         </div>
-      </div>
-    </div>
+    </BaseModal>
 
   </AdminLayout>
-
-  <Calculator
-    :show="showCalculator"
-    :initial-value="modal.form.amount_limit"
-    @close="showCalculator = false"
-    @confirm="confirmCalculatorValue"
-  />
 
   <TransactionDetailsModal
     :show="showTransactionDetail"
@@ -477,8 +360,19 @@ import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
-import Calculator from '@/components/common/Calculator.vue';
 import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
+import PageCard from '@/components/ui/PageCard.vue';
+import PillTabs from '@/components/ui/PillTabs.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import CardGrid from '@/components/ui/CardGrid.vue';
+import ListCard from '@/components/ui/ListCard.vue';
+import IconButton from '@/components/ui/IconButton.vue';
+import ProgressBar from '@/components/ui/ProgressBar.vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useNotification } from '@/composables/useNotification';
@@ -560,22 +454,6 @@ const usagePercentage = (b: any) => {
   return Math.round((spent / limit) * 100);
 };
 
-const usageColor = (b: any) => {
-  const pct = usagePercentage(b);
-  if (pct >= 90) return 'bg-red-500';
-  if (pct >= 70) return 'bg-yellow-500';
-  return 'bg-blue-500';
-};
-
-// Texto usa tom mais escuro que a barra — yellow-500 como cor de texto tem
-// contraste ruim (é pensado pra fundo, não pra letra miudinha).
-const usageTextColor = (b: any) => {
-  const pct = usagePercentage(b);
-  if (pct >= 90) return 'text-red-600 dark:text-red-400';
-  if (pct >= 70) return 'text-amber-600 dark:text-amber-400';
-  return 'text-blue-600 dark:text-blue-400';
-};
-
 // Período != mensal precisa de uma referência comparável — normaliza pro
 // equivalente mensal (semanal ~4.345 semanas/mês, quinzenal 2x/mês, etc).
 const periodMonthFactor: Record<string, number> = {
@@ -612,19 +490,6 @@ function defaultForm(type: 'income' | 'expense') {
   };
 }
 
-// Calculadora — mesmo componente/padrão de TransactionModal.vue.
-const showCalculator = ref(false);
-const formattedAmountLimit = computed(() => (modal.value.form.amount_limit ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(modal.value.form.amount_limit) : ''));
-const handleAmountLimitInput = (e: Event) => {
-  const input = e.target as HTMLInputElement;
-  const numbers = input.value.replace(/\D/g, '');
-  modal.value.form.amount_limit = numbers ? parseInt(numbers, 10) / 100 : 0;
-};
-const openCalculator = () => { showCalculator.value = true; };
-const confirmCalculatorValue = (value: number) => {
-  modal.value.form.amount_limit = value;
-  showCalculator.value = false;
-};
 
 // Picker de tag (seleção única) — mesmo padrão visual do filtro de tags de
 // Receitas/Despesas (Transactions.vue), só que fecha ao escolher uma.

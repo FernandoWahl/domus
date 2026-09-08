@@ -1,9 +1,7 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div
-      class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6"
-    >
+    <PageCard bare>
       <div class="mb-6 space-y-4">
         <div class="flex items-center justify-between">
           <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -13,27 +11,13 @@
 
         <!-- Filtros em Tabs -->
         <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <!-- Toggle Despesas / Receitas (mesmo layout de Orçamentos) -->
-          <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
-            <button
-              type="button"
-              @click="typeFilter = 'expense'"
-              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-              :class="typeFilter === 'expense' ? 'bg-white dark:bg-gray-700 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-            >
-              Despesas
-              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ categories.filter(c => c.type === 'expense').length }}</span>
-            </button>
-            <button
-              type="button"
-              @click="typeFilter = 'income'"
-              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-              :class="typeFilter === 'income' ? 'bg-white dark:bg-gray-700 text-green-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-            >
-              Receitas
-              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ categories.filter(c => c.type === 'income').length }}</span>
-            </button>
-          </div>
+          <PillTabs
+            v-model="typeFilter"
+            :options="[
+              { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: categories.filter(c => c.type === 'expense').length },
+              { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: categories.filter(c => c.type === 'income').length },
+            ]"
+          />
 
           <!-- Busca -->
           <div class="flex-1 max-w-md">
@@ -67,21 +51,13 @@
         <MonthCarousel v-model="selectedMonth" full-width bordered />
       </div>
 
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
-      <div v-else-if="categoriesTree.length === 0" class="text-center py-12">
-        <svg class="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-        </svg>
-        <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">
-          {{ searchQuery ? 'Nenhuma categoria encontrada' : 'Nenhuma categoria encontrada' }}
-        </h3>
-        <p class="text-gray-500 dark:text-gray-400">
-          {{ searchQuery ? 'Tente buscar por outro termo.' : 'Crie categorias para organizar suas transações.' }}
-        </p>
-      </div>
+      <EmptyState
+        v-else-if="categoriesTree.length === 0"
+        :title="searchQuery ? 'Nenhuma categoria encontrada' : 'Nenhuma categoria encontrada'"
+        :description="searchQuery ? 'Tente buscar por outro termo.' : 'Crie categorias para organizar suas transações.'"
+      />
 
       <div v-else class="space-y-2">
         <div
@@ -99,35 +75,10 @@
           />
         </div>
       </div>
-    </div>
+    </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <div
-      v-if="modal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            {{ modal.isEdit ? 'Editar Categoria' : 'Nova Categoria' }}
-          </h3>
-          <button
-            @click="closeModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
+    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Categoria' : 'Nova Categoria'" @close="closeModal">
         <form @submit.prevent="saveCategory" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -148,9 +99,8 @@
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Tipo
             </label>
-            <RadioInput
+            <PillTabs
               v-model="modal.form.type"
-              name="modal-type"
               :options="[
                 { value: 'expense', label: 'Despesa' },
                 { value: 'income', label: 'Receita' }
@@ -222,81 +172,28 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button
-              type="button"
-              @click="closeModal"
-              class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              :disabled="modal.loading"
-              class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
-            >
+            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Categoria') }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
-    <div
-      v-if="deleteModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
+    <ConfirmModal
+      :show="deleteModal.show"
+      title="Excluir Categoria"
+      message="Tem certeza que deseja excluir a categoria:"
+      :loading="deleteModal.loading"
+      @cancel="closeDeleteModal"
+      @confirm="deleteCategory"
     >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeDeleteModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">
-            Excluir Categoria
-          </h3>
-          <button
-            @click="closeDeleteModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">
-            Tem certeza que deseja excluir a categoria:
-          </p>
-          <p class="font-semibold text-gray-900 dark:text-white">
-            "{{ deleteModal.category?.name }}"
-          </p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">
-            Esta ação não pode ser desfeita e todas as subcategorias também serão excluídas.
-          </p>
-        </div>
-
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeDeleteModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="deleteCategory"
-            :disabled="deleteModal.loading"
-            class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
-          >
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
+      <template #extra>
+        <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.category?.name }}"</p>
+        <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita e todas as subcategorias também serão excluídas.</p>
+      </template>
+    </ConfirmModal>
   </AdminLayout>
 
   <!-- Floating Action Button -->
@@ -311,19 +208,8 @@
   </button>
 
   <!-- Modal Ver Lançamentos -->
-  <div v-if="transactionsModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]">
-    <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="transactionsModal.show = false"></div>
-    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[480px] max-w-[92vw] max-h-[85vh] overflow-y-auto relative z-10">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Lançamentos — {{ transactionsModal.category?.name }}</h3>
-        <button @click="transactionsModal.show = false" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-        </button>
-      </div>
-
-      <div v-if="transactionsModal.loading" class="flex items-center justify-center py-10">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+  <BaseModal :show="transactionsModal.show" size="md" :title="`Lançamentos — ${transactionsModal.category?.name || ''}`" @close="transactionsModal.show = false">
+      <LoadingSpinner v-if="transactionsModal.loading" size="md" />
 
       <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
         Nenhum lançamento nessa categoria ainda.
@@ -345,8 +231,7 @@
           </span>
         </div>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 
   <TransactionDetailsModal
     :show="showTransactionDetail"
@@ -365,8 +250,14 @@ import CategoryItem from "@/components/categories/CategoryItem.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import IconSelector from "@/components/common/IconSelector.vue";
 import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
-import RadioInput from '@/components/forms/FormElements/RadioInput.vue'
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue'
+import PageCard from "@/components/ui/PageCard.vue";
+import PillTabs from "@/components/ui/PillTabs.vue";
+import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import BaseModal from "@/components/ui/BaseModal.vue";
+import ConfirmModal from "@/components/ui/ConfirmModal.vue";
+import Button from "@/components/ui/Button.vue";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";

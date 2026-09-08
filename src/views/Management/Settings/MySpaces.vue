@@ -1,9 +1,7 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div
-      class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6"
-    >
+    <PageCard bare>
       <div class="mb-6 flex items-center justify-between">
         <div>
           <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -15,16 +13,10 @@
         </div>
       </div>
 
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
-      <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <div
-          v-for="workspace in workspaces"
-          :key="workspace.id"
-          class="relative p-6 bg-white border border-gray-200 rounded-xl hover:shadow-md transition-shadow dark:bg-gray-800 dark:border-gray-700"
-        >
+      <CardGrid v-else>
+        <ListCard v-for="workspace in workspaces" :key="workspace.id">
           <div class="flex items-start justify-between mb-4">
             <div class="flex-1">
               <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
@@ -34,34 +26,27 @@
                 Criado em {{ formatDate(workspace.created_at) }}
               </p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1">
               <span
                 v-if="workspace.is_current"
                 class="px-2 py-1 text-xs font-medium text-green-700 bg-green-100 rounded-full dark:text-green-400 dark:bg-green-900/20"
               >
                 Atual
               </span>
-              <button
+              <IconButton
                 v-if="workspace.user_role === 'owner'"
-                class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                @click="openEditModal(workspace)"
+                icon="edit"
                 title="Editar espaço"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </button>
-              <button
+                @click="openEditModal(workspace)"
+              />
+              <IconButton
                 v-if="workspaces.length > 1 && workspace.user_role === 'owner'"
-                :disabled="workspace.is_current"
-                class="p-2 text-red-400 hover:text-red-600 dark:hover:text-red-300 disabled:opacity-30 disabled:cursor-not-allowed"
-                @click="confirmDelete(workspace)"
+                icon="delete"
+                variant="danger"
                 :title="workspace.is_current ? 'Não é possível excluir o espaço atual' : 'Excluir espaço'"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
+                :class="workspace.is_current ? 'opacity-30 pointer-events-none' : ''"
+                @click="confirmDelete(workspace)"
+              />
             </div>
           </div>
 
@@ -90,7 +75,7 @@
               {{ workspace.selecting ? 'Selecionando...' : workspace.is_current ? 'Workspace Atual' : 'Selecionar' }}
             </button>
           </div>
-        </div>
+        </ListCard>
 
         <!-- Card para criar novo workspace -->
         <div
@@ -110,36 +95,11 @@
             </p>
           </div>
         </div>
-      </div>
-    </div>
+      </CardGrid>
+    </PageCard>
 
     <!-- Modal de Edição -->
-    <div
-      v-if="editModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeEditModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            Editar Workspace
-          </h3>
-          <button
-            @click="closeEditModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
+    <BaseModal :show="editModal.show" size="sm" title="Editar Workspace" @close="closeEditModal">
         <form @submit.prevent="saveWorkspace" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -182,52 +142,16 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button
-              type="button"
-              @click="closeEditModal"
-              class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              :disabled="editModal.loading"
-              class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
-            >
+            <Button type="button" variant="outline" size="sm" :on-click="closeEditModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="editModal.loading">
               {{ editModal.loading ? 'Salvando...' : 'Salvar' }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Criação -->
-    <div
-      v-if="createModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeCreateModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            Novo Workspace
-          </h3>
-          <button
-            @click="closeCreateModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
+    <BaseModal :show="createModal.show" size="sm" title="Novo Workspace" @close="closeCreateModal">
         <form @submit.prevent="createWorkspace" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -271,81 +195,27 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button
-              type="button"
-              @click="closeCreateModal"
-              class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              :disabled="createModal.loading"
-              class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
-            >
+            <Button type="button" variant="outline" size="sm" :on-click="closeCreateModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="createModal.loading">
               {{ createModal.loading ? 'Criando...' : 'Criar Workspace' }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
-    <div
-      v-if="deleteModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
+    <ConfirmModal
+      :show="deleteModal.show"
+      title="Excluir Workspace"
+      :message="`Tem certeza que deseja excluir o workspace: &quot;${deleteModal.workspace?.name}&quot;`"
+      :loading="deleteModal.loading"
+      @cancel="closeDeleteModal"
+      @confirm="deleteWorkspace"
     >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeDeleteModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">
-            Excluir Workspace
-          </h3>
-          <button
-            @click="closeDeleteModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">
-            Tem certeza que deseja excluir o workspace:
-          </p>
-          <p class="font-semibold text-gray-900 dark:text-white">
-            "{{ deleteModal.workspace?.name }}"
-          </p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">
-            Esta ação não pode ser desfeita e todos os dados serão perdidos.
-          </p>
-        </div>
-
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeDeleteModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="deleteWorkspace"
-            :disabled="deleteModal.loading"
-            class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
-          >
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
+      <template #extra>
+        <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita e todos os dados serão perdidos.</p>
+      </template>
+    </ConfirmModal>
   </AdminLayout>
 </template>
 
@@ -354,6 +224,14 @@ import { ref, onMounted } from "vue";
 import { useRouter } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import PageCard from "@/components/ui/PageCard.vue";
+import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
+import CardGrid from "@/components/ui/CardGrid.vue";
+import ListCard from "@/components/ui/ListCard.vue";
+import IconButton from "@/components/ui/IconButton.vue";
+import BaseModal from "@/components/ui/BaseModal.vue";
+import ConfirmModal from "@/components/ui/ConfirmModal.vue";
+import Button from "@/components/ui/Button.vue";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/composables/useAuth";
 import { useToast } from '@/composables/useToast';

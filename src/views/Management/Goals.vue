@@ -1,56 +1,32 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb pageTitle="Objetivos" />
-    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
+    <PageCard bare>
       <!-- Header -->
       <div class="mb-6 space-y-4">
         <p class="text-sm text-gray-500 dark:text-gray-400">
           Defina metas de valor com prazo e acompanhe o progresso — por conta vinculada ou por depósitos manuais.
         </p>
 
-        <!-- Toggle Em andamento / Realizados -->
-        <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
-          <button
-            type="button"
-            @click="statusTab = 'progress'"
-            class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="statusTab === 'progress' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-          >
-            Em andamento
-            <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ inProgressGoals.length }}</span>
-          </button>
-          <button
-            type="button"
-            @click="statusTab = 'done'"
-            class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="statusTab === 'done' ? 'bg-white dark:bg-gray-700 text-emerald-600 dark:text-emerald-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-          >
-            Realizados
-            <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ doneGoals.length }}</span>
-          </button>
-        </div>
+        <PillTabs
+          v-model="statusTab"
+          :options="[
+            { value: 'progress', label: 'Em andamento', count: inProgressGoals.length },
+            { value: 'done', label: 'Realizados', activeColor: 'text-emerald-600 dark:text-emerald-400', count: doneGoals.length },
+          ]"
+        />
       </div>
 
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
-      <div v-else-if="filteredGoals.length === 0" class="text-center py-12">
-        <svg class="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">
-          {{ statusTab === 'progress' ? 'Nenhum objetivo em andamento' : 'Nenhum objetivo realizado ainda' }}
-        </h3>
-        <p class="text-gray-500 dark:text-gray-400">Use o botão "+" pra criar o primeiro.</p>
-      </div>
+      <EmptyState
+        v-else-if="filteredGoals.length === 0"
+        :title="statusTab === 'progress' ? 'Nenhum objetivo em andamento' : 'Nenhum objetivo realizado ainda'"
+        description='Use o botão "+" pra criar o primeiro.'
+      />
 
-      <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div
-          v-for="g in filteredGoals"
-          :key="g.id"
-          class="p-4 bg-gray-50 rounded-xl dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700"
-        >
+      <CardGrid v-else>
+        <ListCard v-for="g in filteredGoals" :key="g.id">
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center gap-3 min-w-0">
               <div
@@ -70,12 +46,8 @@
               <button v-if="g.mode === 'deposits'" @click="openDepositsListModal(g)" class="p-1.5 text-gray-400 hover:text-brand-500" title="Ver depósitos">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
               </button>
-              <button @click="openEditModal(g)" class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Editar">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-              </button>
-              <button @click="confirmDelete(g)" class="p-1.5 text-gray-400 hover:text-red-500" title="Excluir">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-              </button>
+              <IconButton icon="edit" title="Editar" @click="openEditModal(g)" />
+              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(g)" />
             </div>
           </div>
 
@@ -92,18 +64,12 @@
             </div>
           </div>
 
-          <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2 mb-2">
-            <div
-              class="h-2 rounded-full transition-all duration-300"
-              :class="isDone(g) ? 'bg-emerald-500' : 'bg-brand-500'"
-              :style="{ width: `${Math.min(percentage(g), 100)}%` }"
-            ></div>
-          </div>
+          <ProgressBar :value="percentage(g)" variant="binary" :complete="isDone(g)" label="Atual" />
 
-          <p v-if="g.target_date" class="text-xs text-gray-400">Até {{ formatShortDate(g.target_date) }}</p>
-        </div>
-      </div>
-    </div>
+          <p v-if="g.target_date" class="text-xs text-gray-400 mt-2">Até {{ formatShortDate(g.target_date) }}</p>
+        </ListCard>
+      </CardGrid>
+    </PageCard>
 
     <!-- FAB Novo Objetivo -->
     <button
@@ -117,18 +83,7 @@
     </button>
 
     <!-- Modal Criar/Editar Objetivo -->
-    <div v-if="modal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" aria-hidden="true" @click="closeModal"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-full max-w-3xl relative z-10 max-h-[85vh] overflow-y-auto">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            {{ modal.isEdit ? 'Editar Objetivo' : 'Novo Objetivo' }}
-          </h3>
-          <button @click="closeModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-
+    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Objetivo' : 'Novo Objetivo'" @close="closeModal">
         <form @submit.prevent="saveGoal" class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 md:items-start">
             <div class="md:col-span-2">
@@ -144,24 +99,13 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Como acompanhar o progresso</label>
-              <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
-                <button
-                  type="button"
-                  @click="modal.form.mode = 'deposits'"
-                  class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                  :class="modal.form.mode === 'deposits' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-                >
-                  Depósitos manuais
-                </button>
-                <button
-                  type="button"
-                  @click="modal.form.mode = 'account'"
-                  class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                  :class="modal.form.mode === 'account' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-                >
-                  Vincular a uma conta
-                </button>
-              </div>
+              <PillTabs
+                v-model="modal.form.mode"
+                :options="[
+                  { value: 'deposits', label: 'Depósitos manuais' },
+                  { value: 'account', label: 'Vincular a uma conta' },
+                ]"
+              />
             </div>
 
             <IconSelector v-model="modal.form.icon_slug" />
@@ -181,19 +125,7 @@
 
             <div v-else>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Saldo inicial</label>
-              <div class="relative">
-                <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">R$</span>
-                <input
-                  type="text"
-                  :value="formattedInitialBalance"
-                  @input="handleInitialBalanceInput"
-                  placeholder="0,00"
-                  class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[38px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                />
-                <button @click="openCalculator('initial_balance')" type="button" class="absolute right-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                  <VIcon name="fa-calculator" class="w-4 h-4" />
-                </button>
-              </div>
+              <CurrencyInput v-model="modal.form.initial_balance" />
             </div>
 
             <div>
@@ -211,40 +143,12 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</label>
-              <div class="relative">
-                <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">R$</span>
-                <input
-                  type="text"
-                  :value="formattedTargetAmount"
-                  @input="handleTargetAmountInput"
-                  placeholder="0,00"
-                  required
-                  class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[38px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                />
-                <button @click="openCalculator('target_amount')" type="button" class="absolute right-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                  <VIcon name="fa-calculator" class="w-4 h-4" />
-                </button>
-              </div>
+              <CurrencyInput v-model="modal.form.target_amount" required />
             </div>
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data que espera alcançar</label>
-              <div class="relative">
-                <flat-pickr
-                  v-model="modal.form.target_date"
-                  :config="flatpickrConfig"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                  placeholder="dd/mm/aaaa"
-                />
-                <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
-                  <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
-                </span>
-              </div>
+              <DateInput v-model="modal.form.target_date" />
             </div>
 
             <div class="md:col-span-2">
@@ -259,230 +163,137 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button type="button" @click="closeModal" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">
-              Cancelar
-            </button>
-            <button type="submit" :disabled="modal.loading" class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50">
+            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Objetivo') }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal Lista de Depósitos -->
-    <div v-if="depositsListModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" aria-hidden="true" @click="closeDepositsListModal"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-full max-w-lg relative z-10 max-h-[85vh] overflow-y-auto">
-        <div class="flex items-center justify-between mb-4">
+    <BaseModal :show="depositsListModal.show" size="md" @close="closeDepositsListModal">
+      <template #header>
+        <div class="min-w-0">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Depósitos</h3>
+          <p class="text-sm text-gray-400 truncate">{{ depositsListModal.goal?.name }}</p>
+        </div>
+      </template>
+      <template #headerActions>
+        <IconButton icon="plus" title="Novo depósito" @click="openDepositModal(depositsListModal.goal!)" />
+      </template>
+
+      <LoadingSpinner v-if="depositsListModal.loading" size="md" />
+
+      <div v-else-if="depositsListModal.deposits.length === 0" class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
+        Nenhum depósito registrado ainda.
+      </div>
+
+      <div v-else class="space-y-2">
+        <div
+          v-for="d in depositsListModal.deposits"
+          :key="d.id"
+          class="flex items-center justify-between gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700"
+        >
           <div class="min-w-0">
-            <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Depósitos</h3>
-            <p class="text-sm text-gray-400 truncate">{{ depositsListModal.goal?.name }}</p>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-semibold" :class="d.is_withdrawal ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'">
+                {{ d.is_withdrawal ? '-' : '+' }}{{ formatCurrency(d.amount) }}
+              </span>
+              <span class="text-xs text-gray-400">{{ formatShortDate(d.date) }}</span>
+            </div>
+            <p v-if="d.notes" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ d.notes }}</p>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button @click="openDepositModal(depositsListModal.goal!)" class="p-1.5 text-gray-400 hover:text-brand-500" title="Novo depósito">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
-            </button>
-            <button @click="closeDepositsListModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-            </button>
-          </div>
-        </div>
-
-        <div v-if="depositsListModal.loading" class="flex items-center justify-center py-8">
-          <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-brand-500"></div>
-        </div>
-
-        <div v-else-if="depositsListModal.deposits.length === 0" class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
-          Nenhum depósito registrado ainda.
-        </div>
-
-        <div v-else class="space-y-2">
-          <div
-            v-for="d in depositsListModal.deposits"
-            :key="d.id"
-            class="flex items-center justify-between gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700"
-          >
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-semibold" :class="d.is_withdrawal ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'">
-                  {{ d.is_withdrawal ? '-' : '+' }}{{ formatCurrency(d.amount) }}
-                </span>
-                <span class="text-xs text-gray-400">{{ formatShortDate(d.date) }}</span>
-              </div>
-              <p v-if="d.notes" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ d.notes }}</p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button @click="openEditDepositModal(depositsListModal.goal!, d)" class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Editar">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-              </button>
-              <button @click="confirmDeleteDeposit(d)" class="p-1.5 text-gray-400 hover:text-red-500" title="Excluir">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-              </button>
-            </div>
+            <IconButton icon="edit" title="Editar" @click="openEditDepositModal(depositsListModal.goal!, d)" />
+            <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDeleteDeposit(d)" />
           </div>
         </div>
       </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal Depositar -->
-    <div v-if="depositModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" aria-hidden="true" @click="closeDepositModal"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <div class="min-w-0">
-            <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ depositModal.isEdit ? 'Editar depósito' : 'Novo depósito' }}</h3>
-            <p class="text-sm text-gray-400 truncate">{{ depositModal.goal?.name }}</p>
-          </div>
-          <button @click="closeDepositModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
+    <BaseModal :show="depositModal.show" size="sm" @close="closeDepositModal">
+      <template #header>
+        <div class="min-w-0">
+          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ depositModal.isEdit ? 'Editar depósito' : 'Novo depósito' }}</h3>
+          <p class="text-sm text-gray-400 truncate">{{ depositModal.goal?.name }}</p>
+        </div>
+      </template>
+
+      <form @submit.prevent="saveDeposit" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
+          <PillTabs
+            :model-value="depositModal.form.is_withdrawal ? 'withdrawal' : 'deposit'"
+            @update:model-value="(v) => (depositModal.form.is_withdrawal = v === 'withdrawal')"
+            :options="[
+              { value: 'deposit', label: 'Entrada', activeColor: 'text-emerald-600' },
+              { value: 'withdrawal', label: 'Saída', activeColor: 'text-red-500' },
+            ]"
+          />
         </div>
 
-        <form @submit.prevent="saveDeposit" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
-            <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
-              <button
-                type="button"
-                @click="depositModal.form.is_withdrawal = false"
-                class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                :class="!depositModal.form.is_withdrawal ? 'bg-white dark:bg-gray-700 text-emerald-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-              >
-                Entrada
-              </button>
-              <button
-                type="button"
-                @click="depositModal.form.is_withdrawal = true"
-                class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-                :class="depositModal.form.is_withdrawal ? 'bg-white dark:bg-gray-700 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-              >
-                Saída
-              </button>
-            </div>
-          </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
+          <CurrencyInput v-model="depositModal.form.amount" required />
+        </div>
 
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
-            <div class="relative">
-              <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">R$</span>
-              <input
-                type="text"
-                :value="formattedDepositAmount"
-                @input="handleDepositAmountInput"
-                placeholder="0,00"
-                required
-                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[38px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-              />
-              <button @click="openCalculator('deposit_amount')" type="button" class="absolute right-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
-                <VIcon name="fa-calculator" class="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data</label>
+          <DateInput v-model="depositModal.form.date" />
+        </div>
 
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data</label>
-            <div class="relative">
-              <flat-pickr
-                v-model="depositModal.form.date"
-                :config="flatpickrConfig"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                placeholder="dd/mm/aaaa"
-              />
-              <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
-                <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                  <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-              </span>
-            </div>
-          </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observação</label>
+          <textarea
+            v-model="depositModal.form.notes"
+            rows="2"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+          ></textarea>
+        </div>
 
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observação</label>
-            <textarea
-              v-model="depositModal.form.notes"
-              rows="2"
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-            ></textarea>
-          </div>
-
-          <div class="flex justify-end gap-3 pt-4">
-            <button type="button" @click="closeDepositModal" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">
-              Cancelar
-            </button>
-            <button type="submit" :disabled="depositModal.loading" class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50">
-              {{ depositModal.loading ? 'Salvando...' : 'Salvar' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div class="flex justify-end gap-3 pt-4">
+          <Button type="button" variant="outline" size="sm" :on-click="closeDepositModal">Cancelar</Button>
+          <Button type="submit" variant="primary" size="sm" :disabled="depositModal.loading">
+            {{ depositModal.loading ? 'Salvando...' : 'Salvar' }}
+          </Button>
+        </div>
+      </form>
+    </BaseModal>
 
     <!-- Modal Confirmação de Exclusão de Depósito -->
-    <div v-if="depositDeleteModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" aria-hidden="true" @click="depositDeleteModal.show = false"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">Excluir Depósito</h3>
-          <button @click="depositDeleteModal.show = false" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir este depósito:</p>
-          <p class="font-semibold text-gray-900 dark:text-white">
-            {{ depositDeleteModal.deposit?.is_withdrawal ? '-' : '+' }}{{ formatCurrency(depositDeleteModal.deposit?.amount || 0) }}
-            <span class="text-sm text-gray-400 font-normal">— {{ depositDeleteModal.deposit ? formatShortDate(depositDeleteModal.deposit.date) : '' }}</span>
-          </p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita.</p>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button @click="depositDeleteModal.show = false" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">
-            Cancelar
-          </button>
-          <button @click="deleteDeposit" :disabled="depositDeleteModal.loading" class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50">
-            {{ depositDeleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmModal
+      :show="depositDeleteModal.show"
+      title="Excluir Depósito"
+      :loading="depositDeleteModal.loading"
+      @cancel="depositDeleteModal.show = false"
+      @confirm="deleteDeposit"
+    >
+      <template #extra>
+        <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir este depósito:</p>
+        <p class="font-semibold text-gray-900 dark:text-white">
+          {{ depositDeleteModal.deposit?.is_withdrawal ? '-' : '+' }}{{ formatCurrency(depositDeleteModal.deposit?.amount || 0) }}
+          <span class="text-sm text-gray-400 font-normal">— {{ depositDeleteModal.deposit ? formatShortDate(depositDeleteModal.deposit.date) : '' }}</span>
+        </p>
+      </template>
+    </ConfirmModal>
 
     <!-- Modal Confirmação de Exclusão -->
-    <div v-if="deleteModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" aria-hidden="true" @click="deleteModal.show = false"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">Excluir Objetivo</h3>
-          <button @click="deleteModal.show = false" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir o objetivo:</p>
-          <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.goal?.name }}"</p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita — os depósitos registrados também serão apagados.</p>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button @click="deleteModal.show = false" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">
-            Cancelar
-          </button>
-          <button @click="deleteGoal" :disabled="deleteModal.loading" class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50">
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmModal
+      :show="deleteModal.show"
+      title="Excluir Objetivo"
+      message="Tem certeza que deseja excluir o objetivo:"
+      :loading="deleteModal.loading"
+      @cancel="deleteModal.show = false"
+      @confirm="deleteGoal"
+    >
+      <template #extra>
+        <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.goal?.name }}"</p>
+        <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita — os depósitos registrados também serão apagados.</p>
+      </template>
+    </ConfirmModal>
   </AdminLayout>
-
-  <Calculator
-    :show="showCalculator"
-    :initial-value="currentCalculatorValue"
-    @close="closeCalculator"
-    @confirm="confirmCalculatorValue"
-  />
 </template>
 
 <script setup lang="ts">
@@ -490,24 +301,23 @@ import { ref, computed, watch } from "vue";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import IconSelector from "@/components/common/IconSelector.vue";
-import Calculator from "@/components/common/Calculator.vue";
-import flatPickr from "vue-flatpickr-component";
-import { Portuguese } from "flatpickr/dist/l10n/pt.js";
+import PageCard from "@/components/ui/PageCard.vue";
+import PillTabs from "@/components/ui/PillTabs.vue";
+import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import CardGrid from "@/components/ui/CardGrid.vue";
+import ListCard from "@/components/ui/ListCard.vue";
+import IconButton from "@/components/ui/IconButton.vue";
+import ProgressBar from "@/components/ui/ProgressBar.vue";
+import BaseModal from "@/components/ui/BaseModal.vue";
+import ConfirmModal from "@/components/ui/ConfirmModal.vue";
+import CurrencyInput from "@/components/ui/CurrencyInput.vue";
+import DateInput from "@/components/ui/DateInput.vue";
+import Button from "@/components/ui/Button.vue";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
 import { storeToRefs } from "pinia";
-
-const flatpickrConfig = {
-  dateFormat: "Y-m-d",
-  altInput: true,
-  altFormat: "d/m/Y",
-  wrap: false,
-  static: false,
-  position: "auto" as const,
-  allowInput: true,
-  locale: Portuguese,
-};
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
@@ -837,48 +647,6 @@ const deleteGoal = async () => {
   } finally {
     deleteModal.value.loading = false;
   }
-};
-
-// Calculadora — mesmo componente/padrão usado em TransactionModal.vue,
-// compartilhada pelos 3 campos de valor (saldo inicial, meta, depósito).
-type CalculatorField = "initial_balance" | "target_amount" | "deposit_amount";
-const showCalculator = ref(false);
-const calculatorField = ref<CalculatorField>("target_amount");
-
-const formatMoney = (value: number) => (value ? new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2 }).format(value) : "");
-const parseMoneyInput = (e: Event): number => {
-  const input = e.target as HTMLInputElement;
-  const numbers = input.value.replace(/\D/g, "");
-  return numbers ? parseInt(numbers, 10) / 100 : 0;
-};
-
-const formattedInitialBalance = computed(() => formatMoney(modal.value.form.initial_balance));
-const handleInitialBalanceInput = (e: Event) => { modal.value.form.initial_balance = parseMoneyInput(e); };
-
-const formattedTargetAmount = computed(() => formatMoney(modal.value.form.target_amount));
-const handleTargetAmountInput = (e: Event) => { modal.value.form.target_amount = parseMoneyInput(e); };
-
-const formattedDepositAmount = computed(() => formatMoney(depositModal.value.form.amount));
-const handleDepositAmountInput = (e: Event) => { depositModal.value.form.amount = parseMoneyInput(e); };
-
-const currentCalculatorValue = computed(() => {
-  if (calculatorField.value === "initial_balance") return modal.value.form.initial_balance || 0;
-  if (calculatorField.value === "target_amount") return modal.value.form.target_amount || 0;
-  return depositModal.value.form.amount || 0;
-});
-
-const openCalculator = (field: CalculatorField) => {
-  calculatorField.value = field;
-  showCalculator.value = true;
-};
-
-const closeCalculator = () => { showCalculator.value = false; };
-
-const confirmCalculatorValue = (value: number) => {
-  if (calculatorField.value === "initial_balance") modal.value.form.initial_balance = value;
-  else if (calculatorField.value === "target_amount") modal.value.form.target_amount = value;
-  else depositModal.value.form.amount = value;
-  showCalculator.value = false;
 };
 
 watch(currentWorkspace, () => {

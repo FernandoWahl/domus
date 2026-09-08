@@ -4,9 +4,7 @@
       <MonthCarousel v-model="selectedMonth" full-width bordered />
     </div>
 
-    <div v-if="loading" class="flex items-center justify-center py-24">
-      <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-    </div>
+    <LoadingSpinner v-if="loading" />
 
     <div v-else class="grid grid-cols-1 xl:grid-cols-3 gap-6">
       <!-- Coluna principal -->
@@ -240,13 +238,7 @@
                   <span class="text-gray-700 dark:text-gray-300 truncate">{{ budget.name }}</span>
                   <span class="text-gray-500 dark:text-gray-400 shrink-0 ml-2">{{ formatCurrency(budget.current_spent) }}</span>
                 </div>
-                <div class="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2">
-                  <div
-                    class="h-2 rounded-full transition-all duration-300"
-                    :class="budgetUsageColor(budget)"
-                    :style="{ width: `${Math.min(budgetUsagePercentage(budget), 100)}%` }"
-                  ></div>
-                </div>
+                <ProgressBar :value="budgetUsagePercentage(budget)" :show-label="false" />
               </div>
             </div>
           </div>
@@ -307,6 +299,8 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
+import ProgressBar from '@/components/ui/ProgressBar.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 
@@ -408,13 +402,6 @@ const budgetUsagePercentage = (budget: any) => {
 const budgetIconSlug = (budget: any) => {
   const icon = budget.icon;
   return typeof icon === 'string' && icon.includes('-') ? icon : 'md-category';
-};
-
-const budgetUsageColor = (budget: any) => {
-  const percentage = budgetUsagePercentage(budget);
-  if (percentage >= 90) return 'bg-red-500';
-  if (percentage >= 70) return 'bg-yellow-500';
-  return 'bg-blue-500';
 };
 
 const categoryChartOptions = computed(() => ({

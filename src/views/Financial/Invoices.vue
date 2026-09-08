@@ -1,9 +1,7 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div
-      class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6"
-    >
+    <PageCard bare>
       <!-- Header com informações do cartão -->
       <div class="mb-6 space-y-4">
         <div v-if="loading" class="animate-pulse">
@@ -36,9 +34,7 @@
       </div>
 
       <!-- Loading -->
-      <div v-if="loadingInvoices" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loadingInvoices" />
 
       <!-- Lista de Faturas (sempre os 12 meses do ano escolhido) -->
       <div v-else-if="filteredInvoices.length > 0" class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
@@ -89,49 +85,17 @@
       </div>
 
       <!-- Empty State -->
-      <div v-else class="flex flex-col items-center justify-center py-12 text-center">
-        <svg class="w-16 h-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-        </svg>
-        <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-2">
-          Nenhuma fatura encontrada
-        </h3>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          Este cartão ainda não possui faturas
-        </p>
-      </div>
-    </div>
+      <EmptyState v-else title="Nenhuma fatura encontrada" description="Este cartão ainda não possui faturas" />
+    </PageCard>
 
     <!-- Modal de Transações da Fatura -->
-    <div
-      v-if="isTransactionsModalOpen"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
+    <BaseModal
+      :show="isTransactionsModalOpen"
+      size="md"
+      :title="`Transações — ${selectedInvoiceForModal ? getInvoiceTitle(selectedInvoiceForModal) : ''}`"
+      @close="closeTransactionsModal"
     >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeTransactionsModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-full max-w-lg max-h-[80vh] flex flex-col relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            Transações — {{ selectedInvoiceForModal ? getInvoiceTitle(selectedInvoiceForModal) : '' }}
-          </h3>
-          <button
-            @click="closeTransactionsModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div v-if="loadingInvoiceTransactions" class="flex items-center justify-center py-12">
-          <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-        </div>
+        <LoadingSpinner v-if="loadingInvoiceTransactions" size="md" />
 
         <div v-else-if="invoiceTransactions.length === 0" class="text-center py-12 text-gray-500 dark:text-gray-400">
           Nenhuma transação nesta fatura.
@@ -150,8 +114,7 @@
             <p class="font-medium text-gray-900 dark:text-white">{{ formatCurrency(tx.amount) }}</p>
           </div>
         </div>
-      </div>
-    </div>
+    </BaseModal>
   </AdminLayout>
 </template>
 
@@ -161,6 +124,10 @@ import { useRoute } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import YearCarousel from "@/components/common/YearCarousel.vue";
+import PageCard from "@/components/ui/PageCard.vue";
+import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import BaseModal from "@/components/ui/BaseModal.vue";
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';

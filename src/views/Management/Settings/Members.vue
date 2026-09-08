@@ -1,9 +1,7 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div
-      class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6"
-    >
+    <PageCard bare>
       <div class="mb-6 flex items-center justify-between">
         <div>
           <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -13,60 +11,24 @@
       </div>
 
       <!-- Filtros -->
-      <div class="mb-6 flex bg-gray-100 dark:bg-gray-700 rounded-lg p-1 w-fit">
-        <button
-          @click="roleFilter = 'all'"
-          :class="[
-            'px-4 py-2 rounded-lg transition-colors text-sm flex items-center gap-2',
-            roleFilter === 'all'
-              ? 'bg-white dark:bg-gray-600 text-brand-600 dark:text-brand-400 shadow'
-              : 'text-gray-600 dark:text-gray-400'
+      <div class="mb-6">
+        <PillTabs
+          v-model="roleFilter"
+          :options="[
+            { value: 'all', label: 'Todos', count: members.length },
+            { value: 'admin', label: 'Admins', count: filteredMembers.filter(m => m.role === 'admin' || m.role === 'owner').length },
+            { value: 'member', label: 'Membros', count: filteredMembers.filter(m => m.role === 'member' || m.role === 'viewer').length },
           ]"
-        >
-          <VIcon name="fa-user-alt" class="w-4 h-4" />
-          Todos ({{ members.length }})
-        </button>
-        <button
-          @click="roleFilter = 'admin'"
-          :class="[
-            'px-4 py-2 rounded-lg transition-colors text-sm flex items-center gap-2',
-            roleFilter === 'admin'
-              ? 'bg-white dark:bg-gray-600 text-brand-600 dark:text-brand-400 shadow'
-              : 'text-gray-600 dark:text-gray-400'
-          ]"
-        >
-          <VIcon name="fa-user-lock" class="w-4 h-4" />
-          Admins ({{ filteredMembers.filter(m => m.role === 'admin' || m.role === 'owner').length }})
-        </button>
-        <button
-          @click="roleFilter = 'member'"
-          :class="[
-            'px-4 py-2 rounded-lg transition-colors text-sm flex items-center gap-2',
-            roleFilter === 'member'
-              ? 'bg-white dark:bg-gray-600 text-brand-600 dark:text-brand-400 shadow'
-              : 'text-gray-600 dark:text-gray-400'
-          ]"
-        >
-          <VIcon name="fa-user-friends" class="w-4 h-4" />
-          Membros ({{ filteredMembers.filter(m => m.role === 'member' || m.role === 'viewer').length }})
-        </button>
+        />
       </div>
 
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
-      <div v-else-if="filteredMembers.length === 0" class="text-center py-12">
-        <svg class="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-        </svg>
-        <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">
-          {{ roleFilter === 'all' ? 'Nenhum membro encontrado' : `Nenhum ${roleFilter === 'admin' ? 'administrador' : 'membro'} encontrado` }}
-        </h3>
-        <p class="text-gray-500 dark:text-gray-400">
-          {{ roleFilter === 'all' ? 'Convide pessoas para colaborar neste workspace.' : `Não há ${roleFilter === 'admin' ? 'administradores' : 'membros'} neste workspace.` }}
-        </p>
-      </div>
+      <EmptyState
+        v-else-if="filteredMembers.length === 0"
+        :title="roleFilter === 'all' ? 'Nenhum membro encontrado' : `Nenhum ${roleFilter === 'admin' ? 'administrador' : 'membro'} encontrado`"
+        :description="roleFilter === 'all' ? 'Convide pessoas para colaborar neste workspace.' : `Não há ${roleFilter === 'admin' ? 'administradores' : 'membros'} neste workspace.`"
+      />
 
       <div v-else class="space-y-4">
         <div
@@ -109,51 +71,28 @@
             </div>
             
             <div class="flex items-center gap-1 min-w-[120px] justify-end">
-              <button
+              <IconButton
                 v-if="member.role !== 'owner' && currentUserRole === 'owner'"
-                @click="openRoleModal(member)"
-                class="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                icon="edit"
                 title="Alterar função"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </button>
-              
-              <button
+                @click="openRoleModal(member)"
+              />
+              <IconButton
                 v-if="member.role !== 'owner' && member.user_id !== user?.id && (currentUserRole === 'owner' || currentUserRole === 'admin')"
-                @click="confirmRemove(member)"
-                class="p-2 text-red-400 hover:text-red-600 dark:hover:text-red-300"
+                icon="delete"
+                variant="danger"
                 title="Remover membro"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
+                @click="confirmRemove(member)"
+              />
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </PageCard>
 
     <!-- Modal de Convite -->
-    <div v-if="isInviteModalOpen" class="fixed inset-0 flex items-center justify-center p-4 z-50" style="background-color: rgba(0, 0, 0, 0.45)">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-hidden flex flex-col">
-        <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white">
-            Convidar Membro
-          </h3>
-          <button
-            @click="closeInviteModal"
-            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="p-6 overflow-y-auto">
+    <BaseModal :show="isInviteModalOpen" size="sm" title="Convidar Membro" @close="closeInviteModal">
+        <div class="overflow-y-auto">
           <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Convide uma pessoa para colaborar neste espaço
           </p>
@@ -190,45 +129,18 @@
             </div>
 
             <div class="flex gap-3 pt-4">
-              <button
-                type="button"
-                @click="closeInviteModal"
-                class="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                :disabled="inviteLoading"
-                class="flex-1 px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                <div v-if="inviteLoading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              <Button type="button" variant="outline" class="flex-1 justify-center" :on-click="closeInviteModal">Cancelar</Button>
+              <Button type="submit" variant="primary" class="flex-1 justify-center" :disabled="inviteLoading">
                 {{ inviteLoading ? 'Convidando...' : 'Enviar Convite' }}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Alteração de Função -->
-    <div v-if="isRoleModalOpen" class="fixed inset-0 flex items-center justify-center p-4 z-50" style="background-color: rgba(0, 0, 0, 0.45)">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md">
-        <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white">
-            Alterar Função
-          </h3>
-          <button
-            @click="closeRoleModal"
-            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="p-6">
+    <BaseModal :show="isRoleModalOpen" size="sm" title="Alterar Função" @close="closeRoleModal">
+        <div>
           <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Altere a função de {{ editingMember?.profile?.full_name || editingMember?.profile?.email }}
           </p>
@@ -252,104 +164,30 @@
             </div>
 
             <div class="flex gap-3 pt-4">
-              <button
-                type="button"
-                @click="closeRoleModal"
-                class="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                :disabled="roleLoading"
-                class="flex-1 px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                <div v-if="roleLoading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              <Button type="button" variant="outline" class="flex-1 justify-center" :on-click="closeRoleModal">Cancelar</Button>
+              <Button type="submit" variant="primary" class="flex-1 justify-center" :disabled="roleLoading">
                 {{ roleLoading ? 'Salvando...' : 'Salvar' }}
-              </button>
+              </Button>
             </div>
           </form>
         </div>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Confirmação de Remoção -->
-    <div v-if="isRemoveModalOpen" class="fixed inset-0 flex items-center justify-center p-4 z-50" style="background-color: rgba(0, 0, 0, 0.45)">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md">
-        <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white">
-            Remover Membro
-          </h3>
-          <button
-            @click="closeRemoveModal"
-            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="p-6">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
-              <svg class="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <div>
-              <h4 class="text-lg font-medium text-gray-900 dark:text-white">
-                Confirmar Remoção
-              </h4>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                Esta ação não pode ser desfeita.
-              </p>
-            </div>
-          </div>
-          
-          <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
-            Tem certeza que deseja remover <strong>{{ memberToRemove?.profile?.full_name || memberToRemove?.profile?.email }}</strong> deste workspace?
-          </p>
-
-          <div class="flex gap-3">
-            <button
-              type="button"
-              @click="closeRemoveModal"
-              class="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-            >
-              Cancelar
-            </button>
-            <button
-              @click="removeMember"
-              :disabled="removeLoading"
-              class="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              <div v-if="removeLoading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-              {{ removeLoading ? 'Removendo...' : 'Remover' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ConfirmModal
+      :show="isRemoveModalOpen"
+      title="Remover Membro"
+      :message="`Tem certeza que deseja remover ${memberToRemove?.profile?.full_name || memberToRemove?.profile?.email} deste workspace?`"
+      confirm-label="Remover"
+      confirming-label="Removendo..."
+      :loading="removeLoading"
+      @cancel="closeRemoveModal"
+      @confirm="removeMember"
+    />
 
     <!-- Modal de Banimento -->
-    <div v-if="isBanModalOpen" class="fixed inset-0 flex items-center justify-center p-4 z-50" style="background-color: rgba(0, 0, 0, 0.45)">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md">
-        <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white">
-            Banir Usuário
-          </h3>
-          <button
-            @click="closeBanModal"
-            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="p-6">
+    <BaseModal :show="isBanModalOpen" size="sm" title="Banir Usuário" @close="closeBanModal">
+        <div>
           <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Banir temporariamente {{ memberToBan?.profile?.full_name || memberToBan?.profile?.email }}
           </p>
@@ -373,13 +211,7 @@
             </div>
 
             <div class="flex gap-3 pt-4">
-              <button
-                type="button"
-                @click="closeBanModal"
-                class="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-              >
-                Cancelar
-              </button>
+              <Button type="button" variant="outline" class="flex-1 justify-center" :on-click="closeBanModal">Cancelar</Button>
               <button
                 type="submit"
                 :disabled="banLoading"
@@ -391,67 +223,19 @@
             </div>
           </form>
         </div>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Confirmação para Sair do Workspace -->
-    <div v-if="isLeaveModalOpen" class="fixed inset-0 flex items-center justify-center p-4 z-50" style="background-color: rgba(0, 0, 0, 0.45)">
-      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl w-full max-w-md">
-        <div class="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white">
-            Sair do Espaço
-          </h3>
-          <button
-            @click="closeLeaveModal"
-            class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="p-6">
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center">
-              <svg class="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <div>
-              <h4 class="text-lg font-medium text-gray-900 dark:text-white">
-                Confirmar Saída
-              </h4>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
-                Esta ação não pode ser desfeita.
-              </p>
-            </div>
-          </div>
-          
-          <p class="mb-6 text-sm text-gray-600 dark:text-gray-300">
-            Tem certeza que deseja sair do espaço <strong>"{{ currentWorkspace?.name }}"</strong>? Você perderá acesso a todos os dados e precisará ser convidado novamente para retornar.
-          </p>
-
-          <div class="flex gap-3">
-            <button
-              type="button"
-              @click="closeLeaveModal"
-              class="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-            >
-              Cancelar
-            </button>
-            <button
-              @click="leaveWorkspace"
-              :disabled="leaveLoading"
-              class="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              <div v-if="leaveLoading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-              {{ leaveLoading ? 'Saindo...' : 'Sair do Espaço' }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ConfirmModal
+      :show="isLeaveModalOpen"
+      title="Sair do Espaço"
+      :message="`Tem certeza que deseja sair do espaço &quot;${currentWorkspace?.name}&quot;? Você perderá acesso a todos os dados e precisará ser convidado novamente para retornar.`"
+      confirm-label="Sair do Espaço"
+      confirming-label="Saindo..."
+      :loading="leaveLoading"
+      @cancel="closeLeaveModal"
+      @confirm="leaveWorkspace"
+    />
   </AdminLayout>
 
   <!-- Floating Action Buttons -->
@@ -493,6 +277,14 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { useToast } from "@/composables/useToast";
 import { storeToRefs } from 'pinia';
 import UserAvatar from '@/components/common/UserAvatar.vue';
+import PageCard from '@/components/ui/PageCard.vue';
+import PillTabs from '@/components/ui/PillTabs.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import IconButton from '@/components/ui/IconButton.vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import Button from '@/components/ui/Button.vue';
 
 const currentPageTitle = ref("Membros");
 const { user } = useAuth();

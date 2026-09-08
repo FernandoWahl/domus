@@ -1,7 +1,7 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
+    <PageCard bare>
       <!-- Header com busca e filtros -->
       <div class="mb-6 space-y-4">
         <div class="flex items-center justify-between">
@@ -77,9 +77,7 @@
       </div>
 
       <!-- Loading -->
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
       <!-- Total Balance Card -->
       <div v-if="!loading && filteredAccounts.length > 0" class="mb-8">
@@ -102,7 +100,7 @@
       </div>
 
       <!-- Grid de Contas -->
-      <div v-if="!loading && filteredAccounts.length > 0" class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <CardGrid v-if="!loading && filteredAccounts.length > 0">
         <div
           v-for="account in filteredAccounts"
           :key="account.id"
@@ -326,43 +324,18 @@
           </div>
 
         </div>
-      </div>
+      </CardGrid>
 
       <!-- Empty State -->
-      <div v-else class="flex flex-col items-center justify-center py-12 text-center">
-        <svg class="w-16 h-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-        </svg>
-        <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-2">
-          Nenhuma conta encontrada
-        </h3>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          {{ searchQuery || activeFilters.length > 0 ? 'Tente ajustar os filtros' : 'Crie sua primeira conta' }}
-        </p>
-      </div>
-    </div>
+      <EmptyState
+        v-else
+        title="Nenhuma conta encontrada"
+        :description="searchQuery || activeFilters.length > 0 ? 'Tente ajustar os filtros' : 'Crie sua primeira conta'"
+      />
+    </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <Teleport to="body">
-    <div
-      v-if="modal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-[100001]"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="closeModal"
-      ></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[800px] max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            {{ modal.isEdit ? 'Editar Conta' : 'Nova Conta' }}
-          </h3>
-          <button @click="closeModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Conta' : 'Nova Conta'" @close="closeModal">
 
         <form @submit.prevent="saveAccount" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -444,54 +417,14 @@
 
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Saldo Inicial</label>
-            <div class="relative">
-              <span class="absolute left-0 top-1/2 -translate-y-1/2 border-r border-gray-200 px-3.5 py-3 text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                R$
-              </span>
-              <input
-                v-model="formattedBalance"
-                @input="updateBalance"
-                type="text"
-                placeholder="0,00"
-                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-              />
-              <button
-                @click="openCalculator('balance')"
-                type="button"
-                class="absolute right-0 top-1/2 -translate-y-1/2 border-l border-gray-200 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:border-gray-800 dark:text-gray-400 dark:hover:text-gray-300"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-              </button>
-            </div>
+            <CurrencyInput v-model="modal.form.initial_balance" />
           </div>
           </div>
-          
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div v-if="modal.form.type === 'checking'">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite de Cheque Especial</label>
-              <div class="relative">
-                <span class="absolute left-0 top-1/2 -translate-y-1/2 border-r border-gray-200 px-3.5 py-3 text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                  R$
-                </span>
-                <input
-                  v-model="formattedOverdraftLimit"
-                  @input="updateOverdraftLimit"
-                  type="text"
-                  placeholder="0,00"
-                  class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                />
-                <button
-                  @click="openCalculator('overdraft_limit')"
-                  type="button"
-                  class="absolute right-0 top-1/2 -translate-y-1/2 border-l border-gray-200 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:border-gray-800 dark:text-gray-400 dark:hover:text-gray-300"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  </svg>
-                </button>
-              </div>
+              <CurrencyInput v-model="modal.form.overdraft_limit" />
             </div>
           </div>
 
@@ -520,147 +453,42 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button
-              type="button"
-              @click="closeModal"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              :disabled="modal.loading"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
-            >
-              <svg v-if="!modal.loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-              </svg>
-              <svg v-else class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
+            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
-    </Teleport>
+    </BaseModal>
 
     <!-- Modal de Exclusão -->
-    <Teleport to="body">
-    <div
-      v-if="deleteModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-[100002]"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="closeDeleteModal"
-      ></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">Excluir Conta</h3>
-          <button @click="closeDeleteModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir a conta:</p>
-          <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.account?.name }}"</p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita.</p>
-        </div>
-
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeDeleteModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="deleteAccount"
-            :disabled="deleteModal.loading"
-            class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
-          >
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
-    </Teleport>
+    <ConfirmModal
+      :show="deleteModal.show"
+      title="Excluir Conta"
+      :message="`Tem certeza que deseja excluir a conta: &quot;${deleteModal.account?.name}&quot;`"
+      :loading="deleteModal.loading"
+      @cancel="closeDeleteModal"
+      @confirm="deleteAccount"
+    />
 
     <!-- Modal de Arquivamento -->
-    <Teleport to="body">
-    <div
-      v-if="archiveModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-[100002]"
+    <ConfirmModal
+      :show="archiveModal.show"
+      title="Arquivar Conta"
+      variant="default"
+      :message="`Tem certeza que deseja arquivar a conta: &quot;${archiveModal.account?.name}&quot;`"
+      confirm-label="Arquivar"
+      confirming-label="Arquivando..."
+      :loading="archiveModal.loading"
+      @cancel="closeArchiveModal"
+      @confirm="archiveAccount"
     >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="closeArchiveModal"
-      ></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Arquivar Conta</h3>
-          <button @click="closeArchiveModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja arquivar a conta:</p>
-          <p class="font-semibold text-gray-900 dark:text-white">"{{ archiveModal.account?.name }}"</p>
-          <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">Ela some da lista principal e das opções de nova transação, mas as transações já lançadas continuam intactas. Você pode desarquivar quando quiser.</p>
-        </div>
-
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeArchiveModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="archiveAccount"
-            :disabled="archiveModal.loading"
-            class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
-          >
-            {{ archiveModal.loading ? 'Arquivando...' : 'Arquivar' }}
-          </button>
-        </div>
-      </div>
-    </div>
-    </Teleport>
+      <template #extra>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">Ela some da lista principal e das opções de nova transação, mas as transações já lançadas continuam intactas. Você pode desarquivar quando quiser.</p>
+      </template>
+    </ConfirmModal>
       <!-- Modal de Visualização de Conta -->
-    <Teleport to="body">
-    <div
-      v-if="viewModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-[100000]"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="closeViewModal"
-      ></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[600px] max-w-[90vw] relative z-10 mx-4">
-        <div class="flex items-center justify-between mb-6">
-          <h3 class="text-xl font-semibold text-gray-800 dark:text-white">
-            Detalhes da Conta
-          </h3>
-          <button @click="closeViewModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
+    <BaseModal :show="viewModal.show" size="lg" title="Detalhes da Conta" @close="closeViewModal">
         <div v-if="viewModal.account" class="space-y-6">
           <!-- Header com Icone e Nome -->
           <div class="flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
@@ -779,58 +607,17 @@
         <!-- Footer -->
         <div class="flex justify-between items-center mt-8 pt-4 border-t border-gray-100 dark:border-gray-800">
           <div class="flex gap-3">
-            <button
-              @click="closeViewModal"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              Fechar
-            </button>
-            <button
-              @click="deleteFromViewModal"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-lg dark:bg-red-900/20 dark:text-red-400 dark:border-red-800 dark:hover:bg-red-900/30"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-              Excluir
-            </button>
+            <Button variant="outline" size="sm" :on-click="closeViewModal">Fechar</Button>
+            <Button variant="danger" size="sm" :on-click="deleteFromViewModal">Excluir</Button>
           </div>
-          
+
           <div class="flex gap-3">
-            <button
-              @click="openStatementModal(viewModal.account)"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Ver Extrato
-            </button>
-            <button
-              @click="editFromViewModal"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-              Editar Conta
-            </button>
+            <Button variant="outline" size="sm" :on-click="() => openStatementModal(viewModal.account)">Ver Extrato</Button>
+            <Button variant="primary" size="sm" :on-click="editFromViewModal">Editar Conta</Button>
           </div>
         </div>
-      </div>
-    </div>
-    </Teleport>
+    </BaseModal>
 
-    <!-- Calculadora -->
-    <Calculator
-      :show="showCalculator"
-      :initial-value="getCurrentCalculatorValue()"
-      @close="closeCalculator"
-      @confirm="confirmCalculatorValue"
-    />
     <!-- Transaction Modal -->
     <Teleport to="body">
         <TransactionModal
@@ -957,8 +744,15 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
-import Calculator from '@/components/common/Calculator.vue';
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
+import PageCard from '@/components/ui/PageCard.vue';
+import CardGrid from '@/components/ui/CardGrid.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -1478,85 +1272,6 @@ const showInstitutionDropdown = ref(false);
 const institutionSearch = ref('');
 const filteredInstitutions = ref<any[]>([]);
 
-// Formatação de moeda para limite e saldo
-const formattedOverdraftLimit = ref('');
-const formattedBalance = ref('');
-const showCalculator = ref(false);
-const calculatorField = ref(''); // 'balance' ou 'overdraft_limit'
-
-const formatCurrencyInput = (value: string) => {
-  // Remove tudo exceto números
-  const numbers = value.replace(/\D/g, '');
-  
-  if (!numbers) return '';
-  
-  // Converte para número e divide por 100 para ter centavos
-  const amount = parseInt(numbers) / 100;
-  
-  // Formata como moeda brasileira
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(amount);
-};
-
-const updateOverdraftLimit = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const formatted = formatCurrencyInput(target.value);
-  formattedOverdraftLimit.value = formatted;
-  
-  // Converte de volta para número para salvar no form
-  const numbers = formatted.replace(/\D/g, '');
-  modal.value.form.overdraft_limit = numbers ? parseInt(numbers) / 100 : 0;
-};
-
-const updateBalance = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const formatted = formatCurrencyInput(target.value);
-  formattedBalance.value = formatted;
-  
-  // Converte de volta para número para salvar no form
-  const numbers = formatted.replace(/\D/g, '');
-  modal.value.form.initial_balance = numbers ? parseInt(numbers) / 100 : 0;
-};
-
-const openCalculator = (field: 'balance' | 'overdraft_limit') => {
-  calculatorField.value = field;
-  showCalculator.value = true;
-};
-
-const closeCalculator = () => {
-  showCalculator.value = false;
-  calculatorField.value = '';
-};
-
-const confirmCalculatorValue = (value: number) => {
-  const formatted = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(value);
-
-  if (calculatorField.value === 'balance') {
-    modal.value.form.initial_balance = value;
-    formattedBalance.value = formatted;
-  } else if (calculatorField.value === 'overdraft_limit') {
-    modal.value.form.overdraft_limit = value;
-    formattedOverdraftLimit.value = formatted;
-  }
-  
-  showCalculator.value = false;
-  calculatorField.value = '';
-};
-
-const getCurrentCalculatorValue = () => {
-  if (calculatorField.value === 'balance') {
-    return formattedBalance.value;
-  } else if (calculatorField.value === 'overdraft_limit') {
-    return formattedOverdraftLimit.value;
-  }
-  return '';
-};
-
 const filteredAccounts = computed(() => {
   let result = accounts.value;
 
@@ -1627,10 +1342,6 @@ const resetModal = () => {
     form: getDefaultForm()
   };
   institutionSearch.value = '';
-  formattedOverdraftLimit.value = '';
-  formattedBalance.value = '';
-  showCalculator.value = false;
-  calculatorField.value = '';
 };
 
 
@@ -1657,25 +1368,6 @@ const handleFillEditModal = (account: any) => {
     }
   };
   institutionSearch.value = institution?.name || '';
-  
-  // Formatar valores para exibição
-  if (account.overdraft_limit) {
-    formattedOverdraftLimit.value = new Intl.NumberFormat('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(account.overdraft_limit);
-  } else {
-    formattedOverdraftLimit.value = '';
-  }
-  
-  if (account.initial_balance) {
-    formattedBalance.value = new Intl.NumberFormat('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(account.initial_balance);
-  } else {
-    formattedBalance.value = '';
-  }
 };
 
 // Watcher para controlar modal via rotas

@@ -1,7 +1,7 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
+    <PageCard bare>
       <!-- Header com busca e filtros -->
       <div class="mb-6 space-y-4">
         <div class="flex items-center justify-between">
@@ -60,12 +60,8 @@
       </div>
 
       <!-- Lista de Assinaturas -->
-      <div v-if="filteredSubscriptions.length > 0" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <div
-          v-for="subscription in filteredSubscriptions"
-          :key="subscription.id"
-          class="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800"
-        >
+      <CardGrid v-if="filteredSubscriptions.length > 0">
+        <ListCard v-for="subscription in filteredSubscriptions" :key="subscription.id">
           <div class="flex items-start justify-between mb-3">
             <div class="flex-1">
               <div class="flex items-center gap-2 mb-1">
@@ -127,76 +123,31 @@
                 {{ formatCurrency(subscription.amount) }}
               </p>
               <div class="flex gap-2">
-                <button
-                  @click="openEditModal(subscription)"
-                  class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                  </svg>
-                </button>
-                <button
-                  @click="confirmDelete(subscription)"
-                  class="text-red-400 hover:text-red-600"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
+                <IconButton icon="edit" title="Editar" @click="openEditModal(subscription)" />
+                <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(subscription)" />
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </ListCard>
+      </CardGrid>
 
       <!-- Empty State -->
-      <div v-else-if="subscriptions.length === 0 && !loading" class="flex flex-col items-center justify-center py-12 text-center">
-        <svg class="w-16 h-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-        </svg>
-        <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-2">
-          Nenhuma assinatura encontrada
-        </h3>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          Crie sua primeira assinatura recorrente
-        </p>
-      </div>
+      <EmptyState
+        v-else-if="subscriptions.length === 0 && !loading"
+        title="Nenhuma assinatura encontrada"
+        description="Crie sua primeira assinatura recorrente"
+      />
 
       <!-- Nenhum resultado encontrado -->
-      <div v-else-if="filteredSubscriptions.length === 0 && subscriptions.length > 0" class="flex flex-col items-center justify-center py-12 text-center">
-        <svg class="w-16 h-16 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <h3 class="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-2">
-          Nenhum resultado encontrado
-        </h3>
-        <p class="text-sm text-gray-500 dark:text-gray-400">
-          Tente ajustar os filtros de busca
-        </p>
-      </div>
-    </div>
+      <EmptyState
+        v-else-if="filteredSubscriptions.length === 0 && subscriptions.length > 0"
+        title="Nenhum resultado encontrado"
+        description="Tente ajustar os filtros de busca"
+      />
+    </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <div
-      v-if="modal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="closeModal"
-      ></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[800px] max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            {{ modal.isEdit ? 'Editar Assinatura' : 'Nova Assinatura' }}
-          </h3>
-          <button @click="closeModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
+    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Assinatura' : 'Nova Assinatura'" @close="closeModal">
         <form @submit.prevent="saveSubscription" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
@@ -268,26 +219,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
-              <div class="relative">
-                <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                  R$
-                </span>
-                <input
-                  v-model="formattedAmount"
-                  @input="updateAmount"
-                  type="text"
-                  required
-                  placeholder="0,00"
-                  class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                />
-                <button
-                  @click="openCalculator"
-                  type="button"
-                  class="absolute right-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-                >
-                  <VIcon name="fa-calculator" class="w-4 h-4" />
-                </button>
-              </div>
+              <CurrencyInput v-model="modal.form.amount" required />
             </div>
 
             <div>
@@ -453,84 +385,22 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button
-              type="button"
-              @click="closeModal"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              :disabled="modal.loading"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
-            >
-              <svg v-if="!modal.loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-              </svg>
-              <svg v-else class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
+            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
-    <div
-      v-if="deleteModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="closeDeleteModal"
-      ></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">Excluir Assinatura</h3>
-          <button @click="closeDeleteModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir a assinatura:</p>
-          <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.subscription?.name }}"</p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita.</p>
-        </div>
-
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeDeleteModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="deleteSubscription"
-            :disabled="deleteModal.loading"
-            class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
-          >
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Calculadora -->
-    <Calculator
-      :show="showCalculator"
-      :initial-value="getCurrentCalculatorValue()"
-      @close="closeCalculator"
-      @confirm="confirmCalculatorValue"
+    <ConfirmModal
+      :show="deleteModal.show"
+      title="Excluir Assinatura"
+      :message="`Tem certeza que deseja excluir a assinatura: &quot;${deleteModal.subscription?.name}&quot;`"
+      :loading="deleteModal.loading"
+      @cancel="closeDeleteModal"
+      @confirm="deleteSubscription"
     />
   </AdminLayout>
 </template>
@@ -543,6 +413,15 @@ import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import flatPickr from 'vue-flatpickr-component'
 import 'flatpickr/dist/flatpickr.css'
 import { Portuguese } from 'flatpickr/dist/l10n/pt.js'
+import PageCard from '@/components/ui/PageCard.vue';
+import CardGrid from '@/components/ui/CardGrid.vue';
+import ListCard from '@/components/ui/ListCard.vue';
+import IconButton from '@/components/ui/IconButton.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
@@ -672,9 +551,6 @@ const deleteModal = ref({
   subscription: null
 });
 
-// Estados para calculadora e formatação
-const formattedAmount = ref('');
-const showCalculator = ref(false);
 const paymentMethod = ref('');
 
 // Estados para dropdown de categoria
@@ -692,50 +568,9 @@ const showCreditCardDropdown = ref(false);
 const creditCardSearch = ref('');
 const filteredCreditCards = ref([]);
 
-const formatCurrencyInput = (value: string) => {
-  const numbers = value.replace(/\D/g, '');
-  if (!numbers) return '';
-  const amount = parseInt(numbers) / 100;
-  return new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(amount);
-};
-
-const updateAmount = (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const formatted = formatCurrencyInput(target.value);
-  formattedAmount.value = formatted;
-  const numbers = formatted.replace(/\D/g, '');
-  modal.value.form.amount = numbers ? parseInt(numbers) / 100 : 0;
-};
-
 const updatePaymentMethod = () => {
   modal.value.form.account_id = null;
   modal.value.form.credit_card_id = null;
-};
-
-const openCalculator = () => {
-  showCalculator.value = true;
-};
-
-const closeCalculator = () => {
-  showCalculator.value = false;
-};
-
-const confirmCalculatorValue = (value: number) => {
-  const formatted = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(value);
-  
-  modal.value.form.amount = value;
-  formattedAmount.value = formatted;
-  showCalculator.value = false;
-};
-
-const getCurrentCalculatorValue = () => {
-  return formattedAmount.value;
 };
 
 const formatCurrency = (value: number) => {
@@ -768,12 +603,10 @@ const resetModal = () => {
     subscriptionId: null,
     form: getDefaultForm()
   };
-  formattedAmount.value = '';
   paymentMethod.value = '';
   categorySearch.value = '';
   accountSearch.value = '';
   creditCardSearch.value = '';
-  showCalculator.value = false;
   showCategoryDropdown.value = false;
   showAccountDropdown.value = false;
   showCreditCardDropdown.value = false;
@@ -821,14 +654,6 @@ const openEditModal = (subscription: any) => {
   const category = categories.value.find(c => c.id === subscription.category_id);
   if (category) {
     categorySearch.value = category.name;
-  }
-  
-  // Formatar valor para exibição
-  if (subscription.amount) {
-    formattedAmount.value = new Intl.NumberFormat('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(subscription.amount);
   }
 };
 

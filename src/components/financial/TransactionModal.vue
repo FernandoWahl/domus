@@ -39,34 +39,17 @@
               </div>
 
               <!-- Type Toggle -->
-              <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl mb-6">
-                <button
-                  type="button"
-                  @click="form.type = 'income'"
-                  class="flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
-                  :class="form.type === 'income' ? 'bg-white dark:bg-gray-700 text-green-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"></path></svg>
-                    Receita
-                </button>
-                <button
-                  type="button"
-                  @click="form.type = 'expense'"
-                  class="flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
-                  :class="form.type === 'expense' ? 'bg-white dark:bg-gray-700 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
-                    Despesa
-                </button>
-                <button
-                  type="button"
-                  @click="form.type = 'transfer'"
-                  class="flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2"
-                  :class="form.type === 'transfer' ? 'bg-white dark:bg-gray-700 text-blue-500 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
-                    Transferência
-                </button>
+              <div class="mb-6">
+                <PillTabs
+                  full-width
+                  :model-value="form.type"
+                  @update:model-value="(v) => (form.type = v as 'income' | 'expense' | 'transfer')"
+                  :options="[
+                    { value: 'income', label: 'Receita', activeColor: 'text-green-600' },
+                    { value: 'expense', label: 'Despesa', activeColor: 'text-red-500' },
+                    { value: 'transfer', label: 'Transferência', activeColor: 'text-blue-500' },
+                  ]"
+                />
               </div>
 
               <!-- Form -->
@@ -78,27 +61,7 @@
                     <!-- Amount -->
                     <div class="col-span-1">
                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
-                       <div class="relative">
-                          <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                            R$
-                          </span>
-                          <input
-                            ref="amountInput"
-                            type="text"
-                            :value="formattedAmount"
-                            @input="handleAmountInput"
-                            class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                            placeholder="0,00"
-                            required
-                          />
-                          <button
-                            @click="openCalculator('amount')"
-                            type="button"
-                            class="absolute right-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-                          >
-                            <VIcon name="fa-calculator" class="w-4 h-4" />
-                          </button>
-                       </div>
+                       <CurrencyInput ref="amountInput" v-model="form.amount" required />
                     </div>
 
                     <!-- Description -->
@@ -119,23 +82,7 @@
                     <!-- Due Date -->
                     <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vencimento</label>
-                        <div class="relative">
-                            <flat-pickr
-                                v-model="form.due_date"
-                                :config="flatpickrConfig"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                                placeholder="dd/mm/aaaa"
-                                @input="applyDateMask"
-                            />
-                            <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
-                              <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                              </svg>
-                            </span>
-                        </div>
+                        <DateInput v-model="form.due_date" />
                     </div>
 
                     <!-- Category -->
@@ -199,25 +146,7 @@
                     <!-- Fees -->
                     <div class="col-span-1">
                          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Juros / Multa</label>
-                       <div class="relative">
-                          <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                             R$
-                          </span>
-                          <input
-                            type="text"
-                            :value="formattedFees"
-                            @input="handleFeesInput"
-                            class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] pr-[50px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                            placeholder="0,00"
-                          />
-                          <button
-                            @click="openCalculator('fees')"
-                            type="button"
-                            class="absolute right-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-                          >
-                            <VIcon name="fa-calculator" class="w-4 h-4" />
-                          </button>
-                       </div>
+                       <CurrencyInput v-model="form.fees" />
                     </div>
                 </div>
 
@@ -451,23 +380,7 @@
                     <!-- Effective Date (Conditional) -->
                     <div class="col-span-1" v-if="form.done">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
-                        <div class="relative w-full">
-                            <flat-pickr
-                                v-model="form.date"
-                                :config="flatpickrConfig"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                                placeholder="dd/mm/aaaa"
-                                @input="applyDateMask"
-                            />
-                             <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
-                              <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                              </svg>
-                            </span>
-                        </div>
+                        <DateInput v-model="form.date" />
                     </div>
 
                      <!-- Launch Date (created_at) -->
@@ -608,13 +521,6 @@
       </div>
     </Dialog>
   </TransitionRoot>
-
-  <Calculator
-    :show="showCalculator"
-    :initial-value="currentCalculatorValue"
-    @close="closeCalculator"
-    @confirm="confirmCalculatorValue"
-  />
 </template>
 
 <script setup lang="ts">
@@ -623,13 +529,15 @@ import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } fro
 import flatPickr from 'vue-flatpickr-component'
 import 'flatpickr/dist/flatpickr.css'
 import { Portuguese } from 'flatpickr/dist/l10n/pt.js'
-import Calculator from '@/components/common/Calculator.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';
 import { useToast } from '@/composables/useToast';
 import { useAuth } from '@/composables/useAuth';
 import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
+import PillTabs from '@/components/ui/PillTabs.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import DateInput from '@/components/ui/DateInput.vue';
 
 const props = defineProps({
   isOpen: Boolean,
@@ -773,7 +681,7 @@ const showAccountDropdown = ref(false);
 const showDestinationAccountDropdown = ref(false);
 const showCreditCardDropdown = ref(false);
 
-const amountInput = ref<HTMLInputElement | null>(null);
+const amountInput = ref<InstanceType<typeof CurrencyInput> | null>(null);
 
 const isEditing = computed(() => !!props.transactionToEdit);
 
@@ -797,56 +705,10 @@ const launchDateConfig = computed(() => ({
     altFormat: paymentMethod.value === 'credit_card' ? 'd/m/Y H:i' : 'd/m/Y'
 }));
 
-// Calculator State
-const showCalculator = ref(false);
-const calculatorTarget = ref<'amount' | 'fees'>('amount');
-
-const currentCalculatorValue = computed(() => {
-    if (calculatorTarget.value === 'amount') return form.value.amount || 0;
-    if (calculatorTarget.value === 'fees') return form.value.fees || 0;
-    return 0;
-});
-
-const openCalculator = (target: 'amount' | 'fees') => {
-  calculatorTarget.value = target;
-  showCalculator.value = true;
-};
-
-const closeCalculator = () => {
-  showCalculator.value = false;
-};
-
-const confirmCalculatorValue = (value: number) => {
-  if (calculatorTarget.value === 'amount') {
-      form.value.amount = value;
-  } else if (calculatorTarget.value === 'fees') {
-      form.value.fees = value;
-  }
-  showCalculator.value = false;
-};
-
-const applyDateMask = (event: Event) => {
-  const input = event.target as HTMLInputElement;
-  let value = input.value.replace(/\D/g, '');
-  if (value.length >= 2) value = value.substring(0, 2) + '/' + value.substring(2);
-  if (value.length >= 5) value = value.substring(0, 5) + '/' + value.substring(5, 9);
-};
-
 // Custom Category Selector State
 const showCategoryDropdown = ref(false);
 const categorySearch = ref('');
 const filteredCategories = ref<Category[]>([]);
-
-// Computed
-const formattedAmount = computed(() => {
-    if (!form.value.amount) return '';
-    return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(form.value.amount);
-});
-
-const formattedFees = computed(() => {
-    if (!form.value.fees) return '';
-    return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(form.value.fees);
-});
 
 const availableCategories = computed(() => {
     if (form.value.type === 'transfer') return [];
@@ -1011,31 +873,6 @@ const handlePaymentMethodChange = () => {
         accountSearch.value = '';
         creditCardSearch.value = '';
         form.value.installments = 1;
-    }
-};
-
-// Methods
-const handleAmountInput = (e: Event) => {
-    const input = e.target as HTMLInputElement;
-    const value = input.value;
-    const numbers = value.replace(/\D/g, '');
-    form.value.amount = numbers ? parseInt(numbers) / 100 : 0;
-    
-    // Force update input value if it contains non-digits (Vue might not update if model value is same)
-    if (value !== formattedAmount.value) {
-        input.value = formattedAmount.value;
-    }
-};
-
-const handleFeesInput = (e: Event) => {
-    const input = e.target as HTMLInputElement;
-    const value = input.value;
-    const numbers = value.replace(/\D/g, '');
-    form.value.fees = numbers ? parseInt(numbers) / 100 : 0;
-    
-    // Force update input value
-    if (value !== formattedFees.value) {
-        input.value = formattedFees.value;
     }
 };
 

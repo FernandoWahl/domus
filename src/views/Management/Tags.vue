@@ -1,9 +1,7 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <div
-      class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6"
-    >
+    <PageCard bare>
       <!-- Header com busca e filtros -->
       <div class="mb-6 space-y-4">
         <div class="flex items-center justify-between">
@@ -14,36 +12,14 @@
 
         <!-- Filtros em Tabs -->
         <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <!-- Toggle Status (mesmo layout de Orçamentos/Categorias) -->
-          <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
-            <button
-              type="button"
-              @click="statusFilter = 'all'"
-              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-              :class="statusFilter === 'all' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-            >
-              Todas
-              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ tags.length }}</span>
-            </button>
-            <button
-              type="button"
-              @click="statusFilter = 'used'"
-              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-              :class="statusFilter === 'used' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-            >
-              Em uso
-              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ tags.filter(t => (t.usage_count || 0) > 0).length }}</span>
-            </button>
-            <button
-              type="button"
-              @click="statusFilter = 'unused'"
-              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-              :class="statusFilter === 'unused' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-            >
-              Sem uso
-              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ tags.filter(t => (t.usage_count || 0) === 0).length }}</span>
-            </button>
-          </div>
+          <PillTabs
+            v-model="statusFilter"
+            :options="[
+              { value: 'all', label: 'Todas', count: tags.length },
+              { value: 'used', label: 'Em uso', count: tags.filter(t => (t.usage_count || 0) > 0).length },
+              { value: 'unused', label: 'Sem uso', count: tags.filter(t => (t.usage_count || 0) === 0).length },
+            ]"
+          />
 
           <!-- Busca -->
           <div class="flex-1 max-w-md">
@@ -72,31 +48,19 @@
         </div>
       </div>
 
-      <div v-if="loading" class="flex items-center justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
-      <div v-else-if="filteredTags.length === 0" class="text-center py-12">
-        <svg class="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-        </svg>
-        <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">
-          {{ searchQuery ? 'Nenhuma tag encontrada' : 'Nenhuma tag criada' }}
-        </h3>
-        <p class="text-gray-500 dark:text-gray-400">
-          {{ searchQuery ? 'Tente buscar por outro termo.' : 'Crie tags para organizar suas transações por projetos, viagens ou categorias especiais.' }}
-        </p>
-      </div>
+      <EmptyState
+        v-else-if="filteredTags.length === 0"
+        :title="searchQuery ? 'Nenhuma tag encontrada' : 'Nenhuma tag criada'"
+        :description="searchQuery ? 'Tente buscar por outro termo.' : 'Crie tags para organizar suas transações por projetos, viagens ou categorias especiais.'"
+      />
 
-      <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div
-          v-for="tag in filteredTags"
-          :key="tag.id"
-          class="relative p-4 bg-gray-50 rounded-lg dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-        >
+      <CardGrid v-else>
+        <ListCard v-for="tag in filteredTags" :key="tag.id">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2">
-              <div 
+              <div
                 class="w-3 h-3 rounded-full"
                 :style="{ backgroundColor: tag.color || '#6366f1' }"
               ></div>
@@ -104,95 +68,26 @@
                 #{{ tag.name }}
               </h4>
             </div>
-            
-            <div class="flex items-center gap-1">
-              <button
-                @click="goToTransactions(tag)"
-                class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                title="Ver lançamentos"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </button>
 
-              <!-- Dropdown Ações -->
-              <div class="relative">
-                <button
-                  @click="toggleActionsDropdown(tag.id)"
-                  class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                  title="Mais ações"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                  </svg>
-                </button>
-                
-                <!-- Dropdown Menu -->
-                <div
-                  v-if="activeActionsDropdown === tag.id"
-                  class="absolute right-0 top-full mt-1 w-32 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10"
-                >
-                  <button
-                    @click="openEditModal(tag)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-t-lg flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    Editar
-                  </button>
-                  <button
-                    @click="confirmDelete(tag)"
-                    class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-b-lg flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                    Excluir
-                  </button>
-                </div>
-              </div>
+            <div class="flex items-center gap-1">
+              <IconButton icon="view" title="Ver lançamentos" @click="goToTransactions(tag)" />
+              <IconButton icon="edit" title="Editar" @click="openEditModal(tag)" />
+              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(tag)" />
             </div>
           </div>
-          
+
           <div class="text-xs text-gray-400 flex items-center justify-between">
             <span>Criada em {{ formatDate(tag.created_at) }}</span>
             <span v-if="tag.usage_count !== undefined" class="text-brand-600 dark:text-brand-400">
               {{ tag.usage_count }} {{ tag.usage_count === 1 ? 'uso' : 'usos' }}
             </span>
           </div>
-        </div>
-      </div>
-    </div>
+        </ListCard>
+      </CardGrid>
+    </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <div
-      v-if="modal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
-    >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
-            {{ modal.isEdit ? 'Editar Tag' : 'Nova Tag' }}
-          </h3>
-          <button
-            @click="closeModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
+    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Tag' : 'Nova Tag'" @close="closeModal">
         <form @submit.prevent="saveTag" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -234,94 +129,30 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button
-              type="button"
-              @click="closeModal"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              :disabled="modal.loading"
-              class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50"
-            >
-              <svg v-if="!modal.loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-              </svg>
-              <svg v-else class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
+            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Tag') }}
-            </button>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
-    <div
-      v-if="deleteModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999"
+    <ConfirmModal
+      :show="deleteModal.show"
+      title="Excluir Tag"
+      message="Tem certeza que deseja excluir a tag:"
+      :loading="deleteModal.loading"
+      @cancel="closeDeleteModal"
+      @confirm="deleteTag"
     >
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        aria-hidden="true"
-        @click="closeDeleteModal"
-      ></div>
-      <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10"
-      >
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">
-            Excluir Tag
-          </h3>
-          <button
-            @click="closeDeleteModal"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
-          >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">
-            Tem certeza que deseja excluir a tag:
-          </p>
-          <p class="font-semibold text-gray-900 dark:text-white">
-            "#{{ deleteModal.tag?.name }}"
-          </p>
-          <p v-if="(deleteModal.tag?.usage_count ?? 0) > 0" class="text-sm text-amber-600 dark:text-amber-400 mt-2">
-            ⚠️ Esta tag está sendo usada em {{ deleteModal.tag?.usage_count }} {{ deleteModal.tag?.usage_count === 1 ? 'transação' : 'transações' }}.
-          </p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">
-            Esta ação não pode ser desfeita.
-          </p>
-        </div>
-
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeDeleteModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="deleteTag"
-            :disabled="deleteModal.loading"
-            class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
-          >
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
+      <template #extra>
+        <p class="font-semibold text-gray-900 dark:text-white">"#{{ deleteModal.tag?.name }}"</p>
+        <p v-if="(deleteModal.tag?.usage_count ?? 0) > 0" class="text-sm text-amber-600 dark:text-amber-400 mt-2">
+          ⚠️ Esta tag está sendo usada em {{ deleteModal.tag?.usage_count }} {{ deleteModal.tag?.usage_count === 1 ? 'transação' : 'transações' }}.
+        </p>
+      </template>
+    </ConfirmModal>
   </AdminLayout>
 
   <!-- Floating Action Button -->
@@ -336,19 +167,8 @@
   </button>
 
   <!-- Modal Ver Lançamentos -->
-  <div v-if="transactionsModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]">
-    <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="transactionsModal.show = false"></div>
-    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[480px] max-w-[92vw] max-h-[85vh] overflow-y-auto relative z-10">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Lançamentos — #{{ transactionsModal.tag?.name }}</h3>
-        <button @click="transactionsModal.show = false" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-        </button>
-      </div>
-
-      <div v-if="transactionsModal.loading" class="flex items-center justify-center py-10">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+  <BaseModal :show="transactionsModal.show" size="md" :title="`Lançamentos — #${transactionsModal.tag?.name || ''}`" @close="transactionsModal.show = false">
+      <LoadingSpinner v-if="transactionsModal.loading" size="md" />
 
       <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
         Nenhum lançamento com essa tag ainda.
@@ -370,8 +190,7 @@
           </span>
         </div>
       </div>
-    </div>
-  </div>
+  </BaseModal>
 
   <TransactionDetailsModal
     :show="showTransactionDetail"
@@ -387,6 +206,16 @@ import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
+import PageCard from "@/components/ui/PageCard.vue";
+import PillTabs from "@/components/ui/PillTabs.vue";
+import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import CardGrid from "@/components/ui/CardGrid.vue";
+import ListCard from "@/components/ui/ListCard.vue";
+import IconButton from "@/components/ui/IconButton.vue";
+import BaseModal from "@/components/ui/BaseModal.vue";
+import ConfirmModal from "@/components/ui/ConfirmModal.vue";
+import Button from "@/components/ui/Button.vue";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
@@ -412,7 +241,6 @@ const loading = ref(false);
 const tags = ref<Tag[]>([]);
 const searchQuery = ref('');
 const statusFilter = ref('all');
-const activeActionsDropdown = ref<string | null>(null);
 
 const filteredTags = computed(() => {
   let result = tags.value;
@@ -567,12 +395,7 @@ const openCreateModal = () => {
 };
 
 const openEditModal = (tag: any) => {
-  activeActionsDropdown.value = null;
   router.push(`/tags/edit/${tag.id}`);
-};
-
-const toggleActionsDropdown = (tagId: string) => {
-  activeActionsDropdown.value = activeActionsDropdown.value === tagId ? null : tagId;
 };
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -593,7 +416,6 @@ const transactionsModal = ref<{ show: boolean; loading: boolean; tag: any; trans
 // transferência), então não filtra por account_id/credit_card_id nem type,
 // só pela tag mesmo, em vez de separar em 4 botões por tipo como antes.
 const goToTransactions = async (tag: any) => {
-  activeActionsDropdown.value = null;
   transactionsModal.value = { show: true, loading: true, tag, transactions: [] };
   try {
     const { data: tagRows, error: tagErr } = await supabase.from('transaction_tags').select('transaction_id').eq('tag_id', tag.id);
@@ -649,7 +471,6 @@ const openTransactionDetail = async (txId: string) => {
 };
 
 const confirmDelete = (tag: any) => {
-  activeActionsDropdown.value = null;
   deleteModal.value.tag = tag;
   deleteModal.value.show = true;
 };
@@ -749,13 +570,5 @@ onMounted(() => {
   if (currentWorkspace.value) {
     fetchTags();
   }
-  
-  // Fechar dropdowns ao clicar fora
-  document.addEventListener('click', (event) => {
-    const target = event.target as Element;
-    if (!target.closest('.relative')) {
-      activeActionsDropdown.value = null;
-    }
-  });
 });
 </script>

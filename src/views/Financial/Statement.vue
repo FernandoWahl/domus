@@ -2,9 +2,7 @@
   <AdminLayout v-if="!props.embedded">
     <PageBreadcrumb :pageTitle="isCardStatement ? 'Extrato do Cartão' : 'Extrato'" />
     
-    <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] lg:p-6">
-      
-
+    <PageCard bare>
 
       <!-- Header / Search -->
       <div class="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
@@ -109,9 +107,7 @@
       </div>
 
       <!-- Content -->
-      <div v-if="loading" class="flex justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+      <LoadingSpinner v-if="loading" />
 
       <div v-else class="space-y-6">
         
@@ -130,9 +126,7 @@
             </span>
         </div>
 
-        <div v-if="groupedTransactions.length === 0" class="text-center py-12 text-gray-500 dark:text-gray-400">
-            Nenhuma transação encontrada para este período.
-        </div>
+        <EmptyState v-if="groupedTransactions.length === 0" title="Nenhuma transação encontrada" description="Nenhum registro encontrado para este período." />
 
         <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
           <!-- Date Header -->
@@ -248,7 +242,7 @@
         </div>
       </div>
 
-    </div>
+    </PageCard>
 
      <!-- Details Modal -->
       <!-- Details Modal -->
@@ -542,9 +536,7 @@
         <MonthCarousel v-model="selectedMonth" full-width bordered />
       </div>
 
-       <div v-if="loading" class="flex justify-center py-12">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
-      </div>
+       <LoadingSpinner v-if="loading" />
 
       <div v-else class="space-y-6">
         <!-- Previous Balance Row -->
@@ -562,9 +554,7 @@
             </span>
         </div>
 
-        <div v-if="groupedTransactions.length === 0" class="text-center py-12 text-gray-500 dark:text-gray-400">
-            Nenhuma transação encontrada para este período.
-        </div>
+        <EmptyState v-if="groupedTransactions.length === 0" title="Nenhuma transação encontrada" description="Nenhum registro encontrado para este período." />
 
         <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
              <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1">
@@ -694,42 +684,14 @@
   </Teleport>
 
   <!-- Modal de Exclusão -->
-  <Teleport to="body">
-    <div
-      v-if="deleteModal.show"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]"
-    >
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="closeDeleteModal"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-red-600 dark:text-red-400">Excluir Transação</h3>
-          <button @click="closeDeleteModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <div class="mb-6">
-          <p class="text-gray-700 dark:text-gray-300 mb-2">Tem certeza que deseja excluir a transação:</p>
-          <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.transaction?.merchant_name || deleteModal.transaction?.description || 'Sem descrição' }}"</p>
-          <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita.</p>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeDeleteModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="confirmDeleteTransaction"
-            :disabled="deleteModal.loading"
-            class="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
-          >
-            {{ deleteModal.loading ? 'Excluindo...' : 'Excluir' }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </Teleport>
+  <ConfirmModal
+    :show="deleteModal.show"
+    title="Excluir Transação"
+    :message="`Tem certeza que deseja excluir a transação: &quot;${deleteModal.transaction?.merchant_name || deleteModal.transaction?.description || 'Sem descrição'}&quot;`"
+    :loading="deleteModal.loading"
+    @cancel="closeDeleteModal"
+    @confirm="confirmDeleteTransaction"
+  />
 
   <!-- Alterar Valor (calculadora rápida) -->
   <Calculator
@@ -740,50 +702,27 @@
   />
 
   <!-- Despesa Cartão (converter transação de conta em despesa de cartão) -->
-  <Teleport to="body">
-    <div
-      v-if="showCardExpenseModal"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]"
-    >
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="closeCardExpenseModal"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-96 max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Despesa Cartão</h3>
-          <button @click="closeCardExpenseModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <div class="mb-6">
-          <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">Escolha o cartão que vai receber esta despesa. A transação sai da conta bancária e entra na fatura do cartão escolhido.</p>
-          <select
-            v-model="cardExpenseSelectedCardId"
-            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option value="" disabled>Selecione um cartão</option>
-            <option v-for="card in creditCardsForPicker" :key="card.id" :value="card.id">
-              {{ card.name }}{{ card.last_4_digits ? ` •••• ${card.last_4_digits}` : '' }}
-            </option>
-          </select>
-          <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
-        </div>
-        <div class="flex justify-end gap-3">
-          <button
-            @click="closeCardExpenseModal"
-            class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
-          >
-            Cancelar
-          </button>
-          <button
-            @click="confirmCardExpense"
-            :disabled="cardExpenseLoading || !cardExpenseSelectedCardId"
-            class="px-4 py-2 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50"
-          >
-            {{ cardExpenseLoading ? 'Convertendo...' : 'Converter' }}
-          </button>
-        </div>
+  <BaseModal :show="showCardExpenseModal" size="sm" title="Despesa Cartão" @close="closeCardExpenseModal">
+      <div class="mb-6">
+        <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">Escolha o cartão que vai receber esta despesa. A transação sai da conta bancária e entra na fatura do cartão escolhido.</p>
+        <select
+          v-model="cardExpenseSelectedCardId"
+          class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+        >
+          <option value="" disabled>Selecione um cartão</option>
+          <option v-for="card in creditCardsForPicker" :key="card.id" :value="card.id">
+            {{ card.name }}{{ card.last_4_digits ? ` •••• ${card.last_4_digits}` : '' }}
+          </option>
+        </select>
+        <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
       </div>
-    </div>
-  </Teleport>
+      <div class="flex justify-end gap-3">
+        <Button variant="outline" size="sm" :on-click="closeCardExpenseModal">Cancelar</Button>
+        <Button variant="primary" size="sm" :disabled="cardExpenseLoading || !cardExpenseSelectedCardId" :on-click="confirmCardExpense">
+          {{ cardExpenseLoading ? 'Convertendo...' : 'Converter' }}
+        </Button>
+      </div>
+  </BaseModal>
 </template>
 
 <script setup lang="ts">
@@ -807,6 +746,11 @@ import CardTransactionModal from '@/components/financial/CardTransactionModal.vu
 import Calculator from '@/components/common/Calculator.vue';
 import AccountCardFilter, { type AccountCardFilterValue } from '@/components/financial/AccountCardFilter.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
+import PageCard from '@/components/ui/PageCard.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 
 const props = defineProps<{
     embedded?: boolean;

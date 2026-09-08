@@ -1,16 +1,5 @@
 <template>
-  <Teleport to="body">
-    <div v-if="show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="$emit('close')"></div>
-      <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[420px] max-w-[90vw] relative z-10">
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Registrar Pagamento</h3>
-          <button @click="$emit('close')" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+  <BaseModal :show="show" size="sm" title="Registrar Pagamento" @close="$emit('close')">
 
         <!-- Passo 1: Quanto pagar -->
         <div v-if="step === 1">
@@ -49,14 +38,8 @@
           <div class="flex items-center justify-between gap-3">
             <button type="button" @click="goToInstallmentPlan" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">Parcelar fatura</button>
             <div class="flex gap-2">
-              <button @click="$emit('close')" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">Cancelar</button>
-              <button
-                @click="step = 2"
-                :disabled="!amount || amount <= 0"
-                class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Continuar
-              </button>
+              <Button variant="outline" size="sm" :on-click="() => $emit('close')">Cancelar</Button>
+              <Button variant="primary" size="sm" :disabled="!amount || amount <= 0" :on-click="() => (step = 2)">Continuar</Button>
             </div>
           </div>
         </div>
@@ -78,11 +61,11 @@
           <div class="grid grid-cols-2 gap-3 mb-3">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data pagamento</label>
-              <input v-model="date" type="date" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm dark:bg-gray-800 dark:border-gray-600 dark:text-white" />
+              <DateInput v-model="date" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Encargos</label>
-              <input type="text" inputmode="numeric" :value="formattedFees" @input="handleFeesInput" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm dark:bg-gray-800 dark:border-gray-600 dark:text-white" />
+              <CurrencyInput v-model="fees" />
             </div>
           </div>
 
@@ -106,20 +89,14 @@
           <div class="flex items-center justify-between gap-3">
             <button type="button" @click="goToInstallmentPlan" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">Parcelar fatura</button>
             <div class="flex gap-2">
-              <button @click="step = 1" :disabled="loading" class="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700">Voltar</button>
-              <button
-                @click="handlePay"
-                :disabled="loading || !accountId"
-                class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
+              <Button variant="outline" size="sm" :disabled="loading" :on-click="() => (step = 1)">Voltar</Button>
+              <Button variant="primary" size="sm" :disabled="loading || !accountId" :on-click="handlePay">
                 {{ loading ? 'Pagando...' : 'Pagar' }}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
-      </div>
-    </div>
-  </Teleport>
+  </BaseModal>
 </template>
 
 <script setup lang="ts">
@@ -128,6 +105,10 @@ import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';
 import { useToast } from '@/composables/useToast';
+import BaseModal from '@/components/ui/BaseModal.vue';
+import DateInput from '@/components/ui/DateInput.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import Button from '@/components/ui/Button.vue';
 
 const props = defineProps<{
   show: boolean;
@@ -169,14 +150,6 @@ const handleAmountInput = (e: Event) => {
   const numbers = input.value.replace(/\D/g, '');
   amount.value = numbers ? parseInt(numbers, 10) / 100 : 0;
   if (input.value !== formattedAmount.value) input.value = formattedAmount.value;
-};
-
-const formattedFees = computed(() => (fees.value ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(fees.value) : ''));
-const handleFeesInput = (e: Event) => {
-  const input = e.target as HTMLInputElement;
-  const numbers = input.value.replace(/\D/g, '');
-  fees.value = numbers ? parseInt(numbers, 10) / 100 : 0;
-  if (input.value !== formattedFees.value) input.value = formattedFees.value;
 };
 
 const fetchAccounts = async () => {

@@ -5,10 +5,10 @@
       class="fixed inset-0 flex items-center justify-center z-[100000]"
     >
     <div
-      class="fixed inset-0 bg-black/50 backdrop-blur-sm"
+      class="fixed inset-0 bg-black/70 backdrop-blur-sm"
       @click="closeCalculator"
     ></div>
-    
+
     <div class="bg-gray-800 rounded-2xl p-6 w-80 relative z-10 shadow-2xl">
       <!-- Header -->
       <div class="flex items-center justify-between mb-6">
