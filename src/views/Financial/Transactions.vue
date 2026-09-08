@@ -374,7 +374,7 @@
         <TransactionModal
             :is-open="showTransactionModal"
             :initial-type="transactionModalType"
-            :initial-date="initialDateFromQuery"
+            :initial-date="initialDateFromQuery ?? undefined"
             :transaction-to-edit="editingTransaction"
             :allowed-methods="['account']"
             @close="handleCloseTransactionModal"
@@ -1099,7 +1099,7 @@ onMounted(() => {
     const dateQuery = route.query.date as string | undefined;
     if (dateQuery) {
         initialDateFromQuery.value = dateQuery;
-        openNewTransaction(transactionType.value);
+        openNewTransaction(transactionType.value === 'all' ? 'expense' : transactionType.value);
     }
 });
 </script>

@@ -153,13 +153,13 @@ const { error: showError } = useToast();
 const workspaceStore = useWorkspaceStore();
 const currentPageTitle = ref('Instituições');
 const loading = ref(false);
-const institutions = ref([]);
+const institutions = ref<any[]>([]);
 
 const modal = ref({
   show: false,
   loading: false,
   isEdit: false,
-  institutionId: null,
+  institutionId: null as string | null,
   form: {
     name: '',
     svg: ''
@@ -169,7 +169,7 @@ const modal = ref({
 const deleteModal = ref({
   show: false,
   loading: false,
-  institution: null
+  institution: null as any
 });
 
 const generateSlug = (name: string): string => {
@@ -222,7 +222,7 @@ const openCreateModal = () => {
     show: true,
     loading: false,
     isEdit: false,
-    institutionId: null,
+    institutionId: null as string | null,
     form: {
       name: '',
       svg: ''

@@ -294,7 +294,7 @@ const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
 const loading = ref(false);
-const members = ref([]);
+const members = ref<any[]>([]);
 const currentUserRole = ref('');
 
 // Estados dos modais
@@ -325,9 +325,9 @@ const roleForm = ref({
 });
 
 // Membros sendo editados/removidos
-const editingMember = ref(null);
-const memberToRemove = ref(null);
-const memberToBan = ref(null);
+const editingMember = ref<any>(null);
+const memberToRemove = ref<any>(null);
+const memberToBan = ref<any>(null);
 const banHours = ref('24');
 
 // Computed para membros filtrados
@@ -355,7 +355,7 @@ const fetchMembers = async () => {
     // já incluindo role/joined_at.
     const { data: { session } } = await supabase.auth.getSession();
 
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/manage-members`, {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -371,7 +371,7 @@ const fetchMembers = async () => {
     if (!response.ok) throw new Error(result.error || 'Erro ao carregar membros');
 
     const authUsers = result.users || [];
-    const userIds = authUsers.map(u => u.id);
+    const userIds = authUsers.map((u: any) => u.id);
 
     // profiles agora é legível pra quem compartilha workspace com o dono do
     // perfil (fix de segurança de 04/09) — dá pra buscar direto pelo client.
@@ -379,7 +379,7 @@ const fetchMembers = async () => {
       ? await supabase.from('profiles').select('id, email, full_name').in('id', userIds)
       : { data: [] };
 
-    members.value = authUsers.map(authUser => ({
+    members.value = authUsers.map((authUser: any) => ({
       id: authUser.membership_id,
       user_id: authUser.id,
       role: authUser.role,
@@ -400,7 +400,7 @@ const fetchMembers = async () => {
 };
 
 const translateRole = (role: string) => {
-  const translations = {
+  const translations: Record<string, string> = {
     'owner': 'Proprietário',
     'admin': 'Administrador',
     'member': 'Membro',
@@ -410,7 +410,7 @@ const translateRole = (role: string) => {
 };
 
 const getRoleDescription = (role: string) => {
-  const descriptions = {
+  const descriptions: Record<string, string> = {
     'viewer': 'Pode apenas visualizar dados',
     'member': 'Pode visualizar e editar dados',
     'admin': 'Pode gerenciar membros e configurações'
@@ -501,7 +501,7 @@ const inviteMember = async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/manage-members`, {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -546,7 +546,7 @@ const updateMemberRole = async () => {
     // permissão owner/admin já existente lá).
     const { data: { session } } = await supabase.auth.getSession();
 
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/manage-members`, {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -589,7 +589,7 @@ const removeMember = async () => {
     // (remover OUTRO membro) fazia delete direto e nunca funcionava.
     const { data: { session } } = await supabase.auth.getSession();
 
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/manage-members`, {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -624,7 +624,7 @@ const leaveWorkspace = async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/manage-members`, {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -633,7 +633,7 @@ const leaveWorkspace = async () => {
       body: JSON.stringify({
         action: 'remove',
         workspace_id: currentWorkspace.value.id,
-        user_id: user.value.id
+        user_id: user.value?.id
       })
     });
 
@@ -670,7 +670,7 @@ const banMember = async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/manage-members`, {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -706,7 +706,7 @@ const unbanMember = async (member: any) => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/manage-members`, {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -13,7 +13,7 @@
           :name="name"
           :value="option.value"
           :model-value="modelValue"
-          @input="$emit('update:modelValue', $event.target.value)"
+          @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
           class="sr-only"
         />
         <div

@@ -150,9 +150,9 @@ const inviteRole = ref('')
 const workspaceName = ref('')
 
 const translateRole = (role: string) => {
-  const translations = {
+  const translations: Record<string, string> = {
     'owner': 'Proprietário',
-    'admin': 'Administrador', 
+    'admin': 'Administrador',
     'member': 'Membro',
     'viewer': 'Visualizador'
   }

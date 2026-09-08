@@ -1041,7 +1041,7 @@ const getDefaultForm = () => ({
   overdraft_limit: 0,
   is_default: false,
   exclude_from_totals: false,
-  institution_id: null,
+  institution_id: null as string | null,
   additional_info: ''
 });
 
@@ -1049,14 +1049,14 @@ const modal = ref({
   show: false,
   loading: false,
   isEdit: false,
-  accountId: null,
+  accountId: null as string | null,
   form: getDefaultForm()
 });
 
 const deleteModal = ref({
   show: false,
   loading: false,
-  account: null
+  account: null as any
 });
 
 const archiveModal = ref<{ show: boolean; loading: boolean; account: any }>({

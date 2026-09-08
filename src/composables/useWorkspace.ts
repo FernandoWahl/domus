@@ -23,8 +23,8 @@ export function useWorkspace() {
         .single()
 
       if (error) throw error
-      
-      currentWorkspace.value = data?.workspace?.name || 'Workspace'
+
+      currentWorkspace.value = (data as any)?.workspace?.name || 'Workspace'
     } catch (err) {
       console.error('Erro ao buscar workspace:', err)
       currentWorkspace.value = 'Workspace'

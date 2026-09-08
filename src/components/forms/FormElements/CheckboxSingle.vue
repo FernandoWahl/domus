@@ -8,7 +8,7 @@
         :id="id" 
         type="checkbox" 
         :model-value="modelValue" 
-        @input="$emit('update:modelValue', $event.target.checked)" 
+        @input="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
         class="sr-only" 
       />
       <div

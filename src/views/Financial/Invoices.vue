@@ -141,8 +141,8 @@ const selectedYear = ref(new Date().getFullYear());
 const currentPageTitle = ref("Faturas do Cartão");
 const loading = ref(false);
 const loadingInvoices = ref(false);
-const creditCard = ref(null);
-const invoices = ref([]);
+const creditCard = ref<any>(null);
+const invoices = ref<any[]>([]);
 
 const cardId = route.params.id as string;
 
@@ -208,7 +208,7 @@ const getInvoiceTitle = (invoice: any) => {
 };
 
 const getStatusLabel = (status: string) => {
-  const labels = {
+  const labels: Record<string, string> = {
     open: 'Aberta',
     closed: 'Fechada',
     paid: 'Paga',
@@ -218,7 +218,7 @@ const getStatusLabel = (status: string) => {
 };
 
 const getStatusBadgeClass = (status: string) => {
-  const classes = {
+  const classes: Record<string, string> = {
     open: 'text-blue-700 bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20',
     closed: 'text-yellow-700 bg-yellow-100 dark:text-yellow-400 dark:bg-yellow-900/20',
     paid: 'text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-900/20',

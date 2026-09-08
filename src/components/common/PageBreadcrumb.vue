@@ -84,6 +84,6 @@ const parentPath = computed(() => {
   if (parentTitle.value === 'Cartões') {
     return '/credit-cards'
   }
-  return null
+  return '/'
 })
 </script>

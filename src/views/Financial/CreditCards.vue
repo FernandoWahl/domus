@@ -847,7 +847,7 @@ const closeActionsDropdown = () => {
 const deleteModal = ref({
   show: false,
   loading: false,
-  card: null
+  card: null as any
 });
 
 const archiveModal = ref<{ show: boolean; loading: boolean; card: any }>({
@@ -860,13 +860,37 @@ const selectedMonth = ref(new Date());
 
 
 // Estados para modal
-const modal = ref({
+interface CreditCardForm {
+  name: string;
+  institution_id: string | null;
+  limit_amount: number;
+  closing_day: number;
+  due_day: number;
+  last_4_digits: string | string[];
+  brand?: string;
+  is_main: boolean;
+  default_payment_account_id?: string | null;
+  color?: string;
+  adjust_due_date_to_business_day: boolean;
+  is_closing_date_dynamic: boolean;
+  closing_days_buffer: number | null;
+  initial_balance: number;
+}
+
+const modal = ref<{
+  show: boolean;
+  loading: boolean;
+  isEdit: boolean;
+  cardId: string | null;
+  form: CreditCardForm;
+}>({
   show: false,
   loading: false,
   isEdit: false,
   cardId: null,
   form: {
     name: '',
+    institution_id: null,
     limit_amount: 0,
     closing_day: 1,
     due_day: 1,
@@ -1185,7 +1209,7 @@ const getMonthName = (monthNumber: number) => {
 };
 
 const getInvoiceStatusText = (status: string) => {
-  const statusMap = {
+  const statusMap: Record<string, string> = {
     'open': 'Aberta',
     'closed': 'Fechada',
     'paid': 'Paga'
@@ -1194,7 +1218,7 @@ const getInvoiceStatusText = (status: string) => {
 };
 
 const getInvoiceStatusClass = (status: string) => {
-  const classMap = {
+  const classMap: Record<string, string> = {
     'open': 'bg-blue-500/20 text-blue-300',
     'closed': 'bg-red-500/20 text-red-300',
     'paid': 'bg-green-500/20 text-green-300'
@@ -1203,7 +1227,7 @@ const getInvoiceStatusClass = (status: string) => {
 };
 
 const getInvoiceStatusIcon = (status: string) => {
-  const iconMap = {
+  const iconMap: Record<string, string> = {
     'open': 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z', // Relógio
     'closed': 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z', // Aviso
     'paid': 'M5 13l4 4L19 7' // Check
@@ -1280,7 +1304,7 @@ const saveCard = async () => {
 
   try {
     const formData = modal.value.form;
-    const selectedAccount = getSelectedAccount(); 
+    const selectedAccount = getSelectedAccount(formData.default_payment_account_id ?? null);
     const derivedInstitutionId = selectedAccount?.institution_id || null;
 
     // Objeto comum com os novos campos (para evitar repetição)
@@ -1691,7 +1715,11 @@ onMounted(() => {
         brand: '',
         is_main: false,
         institution_id: null,
-        default_payment_account_id: null
+        default_payment_account_id: null,
+        adjust_due_date_to_business_day: true,
+        is_closing_date_dynamic: false,
+        closing_days_buffer: null,
+        initial_balance: 0
       }
     };
   } else if (route.path.startsWith('/credit-cards/edit/')) {
@@ -1734,7 +1762,8 @@ onMounted(() => {
               color: card.color || '#000000',
               adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
               is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-              closing_days_buffer: card.closing_days_buffer || null
+              closing_days_buffer: card.closing_days_buffer || null,
+              initial_balance: 0
             }
           };
         }
@@ -1780,7 +1809,11 @@ watch(() => route.path, (newPath) => {
         due_day: 1,
         last_4_digits: '',
         is_main: false,
-        institution_id: null
+        institution_id: null,
+        adjust_due_date_to_business_day: true,
+        is_closing_date_dynamic: false,
+        closing_days_buffer: null,
+        initial_balance: 0
       }
     };
   } else if (newPath.startsWith('/credit-cards/edit/')) {
@@ -1814,7 +1847,8 @@ watch(() => route.path, (newPath) => {
             color: card.color || '#000000',
             adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
             is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-            closing_days_buffer: card.closing_days_buffer || null
+            closing_days_buffer: card.closing_days_buffer || null,
+            initial_balance: 0
           }
         };
       }
@@ -1867,7 +1901,8 @@ watch(cards, async () => {
             color: card.color || '#000000',
             adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
             is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-            closing_days_buffer: card.closing_days_buffer || null
+            closing_days_buffer: card.closing_days_buffer || null,
+            initial_balance: 0
           }
         };
       }

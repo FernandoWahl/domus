@@ -437,7 +437,7 @@ const currentPageTitle = 'Assinaturas';
 
 // Estados principais
 const loading = ref(false);
-const subscriptions = ref([]);
+const subscriptions = ref<any[]>([]);
 
 // Filtros
 const searchQuery = ref('');
@@ -478,7 +478,7 @@ const flatpickrConfig = {
   altInput: false,
   wrap: false,
   static: false,
-  position: 'auto top',
+  position: 'auto' as const,
   allowInput: true,
   locale: Portuguese,
   minDate: 'today',
@@ -505,26 +505,37 @@ const applyDateMask = (event: Event) => {
     if (inputDate < today) {
       showToastError('A data do próximo vencimento deve ser hoje ou uma data futura.');
       input.value = '';
-      if (modal.form) {
-        modal.form.next_due_date = '';
+      if (modal.value.form) {
+        modal.value.form.next_due_date = '';
       }
       return;
     }
   }
-  
+
   input.value = value;
-  if (modal.form) {
-    modal.form.next_due_date = value;
+  if (modal.value.form) {
+    modal.value.form.next_due_date = value;
   }
 };
 
 // Estados
-const accounts = ref([]);
-const creditCards = ref([]);
-const categories = ref([]);
+const accounts = ref<any[]>([]);
+const creditCards = ref<any[]>([]);
+const categories = ref<any[]>([]);
 
 // Form padrão para reset
-const getDefaultForm = () => ({
+const getDefaultForm = (): {
+  name: string;
+  amount: number;
+  frequency: string;
+  day_of_month: number | null;
+  start_date: string;
+  next_due_date: string;
+  account_id: string | null;
+  credit_card_id: string | null;
+  category_id: string | null;
+  active: boolean;
+} => ({
   name: '',
   amount: 0,
   frequency: 'monthly',
@@ -548,7 +559,7 @@ const modal = ref({
 const deleteModal = ref({
   show: false,
   loading: false,
-  subscription: null
+  subscription: null as any
 });
 
 const paymentMethod = ref('');
@@ -556,17 +567,17 @@ const paymentMethod = ref('');
 // Estados para dropdown de categoria
 const showCategoryDropdown = ref(false);
 const categorySearch = ref('');
-const filteredCategories = ref([]);
+const filteredCategories = ref<any[]>([]);
 
 // Estados para dropdown de conta
 const showAccountDropdown = ref(false);
 const accountSearch = ref('');
-const filteredAccounts = ref([]);
+const filteredAccounts = ref<any[]>([]);
 
 // Estados para dropdown de cartão
 const showCreditCardDropdown = ref(false);
 const creditCardSearch = ref('');
-const filteredCreditCards = ref([]);
+const filteredCreditCards = ref<any[]>([]);
 
 const updatePaymentMethod = () => {
   modal.value.form.account_id = null;
@@ -627,6 +638,8 @@ const openEditModal = (subscription: any) => {
       name: subscription.name,
       amount: subscription.amount,
       frequency: subscription.frequency,
+      day_of_month: subscription.day_of_month ?? null,
+      start_date: subscription.start_date ?? '',
       next_due_date: subscription.next_due_date,
       account_id: subscription.account_id,
       credit_card_id: subscription.credit_card_id,
@@ -674,8 +687,8 @@ const saveSubscription = async () => {
 
       if (error) throw error;
     } else {
-      const formData = { ...modal.value.form };
-      
+      const formData: any = { ...modal.value.form };
+
       // Remover campos de data vazios
       if (!formData.next_due_date || formData.next_due_date === '') {
         delete formData.next_due_date;
@@ -837,15 +850,15 @@ const fetchCategories = async () => {
     categories.value = data || [];
     
     // Organizar em árvore hierárquica como em /categories
-    const buildFlatTree = (parentId = null) => {
-      const result = [];
-      const children = (data || []).filter(cat => cat.parent_id === parentId);
-      
+    const buildFlatTree = (parentId: string | null = null): any[] => {
+      const result: any[] = [];
+      const children = (data || []).filter((cat: any) => cat.parent_id === parentId);
+
       for (const category of children) {
         result.push(category);
         result.push(...buildFlatTree(category.id));
       }
-      
+
       return result;
     };
     
@@ -859,15 +872,15 @@ const filterCategories = () => {
   const search = categorySearch.value.toLowerCase();
   if (!search) {
     // Reorganizar em árvore quando não há busca
-    const buildFlatTree = (parentId = null) => {
-      const result = [];
-      const children = categories.value.filter(cat => cat.parent_id === parentId);
-      
+    const buildFlatTree = (parentId: string | null = null): any[] => {
+      const result: any[] = [];
+      const children = categories.value.filter((cat: any) => cat.parent_id === parentId);
+
       for (const category of children) {
         result.push(category);
         result.push(...buildFlatTree(category.id));
       }
-      
+
       return result;
     };
     

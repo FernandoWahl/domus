@@ -70,25 +70,25 @@ const workspaceStore = useWorkspaceStore()
 const { currentWorkspace, showModal } = storeToRefs(workspaceStore)
 
 const loading = ref(false)
-const workspaces = ref([])
+const workspaces = ref<any[]>([])
 
 const shouldShowModal = computed(() => {
   return showModal.value || (!currentWorkspace.value && workspaces.value.length > 0)
 })
 
 const translateCatoMode = (mode: string) => {
-  const translations = {
+  const translations: Record<string, string> = {
     'standard': 'Padrão',
-    'sarcastic': 'Sarcástico', 
+    'sarcastic': 'Sarcástico',
     'mentor': 'Mentor'
   }
   return translations[mode] || 'Padrão'
 }
 
 const getCatoDescription = (mode: string) => {
-  const descriptions = {
+  const descriptions: Record<string, string> = {
     'standard': 'Padrão - Profissional e objetivo',
-    'sarcastic': 'Sarcástico - Crítico e irônico', 
+    'sarcastic': 'Sarcástico - Crítico e irônico',
     'mentor': 'Mentor - Educativo e paciente'
   }
   return descriptions[mode] || 'Padrão - Profissional e objetivo'
@@ -110,7 +110,7 @@ const fetchWorkspaces = async () => {
 
     if (error) throw error
 
-    workspaces.value = data?.map(item => ({
+    workspaces.value = data?.map((item: any) => ({
       ...item.workspace,
       user_role: item.role
     })) || []

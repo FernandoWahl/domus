@@ -97,8 +97,8 @@ const selectedIcon = computed({
 
 // Converter dados do JSON para formato usado no componente
 const iconCategories = computed(() => {
-  const categories = {}
-  iconCategoriesData.categories.forEach(category => {
+  const categories: Record<string, any[]> = {}
+  iconCategoriesData.categories.forEach((category: any) => {
     categories[category.name] = category.icons
   })
   return categories
@@ -106,12 +106,12 @@ const iconCategories = computed(() => {
 
 const filteredCategories = computed(() => {
   if (!searchQuery.value) return iconCategories.value
-  
-  const filtered = {}
+
+  const filtered: Record<string, any[]> = {}
   Object.entries(iconCategories.value).forEach(([category, icons]) => {
-    const matchingIcons = icons.filter(iconData => {
+    const matchingIcons = icons.filter((iconData: any) => {
       const searchTerm = searchQuery.value.toLowerCase()
-      return iconData.icon.toLowerCase().includes(searchTerm) || 
+      return iconData.icon.toLowerCase().includes(searchTerm) ||
              iconData.name.toLowerCase().includes(searchTerm)
     })
     if (matchingIcons.length > 0) {

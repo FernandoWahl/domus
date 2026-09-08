@@ -55,9 +55,8 @@ export const useAuth = () => {
         throw err
       }
     }
-    // Sempre limpar estado local
+    // Sempre limpar estado local (isAuthenticated é computed, deriva sozinho de user)
     user.value = null
-    isAuthenticated.value = false
   }
 
   const initialize = async () => {

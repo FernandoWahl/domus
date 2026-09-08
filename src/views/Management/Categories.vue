@@ -388,7 +388,7 @@ const fetchCategorySpending = async () => {
 
     if (data) {
         const spendingMap: Record<string, number> = {};
-        data.forEach(item => {
+        data.forEach((item: any) => {
             spendingMap[item.category_id] = item.total_amount;
         });
         categorySpending.value = spendingMap;

@@ -98,7 +98,7 @@ const handleToggleBalances = () => {
 }
 
 const dropdownOpen = ref(false)
-const dropdownRef = ref(null)
+const dropdownRef = ref<HTMLElement | null>(null)
 
 // Exclusão mútua com o menu lateral (mobile): abrir um fecha o outro.
 watch(isMobileOpen, (open) => {

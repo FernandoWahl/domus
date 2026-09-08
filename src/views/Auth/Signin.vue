@@ -279,12 +279,12 @@ const handleSubmit = async () => {
     loading.value = true
     errorMessage.value = ''
     
+    // "Manter-me conectado" ainda não está de fato ligado a nada — persistSession
+    // não é uma opção válida de signInWithPassword (é config de createClient),
+    // então esse flag nunca teve efeito no login. Ver keepLoggedIn.value acima.
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.value,
-      password: password.value,
-      options: {
-        persistSession: keepLoggedIn.value
-      }
+      password: password.value
     })
     
     if (error) throw error

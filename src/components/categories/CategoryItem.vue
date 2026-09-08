@@ -177,7 +177,7 @@ const toggleExpanded = () => {
 
 
 const getTypeColor = (type: string) => {
-  const colors = {
+  const colors: Record<string, string> = {
     'expense': '#ef4444',
     'income': '#22c55e'
   }

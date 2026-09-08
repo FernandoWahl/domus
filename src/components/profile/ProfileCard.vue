@@ -255,7 +255,7 @@ const changePassword = async () => {
     })
 
     if (updateError) {
-      error('Erro ao alterar senha: ' + updateError.message)
+      error('Erro ao alterar senha', updateError.message)
       return
     }
 
