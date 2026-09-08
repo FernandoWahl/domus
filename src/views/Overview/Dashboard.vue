@@ -33,7 +33,71 @@
           </div>
         </div>
 
-        <!-- Visão geral -->
+        <!-- Visão Geral -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
+            Visão Geral
+          </h3>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-sm">
+              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <span class="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+                </span>
+                Contas
+              </span>
+              <span class="font-semibold" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <span class="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m0 0l-6-6m6 6l6-6" /></svg>
+                </span>
+                Receitas
+              </span>
+              <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ formatCurrency(totalRecebido) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <span class="w-6 h-6 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20V4m0 0l-6 6m6-6l6 6" /></svg>
+                </span>
+                Despesas
+              </span>
+              <span class="font-semibold text-red-600 dark:text-red-400">{{ formatCurrency(totalGasto) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <span class="w-6 h-6 rounded-full bg-sky-100 dark:bg-sky-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
+                </span>
+                Balanço de Transferência
+              </span>
+              <span class="font-semibold" :class="balanceColorClass(balancoTransferencia)">{{ formatCurrency(balancoTransferencia) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-sm border-t border-gray-100 dark:border-gray-700 pt-3">
+              <span class="flex items-center gap-2 text-gray-700 dark:text-gray-300 font-medium">
+                <span class="w-6 h-6 rounded-full bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </span>
+                Economia mensal
+              </span>
+              <span class="font-bold" :class="balanceColorClass(economiaMensal)">{{ formatCurrency(economiaMensal) }}</span>
+            </div>
+            <div class="flex items-center justify-between text-sm">
+              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
+                <span class="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                </span>
+                Cartões de crédito
+              </span>
+              <span class="font-semibold text-red-600 dark:text-red-400">{{ formatCurrency(totalFaturas) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visão geral (cards) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
             <div class="flex items-center gap-2 mb-1">
@@ -145,6 +209,18 @@
 
       <!-- Coluna lateral -->
       <div class="space-y-6">
+        <!-- Fluxo de caixa -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
+            Fluxo de caixa
+          </h3>
+          <div v-if="hasCashFlowSummary">
+            <apexchart type="bar" height="220" :options="cashFlowSummaryChartOptions" :series="cashFlowSummaryChartSeries" />
+          </div>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhuma movimentação neste mês.</p>
+        </div>
+
         <!-- Orçamentos de despesas -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
           <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
@@ -189,7 +265,7 @@
           <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhuma despesa neste mês.</p>
         </div>
 
-        <!-- Fluxo de caixa -->
+        <!-- Cartões -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
           <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
             <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
@@ -254,6 +330,7 @@ const totalRecebidoPrev = ref(0);
 const totalGastoPrev = ref(0);
 const totalFaturas = ref(0);
 const totalFaturasPrev = ref(0);
+const balancoTransferencia = ref(0);
 
 const recurrenceTotals = ref({ fixa: 0, parcelada: 0, variavel: 0 });
 
@@ -393,6 +470,31 @@ const recurrenceChartSeries = computed(() => [
   recurrenceTotals.value.variavel
 ]);
 
+const hasCashFlowSummary = computed(() => totalRecebido.value !== 0 || totalGasto.value !== 0 || saldoAtual.value !== 0);
+
+const cashFlowSummaryChartOptions = computed(() => ({
+  chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+  plotOptions: { bar: { borderRadius: 4, distributed: true, columnWidth: '50%' } },
+  colors: ['#10b981', '#ef4444', saldoAtual.value >= 0 ? '#10b981' : '#ef4444'],
+  dataLabels: {
+    enabled: true,
+    formatter: (val: number) => formatCurrency(val),
+    style: { fontSize: '12px', colors: ['#ffffff'] },
+    dropShadow: { enabled: true, top: 0, left: 0, blur: 2, opacity: 0.45 }
+  },
+  xaxis: {
+    categories: ['Entradas', 'Saídas', 'Saldo Atual']
+  },
+  legend: { show: false },
+  tooltip: { y: { formatter: (val: number) => formatCurrency(val) } }
+}));
+
+const cashFlowSummaryChartSeries = computed(() => [
+  { name: 'Valor', data: [totalRecebido.value, totalGasto.value, saldoAtual.value] }
+]);
+
+const economiaMensal = computed(() => totalRecebido.value - totalGasto.value);
+
 const cardsLimitDisponivel = computed(() => cardsLimitTotal.value - totalFaturas.value);
 
 const currentMonthLabel = computed(() => {
@@ -436,7 +538,8 @@ const fetchAll = async () => {
       prevTxRes,
       invoicesRes,
       prevInvoicesRes,
-      creditCardsRes
+      creditCardsRes,
+      transfersRes
     ] = await Promise.all([
       supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).eq('archived', false).order('name', { ascending: true }),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(currentMonthStart), p_workspace_id: workspaceId }),
@@ -457,7 +560,9 @@ const fetchAll = async () => {
         .gte('date', prevMonthDate.toISOString()).lte('date', prevMonthEnd.toISOString()),
       supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', currentMonth).eq('year', currentYear),
       supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', prevMonth).eq('year', prevYear),
-      supabase.from('credit_cards').select('id, limit_amount').eq('workspace_id', workspaceId).eq('archived', false)
+      supabase.from('credit_cards').select('id, limit_amount').eq('workspace_id', workspaceId).eq('archived', false),
+      supabase.from('transactions').select('amount').eq('workspace_id', workspaceId).eq('type', 'transfer')
+        .gte('date', currentMonthStart.toISOString()).lte('date', currentMonthEnd.toISOString())
     ]);
 
     accounts.value = accountsRes.data || [];
@@ -563,6 +668,8 @@ const fetchAll = async () => {
 
     creditCards.value = creditCardsRes.data || [];
     cardsLimitTotal.value = creditCards.value.reduce((sum: number, c: any) => sum + (Number(c.limit_amount) || 0), 0);
+
+    balancoTransferencia.value = (transfersRes.data || []).reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0);
   } catch (err) {
     console.error('Erro ao carregar resumo:', err);
   } finally {
