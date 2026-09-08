@@ -44,6 +44,6 @@ Schema completo: [04-database.md](./04-database.md).
 ## Roadmap macro
 
 1. **Fundação** — auth, workspaces, membros, schema financeiro base (contas/cartões/transações). *(estado atual, ver [06-status-e-pendencias.md](./06-status-e-pendencias.md))*
-2. **Open Finance** — integração Pluggy.ai para sincronização automática de contas bancárias reais.
+2. **Open Finance** — integração Pluggy.ai para sincronização automática de contas bancárias reais. Ver [07-open-finance-pluggy.md](./07-open-finance-pluggy.md).
 3. **Cato** — chat com IA, OCR de recibos, categorização automática, memória de longo prazo.
 4. **Orçamentos e assinaturas** — alertas de estouro, projeção de fluxo de caixa.

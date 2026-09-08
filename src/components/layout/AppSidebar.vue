@@ -393,6 +393,7 @@ const menuGroups = [
           { name: "Membros", path: "/settings/members", icon: UserGroupIcon },
           { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
           { name: "Instituições", path: "/settings/institutions", icon: BoxCubeIcon },
+          { name: "Open Finance", path: "/settings/pluggy", icon: PlugInIcon },
           // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },
         ],
       },

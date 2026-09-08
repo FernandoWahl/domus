@@ -66,7 +66,7 @@ Cria o usuário `teste@domus.dev` / `Teste@123` (já confirmado, com workspace p
 
 ## 5. (Opcional) Edge Functions
 
-As funções em `supabase/functions/` (`chat`, `embed-data`, `learn-memory`, `manage-members`) não sobem automaticamente com `supabase start`. Para servi-las localmente:
+As funções em `supabase/functions/` (`chat`, `embed-data`, `learn-memory`, `manage-members`, `pluggy-connect-token`, `pluggy-credentials`, `pluggy-disconnect-item`, `pluggy-sync`) não sobem automaticamente com `supabase start`. Para servi-las localmente:
 
 ```bash
 supabase functions serve

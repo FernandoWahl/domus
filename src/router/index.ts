@@ -241,6 +241,12 @@ const router = createRouter({
       meta: { title: 'Instituições', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/pluggy',
+      name: 'SettingsPluggy',
+      component: () => import('../views/Management/Settings/PluggyConfig.vue'),
+      meta: { title: 'Open Finance', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/signin',
       name: 'Signin',
       component: () => import('../views/Auth/Signin.vue'),

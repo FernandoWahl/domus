@@ -327,6 +327,11 @@
             </div>
             <div v-else class="mb-3"></div>
 
+            <div v-if="card.pluggy_account_id" class="flex items-center justify-between mb-3 text-xs">
+              <span class="text-white/50">Saldo no Open Finance (acumulado, referência)</span>
+              <span class="text-white/70">{{ formatCurrency(card.pluggy_synced_balance ? Math.abs(card.pluggy_synced_balance) : 0) }}</span>
+            </div>
+
             <div class="flex items-center justify-between">
               <button
                 @click="openRegisterPayment(card.id)"
