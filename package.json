@@ -33,6 +33,7 @@
     "flatpickr": "^4.6.13",
     "jsvectormap": "^1.6.0",
     "lucide-vue-next": "^0.474.0",
+    "marked": "^18.0.12",
     "md5": "^2.3.0",
     "oh-vue-icons": "^1.0.0-rc3",
     "pinia": "^3.0.4",

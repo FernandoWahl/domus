@@ -1312,8 +1312,13 @@ watch(() => props.isOpen, (newVal) => {
 });
 
 watch(() => form.value.type, () => {
-    form.value.category_id = '';
-    categorySearch.value = '';
+    // Estorno tem categoria global dedicada ("Estorno", income) — pré-seleciona
+    // como default (usuário ainda pode trocar), evita ter que caçar na lista.
+    const estornoCategory = form.value.type !== 'expense'
+        ? categories.value.find(c => c.name === 'Estorno' && c.type === 'income')
+        : null;
+    form.value.category_id = estornoCategory?.id || '';
+    categorySearch.value = estornoCategory ? estornoCategory.name : '';
     filterCategories();
 
     if (form.value.type !== 'expense') {

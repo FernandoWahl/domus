@@ -25,6 +25,7 @@ ${TOKEN}                 ${NONE}
 ${WORKSPACE_ID}          ${NONE}
 ${ACCOUNT_ID}            ${NONE}
 ${CATEGORY_PAGAMENTO_ID}  ${NONE}
+${CATEGORY_PAGAMENTO_ANTECIPADO_ID}  ${NONE}
 
 
 *** Test Cases ***
@@ -61,7 +62,7 @@ Pagamento Parcial Em Fatura Aberta Vira Adiantamento E Nao Muda Status
 
     ${card_pay_body}=    Create Dictionary
     ...    workspace_id=${WORKSPACE_ID}    credit_card_id=${card_id}    invoice_id=${invoice_id}
-    ...    category_id=${CATEGORY_PAGAMENTO_ID}    merchant_name=Adiantamento de Fatura
+    ...    category_id=${CATEGORY_PAGAMENTO_ANTECIPADO_ID}    merchant_name=Adiantamento de Fatura
     ...    amount=30.00    type=income    date=${today}    done=${True}
     POST    ${SUPABASE_URL}/rest/v1/transactions    headers=${headers}    json=${card_pay_body}
 
@@ -134,7 +135,7 @@ Pagamento Com Rolar Restante Desconta Fatura Atual E Carrega Na Proxima
 
     ${card_pay_body}=    Create Dictionary
     ...    workspace_id=${WORKSPACE_ID}    credit_card_id=${card_id}    invoice_id=${invoice_id}
-    ...    category_id=${CATEGORY_PAGAMENTO_ID}    merchant_name=Pagamento de Fatura
+    ...    category_id=${CATEGORY_PAGAMENTO_ANTECIPADO_ID}    merchant_name=Pagamento de Fatura
     ...    amount=40.00    type=income    date=${today}    done=${True}
     POST    ${SUPABASE_URL}/rest/v1/transactions    headers=${headers}    json=${card_pay_body}
 
@@ -274,9 +275,14 @@ Setup Invoice Payment Test User
     Set Suite Variable    ${ACCOUNT_ID}    ${acc_resp.json()}
 
     ${resp}=    GET
-    ...    url=${SUPABASE_URL}/rest/v1/categories?workspace_id=is.null&type=eq.expense&name=eq.Pagamento de Cartão&select=id
+    ...    url=${SUPABASE_URL}/rest/v1/categories?workspace_id=is.null&type=eq.expense&name=eq.Pagamento Cartão&select=id
     ...    headers=${headers}
     Set Suite Variable    ${CATEGORY_PAGAMENTO_ID}    ${resp.json()[0]}[id]
+
+    ${resp}=    GET
+    ...    url=${SUPABASE_URL}/rest/v1/categories?workspace_id=is.null&type=eq.income&name=eq.Pagamento Antecipado&select=id
+    ...    headers=${headers}
+    Set Suite Variable    ${CATEGORY_PAGAMENTO_ANTECIPADO_ID}    ${resp.json()[0]}[id]
 
 Teardown Logged In User
     IF    $TEST_USER_ID is not None    Delete User    ${TEST_USER_ID}

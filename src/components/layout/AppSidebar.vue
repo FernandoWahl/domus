@@ -328,11 +328,6 @@ const menuGroups = [
         name: "Extrato",
         path: "/transactions/statement",
       },
-      // {
-      //   icon: RefreshIcon,
-      //   name: "Assinaturas",
-      //   path: "/subscriptions",
-      // },
       {
         icon: UserCircleIcon,
         name: "Contas",
@@ -353,6 +348,11 @@ const menuGroups = [
   {
     title: "GESTÃO",
     items: [
+      {
+        icon: RefreshIcon,
+        name: "Assinaturas",
+        path: "/subscriptions",
+      },
       {
         icon: TableIcon,
         name: "Categorias",

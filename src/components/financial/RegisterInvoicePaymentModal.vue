@@ -217,12 +217,22 @@ const handlePay = async () => {
 
   loading.value = true;
   try {
-    const { data: categoryRow } = await supabase
+    // Perna da conta é expense ("Pagamento Cartão"), perna do cartão é
+    // income ("Pagamento Antecipado") — categorias com tipo certo pra cada
+    // lado, não a mesma categoria expense nos dois (quebra filtro por tipo).
+    const { data: expenseCategoryRow } = await supabase
       .from('categories')
       .select('id')
       .is('workspace_id', null)
       .eq('type', 'expense')
-      .eq('name', 'Pagamento de Cartão')
+      .eq('name', 'Pagamento Cartão')
+      .maybeSingle();
+    const { data: incomeCategoryRow } = await supabase
+      .from('categories')
+      .select('id')
+      .is('workspace_id', null)
+      .eq('type', 'income')
+      .eq('name', 'Pagamento Antecipado')
       .maybeSingle();
 
     const merchantName = props.invoice.status === 'open' ? 'Adiantamento de Fatura' : 'Pagamento de Fatura';
@@ -236,7 +246,7 @@ const handlePay = async () => {
       .insert({
         workspace_id: currentWorkspace.value.id,
         account_id: accountId.value,
-        category_id: categoryRow?.id || null,
+        category_id: expenseCategoryRow?.id || null,
         merchant_name: merchantName,
         amount: amount.value,
         fees: fees.value || 0,
@@ -255,7 +265,7 @@ const handlePay = async () => {
         workspace_id: currentWorkspace.value.id,
         credit_card_id: props.card.id,
         invoice_id: props.invoice.id,
-        category_id: categoryRow?.id || null,
+        category_id: incomeCategoryRow?.id || null,
         merchant_name: merchantName,
         amount: amount.value,
         type: 'income',

@@ -231,7 +231,7 @@ async function fetchCategories() {
       streaming: byKey.get('Streaming:expense'),
       contasFixas: byKey.get('Contas Fixas:expense'),
       outros: byKey.get('Outros:expense'),
-      pagamentoCartao: byKey.get('Pagamento de Cartão:expense'),
+      pagamentoCartao: byKey.get('Pagamento Cartão:expense'),
     },
     income: {
       salario: byKey.get('Salário:income'),
@@ -239,6 +239,8 @@ async function fetchCategories() {
       investimentos: byKey.get('Investimentos:income'),
       vendas: byKey.get('Vendas:income'),
       outros: byKey.get('Outros:income'),
+      pagamentoAntecipado: byKey.get('Pagamento Antecipado:income'),
+      estorno: byKey.get('Estorno:income'),
     },
   };
 }
@@ -622,7 +624,7 @@ async function settleInvoices(workspaceId, accounts, categories, cardId) {
       amount,
       merchant_name: merchantName,
       date,
-      category_id: categories.expense.pagamentoCartao,
+      category_id: categories.income.pagamentoAntecipado,
       type: 'income',
       done: true,
       account_id: null,
