@@ -108,12 +108,84 @@
                 <div v-if="isTagFilterOpen" class="fixed inset-0 z-40" @click="isTagFilterOpen = false"></div>
             </div>
 
+            <!-- Category Filter -->
+            <div class="relative">
+                <button
+                    @click="isCategoryFilterOpen = !isCategoryFilterOpen"
+                    class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    :class="{ 'border-brand-500 ring-1 ring-brand-500': isCategoryFilterOpen || selectedCategories.length > 0 }"
+                >
+                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    <span>Categorias</span>
+                    <span v-if="selectedCategories.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                        {{ selectedCategories.length }}
+                    </span>
+                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+
+                <!-- Dropdown -->
+                <div
+                    v-if="isCategoryFilterOpen"
+                    class="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2"
+                >
+                    <!-- Search inside Dropdown -->
+                    <div class="relative mb-2">
+                        <input
+                            v-model="categorySearchQuery"
+                            type="text"
+                            placeholder="Buscar categorias..."
+                            class="w-full pl-8 pr-3 py-1.5 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 focus:outline-none focus:border-brand-500"
+                        />
+                         <svg class="absolute left-2.5 top-1.5 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+
+                    <!-- Category List -->
+                    <div class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
+                         <div
+                            v-for="category in categoriesInView.filter(c => c.name.toLowerCase().includes(categorySearchQuery.toLowerCase()))"
+                            :key="category.id"
+                            class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                            @click="toggleCategory(category.id)"
+                         >
+                            <div
+                                class="w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0"
+                                :class="selectedCategories.includes(category.id) ? 'bg-brand-500 border-brand-500' : 'border-gray-300 dark:border-gray-600'"
+                            >
+                                <svg v-if="selectedCategories.includes(category.id)" class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </div>
+                            <div class="w-5 h-5 rounded flex items-center justify-center shrink-0" :style="{ backgroundColor: category.color || '#6b7280' }">
+                                <VIcon :name="category.icon_slug || 'md-category'" class="w-3 h-3 text-white" />
+                            </div>
+                            <span class="text-gray-700 dark:text-gray-300 truncate">
+                                {{ category.name }}
+                            </span>
+                         </div>
+                         <div v-if="categoriesInView.length === 0" class="text-xs text-gray-400 text-center py-2">
+                            Nenhuma categoria encontrada
+                         </div>
+                    </div>
+
+                    <!-- Clear Button -->
+                    <div v-if="selectedCategories.length > 0" class="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                        <button
+                            @click="selectedCategories = []"
+                            class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"
+                        >
+                            Limpar Filtros
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Overlay to close -->
+                <div v-if="isCategoryFilterOpen" class="fixed inset-0 z-40" @click="isCategoryFilterOpen = false"></div>
+            </div>
+
             <!-- Account/Credit Card Filter -->
             <AccountCardFilter v-model="accountCardFilter" />
 
             <!-- Clear All Filters (só aparece com algum filtro ativo) -->
             <button
-              v-if="selectedTags.length > 0 || accountCardFilter.scope !== 'all' || searchQuery"
+              v-if="selectedTags.length > 0 || selectedCategories.length > 0 || accountCardFilter.scope !== 'all' || searchQuery"
               @click="clearAllFilters"
               class="h-11 flex items-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors whitespace-nowrap"
             >
@@ -308,6 +380,7 @@
         <TransactionModal
             :is-open="showTransactionModal"
             :initial-type="transactionModalType"
+            :initial-date="initialDateFromQuery"
             :transaction-to-edit="editingTransaction"
             :allowed-methods="['account']"
             @close="handleCloseTransactionModal"
@@ -315,218 +388,14 @@
         />
     </Teleport>
 
-    <!-- Details Modal (Standard Structure) -->
-    <div
-      v-if="isDetailsModalOpen"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[99999]"
-    >
-      <!-- Backdrop -->
-      <div
-        class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="isDetailsModalOpen = false"
-      ></div>
-
-      <!-- Modal Content -->
-      <div class="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
-            <!-- Close Button -->
-            <button class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="isDetailsModalOpen = false">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-
-            <!-- Header -->
-            <div class="flex flex-col items-center mb-6 pt-2">
-                <div 
-                  class="w-16 h-16 rounded-full flex items-center justify-center shadow-sm mb-4"
-                  :style="getIconStyle(selectedTransaction)"
-                >
-                   <VIcon v-if="selectedTransaction?.categories?.icon_slug" :name="selectedTransaction.categories.icon_slug" class="w-8 h-8 text-white" />
-                   <svg v-else class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                   </svg>
-                </div>
-                <!-- Category Name -->
-                <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-1">
-                  {{ selectedTransaction?.categories?.name || 'Sem categoria' }}
-                </h3>
-                <h2 class="text-2xl font-bold text-gray-900 dark:text-white text-center leading-tight mb-1">
-                   {{ selectedTransaction?.merchant_name || selectedTransaction?.description || 'Sem descrição' }}
-                </h2>
-                <div class="text-3xl font-bold mt-2 text-center" :class="getAmountColor(selectedTransaction)">
-                   {{ formatAmount(selectedTransaction) }}
-                   <div v-if="selectedTransaction?.fees" class="text-xs text-red-500 font-medium mt-1">
-                        + {{ new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(selectedTransaction.fees) }} de encargos
-                    </div>
-                </div>
-            </div>
-
-            <!-- Details List -->
-            <div class="border-t border-gray-100 dark:border-gray-700 py-4 space-y-4 flex-1 overflow-y-auto custom-scrollbar">
-                
-                <!-- Section: Basic Info -->
-                <div class="space-y-3">
-                    <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Informações Gerais</h4>
-                    
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm text-gray-500">Data Efetiva</span>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white">
-                            {{ formatDateHeader(selectedTransaction?.date || '') }}
-                        </span>
-                    </div>
-
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.due_date">
-                        <span class="text-sm text-gray-500">Vencimento</span>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white">
-                            {{ formatDateHeader(selectedTransaction.due_date) }}
-                        </span>
-                    </div>
-
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm text-gray-500">Efetivada</span>
-                        <span 
-                            class="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider"
-                            :class="selectedTransaction?.done ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'"
-                        >
-                            {{ selectedTransaction?.done ? 'Sim' : 'Não' }}
-                        </span>
-                    </div>
-
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.merchant_name">
-                        <span class="text-sm text-gray-500">Descrição</span>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white truncate max-w-[200px]">
-                            {{ selectedTransaction.merchant_name }}
-                        </span>
-                    </div>
-
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.receipt_url">
-                        <span class="text-sm text-gray-500">Comprovante</span>
-                        <button type="button" @click="viewReceipt(selectedTransaction.receipt_url)" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">
-                            Visualizar Recibo
-                        </button>
-                    </div>
-
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.created_at">
-                        <span class="text-sm text-gray-500">Criado em</span>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white">
-                            {{ new Date(selectedTransaction.created_at).toLocaleDateString('pt-BR') }} 
-                            <span class="text-xs text-gray-400">
-                                {{ new Date(selectedTransaction.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}
-                            </span>
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Section: Source (Account or Credit Card) -->
-                <div class="space-y-3 pt-2">
-                    <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Origem</h4>
-
-                    <!-- Debit Account -->
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.accounts">
-                        <span class="text-sm text-gray-500">Conta</span>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-2">
-                             <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
-                            {{ selectedTransaction.accounts.name }}
-                        </span>
-                    </div>
-
-                    <!-- Credit Card -->
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.credit_cards">
-                        <span class="text-sm text-gray-500">Cartão de Crédito</span>
-                        <div class="flex items-center gap-2">
-                            <span class="text-sm font-medium text-gray-900 dark:text-white">
-                                {{ selectedTransaction.credit_cards.name }}
-                            </span>
-                            <span v-if="selectedTransaction.credit_cards.last_4_digits" class="text-xs text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
-                                •••• {{ selectedTransaction.credit_cards.last_4_digits }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Invoice Info -->
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.invoices">
-                        <span class="text-sm text-gray-500">Fatura</span>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white capitalize">
-                            {{ new Date(selectedTransaction.invoices.year, selectedTransaction.invoices.month - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) }}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Section: Installments -->
-                <div class="space-y-3 pt-2" v-if="selectedTransaction?.installment_number">
-                    <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Parcelamento</h4>
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm text-gray-500">Parcela</span>
-                        <span class="text-sm font-medium text-gray-900 dark:text-white">
-                            {{ selectedTransaction.installment_number }} de {{ selectedTransaction.installment_total || '?' }}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Section: AI & Metadata -->
-                <div class="space-y-3 pt-2">
-                    <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Detalhes do Sistema</h4>
-                    
-                    <div class="flex justify-between items-center" v-if="selectedTransaction?.search_text">
-                        <span class="text-sm text-gray-500">Identificação (IA)</span>
-                        <span class="text-xs text-gray-600 dark:text-gray-400 italic truncate max-w-[200px]" :title="selectedTransaction.search_text">
-                            "{{ selectedTransaction.search_text }}"
-                        </span>
-                    </div>
-                    <div class="flex flex-col gap-1" v-if="selectedTransaction?.cato_comment">
-                        <span class="text-sm text-gray-500">Comentário do Cato</span>
-                        <div class="bg-gray-50 dark:bg-gray-800 p-2 rounded-lg text-sm text-gray-700 dark:text-gray-300 italic border-l-2 border-brand-500">
-                            "{{ selectedTransaction.cato_comment }}"
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col gap-1" v-if="selectedTransaction?.notes">
-                        <span class="text-sm text-gray-500">Observações</span>
-                        <div class="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg text-sm text-gray-700 dark:text-gray-300">
-                           {{ selectedTransaction.notes }}
-                        </div>
-                    </div>
-                    
-                     <div class="flex justify-between items-center" v-if="selectedTransaction?.subscription_id">
-                        <span class="text-sm text-gray-500">Assinatura</span>
-                        <span class="text-xs font-mono bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 px-2 py-1 rounded">
-                            Recorrente
-                        </span>
-                    </div>
-
-                    <div class="flex flex-col gap-1" v-if="selectedTransaction?.transaction_tags && selectedTransaction.transaction_tags.length">
-                        <span class="text-sm text-gray-500">Tags</span>
-                        <div class="flex flex-wrap gap-1">
-                             <span 
-                                v-for="tagRel in selectedTransaction.transaction_tags" 
-                                :key="tagRel.tags.id"
-                                class="px-2 py-0.5 rounded text-xs font-medium text-white shadow-sm"
-                                :style="{ backgroundColor: tagRel.tags.color || '#64748b' }"
-                            >
-                                #{{ tagRel.tags.name }}
-                            </span>
-                        </div>
-                    </div>
-
-
-
-
-
-                </div>
-
-            </div>
-
-            <!-- Footer Actions -->
-             <div class="mt-6 flex gap-3">
-                <Button variant="outline" class="w-full justify-center" @click="handleEdit(selectedTransaction)">
-                    <VIcon name="md-edit" class="mr-2 w-4 h-4" />
-                    Editar
-                </Button>
-                 <Button variant="danger" class="w-full justify-center" @click="handleDelete(selectedTransaction)">
-                    <VIcon name="md-delete" class="mr-2 w-4 h-4" />
-                    Excluir
-                </Button>
-             </div>
-         </div>
-    </div>
+    <!-- Details Modal -->
+    <TransactionDetailsModal
+      :show="isDetailsModalOpen"
+      :transaction="selectedTransaction"
+      @close="isDetailsModalOpen = false"
+      @edit="handleEdit"
+      @delete="handleDelete"
+    />
 
     <!-- Modal de Exclusão -->
     <Teleport to="body">
@@ -636,6 +505,7 @@ import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import Button from '@/components/ui/Button.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
+import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
 import Calculator from '@/components/common/Calculator.vue';
 import AccountCardFilter, { type AccountCardFilterValue } from '@/components/financial/AccountCardFilter.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
@@ -658,6 +528,7 @@ const showTransactionModal = ref(false);
 const editingTransaction = ref<any>(null);
 const showFabMenu = ref(false);
 const fabTransactionType = ref<'income' | 'expense' | 'transfer' | null>(null);
+const initialDateFromQuery = ref<string | null>(null);
 
 // Exclusão
 const deleteModal = ref<{ show: boolean; loading: boolean; transaction: any }>({ show: false, loading: false, transaction: null });
@@ -684,26 +555,36 @@ const accountCardFilter = ref<AccountCardFilterValue>(
 const tagSearchQuery = ref('');
 const lastProcessedTag = ref<string | null>(null);
 
+// Category Filter State
+const selectedCategories = ref<string[]>([]);
+const isCategoryFilterOpen = ref(false);
+const categorySearchQuery = ref('');
+
 // Computed Logic
-const tags = computed(() => {
-    const uniqueTags = new Map();
-    transactions.value.forEach(tx => {
-        if (tx.transaction_tags) {
-            tx.transaction_tags.forEach((tt: any) => {
-                if (tt.tags && !uniqueTags.has(tt.tags.id)) {
-                    uniqueTags.set(tt.tags.id, tt.tags);
-                }
-            });
-        }
-    });
-    return Array.from(uniqueTags.values()).sort((a: any, b: any) => a.name.localeCompare(b.name));
-});
+// Todas as tags do workspace (não só as que aparecem nas transações já
+// carregadas) — senão um filtro passado por parâmetro (?tag=/?category=) de
+// uma tag/categoria sem lançamento no mês atual nunca é encontrado e o
+// filtro não aplica.
+const allTags = ref<any[]>([]);
+const allCategories = ref<any[]>([]);
+
+const tags = computed(() => allTags.value);
+
 const transactionType = computed(() => {
   const path = route.path;
   if (path.includes('/income')) return 'income';
   if (path.includes('/expense')) return 'expense';
   if (path.includes('/transfer')) return 'transfer';
   return 'all';
+});
+
+// Categorias do tipo certo pra essa página (Receitas só mostra categorias de
+// receita, Despesas só as de despesa) — lista completa do workspace, não só
+// as que já têm lançamento no mês (ver comentário de `allTags` acima).
+const categoriesInView = computed(() => {
+  if (transactionType.value === 'income') return allCategories.value.filter(c => c.type === 'income' || c.type === 'both');
+  if (transactionType.value === 'expense') return allCategories.value.filter(c => c.type === 'expense' || c.type === 'both');
+  return allCategories.value;
 });
 
 const transactionModalType = computed<'income' | 'expense' | 'transfer'>(() => {
@@ -743,6 +624,11 @@ const groupedTransactions = computed(() => {
           // Check if any of the tx tags is in selectedTags
           return tx.transaction_tags.some((t: any) => selectedTags.value.includes(t.tags.id));
       });
+  }
+
+  // Category filter (OR logic)
+  if (selectedCategories.value.length > 0) {
+      filtered = filtered.filter(tx => tx.categories && selectedCategories.value.includes(tx.categories.id));
   }
 
   // Group by Date
@@ -899,17 +785,6 @@ const closeDeleteModal = () => {
   deleteModal.value.show = false;
 };
 
-// Bucket "receipts" é privado — precisa de signed URL gerada na hora do
-// clique, não dá pra usar o path guardado como href fixo.
-const viewReceipt = async (path: string) => {
-  const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 60);
-  if (error || !data) {
-    toast.error('Não foi possível abrir o recibo.');
-    return;
-  }
-  window.open(data.signedUrl, '_blank');
-};
-
 const confirmDeleteTransaction = async () => {
   const tx = deleteModal.value.transaction;
   if (!tx) return;
@@ -1060,10 +935,36 @@ const toggleTag = (tagId: string) => {
     }
 };
 
+const toggleCategory = (categoryId: string) => {
+    if (selectedCategories.value.includes(categoryId)) {
+        selectedCategories.value = selectedCategories.value.filter(id => id !== categoryId);
+    } else {
+        selectedCategories.value.push(categoryId);
+    }
+};
+
 const clearAllFilters = () => {
     selectedTags.value = [];
+    selectedCategories.value = [];
     accountCardFilter.value = { scope: 'all', id: null };
     searchQuery.value = '';
+};
+
+// Todas as tags/categorias do workspace (independente do mês) — usadas pelos
+// filtros e pela validação de ?tag=/?category= vindo por URL.
+const fetchFilterOptions = async () => {
+  if (!currentWorkspace.value) return;
+  const workspaceId = currentWorkspace.value.id;
+  try {
+    const [tagsRes, categoriesRes] = await Promise.all([
+      supabase.from('tags').select('*').eq('workspace_id', workspaceId).order('name', { ascending: true }),
+      supabase.from('categories').select('id, name, color, icon_slug, type').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).order('name', { ascending: true })
+    ]);
+    allTags.value = tagsRes.data || [];
+    allCategories.value = categoriesRes.data || [];
+  } catch (err) {
+    console.error('Erro ao buscar tags/categorias para filtro:', err);
+  }
 };
 
 // Data Fetching
@@ -1142,6 +1043,7 @@ const handleCloseTransactionModal = () => {
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
+  initialDateFromQuery.value = null;
 };
 
 const handleTransactionSaved = () => {
@@ -1156,12 +1058,17 @@ watch([currentWorkspace, selectedMonth, transactionType, accountCardFilter], () 
     fetchTransactions();
 }, { immediate: true, deep: true });
 
+watch(currentWorkspace, (w) => {
+    if (w) fetchFilterOptions();
+}, { immediate: true });
+
 // Reset filters when changing views (transaction type) — a menos que a
 // navegação já traga um filtro de conta/cartão explícito na URL (ex: atalho
 // "Receita"/"Despesa" no dropdown de ações de uma conta específica).
 watch([transactionType, () => route.query.account], ([, accountQuery]) => {
     searchQuery.value = '';
     selectedTags.value = [];
+    selectedCategories.value = [];
     if (accountQuery) {
         accountCardFilter.value = { scope: 'account', id: accountQuery as string };
     } else {
@@ -1213,7 +1120,38 @@ watch([() => route.query.tag, tags], ([newTagQuery, currentTags]) => {
     }
 }, { immediate: true });
 
+// Handle URL Category Parameter (ex: link "Ver lançamentos" de um orçamento)
+const lastProcessedCategory = ref<string | null>(null);
+watch([() => route.query.category, categoriesInView], ([newCategoryQuery, currentCategories]) => {
+    const newQueryStr = newCategoryQuery ? (Array.isArray(newCategoryQuery) ? newCategoryQuery.join(',') : String(newCategoryQuery)) : null;
+
+    if (newCategoryQuery && currentCategories.length) {
+        if (newQueryStr === lastProcessedCategory.value) {
+            return;
+        }
+
+        const categoryIds = Array.isArray(newCategoryQuery) ? newCategoryQuery : [newCategoryQuery];
+        const validIds: string[] = categoryIds.filter((id: any) => typeof id === 'string' && currentCategories.some(c => c.id === id)) as string[];
+
+        if (validIds.length > 0 && JSON.stringify(validIds.sort()) !== JSON.stringify(selectedCategories.value.sort())) {
+            selectedCategories.value = validIds;
+        }
+
+        lastProcessedCategory.value = newQueryStr;
+    } else if (!newCategoryQuery) {
+        lastProcessedCategory.value = null;
+    }
+}, { immediate: true });
+
 onMounted(() => {
     // Initial fetch handled by watch immediate
+
+    // Vindo do calendário (?date=YYYY-MM-DD) — abre o modal já com a data
+    // do dia clicado, em vez do usuário ter que digitar de novo.
+    const dateQuery = route.query.date as string | undefined;
+    if (dateQuery) {
+        initialDateFromQuery.value = dateQuery;
+        openNewTransaction(transactionType.value);
+    }
 });
 </script>

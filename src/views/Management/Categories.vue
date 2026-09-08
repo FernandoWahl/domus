@@ -13,41 +13,25 @@
 
         <!-- Filtros em Tabs -->
         <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <!-- Tabs de Tipo -->
-          <div class="flex">
+          <!-- Toggle Despesas / Receitas (mesmo layout de Orçamentos) -->
+          <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
             <button
+              type="button"
               @click="typeFilter = 'expense'"
-              :class="[
-                'flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                typeFilter === 'expense'
-                  ? 'border-red-500 text-red-600 dark:text-red-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-              ]"
+              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
+              :class="typeFilter === 'expense' ? 'bg-white dark:bg-gray-700 text-red-500 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-              </svg>
               Despesas
-              <span class="ml-2 px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-800 rounded-full">
-                {{ categories.filter(c => c.type === 'expense').length }}
-              </span>
+              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ categories.filter(c => c.type === 'expense').length }}</span>
             </button>
             <button
+              type="button"
               @click="typeFilter = 'income'"
-              :class="[
-                'flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                typeFilter === 'income'
-                  ? 'border-green-500 text-green-600 dark:text-green-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-              ]"
+              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
+              :class="typeFilter === 'income' ? 'bg-white dark:bg-gray-700 text-green-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
-              </svg>
               Receitas
-              <span class="ml-2 px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-800 rounded-full">
-                {{ categories.filter(c => c.type === 'income').length }}
-              </span>
+              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ categories.filter(c => c.type === 'income').length }}</span>
             </button>
           </div>
 
@@ -105,12 +89,13 @@
           :key="category.id"
           class="category-item"
         >
-          <CategoryItem 
-            :category="category" 
+          <CategoryItem
+            :category="category"
             :level="0"
             @edit="openEditModal"
             @delete="confirmDelete"
             @create-child="openCreateChildModal"
+            @view-transactions="goToTransactions"
           />
         </div>
       </div>
@@ -324,6 +309,51 @@
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
     </svg>
   </button>
+
+  <!-- Modal Ver Lançamentos -->
+  <div v-if="transactionsModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]">
+    <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="transactionsModal.show = false"></div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[480px] max-w-[92vw] max-h-[85vh] overflow-y-auto relative z-10">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Lançamentos — {{ transactionsModal.category?.name }}</h3>
+        <button @click="transactionsModal.show = false" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div v-if="transactionsModal.loading" class="flex items-center justify-center py-10">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
+      </div>
+
+      <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
+        Nenhum lançamento nessa categoria ainda.
+      </div>
+
+      <div v-else class="space-y-2">
+        <div
+          v-for="tx in transactionsModal.transactions"
+          :key="tx.id"
+          @click="openTransactionDetail(tx.id)"
+          class="flex items-center justify-between gap-3 px-3 py-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+        >
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ tx.merchant_name || 'Sem descrição' }}</p>
+            <p class="text-xs text-gray-400">{{ formatShortDate(tx.date) }}{{ tx.credit_card_id ? ' · Cartão' : '' }}</p>
+          </div>
+          <span class="text-sm font-semibold shrink-0" :class="tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+            {{ formatCurrency(tx.amount) }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <TransactionDetailsModal
+    :show="showTransactionDetail"
+    :transaction="selectedTransactionDetail"
+    readonly
+    @close="showTransactionDetail = false"
+  />
 </template>
 
 <script setup lang="ts">
@@ -334,6 +364,7 @@ import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import CategoryItem from "@/components/categories/CategoryItem.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import IconSelector from "@/components/common/IconSelector.vue";
+import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
 import RadioInput from '@/components/forms/FormElements/RadioInput.vue'
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue'
 import { supabase } from "@/lib/supabase";
@@ -494,6 +525,82 @@ const openCreateChildModal = (parentCategory: any) => {
 
 const openEditModal = (category: any) => {
   router.push(`/categories/edit/${category.id}`);
+};
+
+const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
+const formatShortDate = (value: string) => {
+  if (!value) return '';
+  const d = new Date(value);
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+// Categoria vale tanto pra despesa de conta quanto de cartão — não filtra
+// por account_id/credit_card_id, os dois entram. Inclui subcategorias
+// (mesma lógica recursiva de budget_current_spent, só que client-side já
+// que `categories` inteira já está carregada em memória).
+const categoryTreeIds = (categoryId: string): string[] => {
+  const ids = [categoryId];
+  categories.value.filter(c => c.parent_id === categoryId).forEach(child => ids.push(...categoryTreeIds(child.id)));
+  return ids;
+};
+
+const transactionsModal = ref<{ show: boolean; loading: boolean; category: any; transactions: any[] }>({
+  show: false,
+  loading: false,
+  category: null,
+  transactions: [],
+});
+
+const goToTransactions = async (category: any) => {
+  transactionsModal.value = { show: true, loading: true, category, transactions: [] };
+  try {
+    const ids = categoryTreeIds(category.id);
+    const { data, error: err } = await supabase
+      .from('transactions')
+      .select('id, date, merchant_name, amount, type, account_id, credit_card_id')
+      .eq('workspace_id', currentWorkspace.value?.id)
+      .in('category_id', ids)
+      .order('date', { ascending: false })
+      .limit(200);
+    if (err) throw err;
+    transactionsModal.value.transactions = data || [];
+  } catch (err: any) {
+    console.error('Erro ao buscar lançamentos da categoria:', err);
+    error('Erro', 'Erro ao carregar lançamentos.');
+  } finally {
+    transactionsModal.value.loading = false;
+  }
+};
+
+// Mesmo componente de detalhe usado em Transactions.vue/Budgets.vue — busca
+// a transação completa (com relacionamentos) sob demanda ao clicar.
+const selectedTransactionDetail = ref<any>(null);
+const showTransactionDetail = ref(false);
+
+const openTransactionDetail = async (txId: string) => {
+  showTransactionDetail.value = true;
+  selectedTransactionDetail.value = null;
+  const { data, error: err } = await supabase
+    .from('transactions')
+    .select(`
+      *,
+      categories (id, name, color, icon_slug),
+      accounts (id, name),
+      credit_cards (id, name, brand, last_4_digits),
+      invoices (id, month, year, status),
+      transaction_tags (
+        tags (id, name, color)
+      )
+    `)
+    .eq('id', txId)
+    .single();
+  if (err) {
+    console.error('Erro ao buscar detalhes da transação:', err);
+    error('Erro', 'Erro ao carregar detalhes da transação.');
+    showTransactionDetail.value = false;
+    return;
+  }
+  selectedTransactionDetail.value = data;
 };
 
 const closeModal = () => {

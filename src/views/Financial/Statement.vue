@@ -847,7 +847,13 @@ const effectiveCreditCardId = computed(() => props.creditCardId || (isCardStatem
 // State
 const loading = ref(false);
 const transactions = ref<any[]>([]);
-const selectedMonth = ref(new Date());
+
+// Vindo do calendário (?date=YYYY-MM-DD) — filtra o extrato pra só aquele
+// dia em vez do mês inteiro. `dayFilter` fica fixo no valor da URL de
+// entrada (não observa mudança de rota depois, igual initialAccountQuery).
+// selectedMonth já nasce no mês certo pra não precisar de outro fetch.
+const dayFilter = (route.query.date as string | undefined) || null;
+const selectedMonth = ref(dayFilter ? new Date(dayFilter + 'T00:00:00') : new Date());
 
 const isDetailsModalOpen = ref(false);
 const selectedTransaction = ref<any>(null);
@@ -1365,12 +1371,11 @@ const fetchTransactions = async () => {
   const year = selectedMonth.value.getFullYear();
   const month = selectedMonth.value.getMonth(); // 0-indexed
   
-  const startOfMonth = new Date(year, month, 1);
-  const endOfMonth = new Date(year, month + 1, 0);
-
-  // Format as YYYY-MM-DD using local time
-  const from = `${startOfMonth.getFullYear()}-${String(startOfMonth.getMonth() + 1).padStart(2, '0')}-${String(startOfMonth.getDate()).padStart(2, '0')}`;
-  const to = `${endOfMonth.getFullYear()}-${String(endOfMonth.getMonth() + 1).padStart(2, '0')}-${String(endOfMonth.getDate()).padStart(2, '0')}`;
+  // dayFilter (vindo do calendário, ?date=YYYY-MM-DD) estreita o range pro
+  // próprio dia em vez do mês inteiro — startOfMonth/endOfMonth são os
+  // limites de fato usados na query abaixo (via toISOString()).
+  const startOfMonth = dayFilter ? new Date(dayFilter + 'T00:00:00') : new Date(year, month, 1);
+  const endOfMonth = dayFilter ? new Date(dayFilter + 'T23:59:59') : new Date(year, month + 1, 0);
 
   try {
     let query = supabase

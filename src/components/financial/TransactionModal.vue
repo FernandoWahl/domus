@@ -649,6 +649,10 @@ const props = defineProps({
       type: String,
       default: null
   },
+  initialDate: {
+      type: String,
+      default: null
+  },
   transactionToEdit: {
       type: Object,
       default: null
@@ -1466,12 +1470,12 @@ watch(() => props.isOpen, (newVal) => {
                 type: props.initialType,
                 amount: props.initialAmount ?? 0,
                 description: props.initialDescription ?? '',
-                date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
+                date: props.initialDate || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
                 category_id: '',
                 done: true,
                 tags: [],
                 notes: '',
-                due_date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
+                due_date: props.initialDate || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
                 fees: 0,
                 account_id: props.initialAccountId || null,
                 destination_account_id: null,

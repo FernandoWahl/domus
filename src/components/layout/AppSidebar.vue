@@ -264,7 +264,8 @@ import {
   ChevronDownIcon,
   HorizontalDots,
   PageIcon,
-  TableIcon,
+  FolderIcon,
+  FlagIcon,
   PlugInIcon,
   HomeIcon,
   UserGroupIcon,
@@ -303,6 +304,11 @@ const menuGroups = [
         name: "Falar com Cato",
         path: "/chat",
       },
+      {
+        icon: CalenderIcon,
+        name: "Calendário",
+        path: "/calendario",
+      },
     ],
   },
   {
@@ -319,7 +325,7 @@ const menuGroups = [
         path: "/transactions/expense",
       },
       {
-        icon: "fa-share",
+        icon: "fa-exchange-alt",
         name: "Transferências",
         path: "/transactions/transfer",
       },
@@ -346,7 +352,7 @@ const menuGroups = [
     ],
   },
   {
-    title: "GESTÃO",
+    title: "PLANEJAMENTO",
     items: [
       {
         icon: RefreshIcon,
@@ -354,7 +360,22 @@ const menuGroups = [
         path: "/subscriptions",
       },
       {
-        icon: TableIcon,
+        icon: PieChartIcon,
+        name: "Orçamentos",
+        path: "/budgets",
+      },
+      {
+        icon: FlagIcon,
+        name: "Objetivos",
+        path: "/goals",
+      },
+    ],
+  },
+  {
+    title: "GESTÃO",
+    items: [
+      {
+        icon: FolderIcon,
         name: "Categorias",
         path: "/categories",
       },

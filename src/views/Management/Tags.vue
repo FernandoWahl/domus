@@ -14,49 +14,34 @@
 
         <!-- Filtros em Tabs -->
         <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <!-- Tabs de Status -->
-          <div class="flex">
+          <!-- Toggle Status (mesmo layout de Orçamentos/Categorias) -->
+          <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit">
             <button
+              type="button"
               @click="statusFilter = 'all'"
-              :class="[
-                'px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                statusFilter === 'all'
-                  ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-              ]"
+              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
+              :class="statusFilter === 'all' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
             >
               Todas
-              <span class="ml-2 px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-800 rounded-full">
-                {{ tags.length }}
-              </span>
+              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ tags.length }}</span>
             </button>
             <button
+              type="button"
               @click="statusFilter = 'used'"
-              :class="[
-                'px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                statusFilter === 'used'
-                  ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-              ]"
+              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
+              :class="statusFilter === 'used' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
             >
               Em uso
-              <span class="ml-2 px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-800 rounded-full">
-                {{ tags.filter(t => (t.usage_count || 0) > 0).length }}
-              </span>
+              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ tags.filter(t => (t.usage_count || 0) > 0).length }}</span>
             </button>
             <button
+              type="button"
               @click="statusFilter = 'unused'"
-              :class="[
-                'px-4 py-2 text-sm font-medium border-b-2 transition-colors',
-                statusFilter === 'unused'
-                  ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
-              ]"
+              class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
+              :class="statusFilter === 'unused' ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
             >
               Sem uso
-              <span class="ml-2 px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-800 rounded-full">
-                {{ tags.filter(t => (t.usage_count || 0) === 0).length }}
-              </span>
+              <span class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ tags.filter(t => (t.usage_count || 0) === 0).length }}</span>
             </button>
           </div>
 
@@ -121,61 +106,15 @@
             </div>
             
             <div class="flex items-center gap-1">
-              <!-- Dropdown Transações -->
-              <div class="relative">
-                <button
-                  @click="toggleTransactionsDropdown(tag.id)"
-                  class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                  title="Ver transações"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                </button>
-                
-                <!-- Dropdown Menu Transações -->
-                <div
-                  v-if="activeTransactionsDropdown === tag.id"
-                  class="absolute right-0 top-full mt-1 w-40 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10"
-                >
-                  <button
-                    @click="goToTransactions(tag.name, 'income')"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-t-lg flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
-                    </svg>
-                    Receitas
-                  </button>
-                  <button
-                    @click="goToTransactions(tag.name, 'expense')"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                    </svg>
-                    Despesas
-                  </button>
-                  <button
-                    @click="goToTransactions(tag.name, 'transfer')"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                    </svg>
-                    Transferências
-                  </button>
-                  <button
-                    @click="goToTransactions(tag.name, 'statement')"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-b-lg flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Extrato
-                  </button>
-                </div>
-              </div>
+              <button
+                @click="goToTransactions(tag)"
+                class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                title="Ver lançamentos"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </button>
 
               <!-- Dropdown Ações -->
               <div class="relative">
@@ -395,6 +334,51 @@
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
     </svg>
   </button>
+
+  <!-- Modal Ver Lançamentos -->
+  <div v-if="transactionsModal.show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100002]">
+    <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="transactionsModal.show = false"></div>
+    <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[480px] max-w-[92vw] max-h-[85vh] overflow-y-auto relative z-10">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Lançamentos — #{{ transactionsModal.tag?.name }}</h3>
+        <button @click="transactionsModal.show = false" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div v-if="transactionsModal.loading" class="flex items-center justify-center py-10">
+        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500"></div>
+      </div>
+
+      <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
+        Nenhum lançamento com essa tag ainda.
+      </div>
+
+      <div v-else class="space-y-2">
+        <div
+          v-for="tx in transactionsModal.transactions"
+          :key="tx.id"
+          @click="openTransactionDetail(tx.id)"
+          class="flex items-center justify-between gap-3 px-3 py-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+        >
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ tx.merchant_name || 'Sem descrição' }}</p>
+            <p class="text-xs text-gray-400">{{ formatShortDate(tx.date) }}{{ tx.credit_card_id ? ' · Cartão' : '' }}</p>
+          </div>
+          <span class="text-sm font-semibold shrink-0" :class="tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+            {{ formatCurrency(tx.amount) }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <TransactionDetailsModal
+    :show="showTransactionDetail"
+    :transaction="selectedTransactionDetail"
+    readonly
+    @close="showTransactionDetail = false"
+  />
 </template>
 
 <script setup lang="ts">
@@ -402,6 +386,7 @@ import { ref, onMounted, computed, watch } from "vue";
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
@@ -428,7 +413,6 @@ const tags = ref<Tag[]>([]);
 const searchQuery = ref('');
 const statusFilter = ref('all');
 const activeActionsDropdown = ref<string | null>(null);
-const activeTransactionsDropdown = ref<string | null>(null);
 
 const filteredTags = computed(() => {
   let result = tags.value;
@@ -589,18 +573,79 @@ const openEditModal = (tag: any) => {
 
 const toggleActionsDropdown = (tagId: string) => {
   activeActionsDropdown.value = activeActionsDropdown.value === tagId ? null : tagId;
-  activeTransactionsDropdown.value = null; // Fechar outro dropdown
 };
 
-const toggleTransactionsDropdown = (tagId: string) => {
-  activeTransactionsDropdown.value = activeTransactionsDropdown.value === tagId ? null : tagId;
-  activeActionsDropdown.value = null; // Fechar outro dropdown
+const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
+const formatShortDate = (value: string) => {
+  if (!value) return '';
+  const d = new Date(value);
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
-const goToTransactions = (tagName: string, type: string) => {
-  const encodedTag = encodeURIComponent(tagName);
-  router.push(`/transactions/${type}?tag=${encodedTag}`);
-  activeTransactionsDropdown.value = null;
+const transactionsModal = ref<{ show: boolean; loading: boolean; tag: any; transactions: any[] }>({
+  show: false,
+  loading: false,
+  tag: null,
+  transactions: [],
+});
+
+// Tag vale tanto pra conta quanto cartão (e qualquer tipo — receita, despesa,
+// transferência), então não filtra por account_id/credit_card_id nem type,
+// só pela tag mesmo, em vez de separar em 4 botões por tipo como antes.
+const goToTransactions = async (tag: any) => {
+  activeActionsDropdown.value = null;
+  transactionsModal.value = { show: true, loading: true, tag, transactions: [] };
+  try {
+    const { data: tagRows, error: tagErr } = await supabase.from('transaction_tags').select('transaction_id').eq('tag_id', tag.id);
+    if (tagErr) throw tagErr;
+    const ids = (tagRows || []).map((r: any) => r.transaction_id);
+    if (!ids.length) {
+      transactionsModal.value.transactions = [];
+      return;
+    }
+    const { data, error: err } = await supabase
+      .from('transactions')
+      .select('id, date, merchant_name, amount, type, account_id, credit_card_id')
+      .in('id', ids)
+      .order('date', { ascending: false })
+      .limit(200);
+    if (err) throw err;
+    transactionsModal.value.transactions = data || [];
+  } catch (err: any) {
+    console.error('Erro ao buscar lançamentos da tag:', err);
+    error('Erro', 'Erro ao carregar lançamentos.');
+  } finally {
+    transactionsModal.value.loading = false;
+  }
+};
+
+const selectedTransactionDetail = ref<any>(null);
+const showTransactionDetail = ref(false);
+
+const openTransactionDetail = async (txId: string) => {
+  showTransactionDetail.value = true;
+  selectedTransactionDetail.value = null;
+  const { data, error: err } = await supabase
+    .from('transactions')
+    .select(`
+      *,
+      categories (id, name, color, icon_slug),
+      accounts (id, name),
+      credit_cards (id, name, brand, last_4_digits),
+      invoices (id, month, year, status),
+      transaction_tags (
+        tags (id, name, color)
+      )
+    `)
+    .eq('id', txId)
+    .single();
+  if (err) {
+    console.error('Erro ao buscar detalhes da transação:', err);
+    error('Erro', 'Erro ao carregar detalhes da transação.');
+    showTransactionDetail.value = false;
+    return;
+  }
+  selectedTransactionDetail.value = data;
 };
 
 const confirmDelete = (tag: any) => {
@@ -710,7 +755,6 @@ onMounted(() => {
     const target = event.target as Element;
     if (!target.closest('.relative')) {
       activeActionsDropdown.value = null;
-      activeTransactionsDropdown.value = null;
     }
   });
 });

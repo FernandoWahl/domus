@@ -22,6 +22,12 @@ const router = createRouter({
       component: () => import('../views/Overview/Chat.vue'),
       meta: { title: 'Chat', requiresAuth: true }
     },
+    {
+      path: '/calendario',
+      name: 'Calendar',
+      component: () => import('../views/Overview/Calendar.vue'),
+      meta: { title: 'Calendário', requiresAuth: true }
+    },
     // Domus Routes - FINANCEIRO
     {
       path: '/transactions/income',
@@ -174,6 +180,30 @@ const router = createRouter({
       name: 'TagsEdit',
       component: () => import('../views/Management/Tags.vue'),
       meta: { title: 'Editar Tag', requiresAuth: true }
+    },
+    {
+      path: '/budgets',
+      name: 'Budgets',
+      component: () => import('../views/Management/Budgets.vue'),
+      meta: { title: 'Orçamentos', requiresAuth: true }
+    },
+    {
+      path: '/goals',
+      name: 'Goals',
+      component: () => import('../views/Management/Goals.vue'),
+      meta: { title: 'Objetivos', requiresAuth: true }
+    },
+    {
+      path: '/budgets/new',
+      name: 'BudgetsNew',
+      component: () => import('../views/Management/Budgets.vue'),
+      meta: { title: 'Novo Orçamento', requiresAuth: true }
+    },
+    {
+      path: '/budgets/edit/:id',
+      name: 'BudgetsEdit',
+      component: () => import('../views/Management/Budgets.vue'),
+      meta: { title: 'Editar Orçamento', requiresAuth: true }
     },
     // Configurações
     {
