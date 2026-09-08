@@ -75,15 +75,13 @@ serve(async (req) => {
 
     const { apiKey } = await authResponse.json()
 
-    // Pluggy exige webhookUrl https (rejeita com 400 se não for) — em dev local
-    // o SUPABASE_URL é http://127.0.0.1, então não dá pra mandar webhook (é
-    // exatamente a limitação prevista no plano: local usa botão manual
-    // "Sincronizar agora", webhook real só entra quando o projeto for exposto
-    // com https). Omitir o campo em vez de mandar uma URL inválida.
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
-    const webhookUrl = supabaseUrl.startsWith('https://')
-      ? `${supabaseUrl}/functions/v1/pluggy-webhook`
-      : undefined
+    // A function pluggy-webhook nunca foi implementada (só existia como
+    // esqueleto planejado) — mandar webhookUrl apontando pra um endpoint que
+    // não existe faz a Pluggy tentar validar/registrar um 404, o que já foi
+    // visto quebrando o Connect com "erro inesperado" na tela de autorização
+    // do conector. Omitir sempre até essa function existir de verdade.
+    // Sincronização hoje é 100% via botão manual "Sincronizar agora".
+    const webhookUrl: string | undefined = undefined
 
     const connectTokenResponse = await fetch('https://api.pluggy.ai/connect_token', {
       method: 'POST',
