@@ -244,6 +244,17 @@
         </div>
       </nav>
     </div>
+
+    <!-- Versão do build — confirma visualmente se um deploy atualizou de
+         verdade (version do package.json + hash do commit, injetados em
+         build time via vite.config.ts). Só mostra com sidebar expandida —
+         não cabe no modo ícone (90px). -->
+    <div
+      v-if="isExpanded || isHovered || isMobileOpen"
+      class="mt-auto pb-4 pt-2 text-center text-[11px] text-gray-400 dark:text-gray-500"
+    >
+      v{{ appVersion }} · {{ appCommit }}
+    </div>
   </aside>
 </template>
 
@@ -283,6 +294,9 @@ const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
 const { isExpanded, isMobileOpen, isHovered, openSubmenu } = useSidebar();
+
+const appVersion = __APP_VERSION__;
+const appCommit = __APP_COMMIT__;
 
 // No mobile o menu é um drawer sobreposto — clicar num item navega mas
 // ficava aberto por cima da tela nova até o usuário fechar na mão.
