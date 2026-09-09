@@ -172,55 +172,90 @@
         <LoadingSpinner v-if="validating" />
 
         <!-- Preview -->
-        <div v-if="previewRows.length > 0" class="space-y-3">
-          <div class="flex flex-wrap gap-4 text-sm">
-            <span class="text-green-600 dark:text-green-400">{{ summary.ok }} válidas</span>
-            <span class="text-amber-600 dark:text-amber-400">{{ summary.duplicate }} duplicatas</span>
-            <span class="text-red-600 dark:text-red-400">{{ summary.error }} com erro</span>
+        <div v-if="previewRows.length > 0" class="space-y-4">
+          <div class="flex flex-wrap gap-2">
+            <span
+              class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium"
+              :class="summary.ok > 0 ? 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400' : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600'"
+            >
+              {{ summary.ok }} válidas
+            </span>
+            <span
+              class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium"
+              :class="summary.duplicate > 0 ? 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400' : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600'"
+            >
+              {{ summary.duplicate }} duplicatas
+            </span>
+            <span
+              class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium"
+              :class="summary.error > 0 ? 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400' : 'bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600'"
+            >
+              {{ summary.error }} com erro
+            </span>
           </div>
 
-          <div class="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-xl">
-            <table class="min-w-full text-sm">
-              <thead class="bg-gray-50 dark:bg-gray-800/50">
+          <div class="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+            <table class="min-w-full divide-y divide-gray-200 text-sm dark:divide-gray-800">
+              <thead class="bg-gray-50 dark:bg-white/[0.03]">
                 <tr>
-                  <th class="px-3 py-2 text-left w-10"></th>
-                  <th class="px-3 py-2 text-left">Linha</th>
-                  <th class="px-3 py-2 text-left">Data</th>
-                  <th class="px-3 py-2 text-left">Descrição</th>
-                  <th class="px-3 py-2 text-right">Valor</th>
-                  <th v-if="importType === 'credit_card'" class="px-3 py-2 text-left">Fatura</th>
-                  <th class="px-3 py-2 text-left">Status</th>
+                  <th class="w-10 px-3 py-3"></th>
+                  <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Linha</th>
+                  <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Data</th>
+                  <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Descrição</th>
+                  <th class="px-3 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Valor</th>
+                  <th v-if="importType === 'credit_card'" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Fatura</th>
+                  <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Categoria</th>
+                  <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Status</th>
                 </tr>
               </thead>
-              <tbody>
-                <template v-for="row in previewRows" :key="row.rowNumber">
-                  <tr class="border-t border-gray-100 dark:border-gray-800">
-                    <td class="px-3 py-2">
+              <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                <template v-for="(row, idx) in previewRows" :key="row.rowNumber">
+                  <tr class="transition-colors hover:bg-gray-100/70 dark:hover:bg-white/[0.05]" :class="rowBgClass(row, idx)">
+                    <td class="px-3 py-3">
                       <input
                         type="checkbox"
+                        class="h-4 w-4 rounded border-gray-300 accent-brand-500 dark:border-gray-600"
                         :disabled="row.status === 'error'"
                         v-model="selectedRows[row.rowNumber]"
                       />
                     </td>
-                    <td class="px-3 py-2 text-gray-500 dark:text-gray-400">{{ row.rowNumber }}</td>
-                    <td class="px-3 py-2">{{ formatDate(row.date) }}</td>
-                    <td class="px-3 py-2">
+                    <td class="px-3 py-3 text-gray-500 dark:text-gray-400">{{ row.rowNumber }}</td>
+                    <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ formatDate(row.date) }}</td>
+                    <td class="px-3 py-3 text-gray-900 dark:text-white/90">
                       {{ row.description }}
-                      <span v-if="importType === 'credit_card' && row.type === 'income'" class="ml-1 text-xs text-blue-600 dark:text-blue-400">(Estorno)</span>
+                      <span
+                        v-if="importType === 'credit_card' && row.type === 'income'"
+                        class="ml-1.5 inline-flex items-center rounded-full bg-warning-50 px-2 py-0.5 text-xs font-medium text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"
+                      >
+                        Estorno
+                      </span>
                     </td>
-                    <td class="px-3 py-2 text-right">{{ formatCurrency(row.amount) }}</td>
-                    <td v-if="importType === 'credit_card'" class="px-3 py-2 text-gray-500 dark:text-gray-400">
+                    <td class="px-3 py-3 text-right font-medium tabular-nums text-gray-900 dark:text-white/90">{{ formatCurrency(row.amount) }}</td>
+                    <td v-if="importType === 'credit_card'" class="px-3 py-3 text-gray-700 dark:text-gray-300">
                       {{ formatInvoice(row) }}
                     </td>
-                    <td class="px-3 py-2">
-                      <span v-if="row.status === 'ok'" class="text-green-600 dark:text-green-400">OK</span>
-                      <span v-else-if="row.status === 'duplicate'" class="text-amber-600 dark:text-amber-400">Possível duplicata</span>
-                      <span v-else class="text-red-600 dark:text-red-400">Erro</span>
+                    <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
+                      <span v-if="row.categoryName" class="inline-flex items-center gap-1.5">
+                        {{ row.categoryName }}
+                        <span
+                          v-if="row.categorySource === 'ai'"
+                          class="inline-flex items-center rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                          title="Sugerida por IA"
+                        >
+                          IA
+                        </span>
+                      </span>
+                      <span v-else class="text-gray-400 dark:text-gray-600">—</span>
+                    </td>
+                    <td class="px-3 py-3">
+                      <span v-if="row.status === 'ok'" class="inline-flex items-center rounded-full bg-success-50 px-2.5 py-1 text-xs font-medium text-success-700 dark:bg-success-500/15 dark:text-success-400">OK</span>
+                      <span v-else-if="row.status === 'duplicate'" class="inline-flex items-center rounded-full bg-warning-50 px-2.5 py-1 text-xs font-medium text-warning-700 dark:bg-warning-500/15 dark:text-warning-400">Possível duplicata</span>
+                      <span v-else class="inline-flex items-center rounded-full bg-error-50 px-2.5 py-1 text-xs font-medium text-error-700 dark:bg-error-500/15 dark:text-error-400">Erro</span>
                     </td>
                   </tr>
-                  <tr v-if="row.errors.length > 0" class="bg-red-50 dark:bg-red-900/10">
+                  <tr v-if="row.errors.length > 0" :class="rowBgClass(row, idx)">
                     <td></td>
-                    <td :colspan="importType === 'credit_card' ? 6 : 5" class="px-3 py-1 text-xs text-red-600 dark:text-red-400">
+                    <td :colspan="importType === 'credit_card' ? 7 : 6" class="px-3 pb-3 text-sm text-error-600 dark:text-error-400">
                       {{ row.errors.join(' ') }}
                     </td>
                   </tr>
@@ -279,6 +314,8 @@ interface ValidatedRow {
   description: string
   type: 'income' | 'expense'
   categoryId: string | null
+  categoryName: string | null
+  categorySource: 'manual' | 'ai' | null
   tagIds: string[]
   paid: boolean
   installments: number
@@ -529,6 +566,12 @@ const formatInvoice = (row: ValidatedRow) => {
 const formatCurrency = (value: number | null) => {
   if (value === null) return '-'
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+}
+
+const rowBgClass = (row: ValidatedRow, idx: number) => {
+  if (row.status === 'error') return 'bg-error-50/50 dark:bg-error-500/[0.06]'
+  if (row.status === 'duplicate') return 'bg-warning-50/50 dark:bg-warning-500/[0.06]'
+  return idx % 2 === 1 ? 'bg-gray-50/60 dark:bg-white/[0.02]' : ''
 }
 
 watch(currentWorkspace, fetchDependencies, { immediate: true })

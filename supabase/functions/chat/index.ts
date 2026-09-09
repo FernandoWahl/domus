@@ -6,7 +6,10 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-const MODEL = 'z-ai/glm-5.3-flash';
+// Qwen primeiro (mais barato, providers mais estáveis), GLM como fallback
+// nativo da OpenRouter (campo "models", tentado em ordem) se o Qwen falhar
+// ou não seguir bem o tool-calling numa conversa mais complexa.
+const MODELS = ['qwen/qwen3.5-9b', 'z-ai/glm-5.3-flash'];
 
 serve(async (req) => {
   // 1. Handle CORS Preflight
@@ -1604,7 +1607,7 @@ async function generateCatoResponseAI(
           'X-Title': 'Cato AI',
         },
         body: JSON.stringify({
-          model: Deno.env.get('OPENROUTER_MODEL') ?? MODEL,
+          models: Deno.env.get('OPENROUTER_MODEL') ? [Deno.env.get('OPENROUTER_MODEL')!] : MODELS,
           messages,
           tools,
           tool_choice: round < MAX_TOOL_ROUNDS ? 'auto' : 'none',

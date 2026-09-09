@@ -4,6 +4,8 @@
       <MonthCarousel v-model="selectedMonth" full-width bordered />
     </div>
 
+    <DashboardInsights class="mb-6" />
+
     <LoadingSpinner v-if="loading" />
 
     <div v-else class="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -299,6 +301,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
+import DashboardInsights from '@/components/common/DashboardInsights.vue';
 import ProgressBar from '@/components/ui/ProgressBar.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import { supabase } from '@/lib/supabase';

@@ -10,6 +10,8 @@
 | [04-database.md](./04-database.md) | Schema do banco, tabelas, funções, RLS |
 | [05-cato-ia.md](./05-cato-ia.md) | Arquitetura de IA/RAG da persona Cato |
 | [06-status-e-pendencias.md](./06-status-e-pendencias.md) | O que já funciona, o que falta, dívidas técnicas conhecidas |
+| [07-open-finance-pluggy.md](./07-open-finance-pluggy.md) | Integração Open Finance (Pluggy) |
+| [08-ideias-ia.md](./08-ideias-ia.md) | Backlog de ideias de IA por tela (checklist de planejamento) |
 
 ## Contexto rápido
 
