@@ -43,10 +43,12 @@ interface ParsedRow {
   amount: number | null
   description: string
   type: 'income' | 'expense'
+  typeRaw: string
   categoryName: string
   tagNames: string[]
   paid: boolean
   installments: number
+  invoiceRaw: string
   notes: string
 }
 
@@ -60,16 +62,18 @@ interface ValidatedRow {
   tagIds: string[]
   paid: boolean
   installments: number
+  invoiceMonth: number | null
+  invoiceYear: number | null
   notes: string
   status: 'ok' | 'error' | 'duplicate'
   errors: string[]
 }
 
 const ACCOUNT_HEADERS = {
-  date: 'Data',
-  description: 'Descrição',
-  amount: 'Valor',
-  type: 'Tipo',
+  date: 'Data*',
+  description: 'Descrição*',
+  amount: 'Valor*',
+  type: 'Tipo*',
   category: 'Categoria',
   tags: 'Tags',
   paid: 'Pago',
@@ -77,9 +81,11 @@ const ACCOUNT_HEADERS = {
 }
 
 const CARD_HEADERS = {
-  date: 'Data da Compra',
-  description: 'Descrição',
-  amount: 'Valor Total',
+  date: 'Data da Compra*',
+  description: 'Descrição*',
+  amount: 'Valor Total*',
+  type: 'Tipo',
+  invoice: 'Fatura',
   category: 'Categoria',
   tags: 'Tags',
   installments: 'Parcelas',
@@ -132,10 +138,8 @@ function parseRows(sheet: XLSX.WorkSheet, type: ImportType): ParsedRow[] {
       .map((t) => t.trim())
       .filter(Boolean)
 
-    let rowType: 'income' | 'expense' = 'expense'
-    if (type === 'account') {
-      rowType = normalize(line[(headers as typeof ACCOUNT_HEADERS).type]) === 'receita' ? 'income' : 'expense'
-    }
+    const typeRaw = normalize(line[headers.type])
+    const rowType: 'income' | 'expense' = typeRaw === 'receita' ? 'income' : 'expense'
 
     const paidRaw = type === 'account' ? normalize(line[(headers as typeof ACCOUNT_HEADERS).paid]) : 'sim'
     const paid = paidRaw === '' || paidRaw === 'sim'
@@ -143,16 +147,20 @@ function parseRows(sheet: XLSX.WorkSheet, type: ImportType): ParsedRow[] {
     const installmentsRaw = type === 'credit_card' ? line[(headers as typeof CARD_HEADERS).installments] : 1
     const installmentsParsed = parseInt((installmentsRaw ?? '1').toString().trim() || '1', 10)
 
+    const invoiceRaw = type === 'credit_card' ? (line[(headers as typeof CARD_HEADERS).invoice] ?? '').toString().trim() : ''
+
     return {
       rowNumber: idx + 2, // +2: linha 1 é cabeçalho, planilha é 1-indexed
       date: parseDateBR(line[headers.date]),
       amount: parseAmount(line[headers.amount]),
       description: (line[headers.description] ?? '').toString().trim(),
       type: rowType,
+      typeRaw,
       categoryName: (line[headers.category] ?? '').toString().trim(),
       tagNames,
       paid,
       installments: Number.isFinite(installmentsParsed) && installmentsParsed > 0 ? installmentsParsed : 1,
+      invoiceRaw,
       notes: (line[headers.notes] ?? '').toString().trim(),
     }
   })
@@ -169,8 +177,34 @@ function validateRow(
   if (!row.date) errors.push('Data inválida ou ausente (use DD/MM/AAAA).')
   if (!row.description) errors.push('Descrição é obrigatória.')
   if (row.amount === null || row.amount <= 0) errors.push('Valor inválido (deve ser numérico e maior que zero).')
+  if (type === 'account' && row.typeRaw !== 'receita' && row.typeRaw !== 'despesa') {
+    errors.push('Tipo é obrigatório ("Receita" ou "Despesa").')
+  }
   if (type === 'credit_card' && (!Number.isInteger(row.installments) || row.installments < 1 || row.installments > 60)) {
     errors.push('Número de parcelas inválido (1 a 60).')
+  }
+  if (type === 'credit_card' && row.type === 'income' && row.installments > 1) {
+    errors.push('Estorno ("Receita") só pode ser lançado à vista (Parcelas=1).')
+  }
+
+  let invoiceMonth: number | null = null
+  let invoiceYear: number | null = null
+  if (type === 'credit_card' && row.invoiceRaw) {
+    const match = row.invoiceRaw.match(/^(\d{1,2})\/(\d{4})$/)
+    if (!match) {
+      errors.push('Fatura inválida (use o formato MM/AAAA).')
+    } else {
+      const month = parseInt(match[1], 10)
+      const year = parseInt(match[2], 10)
+      if (month < 1 || month > 12) {
+        errors.push('Fatura inválida (mês deve ser entre 01 e 12).')
+      } else if (row.installments > 1) {
+        errors.push('Fatura não pode ser definida para compras parceladas (a fatura é distribuída automaticamente a partir da Data da Compra).')
+      } else {
+        invoiceMonth = month
+        invoiceYear = year
+      }
+    }
   }
 
   let categoryId: string | null = null
@@ -212,6 +246,8 @@ function validateRow(
     tagIds,
     paid: row.paid,
     installments: row.installments,
+    invoiceMonth,
+    invoiceYear,
     notes: row.notes,
     status: errors.length > 0 ? 'error' : 'ok',
     errors,
@@ -383,7 +419,10 @@ serve(async (req) => {
               .single()
             if (insertError) throw insertError
             transactionIds = [inserted.id]
-          } else {
+          } else if (row.installments > 1) {
+            // Parcelado — sempre despesa (garantido na validação: estorno só
+            // pode ser à vista). RPC calcula a fatura de cada parcela sozinha
+            // a partir da Data da Compra, mês a mês.
             const { data: groupId, error: rpcError } = await supabaseClient.rpc(
               'create_installment_transaction_card',
               {
@@ -404,6 +443,51 @@ serve(async (req) => {
               .select('id')
               .eq('installment_group_id', groupId)
             transactionIds = (installmentTxs ?? []).map((t) => t.id)
+          } else {
+            // À vista — despesa (compra) ou receita (estorno/reembolso).
+            // Fatura forçada pela planilha (MM/AAAA) ou resolvida pela Data
+            // da Compra, mesmo padrão manual do CardTransactionModal: resolve
+            // a fatura e ajusta invoices.total_amount na mão (sem trigger).
+            const invoiceRpc = row.invoiceMonth && row.invoiceYear
+              ? { name: 'get_or_create_invoice_for_card_period', args: { p_card_id: targetId, p_month: row.invoiceMonth, p_year: row.invoiceYear } }
+              : { name: 'get_or_create_invoice_for_card', args: { p_card_id: targetId, p_date: row.date } }
+
+            const { data: invoiceId, error: invoiceError } = await supabaseClient.rpc(invoiceRpc.name, invoiceRpc.args)
+            if (invoiceError) throw invoiceError
+
+            const { data: inserted, error: insertError } = await supabaseClient
+              .from('transactions')
+              .insert({
+                workspace_id: workspaceId,
+                credit_card_id: targetId,
+                invoice_id: invoiceId,
+                category_id: row.categoryId,
+                amount: row.amount,
+                type: row.type,
+                date: row.date,
+                merchant_name: row.description,
+                notes: row.notes || null,
+                installment_number: 1,
+                installment_total: 1,
+              })
+              .select('id')
+              .single()
+            if (insertError) throw insertError
+            transactionIds = [inserted.id]
+
+            // Estorno reduz o que se deve na fatura — despesa soma.
+            const delta = row.type === 'income' ? -(row.amount as number) : (row.amount as number)
+            const { data: invoiceRow } = await supabaseClient
+              .from('invoices')
+              .select('total_amount')
+              .eq('id', invoiceId)
+              .single()
+            if (invoiceRow) {
+              await supabaseClient
+                .from('invoices')
+                .update({ total_amount: Number(invoiceRow.total_amount) + delta })
+                .eq('id', invoiceId)
+            }
           }
 
           if (row.tagIds.length > 0 && transactionIds.length > 0) {

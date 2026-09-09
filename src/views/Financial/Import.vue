@@ -8,7 +8,7 @@
             Baixe o modelo XLSX, preencha e suba o arquivo para lançar várias transações de uma vez.
           </p>
           <Button variant="outline" size="sm" :disabled="downloadingTemplate" :on-click="handleDownloadTemplate">
-            {{ downloadingTemplate ? 'Gerando modelo...' : 'Baixar modelo XLSX' }}
+            {{ downloadingTemplate ? 'Gerando modelo...' : `Baixar modelo (${importType === 'account' ? 'Conta' : 'Cartão de Crédito'})` }}
           </Button>
         </div>
 
@@ -188,6 +188,7 @@
                   <th class="px-3 py-2 text-left">Data</th>
                   <th class="px-3 py-2 text-left">Descrição</th>
                   <th class="px-3 py-2 text-right">Valor</th>
+                  <th v-if="importType === 'credit_card'" class="px-3 py-2 text-left">Fatura</th>
                   <th class="px-3 py-2 text-left">Status</th>
                 </tr>
               </thead>
@@ -203,8 +204,14 @@
                     </td>
                     <td class="px-3 py-2 text-gray-500 dark:text-gray-400">{{ row.rowNumber }}</td>
                     <td class="px-3 py-2">{{ formatDate(row.date) }}</td>
-                    <td class="px-3 py-2">{{ row.description }}</td>
+                    <td class="px-3 py-2">
+                      {{ row.description }}
+                      <span v-if="importType === 'credit_card' && row.type === 'income'" class="ml-1 text-xs text-blue-600 dark:text-blue-400">(Estorno)</span>
+                    </td>
                     <td class="px-3 py-2 text-right">{{ formatCurrency(row.amount) }}</td>
+                    <td v-if="importType === 'credit_card'" class="px-3 py-2 text-gray-500 dark:text-gray-400">
+                      {{ formatInvoice(row) }}
+                    </td>
                     <td class="px-3 py-2">
                       <span v-if="row.status === 'ok'" class="text-green-600 dark:text-green-400">OK</span>
                       <span v-else-if="row.status === 'duplicate'" class="text-amber-600 dark:text-amber-400">Possível duplicata</span>
@@ -213,7 +220,7 @@
                   </tr>
                   <tr v-if="row.errors.length > 0" class="bg-red-50 dark:bg-red-900/10">
                     <td></td>
-                    <td colspan="5" class="px-3 py-1 text-xs text-red-600 dark:text-red-400">
+                    <td :colspan="importType === 'credit_card' ? 6 : 5" class="px-3 py-1 text-xs text-red-600 dark:text-red-400">
                       {{ row.errors.join(' ') }}
                     </td>
                   </tr>
@@ -275,6 +282,8 @@ interface ValidatedRow {
   tagIds: string[]
   paid: boolean
   installments: number
+  invoiceMonth: number | null
+  invoiceYear: number | null
   notes: string
   status: 'ok' | 'error' | 'duplicate'
   errors: string[]
@@ -508,6 +517,13 @@ const formatDate = (iso: string | null) => {
   if (!iso) return '-'
   const [year, month, day] = iso.split('-')
   return `${day}/${month}/${year}`
+}
+
+const formatInvoice = (row: ValidatedRow) => {
+  if (row.invoiceMonth && row.invoiceYear) {
+    return `${row.invoiceMonth.toString().padStart(2, '0')}/${row.invoiceYear}`
+  }
+  return 'Automática'
 }
 
 const formatCurrency = (value: number | null) => {

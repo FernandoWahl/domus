@@ -11,17 +11,18 @@ interface TagOption {
 
 const INSTRUCTIONS = [
   'Preencha uma linha por transação a partir da linha 2.',
+  'Colunas com * no nome são obrigatórias — as demais podem ficar em branco.',
   'Data no formato DD/MM/AAAA.',
   'Valor: use vírgula como separador decimal (ex: 1234,56).',
   'Categoria e Tags devem usar exatamente o mesmo nome já cadastrado no sistema (veja a aba "Categorias e Tags").',
   'Tags: separe múltiplas tags com ponto e vírgula (;).',
 ]
 
-function addInstructionsSheet(workbook: ExcelJS.Workbook, categories: CategoryOption[], tags: TagOption[]) {
+function addInstructionsSheet(workbook: ExcelJS.Workbook, categories: CategoryOption[], tags: TagOption[], extraLines: string[] = []) {
   const instructionsSheet = workbook.addWorksheet('Instruções')
   instructionsSheet.columns = [{ header: 'Como preencher', key: 'text', width: 90 }]
   instructionsSheet.getRow(1).font = { bold: true }
-  INSTRUCTIONS.forEach((line) => instructionsSheet.addRow({ text: line }))
+  ;[...INSTRUCTIONS, ...extraLines].forEach((line) => instructionsSheet.addRow({ text: line }))
 
   const sheet = workbook.addWorksheet('Categorias e Tags')
   sheet.columns = [
@@ -63,10 +64,10 @@ export async function generateAccountImportTemplate(categories: CategoryOption[]
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet('Transações')
   sheet.columns = [
-    { header: 'Data', key: 'date', width: 14 },
-    { header: 'Descrição', key: 'description', width: 30 },
-    { header: 'Valor', key: 'amount', width: 14 },
-    { header: 'Tipo', key: 'type', width: 12 },
+    { header: 'Data*', key: 'date', width: 14 },
+    { header: 'Descrição*', key: 'description', width: 30 },
+    { header: 'Valor*', key: 'amount', width: 14 },
+    { header: 'Tipo*', key: 'type', width: 12 },
     { header: 'Categoria', key: 'category', width: 24 },
     { header: 'Tags', key: 'tags', width: 24 },
     { header: 'Pago', key: 'paid', width: 10 },
@@ -80,7 +81,10 @@ export async function generateAccountImportTemplate(categories: CategoryOption[]
   addDropdown(sheet, 'E', categories.map((c) => c.name))
   addDropdown(sheet, 'G', ['Sim', 'Não'])
 
-  addInstructionsSheet(workbook, categories, tags)
+  addInstructionsSheet(workbook, categories, tags, [
+    'Tipo: obrigatório, "Receita" ou "Despesa".',
+    'Pago: em branco equivale a "Sim".',
+  ])
 
   return workbook.xlsx.writeBuffer()
 }
@@ -89,9 +93,11 @@ export async function generateCreditCardImportTemplate(categories: CategoryOptio
   const workbook = new ExcelJS.Workbook()
   const sheet = workbook.addWorksheet('Transações')
   sheet.columns = [
-    { header: 'Data da Compra', key: 'date', width: 16 },
-    { header: 'Descrição', key: 'description', width: 30 },
-    { header: 'Valor Total', key: 'amount', width: 14 },
+    { header: 'Data da Compra*', key: 'date', width: 16 },
+    { header: 'Descrição*', key: 'description', width: 30 },
+    { header: 'Valor Total*', key: 'amount', width: 14 },
+    { header: 'Tipo', key: 'type', width: 12 },
+    { header: 'Fatura', key: 'invoice', width: 14 },
     { header: 'Categoria', key: 'category', width: 24 },
     { header: 'Tags', key: 'tags', width: 24 },
     { header: 'Parcelas', key: 'installments', width: 10 },
@@ -100,11 +106,17 @@ export async function generateCreditCardImportTemplate(categories: CategoryOptio
   sheet.getRow(1).font = { bold: true }
   sheet.getColumn('date').numFmt = '@'
   sheet.getColumn('amount').numFmt = '@'
+  sheet.getColumn('invoice').numFmt = '@'
 
-  const expenseCategories = categories.filter((c) => c.type === 'expense' || c.type === 'both')
-  addDropdown(sheet, 'D', expenseCategories.map((c) => c.name))
+  addDropdown(sheet, 'D', ['Despesa', 'Receita'])
+  addDropdown(sheet, 'F', categories.map((c) => c.name))
 
-  addInstructionsSheet(workbook, expenseCategories, tags)
+  addInstructionsSheet(workbook, categories, tags, [
+    'Tipo: opcional, "Despesa" (padrão) ou "Receita" (estorno/reembolso na fatura).',
+    'Fatura: opcional, formato MM/AAAA (ex: 03/2026). Em branco, a fatura é calculada automaticamente pela Data da Compra e o fechamento do cartão.',
+    'Fatura só pode ser preenchida em compras à vista (Parcelas em branco ou 1) — compras parceladas sempre distribuem as faturas automaticamente.',
+    'Parcelas: em branco equivale a 1 (à vista). Estorno (Receita) só pode ser lançado à vista.',
+  ])
 
   return workbook.xlsx.writeBuffer()
 }
