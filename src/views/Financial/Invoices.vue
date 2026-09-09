@@ -73,7 +73,8 @@
             </div>
             <button
               @click="viewTransactions(invoice)"
-              class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 dark:text-brand-400 dark:bg-brand-900/20 dark:hover:bg-brand-900/30 transition-colors whitespace-nowrap"
+              :disabled="!invoice.id"
+              class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 dark:text-brand-400 dark:bg-brand-900/20 dark:hover:bg-brand-900/30 transition-colors whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -87,51 +88,23 @@
       <!-- Empty State -->
       <EmptyState v-else title="Nenhuma fatura encontrada" description="Este cartão ainda não possui faturas" />
     </PageCard>
-
-    <!-- Modal de Transações da Fatura -->
-    <BaseModal
-      :show="isTransactionsModalOpen"
-      size="md"
-      :title="`Transações — ${selectedInvoiceForModal ? getInvoiceTitle(selectedInvoiceForModal) : ''}`"
-      @close="closeTransactionsModal"
-    >
-        <LoadingSpinner v-if="loadingInvoiceTransactions" size="md" />
-
-        <div v-else-if="invoiceTransactions.length === 0" class="text-center py-12 text-gray-500 dark:text-gray-400">
-          Nenhuma transação nesta fatura.
-        </div>
-
-        <div v-else class="space-y-2 overflow-y-auto">
-          <div
-            v-for="tx in invoiceTransactions"
-            :key="tx.id"
-            class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg"
-          >
-            <div>
-              <p class="font-medium text-gray-900 dark:text-white">{{ tx.merchant_name }}</p>
-              <p class="text-xs text-gray-500 dark:text-gray-400">{{ formatDate(tx.date) }}</p>
-            </div>
-            <p class="font-medium text-gray-900 dark:text-white">{{ formatCurrency(tx.amount) }}</p>
-          </div>
-        </div>
-    </BaseModal>
   </AdminLayout>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import YearCarousel from "@/components/common/YearCarousel.vue";
 import PageCard from "@/components/ui/PageCard.vue";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
-import BaseModal from "@/components/ui/BaseModal.vue";
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';
 const route = useRoute();
+const router = useRouter();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 // Tela sempre mostra um ano fechado (12 meses) — nada de "Todos os anos",
@@ -312,41 +285,10 @@ const fetchInvoiceBreakdowns = async () => {
 
 const getBreakdown = (invoice: any) => invoiceBreakdown.value[invoice.id] || { paid: 0, refunded: 0 };
 
-const isTransactionsModalOpen = ref(false);
-const selectedInvoiceForModal = ref<any>(null);
-const invoiceTransactions = ref<any[]>([]);
-const loadingInvoiceTransactions = ref(false);
-
-const viewTransactions = async (invoice: any) => {
-  selectedInvoiceForModal.value = invoice;
-  isTransactionsModalOpen.value = true;
-  invoiceTransactions.value = [];
-
-  // Fatura sintética ("Sem Fatura") não tem id real — não existe transação
-  // pra buscar, pula a query.
-  if (!invoice.id) return;
-
-  loadingInvoiceTransactions.value = true;
-  try {
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('id, merchant_name, amount, date')
-      .eq('invoice_id', invoice.id)
-      .order('date', { ascending: false });
-
-    if (error) throw error;
-    invoiceTransactions.value = data || [];
-  } catch (error) {
-    console.error('Erro ao buscar transações da fatura:', error);
-  } finally {
-    loadingInvoiceTransactions.value = false;
-  }
-};
-
-const closeTransactionsModal = () => {
-  isTransactionsModalOpen.value = false;
-  selectedInvoiceForModal.value = null;
-  invoiceTransactions.value = [];
+const viewTransactions = (invoice: any) => {
+  // Fatura sintética ("Sem Fatura") não tem id — botão já vem disabled.
+  if (!invoice?.id) return;
+  router.push(`/credit-cards/${cardId}/statement?invoice=${invoice.id}`);
 };
 
 onMounted(() => {

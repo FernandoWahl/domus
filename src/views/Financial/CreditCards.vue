@@ -137,7 +137,7 @@
               
               <!-- Botão Extrato -->
               <button
-                @click="goToStatement(card.id)"
+                @click="goToStatement(card)"
                 class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                 title="Ver extrato"
               >
@@ -1386,8 +1386,17 @@ const goToInvoices = (cardId: string) => {
   router.push(`/credit-cards/${cardId}/invoices`);
 };
 
-const goToStatement = (cardId: string) => {
-  router.push(`/credit-cards/${cardId}/statement`);
+const goToStatement = (card: any) => {
+  const invoiceId = card?.invoices?.[0]?.id;
+  if (invoiceId) {
+    router.push(`/credit-cards/${card.id}/statement?invoice=${invoiceId}`);
+    return;
+  }
+  // Sem fatura no mês do carousel — ainda assim abre o extrato no contexto
+  // daquele mês/ano pra tela mostrar empty state coerente.
+  const month = selectedMonth.value.getMonth() + 1;
+  const year = selectedMonth.value.getFullYear();
+  router.push(`/credit-cards/${card.id}/statement?month=${month}&year=${year}`);
 };
 
 const goToAccount = (accountId: string) => {

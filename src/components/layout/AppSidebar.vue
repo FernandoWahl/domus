@@ -385,6 +385,14 @@ const menuGroups = [
         path: "/tags",
       },
       {
+        icon: DocsIcon,
+        name: "Dados",
+        path: "/transactions/import",
+        subItems: [
+          { name: "Importar Transações", path: "/transactions/import", icon: "fa-file-upload" },
+        ],
+      },
+      {
         icon: PlugInIcon,
         name: "Configurações",
         path: "/settings",

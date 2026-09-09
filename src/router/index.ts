@@ -54,6 +54,12 @@ const router = createRouter({
       meta: { title: 'Extrato', requiresAuth: true }
     },
     {
+      path: '/transactions/import',
+      name: 'TransactionsImport',
+      component: () => import('../views/Financial/Import.vue'),
+      meta: { title: 'Importar Transações', requiresAuth: true }
+    },
+    {
       path: '/subscriptions',
       name: 'Subscriptions',
       component: () => import('../views/Financial/Subscriptions.vue'),

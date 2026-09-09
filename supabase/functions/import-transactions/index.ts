@@ -1,0 +1,441 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import * as XLSX from 'npm:xlsx@0.18.5'
+
+// Importação em massa de transações (conta ou cartão de crédito) via XLSX.
+// Duas ações no mesmo endpoint, sempre via multipart/form-data:
+//   - action=validate: recebe o arquivo, parseia e devolve 1 entrada por
+//     linha com status ok/error/duplicate — nada é gravado ainda.
+//   - action=commit: recebe de volta só as linhas já validadas/selecionadas
+//     (sem reenviar o arquivo) e grava de fato.
+//
+// Segurança: mesmo padrão do pluggy-sync (client com SERVICE_ROLE_KEY +
+// auth.getUser(token) + checagem manual de workspace_members) — service role
+// ignora RLS, então todo query abaixo filtra workspace_id manualmente.
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+const jsonResponse = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
+
+type ImportType = 'account' | 'credit_card'
+
+interface Category {
+  id: string
+  name: string
+  type: 'income' | 'expense' | 'both'
+}
+
+interface Tag {
+  id: string
+  name: string
+}
+
+interface ParsedRow {
+  rowNumber: number
+  date: string | null
+  amount: number | null
+  description: string
+  type: 'income' | 'expense'
+  categoryName: string
+  tagNames: string[]
+  paid: boolean
+  installments: number
+  notes: string
+}
+
+interface ValidatedRow {
+  rowNumber: number
+  date: string | null
+  amount: number | null
+  description: string
+  type: 'income' | 'expense'
+  categoryId: string | null
+  tagIds: string[]
+  paid: boolean
+  installments: number
+  notes: string
+  status: 'ok' | 'error' | 'duplicate'
+  errors: string[]
+}
+
+const ACCOUNT_HEADERS = {
+  date: 'Data',
+  description: 'Descrição',
+  amount: 'Valor',
+  type: 'Tipo',
+  category: 'Categoria',
+  tags: 'Tags',
+  paid: 'Pago',
+  notes: 'Observações',
+}
+
+const CARD_HEADERS = {
+  date: 'Data da Compra',
+  description: 'Descrição',
+  amount: 'Valor Total',
+  category: 'Categoria',
+  tags: 'Tags',
+  installments: 'Parcelas',
+  notes: 'Observações',
+}
+
+const normalize = (s: unknown) => (s ?? '').toString().trim().toLowerCase()
+
+function parseDateBR(raw: unknown): string | null {
+  if (raw instanceof Date && !isNaN(raw.getTime())) {
+    return raw.toISOString().split('T')[0]
+  }
+  if (typeof raw === 'number') {
+    // Excel armazena datas como serial a partir de 1899-12-30.
+    const epoch = new Date(Date.UTC(1899, 11, 30))
+    const d = new Date(epoch.getTime() + raw * 86400000)
+    return isNaN(d.getTime()) ? null : d.toISOString().split('T')[0]
+  }
+  const str = (raw ?? '').toString().trim()
+  const match = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
+  if (!match) return null
+  const [, dd, mm, yyyy] = match
+  const day = parseInt(dd, 10)
+  const month = parseInt(mm, 10)
+  const year = parseInt(yyyy, 10)
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null
+  const iso = `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`
+  const d = new Date(iso + 'T00:00:00Z')
+  if (isNaN(d.getTime())) return null
+  return iso
+}
+
+function parseAmount(raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
+  const str = (raw ?? '').toString().trim()
+  if (!str) return null
+  const cleaned = str.includes(',') ? str.replace(/\./g, '').replace(',', '.') : str
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : null
+}
+
+function parseRows(sheet: XLSX.WorkSheet, type: ImportType): ParsedRow[] {
+  const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' })
+  const headers = type === 'account' ? ACCOUNT_HEADERS : CARD_HEADERS
+
+  return raw.map((line, idx) => {
+    const tagsRaw = (line[headers.tags] ?? '').toString()
+    const tagNames = tagsRaw
+      .split(';')
+      .map((t) => t.trim())
+      .filter(Boolean)
+
+    let rowType: 'income' | 'expense' = 'expense'
+    if (type === 'account') {
+      rowType = normalize(line[(headers as typeof ACCOUNT_HEADERS).type]) === 'receita' ? 'income' : 'expense'
+    }
+
+    const paidRaw = type === 'account' ? normalize(line[(headers as typeof ACCOUNT_HEADERS).paid]) : 'sim'
+    const paid = paidRaw === '' || paidRaw === 'sim'
+
+    const installmentsRaw = type === 'credit_card' ? line[(headers as typeof CARD_HEADERS).installments] : 1
+    const installmentsParsed = parseInt((installmentsRaw ?? '1').toString().trim() || '1', 10)
+
+    return {
+      rowNumber: idx + 2, // +2: linha 1 é cabeçalho, planilha é 1-indexed
+      date: parseDateBR(line[headers.date]),
+      amount: parseAmount(line[headers.amount]),
+      description: (line[headers.description] ?? '').toString().trim(),
+      type: rowType,
+      categoryName: (line[headers.category] ?? '').toString().trim(),
+      tagNames,
+      paid,
+      installments: Number.isFinite(installmentsParsed) && installmentsParsed > 0 ? installmentsParsed : 1,
+      notes: (line[headers.notes] ?? '').toString().trim(),
+    }
+  })
+}
+
+function validateRow(
+  row: ParsedRow,
+  type: ImportType,
+  categories: Category[],
+  tags: Tag[],
+): ValidatedRow {
+  const errors: string[] = []
+
+  if (!row.date) errors.push('Data inválida ou ausente (use DD/MM/AAAA).')
+  if (!row.description) errors.push('Descrição é obrigatória.')
+  if (row.amount === null || row.amount <= 0) errors.push('Valor inválido (deve ser numérico e maior que zero).')
+  if (type === 'credit_card' && (!Number.isInteger(row.installments) || row.installments < 1 || row.installments > 60)) {
+    errors.push('Número de parcelas inválido (1 a 60).')
+  }
+
+  let categoryId: string | null = null
+  if (row.categoryName) {
+    // Categorias não são únicas por nome — "Ajuste de Saldo" existe como
+    // income E expense, por exemplo. Por isso não basta achar o 1º nome
+    // batendo: entre as candidatas com esse nome, precisa achar uma
+    // compatível com o tipo da linha antes de reportar erro.
+    const candidates = categories.filter((c) => normalize(c.name) === normalize(row.categoryName))
+    if (candidates.length === 0) {
+      errors.push(`Categoria "${row.categoryName}" não encontrada.`)
+    } else {
+      const compatible = candidates.find((c) => c.type === 'both' || c.type === row.type)
+      if (!compatible) {
+        errors.push(`Categoria "${row.categoryName}" não é do tipo ${row.type === 'income' ? 'Receita' : 'Despesa'}.`)
+      } else {
+        categoryId = compatible.id
+      }
+    }
+  }
+
+  const tagIds: string[] = []
+  for (const name of row.tagNames) {
+    const match = tags.find((t) => normalize(t.name) === normalize(name))
+    if (!match) {
+      errors.push(`Tag "${name}" não encontrada.`)
+    } else {
+      tagIds.push(match.id)
+    }
+  }
+
+  return {
+    rowNumber: row.rowNumber,
+    date: row.date,
+    amount: row.amount,
+    description: row.description,
+    type: row.type,
+    categoryId,
+    tagIds,
+    paid: row.paid,
+    installments: row.installments,
+    notes: row.notes,
+    status: errors.length > 0 ? 'error' : 'ok',
+    errors,
+  }
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+    )
+
+    const authHeader = req.headers.get('Authorization')!
+    const token = authHeader.replace('Bearer ', '')
+
+    const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token)
+    if (authError || !user) {
+      return jsonResponse({ error: 'Não autorizado' }, 401)
+    }
+
+    const formData = await req.formData()
+    const action = formData.get('action')?.toString()
+    const type = formData.get('type')?.toString() as ImportType
+    const targetId = formData.get('targetId')?.toString()
+
+    if (!type || (type !== 'account' && type !== 'credit_card')) {
+      return jsonResponse({ error: 'type deve ser "account" ou "credit_card"' }, 400)
+    }
+    if (!targetId) {
+      return jsonResponse({ error: 'targetId é obrigatório' }, 400)
+    }
+
+    const targetTable = type === 'account' ? 'accounts' : 'credit_cards'
+    const { data: target } = await supabaseClient
+      .from(targetTable)
+      .select('id, workspace_id')
+      .eq('id', targetId)
+      .maybeSingle()
+
+    if (!target) {
+      return jsonResponse({ error: `${type === 'account' ? 'Conta' : 'Cartão'} não encontrado` }, 404)
+    }
+
+    const workspaceId = target.workspace_id
+
+    const { data: membership } = await supabaseClient
+      .from('workspace_members')
+      .select('user_id')
+      .eq('workspace_id', workspaceId)
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (!membership) {
+      return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
+    }
+
+    if (action === 'validate') {
+      const file = formData.get('file') as File | null
+      if (!file) {
+        return jsonResponse({ error: 'Arquivo XLSX é obrigatório' }, 400)
+      }
+
+      const buffer = await file.arrayBuffer()
+      const workbook = XLSX.read(buffer, { type: 'array' })
+      const sheet = workbook.Sheets[workbook.SheetNames[0]]
+      if (!sheet) {
+        return jsonResponse({ error: 'Planilha vazia ou inválida' }, 400)
+      }
+
+      const parsedRows = parseRows(sheet, type)
+      if (parsedRows.length === 0) {
+        return jsonResponse({ error: 'Nenhuma linha encontrada na planilha' }, 400)
+      }
+      if (parsedRows.length > 1000) {
+        return jsonResponse({ error: 'Máximo de 1000 linhas por importação' }, 400)
+      }
+
+      const { data: categories } = await supabaseClient
+        .from('categories')
+        .select('id, name, type')
+        .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+
+      const { data: tags } = await supabaseClient
+        .from('tags')
+        .select('id, name')
+        .eq('workspace_id', workspaceId)
+
+      const validRows = parsedRows.filter((r) => r.date)
+      const dates = validRows.map((r) => r.date as string).sort()
+      const targetColumn = type === 'account' ? 'account_id' : 'credit_card_id'
+
+      let existing: { amount: number; date: string; merchant_name: string | null }[] = []
+      if (dates.length > 0) {
+        const { data } = await supabaseClient
+          .from('transactions')
+          .select('amount, date, merchant_name')
+          .eq('workspace_id', workspaceId)
+          .eq(targetColumn, targetId)
+          .gte('date', `${dates[0]}T00:00:00`)
+          .lt('date', `${dates[dates.length - 1]}T23:59:59`)
+        existing = data ?? []
+      }
+
+      const results: ValidatedRow[] = parsedRows.map((row) => {
+        const validated = validateRow(row, type, categories ?? [], tags ?? [])
+        if (validated.status === 'ok') {
+          const isDuplicate = existing.some(
+            (tx) =>
+              Math.abs(tx.amount - (row.amount as number)) < 0.005 &&
+              tx.date.startsWith(row.date as string) &&
+              normalize(tx.merchant_name) === normalize(row.description),
+          )
+          if (isDuplicate) validated.status = 'duplicate'
+        }
+        return validated
+      })
+
+      return jsonResponse({
+        rows: results,
+        summary: {
+          total: results.length,
+          ok: results.filter((r) => r.status === 'ok').length,
+          duplicate: results.filter((r) => r.status === 'duplicate').length,
+          error: results.filter((r) => r.status === 'error').length,
+        },
+      })
+    }
+
+    if (action === 'commit') {
+      const rowsRaw = formData.get('rows')?.toString()
+      if (!rowsRaw) {
+        return jsonResponse({ error: 'rows é obrigatório' }, 400)
+      }
+      const rows: ValidatedRow[] = JSON.parse(rowsRaw)
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return jsonResponse({ error: 'Nenhuma linha selecionada para importar' }, 400)
+      }
+
+      const results: { rowNumber: number; success: boolean; error?: string }[] = []
+
+      for (const row of rows) {
+        try {
+          if (!row.date || row.amount === null) {
+            throw new Error('Linha sem data/valor válidos')
+          }
+
+          let transactionIds: string[] = []
+
+          if (type === 'account') {
+            const { data: inserted, error: insertError } = await supabaseClient
+              .from('transactions')
+              .insert({
+                workspace_id: workspaceId,
+                account_id: targetId,
+                category_id: row.categoryId,
+                amount: row.amount,
+                type: row.type,
+                date: row.date,
+                merchant_name: row.description,
+                done: row.paid,
+                notes: row.notes || null,
+              })
+              .select('id')
+              .single()
+            if (insertError) throw insertError
+            transactionIds = [inserted.id]
+          } else {
+            const { data: groupId, error: rpcError } = await supabaseClient.rpc(
+              'create_installment_transaction_card',
+              {
+                p_workspace_id: workspaceId,
+                p_credit_card_id: targetId,
+                p_category_id: row.categoryId,
+                p_merchant_name: row.description,
+                p_amount_total: row.amount,
+                p_installments_count: row.installments || 1,
+                p_first_purchase_date: row.date,
+                p_description: row.description,
+              },
+            )
+            if (rpcError) throw rpcError
+
+            const { data: installmentTxs } = await supabaseClient
+              .from('transactions')
+              .select('id')
+              .eq('installment_group_id', groupId)
+            transactionIds = (installmentTxs ?? []).map((t) => t.id)
+          }
+
+          if (row.tagIds.length > 0 && transactionIds.length > 0) {
+            const tagInserts = transactionIds.flatMap((txId) =>
+              row.tagIds.map((tagId) => ({ transaction_id: txId, tag_id: tagId })),
+            )
+            await supabaseClient.from('transaction_tags').insert(tagInserts)
+          }
+
+          results.push({ rowNumber: row.rowNumber, success: true })
+        } catch (err) {
+          results.push({
+            rowNumber: row.rowNumber,
+            success: false,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        }
+      }
+
+      return jsonResponse({
+        results,
+        summary: {
+          total: results.length,
+          success: results.filter((r) => r.success).length,
+          failed: results.filter((r) => !r.success).length,
+        },
+      })
+    }
+
+    return jsonResponse({ error: 'action deve ser "validate" ou "commit"' }, 400)
+  } catch (err) {
+    console.error('Erro em import-transactions:', err)
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Erro interno' }, 500)
+  }
+})

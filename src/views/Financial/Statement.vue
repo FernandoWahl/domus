@@ -101,8 +101,12 @@
         </div>
       </div>
 
-      <!-- Month Carousel -->
-      <div class="mb-6">
+      <!-- Mês (conta) ou cabeçalho da fatura (cartão) -->
+      <div v-if="isCardStatement" class="mb-6 px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
+        <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura</p>
+        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ invoiceLabel || 'Sem fatura neste período' }}</p>
+      </div>
+      <div v-else class="mb-6">
         <MonthCarousel v-model="selectedMonth" full-width bordered />
       </div>
 
@@ -111,8 +115,8 @@
 
       <div v-else class="space-y-6">
         
-        <!-- Previous Balance Row -->
-        <div class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
+        <!-- Previous Balance Row (só extrato de conta — fatura não carrega saldo anterior) -->
+        <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
             <div class="flex items-center gap-2">
                 <div class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
                     <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -126,7 +130,11 @@
             </span>
         </div>
 
-        <EmptyState v-if="groupedTransactions.length === 0" title="Nenhuma transação encontrada" description="Nenhum registro encontrado para este período." />
+        <EmptyState
+          v-if="groupedTransactions.length === 0"
+          title="Nenhuma transação encontrada"
+          :description="isCardStatement ? (cardInvoice ? 'Nenhuma transação nesta fatura.' : 'Não há fatura neste período.') : 'Nenhum registro encontrado para este período.'"
+        />
 
         <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
           <!-- Date Header -->
@@ -224,8 +232,8 @@
                   </div>
               </div>
               </div>
-             <!-- Daily Balance Row -->
-             <div class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
+             <!-- Daily Balance Row (só extrato de conta) -->
+             <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
                 <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider pl-2">Saldo</span>
                 <span class="text-sm font-bold" :class="group.runningBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
                     {{ formatCurrency(group.runningBalance) }}
@@ -235,8 +243,13 @@
           </div>
         <!-- Total Balance Footer -->
         <div class="mt-6 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
-            <span class="text-lg font-semibold">Saldo Total</span>
-            <span class="text-2xl font-bold" :class="totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+            <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
+            <span
+              class="text-2xl font-bold"
+              :class="isCardStatement
+                ? 'text-orange-600 dark:text-orange-400'
+                : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
+            >
                 {{ formatCurrency(totalBalance) }}
             </span>
         </div>
@@ -531,16 +544,20 @@
         </div>
       </div>
 
-       <!-- Month Carousel -->
-      <div class="mb-6">
+       <!-- Mês (conta) ou cabeçalho da fatura (cartão) -->
+      <div v-if="isCardStatement" class="mb-6 px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
+        <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura</p>
+        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ invoiceLabel || 'Sem fatura neste período' }}</p>
+      </div>
+      <div v-else class="mb-6">
         <MonthCarousel v-model="selectedMonth" full-width bordered />
       </div>
 
        <LoadingSpinner v-if="loading" />
 
       <div v-else class="space-y-6">
-        <!-- Previous Balance Row -->
-        <div class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
+        <!-- Previous Balance Row (só extrato de conta) -->
+        <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
             <div class="flex items-center gap-2">
                 <div class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
                     <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -554,7 +571,11 @@
             </span>
         </div>
 
-        <EmptyState v-if="groupedTransactions.length === 0" title="Nenhuma transação encontrada" description="Nenhum registro encontrado para este período." />
+        <EmptyState
+          v-if="groupedTransactions.length === 0"
+          title="Nenhuma transação encontrada"
+          :description="isCardStatement ? (cardInvoice ? 'Nenhuma transação nesta fatura.' : 'Não há fatura neste período.') : 'Nenhum registro encontrado para este período.'"
+        />
 
         <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
              <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1">
@@ -643,8 +664,8 @@
                 </div>
 
                 </div>
-                 <!-- Daily Balance Row -->
-                 <div class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-700 flex justify-between items-center">
+                 <!-- Daily Balance Row (só extrato de conta) -->
+                 <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-700 flex justify-between items-center">
                     <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Saldo</span>
                     <span class="text-sm font-bold" :class="group.runningBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
                         {{ formatCurrency(group.runningBalance) }}
@@ -654,8 +675,13 @@
           </div>
            <!-- Total Balance Footer -->
            <div class="mt-6 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
-               <span class="text-lg font-semibold">Saldo Total</span>
-               <span class="text-2xl font-bold" :class="totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+               <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
+               <span
+                 class="text-2xl font-bold"
+                 :class="isCardStatement
+                   ? 'text-orange-600 dark:text-orange-400'
+                   : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
+               >
                    {{ formatCurrency(totalBalance) }}
                </span>
            </div>
@@ -768,6 +794,25 @@ const toast = useToast();
 // atalho no menu principal, diferente do Extrato de conta.
 const isCardStatement = computed(() => route.name === 'CreditCardStatement');
 
+// Fatura ativa no extrato do cartão (resolvida por ?invoice= ou ?month=&year=).
+const cardInvoice = ref<{
+  id: string;
+  month: number;
+  year: number;
+  total_amount: number;
+  status: string;
+  due_date: string | null;
+} | null>(null);
+
+const invoiceMonthNames = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
+];
+const invoiceLabel = computed(() => {
+  if (!cardInvoice.value) return null;
+  return `${invoiceMonthNames[cardInvoice.value.month - 1]} ${cardInvoice.value.year}`;
+});
+
 // Pagamento de fatura é modelado como 2 transações ligadas (transfers):
 // perna da conta (expense, account_id) + perna do cartão (income,
 // credit_card_id+invoice_id, RegisterInvoicePaymentModal.vue/
@@ -869,6 +914,12 @@ const filteredTransactions = computed(() => {
 const previousBalance = ref(0);
 
 const fetchPreviousBalance = async () => {
+    // Extrato de cartão lista a fatura isolada — não há saldo acumulado de
+    // meses anteriores pra carregar.
+    if (isCardStatement.value) {
+      previousBalance.value = 0;
+      return;
+    }
     if (!currentWorkspace.value?.id) return;
     
     // Get the first day of the selected month
@@ -960,6 +1011,11 @@ const groupedTransactions = computed(() => {
 });
 
 const totalBalance = computed(() => {
+    // Extrato de cartão: espelha invoices.total_amount (mesmo número do cartão).
+    if (isCardStatement.value) {
+      return Number(cardInvoice.value?.total_amount) || 0;
+    }
+
     // If no transactions, just return previous balance
     if (filteredTransactions.value.length === 0) return previousBalance.value;
     
@@ -1306,6 +1362,44 @@ const GetTransactionActions = (tx: any) => [
 ];
 
 // Data Fetching
+const resolveCardInvoice = async () => {
+  cardInvoice.value = null;
+  if (!isCardStatement.value || !currentWorkspace.value || !effectiveCreditCardId.value) return;
+
+  const invoiceId = typeof route.query.invoice === 'string' ? route.query.invoice : null;
+  if (invoiceId) {
+    const { data, error } = await supabase
+      .from('invoices')
+      .select('id, month, year, total_amount, status, due_date')
+      .eq('id', invoiceId)
+      .eq('credit_card_id', effectiveCreditCardId.value)
+      .eq('workspace_id', currentWorkspace.value.id)
+      .maybeSingle();
+    if (error) {
+      console.error('Error fetching invoice by id:', error);
+      return;
+    }
+    cardInvoice.value = data;
+    return;
+  }
+
+  const month = Number(route.query.month) || (selectedMonth.value.getMonth() + 1);
+  const year = Number(route.query.year) || selectedMonth.value.getFullYear();
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('id, month, year, total_amount, status, due_date')
+    .eq('credit_card_id', effectiveCreditCardId.value)
+    .eq('workspace_id', currentWorkspace.value.id)
+    .eq('month', month)
+    .eq('year', year)
+    .maybeSingle();
+  if (error) {
+    console.error('Error fetching invoice by month:', error);
+    return;
+  }
+  cardInvoice.value = data;
+};
+
 const fetchTransactions = async () => {
   if (!currentWorkspace.value) return;
 
@@ -1322,6 +1416,14 @@ const fetchTransactions = async () => {
   const endOfMonth = dayFilter ? new Date(dayFilter + 'T23:59:59') : new Date(year, month + 1, 0);
 
   try {
+    if (isCardStatement.value) {
+      await resolveCardInvoice();
+      if (!cardInvoice.value?.id) {
+        transactions.value = [];
+        return;
+      }
+    }
+
     let query = supabase
       .from('transactions')
       .select(`
@@ -1339,19 +1441,19 @@ const fetchTransactions = async () => {
         )
       `)
       .eq('workspace_id', currentWorkspace.value.id)
-      .gte('date', startOfMonth.toISOString())
-      .lte('date', endOfMonth.toISOString())
       .order('date', { ascending: false });
 
     if (effectiveCreditCardId.value) {
-      // Extrato do Cartão (acessado só de dentro de /credit-cards) — mostra
-      // as transações desse cartão específico. Pagamento de fatura entra
-      // aqui pela perna do cartão (credit_card_id set, type='income' —
-      // RegisterInvoicePaymentModal.vue), não pela perna da conta.
-      query = query.eq('credit_card_id', effectiveCreditCardId.value);
+      // Extrato do Cartão: só transações da fatura resolvida (não o mês civil).
+      query = query
+        .eq('credit_card_id', effectiveCreditCardId.value)
+        .eq('invoice_id', cardInvoice.value!.id);
     } else {
       // Extrato normal (menu principal) — cartão fica de fora por enquanto.
-      query = query.is('credit_card_id', null);
+      query = query
+        .is('credit_card_id', null)
+        .gte('date', startOfMonth.toISOString())
+        .lte('date', endOfMonth.toISOString());
       if (effectiveAccountId.value) {
         query = query.eq('account_id', effectiveAccountId.value);
       } else if (accountCardFilter.value.scope === 'account') {
@@ -1371,10 +1473,14 @@ const fetchTransactions = async () => {
 };
 
 // Watches
-watch([currentWorkspace, selectedMonth, effectiveAccountId, effectiveCreditCardId, accountCardFilter], () => {
+watch(
+  [currentWorkspace, selectedMonth, effectiveAccountId, effectiveCreditCardId, accountCardFilter, () => route.query.invoice, () => route.query.month, () => route.query.year],
+  () => {
     fetchPreviousBalance();
     fetchTransactions();
-}, { immediate: true, deep: true });
+  },
+  { immediate: true, deep: true }
+);
 
 // Reaplica o filtro de conta/cartão a partir da URL a cada navegação (ex:
 // clicar em "Extrato" pelo menu não deve manter o filtro da visita anterior;
