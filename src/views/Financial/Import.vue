@@ -164,6 +164,9 @@
 
           <div class="mt-3">
             <Button variant="primary" size="sm" :disabled="!canValidate" :on-click="handleValidate">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
               {{ validating ? 'Validando...' : 'Validar arquivo' }}
             </Button>
           </div>
@@ -263,8 +266,15 @@
                       {{ formatInvoice(row) }}
                     </td>
                     <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
-                      <span v-if="row.categoryName" class="inline-flex items-center gap-1.5">
-                        {{ row.categoryName }}
+                      <div class="flex items-center gap-1.5">
+                        <select
+                          :value="row.categoryId ?? ''"
+                          @change="handleCategoryChange(row, ($event.target as HTMLSelectElement).value)"
+                          class="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                        >
+                          <option value="">— sem categoria —</option>
+                          <option v-for="cat in categoriesForType(row.type)" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                        </select>
                         <span
                           v-if="row.categorySource === 'ai'"
                           class="inline-flex items-center rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
@@ -272,8 +282,7 @@
                         >
                           IA
                         </span>
-                      </span>
-                      <span v-else class="text-gray-400 dark:text-gray-600">—</span>
+                      </div>
                     </td>
                     <td class="px-3 py-3">
                       <span v-if="row.status === 'ok'" class="inline-flex items-center rounded-full bg-success-50 px-2.5 py-1 text-xs font-medium text-success-700 dark:bg-success-500/15 dark:text-success-400">OK</span>
@@ -335,6 +344,12 @@ interface CreditCardOption {
   brand?: string
 }
 
+interface CategoryOption {
+  id: string
+  name: string
+  type: 'income' | 'expense' | 'both'
+}
+
 interface ValidatedRow {
   rowNumber: number
   date: string | null
@@ -361,6 +376,7 @@ const { success, error: showError } = useToast()
 const currentPageTitle = ref('Importar Transações')
 const importType = ref<ImportType>('account')
 const accounts = ref<AccountOption[]>([])
+const categories = ref<CategoryOption[]>([])
 const creditCards = ref<CreditCardOption[]>([])
 const targetId = ref<string>('')
 const targetSearch = ref('')
@@ -450,6 +466,47 @@ const fetchDependencies = async () => {
     .eq('workspace_id', currentWorkspace.value.id)
     .order('name')
   if (cards) creditCards.value = cards as CreditCardOption[]
+  const { data: cats } = await supabase
+    .from('categories')
+    .select('id, name, type')
+    .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
+    .order('name')
+  if (cats) categories.value = cats as CategoryOption[]
+}
+
+// Categorias compatíveis com o tipo da linha (income/expense) — "both"
+// (ex: Ajuste de Saldo) serve pros dois.
+const categoriesForType = (type: 'income' | 'expense') =>
+  categories.value.filter((c) => c.type === type || c.type === 'both')
+
+// Edição manual de categoria direto na tabela de preview — cobre tanto
+// quem não quer usar IA quanto o caso de import grande (categorização por
+// IA pulada acima de AI_CATEGORIZE_IMPORT_ROW_LIMIT no backend): dá pra ir
+// preenchendo linha por linha antes de importar, sem depender só do
+// "Categorizar pendentes" pós-import.
+const handleCategoryChange = (row: ValidatedRow, categoryId: string) => {
+  if (!categoryId) {
+    row.categoryId = null
+    row.categoryName = null
+    row.categorySource = null
+    return
+  }
+  const category = categories.value.find((c) => c.id === categoryId)
+  row.categoryId = categoryId
+  row.categoryName = category?.name ?? null
+  row.categorySource = 'manual'
+
+  // Linha com erro só por causa da categoria da planilha (nome errado/tipo
+  // incompatível) — escolher uma categoria válida aqui resolve o erro,
+  // libera o checkbox de novo. Outros erros (data/valor/tag inválidos)
+  // continuam bloqueando.
+  if (row.status === 'error') {
+    row.errors = row.errors.filter((e) => !e.startsWith('Categoria '))
+    if (row.errors.length === 0) {
+      row.status = 'ok'
+      selectedRows.value[row.rowNumber] = true
+    }
+  }
 }
 
 const ACCEPTED_EXTENSIONS = ['.xlsx']

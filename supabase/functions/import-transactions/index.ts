@@ -368,14 +368,15 @@ serve(async (req) => {
         workspaceId,
       )
 
-      // Import grande (ex: export do Pluggy, Categoria sempre em branco) com
-      // muitas linhas pra categorizar travaria a validate inteira esperando
-      // dezenas de rounds de chamada de IA (risco real de timeout da edge
-      // function, o que perderia TODO o resultado da validação, não só a
-      // categorização). Acima do limite, pula a IA aqui — o commit segue
-      // funcionando normal (categoria fica em branco), e o usuário categoriza
-      // depois em lotes controlados com "Categorizar pendentes" no Extrato.
-      const AI_CATEGORIZE_IMPORT_ROW_LIMIT = 150
+      // A validate agora responde em stream (progresso real, ver abaixo),
+      // então o risco de "parece travado" já não existe — o limite aqui é só
+      // contra o teto de execução da própria plataforma (edge function),
+      // que streaming não estende: em ~2000 linhas / batch 40 / concorrência
+      // 6 são ~9 rounds sequenciais de chamada à OpenRouter, ainda dentro de
+      // uma margem segura. Acima disso, pula a IA aqui (commit segue normal,
+      // categoria em branco) — usuário categoriza depois em lotes controlados
+      // com "Categorizar pendentes" no Extrato.
+      const AI_CATEGORIZE_IMPORT_ROW_LIMIT = 2000
       const categorizationSkipped = rowsNeedingCategory.length > AI_CATEGORIZE_IMPORT_ROW_LIMIT
 
       const buildDoneEvent = () => ({
