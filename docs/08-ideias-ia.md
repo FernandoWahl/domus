@@ -23,11 +23,7 @@ Convenção dos marcadores de viabilidade:
 - [ ] ⚪ Alerta de duplicata em tempo real ao lançar transação manual — mesma lógica determinística (valor+data+descrição) já usada no import, sem LLM.
 - [ ] 🟢 Busca em linguagem natural direto na tela (não só via chat do Cato) — reusa `search_transactions` (embedding/pgvector) já existente; 1 chamada de IA por busca só pra extrair filtros (data/merchant), não por keystroke.
 
-### Lançamento manual (CardTransactionModal / Despesas / Receitas)
-- [ ] 🟡 OCR de recibo inline — hoje só guarda o arquivo (`receipt_url`); Cato já processa anexo de imagem via chat, falta trazer pro botão "Anexar recibo" do próprio modal (foto → preenche valor/data/estabelecimento/categoria). Tratar saída como rascunho, nunca auto-commitar.
-
 ### Cartões / Faturas
-- [ ] 🟡 Import de fatura em foto/PDF (além do XLSX) — parse via modelo com visão. Mesmo cuidado do OCR de recibo.
 - [ ] ⚪+🟢 Detecção de anomalia — cobrança muito acima da média histórica da categoria/estabelecimento (cálculo é SQL); IA só narra o alerta.
 
 ### Assinaturas
@@ -43,4 +39,3 @@ Convenção dos marcadores de viabilidade:
 
 - Conta sem nenhum crédito comprado tem limite diário baixo pra modelos `:free` — a própria doc da OpenRouter marca isso como "não indicado pra produção". Comprando um mínimo de créditos, o limite sobe bastante. Vale colocar uns trocados lá antes de rodar isso tudo em produção. Checar limite atual: `GET /api/v1/key` ou `openrouter.ai/settings/credits`.
 - Sempre bater em lote (várias linhas num prompt só), nunca 1 chamada por linha/transação — é o que faz o import de 1000+ linhas caber em poucas requests.
-- Ideias com 🟡 (visão) são as mais arriscadas em modelo free — considerar pago só nesses dois pontos (recibo/fatura foto) se a qualidade do free não convencer.

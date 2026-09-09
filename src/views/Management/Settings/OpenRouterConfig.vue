@@ -59,35 +59,7 @@
       </PageCard>
 
       <PageCard v-if="configured" title="Uso e custos">
-        <LoadingSpinner v-if="loadingUsage" size="md" />
-
-        <div v-else-if="usageRows.length === 0" class="text-sm text-gray-500 dark:text-gray-400">
-          Nenhum uso registrado ainda.
-        </div>
-
-        <div v-else class="space-y-6">
-          <div>
-            <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-              Total desde que a chave foi cadastrada
-            </span>
-            <p class="text-2xl font-bold text-gray-800 dark:text-white mt-1">{{ formatUSD(totalCost) }}</p>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="lg:col-span-2">
-              <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Custo por dia</h4>
-              <apexchart type="bar" height="220" :options="dailyCostChartOptions" :series="dailyCostChartSeries" />
-            </div>
-            <div>
-              <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Custo por feature</h4>
-              <apexchart type="donut" height="220" :options="sourceCostChartOptions" :series="sourceCostChartSeries" />
-            </div>
-            <div>
-              <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Custo por modelo</h4>
-              <apexchart type="donut" height="220" :options="modelCostChartOptions" :series="modelCostChartSeries" />
-            </div>
-          </div>
-        </div>
+        <AiUsagePanel :workspace-id="currentWorkspace?.id" />
       </PageCard>
 
       <PageCard title="Como obter sua chave">
@@ -150,7 +122,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
@@ -158,6 +130,7 @@ import PageCard from '@/components/ui/PageCard.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import Button from '@/components/ui/Button.vue';
+import AiUsagePanel from '@/components/settings/AiUsagePanel.vue';
 import { supabase } from '@/lib/supabase';
 import { useNotification } from '@/composables/useNotification';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
@@ -167,13 +140,6 @@ const currentPageTitle = ref('Chave de IA');
 const { success, error: notifyError } = useNotification();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
-
-const SOURCE_LABELS: Record<string, string> = {
-  chat: 'Cato',
-  'import-transactions': 'Importação',
-  'dashboard-insights': 'Insights',
-  'learn-memory': 'Memória (Cato)',
-}
 
 const loadingStatus = ref(true);
 const configured = ref(false);
@@ -187,15 +153,7 @@ const canManage = ref(false);
 
 const form = ref({ apiKey: '' });
 
-interface UsageRow {
-  source: string
-  model: string | null
-  cost_usd: number
-  created_at: string
-}
-
-const loadingUsage = ref(false);
-const usageRows = ref<UsageRow[]>([]);
+const formatDate = (value: string) => new Date(value).toLocaleDateString('pt-BR');
 
 const callOpenRouterCredentials = (body: Record<string, unknown>) =>
   callEdgeFunction('openrouter-credentials', { ...body, workspaceId: currentWorkspace.value?.id });
@@ -236,7 +194,6 @@ const saveKey = async () => {
     form.value = { apiKey: '' };
     await fetchStatus();
     await workspaceStore.refreshOpenRouterKeyStatus();
-    await fetchUsage();
   } catch (err: unknown) {
     notifyError('Erro ao salvar', err instanceof Error ? err.message : 'Não foi possível salvar a chave.');
   } finally {
@@ -259,126 +216,8 @@ const removeKey = async () => {
   }
 };
 
-const fetchUsage = async () => {
-  if (!currentWorkspace.value) return;
-  loadingUsage.value = true;
-  try {
-    const { data, error } = await supabase
-      .from('ai_usage_log')
-      .select('source, model, cost_usd, created_at')
-      .eq('workspace_id', currentWorkspace.value.id)
-      .order('created_at', { ascending: true });
-    if (error) throw error;
-    usageRows.value = data ?? [];
-  } catch (err: unknown) {
-    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível carregar o uso.');
-  } finally {
-    loadingUsage.value = false;
-  }
-};
-
-const totalCost = computed(() => usageRows.value.reduce((sum, r) => sum + Number(r.cost_usd), 0));
-
-const dailyCosts = computed(() => {
-  const byDay = new Map<string, number>();
-  for (const row of usageRows.value) {
-    const day = row.created_at.slice(0, 10);
-    byDay.set(day, (byDay.get(day) ?? 0) + Number(row.cost_usd));
-  }
-  return Array.from(byDay.entries()).sort(([a], [b]) => a.localeCompare(b));
-});
-
-const bySource = computed(() => {
-  const totals = new Map<string, number>();
-  for (const row of usageRows.value) {
-    totals.set(row.source, (totals.get(row.source) ?? 0) + Number(row.cost_usd));
-  }
-  return Array.from(totals.entries());
-});
-
-const byModel = computed(() => {
-  const totals = new Map<string, number>();
-  for (const row of usageRows.value) {
-    const key = row.model || 'desconhecido';
-    totals.set(key, (totals.get(key) ?? 0) + Number(row.cost_usd));
-  }
-  return Array.from(totals.entries()).sort(([, a], [, b]) => b - a);
-});
-
-const formatUSD = (value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
-const formatDate = (value: string) => new Date(value).toLocaleDateString('pt-BR');
-
-const dailyCostChartOptions = computed(() => ({
-  chart: { toolbar: { show: false }, fontFamily: 'inherit' },
-  plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-  colors: ['#f59e0b'],
-  dataLabels: { enabled: false },
-  xaxis: {
-    categories: dailyCosts.value.map(([day]) => formatDate(day)),
-  },
-  yaxis: { labels: { formatter: (val: number) => formatUSD(val) } },
-  tooltip: { y: { formatter: (val: number) => formatUSD(val) } },
-}));
-
-const dailyCostChartSeries = computed(() => [
-  { name: 'Custo', data: dailyCosts.value.map(([, cost]) => cost) },
-]);
-
-const sourceCostChartOptions = computed(() => ({
-  chart: { fontFamily: 'inherit', foreColor: '#9ca3af' },
-  labels: bySource.value.map(([source]) => SOURCE_LABELS[source] ?? source),
-  colors: ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6'],
-  legend: { position: 'bottom', labels: { colors: '#9ca3af' } },
-  dataLabels: {
-    formatter: (val: number) => `${Math.round(val)}%`,
-    style: { colors: ['#ffffff'] },
-  },
-  plotOptions: {
-    pie: {
-      donut: {
-        labels: {
-          show: true,
-          total: { show: true, label: 'Total', color: '#9ca3af', formatter: () => formatUSD(totalCost.value) },
-          value: { color: '#e5e7eb', formatter: (val: string) => formatUSD(Number(val)) },
-        },
-      },
-    },
-  },
-  tooltip: { y: { formatter: (val: number) => formatUSD(val) } },
-}));
-
-const sourceCostChartSeries = computed(() => bySource.value.map(([, cost]) => cost));
-
-const MODEL_COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4', '#f43f5e', '#84cc16'];
-
-const modelCostChartOptions = computed(() => ({
-  chart: { fontFamily: 'inherit', foreColor: '#9ca3af' },
-  labels: byModel.value.map(([model]) => model),
-  colors: MODEL_COLORS,
-  legend: { position: 'bottom', labels: { colors: '#9ca3af' }, fontSize: '11px' },
-  dataLabels: {
-    formatter: (val: number) => `${Math.round(val)}%`,
-    style: { colors: ['#ffffff'] },
-  },
-  plotOptions: {
-    pie: {
-      donut: {
-        labels: {
-          show: true,
-          total: { show: true, label: 'Total', color: '#9ca3af', formatter: () => formatUSD(totalCost.value) },
-          value: { color: '#e5e7eb', formatter: (val: string) => formatUSD(Number(val)) },
-        },
-      },
-    },
-  },
-  tooltip: { y: { formatter: (val: number) => formatUSD(val) } },
-}));
-
-const modelCostChartSeries = computed(() => byModel.value.map(([, cost]) => cost));
-
 onMounted(() => {
   fetchStatus();
   fetchRole();
-  fetchUsage();
 });
 </script>

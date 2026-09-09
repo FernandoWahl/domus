@@ -38,6 +38,7 @@ interface LogAIUsageParams {
   model?: string
   promptTokens?: number
   completionTokens?: number
+  cachedTokens?: number
   costUsd: number
 }
 
@@ -56,6 +57,7 @@ export async function logAIUsage(
       model: params.model ?? null,
       prompt_tokens: params.promptTokens ?? null,
       completion_tokens: params.completionTokens ?? null,
+      cached_tokens: params.cachedTokens ?? null,
       cost_usd: params.costUsd,
     })
   } catch (err) {
@@ -79,12 +81,21 @@ export function notConfiguredResponse(corsHeaders: Record<string, string>): Resp
 // usage:{include:true} no body. Retorna null se o campo não vier (modelo/
 // provider que não suporta usage accounting) — nesse caso o call site loga
 // custo 0 em vez de travar.
-export function extractUsage(data: { model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } }) {
+export function extractUsage(data: {
+  model?: string
+  usage?: {
+    prompt_tokens?: number
+    completion_tokens?: number
+    cost?: number
+    prompt_tokens_details?: { cached_tokens?: number }
+  }
+}) {
   if (!data?.usage) return null
   return {
     model: data.model,
     promptTokens: data.usage.prompt_tokens,
     completionTokens: data.usage.completion_tokens,
+    cachedTokens: data.usage.prompt_tokens_details?.cached_tokens ?? 0,
     costUsd: data.usage.cost ?? 0,
   }
 }

@@ -13,7 +13,10 @@
     "format": "prettier --write src/",
     "db:seed": "node scripts/seed-dev.mjs",
     "db:reset": "supabase db reset",
-    "db:reset-seed": "supabase db reset && npm run db:seed"
+    "db:reset-seed": "supabase db reset && npm run db:seed",
+    "db:push": "supabase db push",
+    "functions:deploy": "supabase functions deploy",
+    "deploy:prod": "npm run db:push && npm run functions:deploy"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.15",

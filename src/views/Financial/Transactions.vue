@@ -183,9 +183,27 @@
             <!-- Account/Credit Card Filter -->
             <AccountCardFilter v-model="accountCardFilter" />
 
+            <!-- IA — categorizar/tag pendentes em lote -->
+            <button
+              v-if="hasOpenRouterKey !== false"
+              :disabled="categorizingPending"
+              @click="handleCategorizePending"
+              class="h-11 flex items-center px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              {{ categorizingPending ? 'Categorizando...' : 'Categorizar pendentes' }}
+            </button>
+            <button
+              v-if="hasOpenRouterKey !== false"
+              :disabled="suggestingTagsPending"
+              @click="handleSuggestTagsPending"
+              class="h-11 flex items-center px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              {{ suggestingTagsPending ? 'Sugerindo tags...' : 'Sugerir tags' }}
+            </button>
+
             <!-- Clear All Filters (só aparece com algum filtro ativo) -->
             <button
-              v-if="selectedTags.length > 0 || selectedCategories.length > 0 || accountCardFilter.scope !== 'all' || searchQuery"
+              v-if="selectedTags.length > 0 || selectedCategories.length > 0 || accountCardFilter.scope !== 'all' || searchQuery || nlQuery"
               @click="clearAllFilters"
               class="h-11 flex items-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors whitespace-nowrap"
             >
@@ -193,6 +211,35 @@
             </button>
         </div>
       </div>
+
+      <!-- Busca em linguagem natural (IA) -->
+      <div v-if="hasOpenRouterKey !== false" class="mb-6 flex items-center gap-2">
+        <div class="relative flex-1 max-w-xl">
+          <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+          </svg>
+          <input
+            v-model="nlQuery"
+            type="text"
+            placeholder="Pergunte algo, ex: gastos com Uber nos últimos 3 meses"
+            class="h-11 w-full pl-10 pr-3 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            @keyup.enter="handleNlSearch"
+          />
+        </div>
+        <button
+          :disabled="nlSearching || !nlQuery.trim()"
+          @click="handleNlSearch"
+          class="h-11 flex items-center px-4 bg-brand-500 text-white rounded-lg text-sm font-medium hover:bg-brand-600 transition-colors disabled:opacity-50 whitespace-nowrap"
+        >
+          {{ nlSearching ? 'Buscando...' : 'Buscar' }}
+        </button>
+      </div>
+      <!-- Discreto, não bloqueia — as 3 features de IA funcionam sem chave,
+           simplesmente ficam escondidas nessa tela. -->
+      <p v-if="hasOpenRouterKey === false" class="mb-6 text-sm text-gray-500 dark:text-gray-400">
+        <router-link to="/settings/openrouter" class="font-medium text-brand-600 hover:underline dark:text-brand-400">Configure sua chave de IA</router-link>
+        pra categorizar pendentes, sugerir tags e buscar em linguagem natural.
+      </p>
 
       <!-- Month Carousel -->
       <div class="mb-6">
@@ -442,6 +489,7 @@ import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from "pinia";
 import { useToast } from "@/composables/useToast";
+import { callEdgeFunction } from "@/composables/useEdgeFunction";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
@@ -460,7 +508,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 
 const route = useRoute();
 const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const toast = useToast();
 
 // State
@@ -507,6 +555,16 @@ const lastProcessedTag = ref<string | null>(null);
 const selectedCategories = ref<string[]>([]);
 const isCategoryFilterOpen = ref(false);
 const categorySearchQuery = ref('');
+
+// IA — categorizar/tag pendentes em lote + busca em linguagem natural
+const categorizingPending = ref(false);
+const suggestingTagsPending = ref(false);
+const nlQuery = ref('');
+const nlSearching = ref(false);
+// Quando setado (pela busca NL), sobrepõe o range de data calculado a
+// partir de selectedMonth em fetchTransactions — limpo ao trocar de mês
+// manualmente ou em "Limpar Filtros".
+const nlDateOverride = ref<{ startDate: string; endDate: string } | null>(null);
 
 // Computed Logic
 // Todas as tags do workspace (não só as que aparecem nas transações já
@@ -896,6 +954,79 @@ const clearAllFilters = () => {
     selectedCategories.value = [];
     accountCardFilter.value = { scope: 'all', id: null };
     searchQuery.value = '';
+    nlQuery.value = '';
+    nlDateOverride.value = null;
+};
+
+// IA — categorizar pendentes / sugerir tags / busca natural
+const handleCategorizePending = async () => {
+  if (!currentWorkspace.value) return;
+  categorizingPending.value = true;
+  try {
+    const r = await callEdgeFunction<{ processed: number; categorized: number; remaining: number }>(
+      'categorize-pending-transactions',
+      { workspaceId: currentWorkspace.value.id },
+    );
+    toast.success(`${r.categorized} de ${r.processed} transações categorizadas por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
+    await fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao categorizar pendentes.');
+  } finally {
+    categorizingPending.value = false;
+  }
+};
+
+const handleSuggestTagsPending = async () => {
+  if (!currentWorkspace.value) return;
+  suggestingTagsPending.value = true;
+  try {
+    const r = await callEdgeFunction<{ processed: number; tagged: number; remaining: number }>(
+      'suggest-tags-pending-transactions',
+      { workspaceId: currentWorkspace.value.id },
+    );
+    toast.success(`${r.tagged} de ${r.processed} transações receberam tags por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
+    await fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao sugerir tags.');
+  } finally {
+    suggestingTagsPending.value = false;
+  }
+};
+
+interface NlFilters {
+  startDate?: string;
+  endDate?: string;
+  categoryIds?: string[];
+  tagIds?: string[];
+  accountId?: string;
+  creditCardId?: string;
+  merchantSearch?: string;
+}
+
+const applyNlFilters = (f: NlFilters) => {
+  if (f.categoryIds?.length) selectedCategories.value = f.categoryIds;
+  if (f.tagIds?.length) selectedTags.value = f.tagIds;
+  if (f.accountId) accountCardFilter.value = { scope: 'account', id: f.accountId };
+  nlDateOverride.value = f.startDate && f.endDate ? { startDate: f.startDate, endDate: f.endDate } : null;
+  if (f.merchantSearch) searchQuery.value = f.merchantSearch;
+};
+
+const handleNlSearch = async () => {
+  if (!currentWorkspace.value || !nlQuery.value.trim()) return;
+  nlSearching.value = true;
+  try {
+    const r = await callEdgeFunction<{ filters: NlFilters; note?: string }>('search-transactions-nl', {
+      workspaceId: currentWorkspace.value.id,
+      question: nlQuery.value,
+    });
+    applyNlFilters(r.filters);
+    if (r.note) toast.info(r.note);
+    await fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro na busca.');
+  } finally {
+    nlSearching.value = false;
+  }
 };
 
 // Todas as tags/categorias do workspace (independente do mês) — usadas pelos
@@ -915,20 +1046,25 @@ const fetchFilterOptions = async () => {
   }
 };
 
+// Início/fim do mês selecionado no MonthCarousel.
+const computeMonthRange = (month: Date) => {
+  const year = month.getFullYear();
+  const monthNum = month.getMonth() + 1;
+  const startDate = `${year}-${String(monthNum).padStart(2, '0')}-01`;
+  const lastDay = new Date(year, monthNum, 0).getDate();
+  const endDate = `${year}-${String(monthNum).padStart(2, '0')}-${lastDay} 23:59:59`;
+  return { startDate, endDate };
+};
+
 // Data Fetching
 const fetchTransactions = async () => {
   if (!currentWorkspace.value) return;
 
   loading.value = true;
   try {
-    const year = selectedMonth.value.getFullYear();
-    const month = selectedMonth.value.getMonth() + 1;
-    
-    // Start/End of month
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    // Last day calculus
-    const lastDay = new Date(year, month, 0).getDate();
-    const endDate = `${year}-${String(month).padStart(2, '0')}-${lastDay} 23:59:59`;
+    // Busca NL com range livre (ex: "últimos 3 meses") sobrepõe o mês do
+    // carousel — limpo ao trocar de mês manualmente ou em "Limpar Filtros".
+    const { startDate, endDate } = nlDateOverride.value ?? computeMonthRange(selectedMonth.value);
 
     let query = supabase
       .from('transactions')
@@ -1002,6 +1138,13 @@ const handleTransactionSaved = () => {
 };
 
 // Watches
+// Troca de mês manual (carousel) sempre limpa o override de data da busca
+// NL — senão a tela "trava" ignorando o carousel. Precisa rodar antes do
+// watch combinado abaixo (mesma ordem de registro = mesma ordem de disparo).
+watch(selectedMonth, () => {
+    nlDateOverride.value = null;
+});
+
 watch([currentWorkspace, selectedMonth, transactionType, accountCardFilter], () => {
     fetchTransactions();
 }, { immediate: true, deep: true });

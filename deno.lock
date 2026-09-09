@@ -46,6 +46,7 @@
         "npm:dropzone@^6.0.0-beta.2",
         "npm:eslint-plugin-vue@^9.32.0",
         "npm:eslint@^9.18.0",
+        "npm:exceljs@^4.4.0",
         "npm:flatpickr@^4.6.13",
         "npm:jiti@^2.4.2",
         "npm:jsvectormap@^1.6.0",
