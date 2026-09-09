@@ -33,8 +33,8 @@ export function resolveCategory(
 // compartilhado, provider fora do ar etc) — mesmo modelo de fallback nativo
 // da OpenRouter (campo "models", tentado em ordem até um responder).
 const OPENROUTER_CATEGORIZE_MODELS = ['nex-agi/nex-n2.5-mini:free', 'deepseek/deepseek-v4-flash-0731']
-const AI_CATEGORIZE_BATCH_SIZE = 30
-const AI_CATEGORIZE_CONCURRENCY = 4
+const AI_CATEGORIZE_BATCH_SIZE = 40
+const AI_CATEGORIZE_CONCURRENCY = 6
 
 // Sugere categoria pra linhas sem categoria resolvida. Best-effort: qualquer
 // falha (sem API key, rate limit, JSON malformado, nome sugerido que não
@@ -139,6 +139,7 @@ export async function suggestCategoriesForRows(
   apiKey: string | null,
   workspaceId: string,
   source: string,
+  onProgress?: (processed: number, total: number) => void,
 ): Promise<Map<number, string>> {
   if (!apiKey || rows.length === 0 || categoryNames.length === 0) return new Map()
 
@@ -148,12 +149,15 @@ export async function suggestCategoriesForRows(
   }
 
   const merged = new Map<number, string>()
+  let processed = 0
   for (let i = 0; i < batches.length; i += AI_CATEGORIZE_CONCURRENCY) {
     const group = batches.slice(i, i + AI_CATEGORIZE_CONCURRENCY)
     const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categoryNames, apiKey, workspaceId, source)))
     for (const result of results) {
       for (const [rowNumber, category] of result) merged.set(rowNumber, category)
     }
+    processed += group.reduce((sum, batch) => sum + batch.length, 0)
+    onProgress?.(Math.min(processed, rows.length), rows.length)
   }
   return merged
 }

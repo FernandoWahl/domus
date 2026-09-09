@@ -71,22 +71,27 @@ const merchantNameOf = (tx: any): string =>
   tx.merchant?.name ?? tx.merchant?.businessName ?? tx.description ?? 'Transação'
 
 // GET /transactions (v1, paginado por page/pageSize) está deprecado (410
-// ENDPOINT_DEPRECATED) — a Pluggy exige /v2/transactions, paginado por cursor
-// (campo `next` da resposta, repassado como querystring `cursor` na próxima
-// chamada; `next: null` = última página).
+// ENDPOINT_DEPRECATED) — a Pluggy exige /v2/transactions, paginado por
+// cursor. IMPORTANTE: `next` da resposta NÃO é um token solto pra mandar
+// como `cursor=...` (isso dá 400 "property cursor should not exist") — já
+// vem como a QUERYSTRING COMPLETA da próxima página (ex:
+// "?accountId=...&after=BASE64=="), pronta pra colar direto na URL. Sem essa
+// correção, qualquer conta com mais de ~500 transações (1 página) tinha a
+// sincronização cortada silenciosamente (o catch abaixo só faz `break`).
+// `next` ausente/null = última página.
 const fetchAllPluggyTransactions = async (accountId: string, headers: Record<string, string>): Promise<any[]> => {
   const all: any[] = []
-  let cursor: string | null = null
+  let nextQuery: string | null = null
   do {
-    const url = new URL('https://api.pluggy.ai/v2/transactions')
-    url.searchParams.set('accountId', accountId)
-    if (cursor) url.searchParams.set('cursor', cursor)
-    const res = await fetch(url.toString(), { headers })
+    const url: string = nextQuery
+      ? `https://api.pluggy.ai/v2/transactions${nextQuery}`
+      : `https://api.pluggy.ai/v2/transactions?accountId=${accountId}`
+    const res: Response = await fetch(url, { headers })
     if (!res.ok) break
-    const body = await res.json()
+    const body: { results?: any[]; next?: string | null } = await res.json()
     all.push(...(body.results ?? []))
-    cursor = body.next ?? null
-  } while (cursor)
+    nextQuery = body.next ?? null
+  } while (nextQuery)
   return all
 }
 

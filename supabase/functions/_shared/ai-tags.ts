@@ -5,8 +5,8 @@ import { normalize } from './ai-categorize.ts'
 // pode ganhar 0, 1 ou mais tags (categoria é sempre 0 ou 1).
 
 const AI_TAG_MODELS = ['nex-agi/nex-n2.5-mini:free', 'deepseek/deepseek-v4-flash-0731']
-const AI_TAG_BATCH_SIZE = 30
-const AI_TAG_CONCURRENCY = 4
+const AI_TAG_BATCH_SIZE = 40
+const AI_TAG_CONCURRENCY = 6
 
 interface Tag {
   id: string

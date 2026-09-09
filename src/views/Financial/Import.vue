@@ -176,10 +176,31 @@
           </p>
         </div>
 
-        <LoadingSpinner v-if="validating" />
+        <div v-if="validating" class="flex flex-col items-center gap-3 py-4">
+          <LoadingSpinner />
+          <div class="text-center">
+            <p class="text-sm text-gray-600 dark:text-gray-300">{{ validationProgress?.message || 'Validando arquivo...' }}</p>
+            <template v-if="validationProgress?.total">
+              <div class="mt-2 h-1.5 w-56 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                <div
+                  class="h-full bg-brand-500 transition-all"
+                  :style="{ width: `${Math.round(((validationProgress.current ?? 0) / validationProgress.total) * 100)}%` }"
+                ></div>
+              </div>
+              <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ validationProgress.current ?? 0 }} / {{ validationProgress.total }}</p>
+            </template>
+          </div>
+        </div>
 
         <!-- Preview -->
         <div v-if="previewRows.length > 0" class="space-y-4">
+          <p v-if="categorizationSkippedCount > 0" class="text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-white/[0.03] border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2">
+            Arquivo grande — pulamos a sugestão automática de categoria pra {{ categorizationSkippedCount }} linhas sem categoria (evita travar a importação).
+            Depois de importar, use
+            <router-link to="/transactions/statement" class="font-medium text-brand-600 hover:underline dark:text-brand-400">Extrato → Categorizar pendentes</router-link>
+            pra categorizar em lote.
+          </p>
+
           <div class="flex flex-wrap gap-2">
             <span
               class="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium"
@@ -355,6 +376,8 @@ const downloadingTemplate = ref(false)
 
 const previewRows = ref<ValidatedRow[]>([])
 const selectedRows = ref<Record<number, boolean>>({})
+const categorizationSkippedCount = ref(0)
+const validationProgress = ref<{ message: string; current?: number; total?: number } | null>(null)
 
 const filteredAccounts = computed(() => {
   if (!targetSearch.value) return accounts.value
@@ -508,11 +531,78 @@ const invokeImportFunction = async (formData: FormData) => {
   return data
 }
 
+// A validação (categorização por IA) pode levar bastante tempo em arquivos
+// grandes — supabase.functions.invoke espera o corpo inteiro antes de
+// devolver, sem meio de mostrar progresso. Aqui a function responde em NDJSON
+// (1 objeto JSON por linha: "progress"* -> "done"), então usa fetch cru +
+// leitura incremental do body pra ir atualizando a tela conforme os eventos
+// chegam, em vez de só esperar tudo de uma vez.
+interface ImportValidateDoneEvent {
+  rows: ValidatedRow[]
+  categorizationAvailable: boolean
+  categorizationSkipped: boolean
+  categorizationSkippedCount: number
+}
+
+const invokeImportValidateStreaming = async (
+  formData: FormData,
+  onProgress: (p: { message: string; current?: number; total?: number }) => void,
+): Promise<ImportValidateDoneEvent> => {
+  const { data: { session } } = await supabase.auth.getSession()
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/import-transactions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session?.access_token}` },
+    body: formData,
+  })
+
+  if (!response.ok) {
+    let errMsg = 'Erro na comunicação com o servidor'
+    try {
+      const errBody = await response.json()
+      if (errBody?.error) errMsg = errBody.error
+    } catch {
+      // corpo não era JSON parseável; mantém mensagem genérica
+    }
+    throw new Error(errMsg)
+  }
+  if (!response.body) throw new Error('Resposta sem corpo')
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  let doneEvent: ImportValidateDoneEvent | null = null
+
+  const handleLine = (line: string) => {
+    const trimmed = line.trim()
+    if (!trimmed) return
+    const evt = JSON.parse(trimmed)
+    if (evt.type === 'progress') onProgress(evt)
+    else if (evt.type === 'done') doneEvent = evt
+    else if (evt.type === 'error') throw new Error(evt.error || 'Erro ao processar o arquivo')
+  }
+
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += value
+    let newlineIndex
+    while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
+      handleLine(buffer.slice(0, newlineIndex))
+      buffer = buffer.slice(newlineIndex + 1)
+    }
+  }
+  if (buffer) handleLine(buffer)
+
+  if (!doneEvent) throw new Error('Resposta incompleta do servidor')
+  return doneEvent
+}
+
 const handleValidate = async () => {
   if (!selectedFile.value || !targetId.value) return
   validating.value = true
   previewRows.value = []
   selectedRows.value = {}
+  categorizationSkippedCount.value = 0
+  validationProgress.value = null
   try {
     const formData = new FormData()
     formData.append('action', 'validate')
@@ -520,8 +610,9 @@ const handleValidate = async () => {
     formData.append('targetId', targetId.value)
     formData.append('file', selectedFile.value)
 
-    const data = await invokeImportFunction(formData)
+    const data = await invokeImportValidateStreaming(formData, (p) => { validationProgress.value = p })
     previewRows.value = data.rows
+    categorizationSkippedCount.value = data.categorizationSkipped ? data.categorizationSkippedCount : 0
     const initialSelection: Record<number, boolean> = {}
     for (const row of data.rows as ValidatedRow[]) {
       initialSelection[row.rowNumber] = row.status === 'ok'
@@ -531,6 +622,7 @@ const handleValidate = async () => {
     showError(err instanceof Error ? err.message : 'Erro ao validar arquivo')
   } finally {
     validating.value = false
+    validationProgress.value = null
   }
 }
 

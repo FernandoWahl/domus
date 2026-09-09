@@ -310,8 +310,8 @@ serve(async (req) => {
       if (parsedRows.length === 0) {
         return jsonResponse({ error: 'Nenhuma linha encontrada na planilha' }, 400)
       }
-      if (parsedRows.length > 1000) {
-        return jsonResponse({ error: 'Máximo de 1000 linhas por importação' }, 400)
+      if (parsedRows.length > 5000) {
+        return jsonResponse({ error: 'Máximo de 5000 linhas por importação' }, 400)
       }
 
       const { data: categories } = await supabaseClient
@@ -368,30 +368,87 @@ serve(async (req) => {
         workspaceId,
       )
 
-      if (rowsNeedingCategory.length > 0) {
-        const suggestions = await suggestCategoriesForRows(rowsNeedingCategory, categoryNames, openRouterKey, workspaceId, 'import-transactions')
-        const byRowNumber = new Map(results.map((r) => [r.rowNumber, r]))
-        for (const [rowNumber, suggestedName] of suggestions) {
-          const row = byRowNumber.get(rowNumber)
-          if (!row || row.categoryId) continue
-          const resolved = resolveCategory(suggestedName, row.type, categories ?? [])
-          if (resolved.category) {
-            row.categoryId = resolved.category.id
-            row.categoryName = resolved.category.name
-            row.categorySource = 'ai'
-          }
-        }
-      }
+      // Import grande (ex: export do Pluggy, Categoria sempre em branco) com
+      // muitas linhas pra categorizar travaria a validate inteira esperando
+      // dezenas de rounds de chamada de IA (risco real de timeout da edge
+      // function, o que perderia TODO o resultado da validação, não só a
+      // categorização). Acima do limite, pula a IA aqui — o commit segue
+      // funcionando normal (categoria fica em branco), e o usuário categoriza
+      // depois em lotes controlados com "Categorizar pendentes" no Extrato.
+      const AI_CATEGORIZE_IMPORT_ROW_LIMIT = 150
+      const categorizationSkipped = rowsNeedingCategory.length > AI_CATEGORIZE_IMPORT_ROW_LIMIT
 
-      return jsonResponse({
+      const buildDoneEvent = () => ({
+        type: 'done',
         rows: results,
         categorizationAvailable: !!openRouterKey,
+        categorizationSkipped,
+        categorizationSkippedCount: categorizationSkipped ? rowsNeedingCategory.length : 0,
         summary: {
           total: results.length,
           ok: results.filter((r) => r.status === 'ok').length,
           duplicate: results.filter((r) => r.status === 'duplicate').length,
           error: results.filter((r) => r.status === 'error').length,
         },
+      })
+
+      // Nada pra rodar de IA (sem chave, sem categoria faltando, ou pulado por
+      // volume) — devolve reto, sem precisar de stream.
+      if (rowsNeedingCategory.length === 0 || categorizationSkipped) {
+        return jsonResponse(buildDoneEvent())
+      }
+
+      // Categorização por IA é a única etapa realmente lenta/variável daqui
+      // (dezenas de chamadas sequenciais em grupo pra OpenRouter) — resposta
+      // em stream NDJSON (1 objeto JSON por linha) pra frontend mostrar
+      // progresso real em vez de só um spinner mudo. Encoding manual em vez
+      // de usar jsonResponse: aqui a resposta é aberta aos poucos, não de uma
+      // vez.
+      const encoder = new TextEncoder()
+      const stream = new ReadableStream({
+        async start(controller) {
+          const write = (obj: unknown) => controller.enqueue(encoder.encode(JSON.stringify(obj) + '\n'))
+          try {
+            write({ type: 'progress', message: 'Sugerindo categorias por IA...', current: 0, total: rowsNeedingCategory.length })
+
+            const suggestions = await suggestCategoriesForRows(
+              rowsNeedingCategory,
+              categoryNames,
+              openRouterKey,
+              workspaceId,
+              'import-transactions',
+              (processed, total) => write({ type: 'progress', message: 'Sugerindo categorias por IA...', current: processed, total }),
+            )
+
+            const byRowNumber = new Map(results.map((r) => [r.rowNumber, r]))
+            for (const [rowNumber, suggestedName] of suggestions) {
+              const row = byRowNumber.get(rowNumber)
+              if (!row || row.categoryId) continue
+              const resolved = resolveCategory(suggestedName, row.type, categories ?? [])
+              if (resolved.category) {
+                row.categoryId = resolved.category.id
+                row.categoryName = resolved.category.name
+                row.categorySource = 'ai'
+              }
+            }
+
+            write(buildDoneEvent())
+          } catch (err) {
+            // Best-effort: qualquer erro aqui não deveria acontecer (a IA já é
+            // tolerante a falha por dentro), mas se acontecer devolve o
+            // resultado da validação mesmo assim — categoria em branco é
+            // recuperável (usuário categoriza depois), perder a validação
+            // inteira por um erro na sugestão não é.
+            console.error('Erro no stream de categorização:', err)
+            write(buildDoneEvent())
+          } finally {
+            controller.close()
+          }
+        },
+      })
+
+      return new Response(stream, {
+        headers: { ...corsHeaders, 'Content-Type': 'application/x-ndjson' },
       })
     }
 
