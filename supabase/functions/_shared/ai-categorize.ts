@@ -10,6 +10,14 @@ export interface Category {
   type: 'income' | 'expense' | 'both'
 }
 
+// Hint pro prompt de categorização — nome + instruções opcionais cadastradas
+// na categoria (Management > Categorias), dão contexto extra além do nome
+// puro (ex: "Uber, 99, combustível" numa categoria "Transporte").
+export interface CategoryHint {
+  name: string
+  aiInstructions?: string | null
+}
+
 export const normalize = (s: unknown) => (s ?? '').toString().trim().toLowerCase()
 
 export function resolveCategory(
@@ -42,19 +50,22 @@ const AI_CATEGORIZE_CONCURRENCY = 6
 // categoria fora da lista real.
 export async function suggestCategoriesForBatch(
   batch: { rowNumber: number; description: string; amount: number; type: 'income' | 'expense'; notes: string }[],
-  categoryNames: string[],
+  categories: CategoryHint[],
   apiKey: string,
   workspaceId: string,
   source: string,
 ): Promise<Map<number, string>> {
   const suggestions = new Map<number, string>()
+  const categoryLines = categories.map((c) => (c.aiInstructions ? `- ${c.name} (dica: ${c.aiInstructions})` : `- ${c.name}`))
   const prompt = [
     'Você categoriza transações financeiras pessoais. Para cada transação numerada abaixo, escolha a',
-    'categoria mais adequada usando o nome EXATAMENTE como aparece na lista de categorias disponíveis.',
+    'categoria mais adequada usando o nome EXATAMENTE como aparece na lista de categorias disponíveis',
+    '(ignore a "dica" na escolha do nome — ela só ajuda a decidir qual categoria encaixa melhor).',
     'Se nenhuma categoria da lista fizer sentido pra transação, use uma string vazia "". Nunca invente',
     'um nome de categoria que não esteja na lista.',
     '',
-    `Categorias disponíveis: ${categoryNames.join(', ')}`,
+    'Categorias disponíveis:',
+    ...categoryLines,
     '',
     'Transações:',
     ...batch.map((r) => `${r.rowNumber}. [${r.type === 'income' ? 'receita' : 'despesa'}] ${r.description}${r.notes ? ` (${r.notes})` : ''} — R$ ${r.amount.toFixed(2)}`),
@@ -135,13 +146,13 @@ export async function suggestCategoriesForBatch(
 
 export async function suggestCategoriesForRows(
   rows: { rowNumber: number; description: string; amount: number; type: 'income' | 'expense'; notes: string }[],
-  categoryNames: string[],
+  categories: CategoryHint[],
   apiKey: string | null,
   workspaceId: string,
   source: string,
   onProgress?: (processed: number, total: number) => void,
 ): Promise<Map<number, string>> {
-  if (!apiKey || rows.length === 0 || categoryNames.length === 0) return new Map()
+  if (!apiKey || rows.length === 0 || categories.length === 0) return new Map()
 
   const batches: typeof rows[number][][] = []
   for (let i = 0; i < rows.length; i += AI_CATEGORIZE_BATCH_SIZE) {
@@ -152,7 +163,7 @@ export async function suggestCategoriesForRows(
   let processed = 0
   for (let i = 0; i < batches.length; i += AI_CATEGORIZE_CONCURRENCY) {
     const group = batches.slice(i, i + AI_CATEGORIZE_CONCURRENCY)
-    const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categoryNames, apiKey, workspaceId, source)))
+    const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categories, apiKey, workspaceId, source)))
     for (const result of results) {
       for (const [rowNumber, category] of result) merged.set(rowNumber, category)
     }

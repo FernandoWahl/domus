@@ -128,6 +128,33 @@
             </div>
           </div>
 
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Instruções pra IA (opcional)
+              </label>
+              <Button
+                v-if="hasOpenRouterKey !== false"
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="generatingInstructions || !modal.form.name"
+                :on-click="handleGenerateTagInstructions"
+              >
+                {{ generatingInstructions ? 'Gerando...' : 'Gerar com IA' }}
+              </Button>
+            </div>
+            <textarea
+              v-model="modal.form.ai_instructions"
+              rows="2"
+              placeholder="Ex: viagens, hospedagem, passagem aérea"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm"
+            ></textarea>
+            <p class="text-xs text-gray-500 mt-1">
+              Contexto extra pra IA de tagueamento automático usar além do nome — nunca é obrigatório.
+            </p>
+          </div>
+
           <div class="flex justify-end gap-3 pt-4">
             <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
             <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
@@ -219,6 +246,7 @@ import Button from "@/components/ui/Button.vue";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
+import { callEdgeFunction } from "@/composables/useEdgeFunction";
 import { storeToRefs } from 'pinia';
 
 interface Tag {
@@ -226,6 +254,7 @@ interface Tag {
   name: string;
   color: string;
   created_at: string;
+  ai_instructions?: string | null;
   usage_count?: number;
 }
 
@@ -234,7 +263,7 @@ const route = useRoute();
 
 const currentPageTitle = ref("Tags");
 const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { success, error } = useNotification();
 
 const loading = ref(false);
@@ -268,7 +297,7 @@ const modal = ref<{
   loading: boolean;
   isEdit: boolean;
   tag: Tag | null;
-  form: { name: string; color: string };
+  form: { name: string; color: string; ai_instructions: string };
 }>({
   show: false,
   loading: false,
@@ -276,9 +305,11 @@ const modal = ref<{
   tag: null,
   form: {
     name: '',
-    color: '#6366f1'
+    color: '#6366f1',
+    ai_instructions: ''
   }
 });
+const generatingInstructions = ref(false);
 
 const sanitizeTagName = () => {
   // Remove espaços e caracteres especiais, mantém apenas letras, números e hífen
@@ -287,6 +318,22 @@ const sanitizeTagName = () => {
     .replace(/[^a-z0-9-]/g, '')
     .replace(/--+/g, '-') // Remove hífens duplos
     .replace(/^-|-$/g, ''); // Remove hífens no início e fim
+};
+
+const handleGenerateTagInstructions = async () => {
+  if (!currentWorkspace.value || !modal.value.form.name) return;
+  generatingInstructions.value = true;
+  try {
+    const result = await callEdgeFunction<{ instructions: string }>('suggest-tag-instructions', {
+      workspaceId: currentWorkspace.value.id,
+      name: modal.value.form.name,
+    });
+    if (result.instructions) modal.value.form.ai_instructions = result.instructions;
+  } catch (err) {
+    error('Erro', err instanceof Error ? err.message : 'Não foi possível gerar as instruções.');
+  } finally {
+    generatingInstructions.value = false;
+  }
 };
 
 const deleteModal = ref<{ show: boolean; loading: boolean; tag: Tag | null }>({
@@ -340,7 +387,8 @@ watch(() => route.path, (newPath) => {
       tag: null,
       form: {
         name: '',
-        color: '#6366f1'
+        color: '#6366f1',
+        ai_instructions: ''
       }
     };
   } else if (newPath.startsWith('/tags/edit/')) {
@@ -355,7 +403,8 @@ watch(() => route.path, (newPath) => {
           tag: tag,
           form: {
             name: tag.name,
-            color: tag.color || '#6366f1'
+            color: tag.color || '#6366f1',
+            ai_instructions: tag.ai_instructions || ''
           }
         };
       }
@@ -379,7 +428,8 @@ watch(tags, async () => {
           tag: tag,
           form: {
             name: tag.name,
-            color: tag.color || '#6366f1'
+            color: tag.color || '#6366f1',
+            ai_instructions: tag.ai_instructions || ''
           }
         };
       }
@@ -487,6 +537,7 @@ const saveTag = async () => {
     const tagData = {
       name: modal.value.form.name,
       color: modal.value.form.color,
+      ai_instructions: modal.value.form.ai_instructions || null,
       workspace_id: currentWorkspace.value.id
     };
 

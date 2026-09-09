@@ -66,7 +66,7 @@ serve(async (req) => {
 
     const { data: categories } = await supabaseClient
       .from('categories')
-      .select('id, name, type')
+      .select('id, name, type, ai_instructions')
       .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
 
     const openRouterKey = await getWorkspaceOpenRouterKey(
@@ -97,13 +97,15 @@ serve(async (req) => {
       notes: (t.notes || '') as string,
     }))
 
-    const categoryNames = Array.from(new Set((categories ?? []).map((c) => c.name)))
+    const categoryHints = Array.from(
+      new Map((categories ?? []).map((c) => [c.name, { name: c.name, aiInstructions: c.ai_instructions }])).values(),
+    )
 
     let categorized = 0
-    if (pendingRows.length > 0 && categoryNames.length > 0) {
+    if (pendingRows.length > 0 && categoryHints.length > 0) {
       const suggestions = await suggestCategoriesForRows(
         pendingRows.map((row) => ({ rowNumber: row.rowNumber, description: row.description, amount: row.amount, type: row.type, notes: row.notes })),
-        categoryNames,
+        categoryHints,
         openRouterKey,
         workspaceId,
         'categorize-pending-transactions',

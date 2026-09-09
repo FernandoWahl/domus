@@ -89,6 +89,24 @@
             <!-- Account/Credit Card Filter (não aparece no Extrato de um cartão específico) -->
             <AccountCardFilter v-if="!isCardStatement" v-model="accountCardFilter" />
 
+            <!-- IA — categorizar/tag pendentes em lote (não aparece no extrato de cartão) -->
+            <button
+              v-if="!isCardStatement && hasOpenRouterKey !== false"
+              :disabled="categorizingPending"
+              @click="handleCategorizePending"
+              class="h-11 flex items-center px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              {{ categorizingPending ? 'Categorizando...' : 'Categorizar pendentes' }}
+            </button>
+            <button
+              v-if="!isCardStatement && hasOpenRouterKey !== false"
+              :disabled="suggestingTagsPending"
+              @click="handleSuggestTagsPending"
+              class="h-11 flex items-center px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
+            >
+              {{ suggestingTagsPending ? 'Sugerindo tags...' : 'Sugerir tags' }}
+            </button>
+
             <!-- Clear All Filters (só aparece com algum filtro ativo) -->
             <button
               v-if="selectedTags.length > 0 || accountCardFilter.scope !== 'all'"
@@ -762,6 +780,7 @@ import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from "pinia";
 import { useToast } from "@/composables/useToast";
+import { callEdgeFunction } from "@/composables/useEdgeFunction";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
@@ -786,7 +805,7 @@ const props = defineProps<{
 
 const route = useRoute();
 const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const toast = useToast();
 
 // Extrato de cartão só é acessível de dentro da tela de Cartões (botão "Ver
@@ -880,6 +899,10 @@ const accountCardFilter = ref<AccountCardFilterValue>(
 );
 const tagSearchQuery = ref('');
 const lastProcessedTag = ref<string | null>(null);
+
+// IA — categorizar/tag pendentes em lote
+const categorizingPending = ref(false);
+const suggestingTagsPending = ref(false);
 
 // Computed Logic
 const tags = computed(() => {
@@ -1145,6 +1168,40 @@ const toggleTag = (tagId: string) => {
 const clearAllFilters = () => {
     selectedTags.value = [];
     accountCardFilter.value = { scope: 'all', id: null };
+};
+
+const handleCategorizePending = async () => {
+  if (!currentWorkspace.value) return;
+  categorizingPending.value = true;
+  try {
+    const r = await callEdgeFunction<{ processed: number; categorized: number; remaining: number }>(
+      'categorize-pending-transactions',
+      { workspaceId: currentWorkspace.value.id },
+    );
+    toast.success(`${r.categorized} de ${r.processed} transações categorizadas por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
+    await fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao categorizar pendentes.');
+  } finally {
+    categorizingPending.value = false;
+  }
+};
+
+const handleSuggestTagsPending = async () => {
+  if (!currentWorkspace.value) return;
+  suggestingTagsPending.value = true;
+  try {
+    const r = await callEdgeFunction<{ processed: number; tagged: number; remaining: number }>(
+      'suggest-tags-pending-transactions',
+      { workspaceId: currentWorkspace.value.id },
+    );
+    toast.success(`${r.tagged} de ${r.processed} transações receberam tags por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
+    await fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao sugerir tags.');
+  } finally {
+    suggestingTagsPending.value = false;
+  }
 };
 
 const handleEdit = (tx: any) => {

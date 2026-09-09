@@ -233,9 +233,11 @@
                   <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Linha</th>
                   <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Data</th>
                   <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Descrição</th>
+                  <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Tipo</th>
                   <th class="px-3 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Valor</th>
                   <th v-if="importType === 'credit_card'" class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Fatura</th>
                   <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Categoria</th>
+                  <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Tags</th>
                   <th class="px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Status</th>
                 </tr>
               </thead>
@@ -254,27 +256,57 @@
                     <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ formatDate(row.date) }}</td>
                     <td class="px-3 py-3 text-gray-900 dark:text-white/90">
                       {{ row.description }}
+                    </td>
+                    <td class="px-3 py-3">
                       <span
                         v-if="importType === 'credit_card' && row.type === 'income'"
-                        class="ml-1.5 inline-flex items-center rounded-full bg-warning-50 px-2 py-0.5 text-xs font-medium text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"
+                        class="inline-flex items-center rounded-full bg-warning-50 px-2 py-0.5 text-xs font-medium text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"
                       >
                         Estorno
+                      </span>
+                      <span
+                        v-else-if="row.type === 'income'"
+                        class="inline-flex items-center rounded-full bg-success-50 px-2 py-0.5 text-xs font-medium text-success-700 dark:bg-success-500/15 dark:text-success-400"
+                      >
+                        Receita
+                      </span>
+                      <span
+                        v-else
+                        class="inline-flex items-center rounded-full bg-error-50 px-2 py-0.5 text-xs font-medium text-error-700 dark:bg-error-500/15 dark:text-error-400"
+                      >
+                        Despesa
                       </span>
                     </td>
                     <td class="px-3 py-3 text-right font-medium tabular-nums text-gray-900 dark:text-white/90">{{ formatCurrency(row.amount) }}</td>
                     <td v-if="importType === 'credit_card'" class="px-3 py-3 text-gray-700 dark:text-gray-300">
                       {{ formatInvoice(row) }}
                     </td>
-                    <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
+                    <td class="px-3 py-3 text-gray-700 dark:text-gray-300 min-w-[220px]">
                       <div class="flex items-center gap-1.5">
-                        <select
-                          :value="row.categoryId ?? ''"
-                          @change="handleCategoryChange(row, ($event.target as HTMLSelectElement).value)"
-                          class="rounded-md border border-gray-300 bg-white px-2 py-1 text-sm text-gray-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                        <div class="w-44">
+                          <CategoryPicker
+                            :model-value="row.categoryId"
+                            :categories="categories"
+                            :type="row.type"
+                            @update:model-value="handleCategoryChange(row, $event)"
+                          />
+                        </div>
+                        <button
+                          v-if="hasOpenRouterKey !== false"
+                          type="button"
+                          :disabled="aiSuggestingRows[row.rowNumber]"
+                          @click="handleSuggestCategoryForRow(row)"
+                          title="Sugerir categoria com IA"
+                          class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
                         >
-                          <option value="">— sem categoria —</option>
-                          <option v-for="cat in categoriesForType(row.type)" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-                        </select>
+                          <svg v-if="aiSuggestingRows[row.rowNumber]" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                          </svg>
+                          <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                          </svg>
+                        </button>
                         <span
                           v-if="row.categorySource === 'ai'"
                           class="inline-flex items-center rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
@@ -282,6 +314,29 @@
                         >
                           IA
                         </span>
+                      </div>
+                    </td>
+                    <td class="px-3 py-3 min-w-[220px]">
+                      <div class="flex items-center gap-1.5">
+                        <div class="w-44">
+                          <TagMultiSelect :model-value="row.tagIds" :options="tags" @update:model-value="row.tagIds = $event" />
+                        </div>
+                        <button
+                          v-if="hasOpenRouterKey !== false"
+                          type="button"
+                          :disabled="aiSuggestingTagsRows[row.rowNumber]"
+                          @click="handleSuggestTagsForRow(row)"
+                          title="Sugerir tags com IA"
+                          class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
+                        >
+                          <svg v-if="aiSuggestingTagsRows[row.rowNumber]" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                          </svg>
+                          <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                          </svg>
+                        </button>
                       </div>
                     </td>
                     <td class="px-3 py-3">
@@ -292,7 +347,7 @@
                   </tr>
                   <tr v-if="row.errors.length > 0" :class="rowBgClass(row, idx)">
                     <td></td>
-                    <td :colspan="importType === 'credit_card' ? 7 : 6" class="px-3 pb-3 text-sm text-error-600 dark:text-error-400">
+                    <td :colspan="importType === 'credit_card' ? 9 : 8" class="px-3 pb-3 text-sm text-error-600 dark:text-error-400">
                       {{ row.errors.join(' ') }}
                     </td>
                   </tr>
@@ -320,12 +375,15 @@ import { supabase } from '@/lib/supabase'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { storeToRefs } from 'pinia'
 import { useToast } from '@/composables/useToast'
+import { callEdgeFunction } from '@/composables/useEdgeFunction'
 import AdminLayout from '@/components/layout/AdminLayout.vue'
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue'
 import PageCard from '@/components/ui/PageCard.vue'
 import PillTabs from '@/components/ui/PillTabs.vue'
 import Button from '@/components/ui/Button.vue'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import CategoryPicker from '@/components/financial/CategoryPicker.vue'
+import TagMultiSelect from '@/components/common/TagMultiSelect.vue'
 import { generateAccountImportTemplate, generateCreditCardImportTemplate, downloadWorkbookBuffer } from '@/utils/importTemplate'
 
 type ImportType = 'account' | 'credit_card'
@@ -348,6 +406,15 @@ interface CategoryOption {
   id: string
   name: string
   type: 'income' | 'expense' | 'both'
+  color?: string | null
+  icon_slug?: string | null
+  parent_id?: string | null
+}
+
+interface TagOption {
+  id: string
+  name: string
+  color: string
 }
 
 interface ValidatedRow {
@@ -377,6 +444,7 @@ const currentPageTitle = ref('Importar Transações')
 const importType = ref<ImportType>('account')
 const accounts = ref<AccountOption[]>([])
 const categories = ref<CategoryOption[]>([])
+const tags = ref<TagOption[]>([])
 const creditCards = ref<CreditCardOption[]>([])
 const targetId = ref<string>('')
 const targetSearch = ref('')
@@ -468,23 +536,24 @@ const fetchDependencies = async () => {
   if (cards) creditCards.value = cards as CreditCardOption[]
   const { data: cats } = await supabase
     .from('categories')
-    .select('id, name, type')
+    .select('id, name, type, color, icon_slug, parent_id')
     .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
     .order('name')
   if (cats) categories.value = cats as CategoryOption[]
+  const { data: tagRows } = await supabase
+    .from('tags')
+    .select('id, name, color')
+    .eq('workspace_id', currentWorkspace.value.id)
+    .order('name')
+  if (tagRows) tags.value = tagRows as TagOption[]
 }
 
-// Categorias compatíveis com o tipo da linha (income/expense) — "both"
-// (ex: Ajuste de Saldo) serve pros dois.
-const categoriesForType = (type: 'income' | 'expense') =>
-  categories.value.filter((c) => c.type === type || c.type === 'both')
-
-// Edição manual de categoria direto na tabela de preview — cobre tanto
-// quem não quer usar IA quanto o caso de import grande (categorização por
-// IA pulada acima de AI_CATEGORIZE_IMPORT_ROW_LIMIT no backend): dá pra ir
-// preenchendo linha por linha antes de importar, sem depender só do
-// "Categorizar pendentes" pós-import.
-const handleCategoryChange = (row: ValidatedRow, categoryId: string) => {
+// Edição de categoria direto na tabela de preview (manual, via CategoryPicker,
+// ou por IA, via botão por linha) — cobre tanto quem não quer usar IA quanto
+// o caso de import grande (categorização automática pulada acima de
+// AI_CATEGORIZE_IMPORT_ROW_LIMIT no backend): dá pra ir preenchendo linha por
+// linha antes de importar, sem depender só do "Categorizar pendentes" pós-import.
+const handleCategoryChange = (row: ValidatedRow, categoryId: string | null, source: 'manual' | 'ai' = 'manual') => {
   if (!categoryId) {
     row.categoryId = null
     row.categoryName = null
@@ -494,7 +563,7 @@ const handleCategoryChange = (row: ValidatedRow, categoryId: string) => {
   const category = categories.value.find((c) => c.id === categoryId)
   row.categoryId = categoryId
   row.categoryName = category?.name ?? null
-  row.categorySource = 'manual'
+  row.categorySource = source
 
   // Linha com erro só por causa da categoria da planilha (nome errado/tipo
   // incompatível) — escolher uma categoria válida aqui resolve o erro,
@@ -506,6 +575,69 @@ const handleCategoryChange = (row: ValidatedRow, categoryId: string) => {
       row.status = 'ok'
       selectedRows.value[row.rowNumber] = true
     }
+  }
+}
+
+const aiSuggestingRows = ref<Record<number, boolean>>({})
+
+const handleSuggestCategoryForRow = async (row: ValidatedRow) => {
+  if (!currentWorkspace.value) return
+  aiSuggestingRows.value[row.rowNumber] = true
+  try {
+    const result = await callEdgeFunction<{ categoryId: string | null; categoryName: string | null }>(
+      'suggest-transaction-category',
+      {
+        workspaceId: currentWorkspace.value.id,
+        description: row.description,
+        amount: row.amount ?? 0,
+        type: row.type,
+      },
+    )
+    if (result.categoryId) {
+      handleCategoryChange(row, result.categoryId, 'ai')
+    } else {
+      showError('IA não encontrou uma categoria adequada pra essa linha.')
+    }
+  } catch (err) {
+    showError(err instanceof Error ? err.message : 'Erro ao sugerir categoria por IA.')
+  } finally {
+    aiSuggestingRows.value[row.rowNumber] = false
+  }
+}
+
+const aiSuggestingTagsRows = ref<Record<number, boolean>>({})
+
+const handleSuggestTagsForRow = async (row: ValidatedRow) => {
+  if (!currentWorkspace.value) return
+  aiSuggestingTagsRows.value[row.rowNumber] = true
+  try {
+    const result = await callEdgeFunction<{ tags: { id: string; name: string }[] }>(
+      'suggest-transaction-tags',
+      {
+        workspaceId: currentWorkspace.value.id,
+        description: row.description,
+        amount: row.amount ?? 0,
+        type: row.type,
+      },
+    )
+    if (result.tags?.length) {
+      // Tag pode ter sido criada agora pela IA — entra na lista local (com
+      // uma cor default) pra já aparecer selecionada no TagMultiSelect sem
+      // precisar recarregar a página.
+      for (const tag of result.tags) {
+        if (!tags.value.some((t) => t.id === tag.id)) {
+          tags.value.push({ id: tag.id, name: tag.name, color: '#64748b' })
+        }
+      }
+      const newIds = result.tags.map((t) => t.id)
+      row.tagIds = Array.from(new Set([...row.tagIds, ...newIds]))
+    } else {
+      showError('IA não encontrou (ou não criou) nenhuma tag adequada pra essa linha.')
+    }
+  } catch (err) {
+    showError(err instanceof Error ? err.message : 'Erro ao sugerir tags por IA.')
+  } finally {
+    aiSuggestingTagsRows.value[row.rowNumber] = false
   }
 }
 

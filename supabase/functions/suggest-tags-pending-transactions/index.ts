@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
-import { resolveTags, suggestTagsForRows } from '../_shared/ai-tags.ts'
+import { resolveOrCreateTags, suggestTagsForRows, type NewTagBudget } from '../_shared/ai-tags.ts'
 
 // Sugere tags por IA, em lote, pra TODAS as transações do workspace que
 // ainda não têm nenhuma tag (transaction_tags) — só adiciona, nunca
@@ -73,8 +73,9 @@ serve(async (req) => {
 
     const { data: tags } = await supabaseClient
       .from('tags')
-      .select('id, name')
+      .select('id, name, ai_instructions')
       .eq('workspace_id', workspaceId)
+    const tagList = tags ?? []
 
     const openRouterKey = await getWorkspaceOpenRouterKey(
       Deno.env.get('SUPABASE_URL') ?? '',
@@ -99,23 +100,27 @@ serve(async (req) => {
       notes: (t.notes || '') as string,
     }))
 
-    const tagNames = (tags ?? []).map((t) => t.name)
+    const tagHints = tagList.map((t) => ({ name: t.name, aiInstructions: t.ai_instructions }))
 
     let tagged = 0
-    if (pendingRows.length > 0 && tagNames.length > 0) {
+    if (pendingRows.length > 0) {
       const suggestions = await suggestTagsForRows(
         pendingRows.map((row) => ({ rowNumber: row.rowNumber, description: row.description, amount: row.amount, type: row.type, notes: row.notes })),
-        tagNames,
+        tagHints,
         openRouterKey,
         workspaceId,
         'suggest-tags-pending-transactions',
       )
 
+      // Orçamento de tags novas compartilhado pra essa rodada toda (não por
+      // linha) — senão um lote de centenas de transações poderia criar
+      // dezenas de tags novas de uma vez.
+      const newTagBudget: NewTagBudget = { remaining: 5 }
       const inserts: { transaction_id: string; tag_id: string }[] = []
       for (const row of pendingRows) {
         const suggestedNames = suggestions.get(row.rowNumber)
         if (!suggestedNames?.length) continue
-        const resolved = resolveTags(suggestedNames, tags ?? [])
+        const resolved = await resolveOrCreateTags(supabaseClient, workspaceId, suggestedNames, tagList, newTagBudget)
         for (const tag of resolved) inserts.push({ transaction_id: row.id, tag_id: tag.id })
       }
 

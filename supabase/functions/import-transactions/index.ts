@@ -316,7 +316,7 @@ serve(async (req) => {
 
       const { data: categories } = await supabaseClient
         .from('categories')
-        .select('id, name, type')
+        .select('id, name, type, ai_instructions')
         .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
 
       const { data: tags } = await supabaseClient
@@ -357,7 +357,9 @@ serve(async (req) => {
       // Categorização por IA — só pras linhas que chegaram com "Categoria"
       // em branco (categoryId null e nenhum erro, já que categoria inválida
       // preenchida vira erro em validateRow, não fica null em silêncio).
-      const categoryNames = Array.from(new Set((categories ?? []).map((c) => c.name)))
+      const categoryHints = Array.from(
+        new Map((categories ?? []).map((c) => [c.name, { name: c.name, aiInstructions: c.ai_instructions }])).values(),
+      )
       const rowsNeedingCategory = results
         .filter((r) => r.status !== 'error' && r.categoryId === null)
         .map((r) => ({ rowNumber: r.rowNumber, description: r.description, amount: r.amount ?? 0, type: r.type, notes: r.notes }))
@@ -414,7 +416,7 @@ serve(async (req) => {
 
             const suggestions = await suggestCategoriesForRows(
               rowsNeedingCategory,
-              categoryNames,
+              categoryHints,
               openRouterKey,
               workspaceId,
               'import-transactions',

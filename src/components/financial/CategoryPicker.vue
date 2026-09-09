@@ -1,0 +1,145 @@
+<template>
+  <div class="relative">
+    <span class="absolute left-0 top-1/2 -translate-y-1/2 px-2.5 py-2 text-gray-500 dark:text-gray-400">
+      <div v-if="selectedCategory" class="w-4 h-4 rounded overflow-hidden flex items-center justify-center" :style="{ backgroundColor: selectedCategory.color ?? undefined }">
+        <VIcon :name="selectedCategory.icon_slug || 'fa-tag'" class="w-2.5 h-2.5 text-white" />
+      </div>
+      <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+      </svg>
+    </span>
+    <input
+      v-model="search"
+      @focus="onFocus"
+      @blur="onBlur"
+      @input="filterCategories"
+      type="text"
+      placeholder="Buscar categoria..."
+      autocomplete="off"
+      class="h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-2 text-sm text-gray-800 focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white/90"
+    />
+
+    <div
+      v-if="showDropdown"
+      class="absolute z-50 w-full min-w-[200px] mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
+    >
+      <div
+        @mousedown="selectCategory(null)"
+        class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+      >
+        <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
+          <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+          </svg>
+        </div>
+        <span class="text-gray-500 dark:text-gray-400">Nenhuma categoria</span>
+      </div>
+      <div
+        v-for="category in filteredCategories"
+        :key="category.id"
+        @mousedown="selectCategory(category)"
+        class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+        :class="{ 'pl-8': category.parent_id }"
+      >
+        <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center shrink-0" :style="{ backgroundColor: category.color ?? undefined }">
+          <VIcon :name="category.icon_slug || 'fa-tag'" class="w-4 h-4 text-white" />
+        </div>
+        <span class="text-gray-900 dark:text-white truncate">{{ category.name }}</span>
+      </div>
+      <div v-if="filteredCategories.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
+        Nenhuma categoria encontrada
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+// Mesmo padrão visual/UX do seletor de categoria de TransactionModal.vue /
+// CardTransactionModal.vue (input com busca + dropdown com ícone/cor,
+// incluindo a árvore pai/filho — buildFlatTree + classe pl-8 quando
+// parent_id) — virou componente reusável porque precisa de 1 instância
+// isolada POR LINHA da tabela de preview do import (Import.vue), coisa que
+// o padrão inline original (pensado pra 1 campo de formulário só) não
+// suporta direto.
+import { ref, computed, watch } from 'vue'
+
+interface Category {
+  id: string
+  name: string
+  type: 'income' | 'expense' | 'both'
+  color?: string | null
+  icon_slug?: string | null
+  parent_id?: string | null
+}
+
+const props = defineProps<{
+  modelValue: string | null
+  categories: Category[]
+  type: 'income' | 'expense'
+}>()
+
+const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
+
+const search = ref('')
+const showDropdown = ref(false)
+const filteredCategories = ref<Category[]>([])
+
+// 'both' cobre categorias globais compartilhadas entre receita/despesa (ex:
+// "Ajuste de Saldo") — os modais originais filtram só por igualdade exata de
+// tipo; aqui optei por incluir 'both' de propósito (senão essas categorias
+// nunca apareceriam nesse picker).
+const availableCategories = computed(() => props.categories.filter((c) => c.type === props.type || c.type === 'both'))
+
+// Mesma função de TransactionModal.vue (buildFlatTree): ordena categoria pai
+// seguida imediatamente de cada filha, em vez da ordem crua do array — é o
+// que permite a classe `pl-8` (acima) comunicar visualmente a hierarquia.
+const buildFlatTree = (list: Category[], parentId: string | null = null): Category[] => {
+  const result: Category[] = []
+  for (const category of list.filter((c) => (c.parent_id ?? null) === parentId)) {
+    result.push(category)
+    result.push(...buildFlatTree(list, category.id))
+  }
+  return result
+}
+
+const selectedCategory = computed(() => props.categories.find((c) => c.id === props.modelValue) ?? null)
+
+// Mantém o texto exibido em dia com o valor externo (categoria pré-preenchida
+// da planilha, sugestão de IA aplicada pelo botão da linha etc) — só não
+// pisa em cima enquanto o dropdown tá aberto (usuário digitando/buscando).
+watch(
+  () => props.modelValue,
+  () => {
+    if (!showDropdown.value) search.value = selectedCategory.value?.name ?? ''
+  },
+  { immediate: true },
+)
+
+const filterCategories = () => {
+  const term = search.value.toLowerCase()
+  filteredCategories.value = term
+    ? availableCategories.value.filter((c) => c.name.toLowerCase().includes(term))
+    : buildFlatTree(availableCategories.value)
+}
+
+const onFocus = () => {
+  search.value = ''
+  showDropdown.value = true
+  filterCategories()
+}
+
+const onBlur = () => {
+  // Espera o @mousedown do item processar antes de fechar (senão o clique
+  // no item nunca chega a disparar — mesmo truque do padrão original).
+  setTimeout(() => {
+    showDropdown.value = false
+    search.value = selectedCategory.value?.name ?? ''
+  }, 200)
+}
+
+const selectCategory = (category: Category | null) => {
+  emit('update:modelValue', category?.id ?? null)
+  search.value = category?.name ?? ''
+  showDropdown.value = false
+}
+</script>

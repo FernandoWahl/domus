@@ -161,7 +161,34 @@
           </div>
 
           <div>
-            <CheckboxSingle 
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Instruções pra IA (opcional)
+              </label>
+              <Button
+                v-if="hasOpenRouterKey !== false"
+                type="button"
+                variant="outline"
+                size="sm"
+                :disabled="generatingInstructions || !modal.form.name"
+                :on-click="handleGenerateCategoryInstructions"
+              >
+                {{ generatingInstructions ? 'Gerando...' : 'Gerar com IA' }}
+              </Button>
+            </div>
+            <textarea
+              v-model="modal.form.ai_instructions"
+              rows="2"
+              placeholder="Ex: Uber, 99, combustível, estacionamento"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm"
+            ></textarea>
+            <p class="text-xs text-gray-500 mt-1">
+              Contexto extra pra IA de categorização automática (import, "Categorizar pendentes") usar além do nome — nunca é obrigatório.
+            </p>
+          </div>
+
+          <div>
+            <CheckboxSingle
               v-model="modal.form.is_essential"
               label="Categoria essencial"
               id="is_essential"
@@ -261,6 +288,7 @@ import Button from "@/components/ui/Button.vue";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
+import { callEdgeFunction } from "@/composables/useEdgeFunction";
 import { storeToRefs } from 'pinia';
 
 const router = useRouter();
@@ -268,7 +296,7 @@ const route = useRoute();
 
 const currentPageTitle = ref("Categorias");
 const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { success, error } = useNotification();
 
 
@@ -280,6 +308,7 @@ interface Category {
   is_essential: boolean;
   color: string | null;
   icon_slug: string | null;
+  ai_instructions: string | null;
   children?: Category[];
 }
 
@@ -301,9 +330,11 @@ const modal = ref({
     type: 'expense' as 'income' | 'expense',
     is_essential: false,
     color: '',
-    icon_slug: ''
+    icon_slug: '',
+    ai_instructions: ''
   }
 });
+const generatingInstructions = ref(false);
 
 const deleteModal = ref({
   show: false,
@@ -498,6 +529,26 @@ const closeModal = () => {
   router.push('/categories');
 };
 
+// Só preenche o textarea — usuário ainda revisa/edita antes de "Salvar" (só
+// grava de fato quando o form for enviado, igual qualquer outro campo).
+const handleGenerateCategoryInstructions = async () => {
+  if (!currentWorkspace.value || !modal.value.form.name) return;
+  generatingInstructions.value = true;
+  try {
+    const finalType = modal.value.parentCategory?.type || modal.value.form.type;
+    const result = await callEdgeFunction<{ instructions: string }>('suggest-category-instructions', {
+      workspaceId: currentWorkspace.value.id,
+      name: modal.value.form.name,
+      type: finalType,
+    });
+    if (result.instructions) modal.value.form.ai_instructions = result.instructions;
+  } catch (err) {
+    error('Erro', err instanceof Error ? err.message : 'Não foi possível gerar as instruções.');
+  } finally {
+    generatingInstructions.value = false;
+  }
+};
+
 const saveCategory = async () => {
   if (!currentWorkspace.value) return;
 
@@ -514,6 +565,7 @@ const saveCategory = async () => {
       is_essential: modal.value.form.is_essential,
       color: modal.value.form.color || null,
       icon_slug: modal.value.form.icon_slug || null,
+      ai_instructions: modal.value.form.ai_instructions || null,
       workspace_id: currentWorkspace.value.id,
       parent_id: modal.value.parentCategory?.id || null
     };
@@ -596,7 +648,8 @@ watch(() => route.path, async (newPath) => {
         type: parentCategory?.type || 'expense',
         is_essential: false,
         color: parentCategory?.color || '',
-        icon_slug: parentCategory?.icon_slug || ''
+        icon_slug: parentCategory?.icon_slug || '',
+        ai_instructions: ''
       }
     };
     
@@ -619,7 +672,8 @@ watch(() => route.path, async (newPath) => {
           type: category.type,
           is_essential: category.is_essential || false,
           color: category.color || '',
-          icon_slug: category.icon_slug || ''
+          icon_slug: category.icon_slug || '',
+          ai_instructions: category.ai_instructions || ''
         }
       };
     }
@@ -645,7 +699,8 @@ watch(categories, () => {
           type: category.type,
           is_essential: category.is_essential || false,
           color: category.color || '',
-          icon_slug: category.icon_slug || ''
+          icon_slug: category.icon_slug || '',
+          ai_instructions: category.ai_instructions || ''
         }
       };
     } else if (!category) {
