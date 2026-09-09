@@ -1,10 +1,15 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from "../_shared/openrouter.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
+
+// Mesmo primário+fallback do chat/index.ts — não faz sentido pagar por um
+// modelo a mais só pra extrair memória quando o Cato já paga pelo Qwen.
+const CATO_MODELS = ['qwen/qwen3.5-9b', 'z-ai/glm-5.3-flash']
 
 serve(async (req) => {
   // Handle CORS
@@ -59,6 +64,19 @@ serve(async (req) => {
       })
     }
 
+    // Fire-and-forget do ponto de vista do Chat.vue (.catch(() => {})) — se
+    // não tem chave, só não extrai memória dessa mensagem, sem erro visível.
+    const openRouterKey = await getWorkspaceOpenRouterKey(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      workspaceId,
+    )
+    if (!openRouterKey) {
+      return new Response(JSON.stringify({ extracted: 0 }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     // 1. O PROMPT DO ANALISTA DE MEMÓRIA
     // Instruímos a IA a ser um extrator de fatos estrito.
     const systemPrompt = `
@@ -86,19 +104,20 @@ serve(async (req) => {
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENROUTER_API_KEY')}`,
+        'Authorization': `Bearer ${openRouterKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://cato-app.com',
+        'HTTP-Referer': 'https://domus.fwahl.me',
         'X-Title': 'Cato Memory Learner',
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash', // Rápido, barato e inteligente o suficiente
+        models: CATO_MODELS, // mesmo modelo (+fallback) do resto do Cato — ver chat/index.ts
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: message }
         ],
         temperature: 0.1, // Baixa temperatura para ser preciso e não alucinar fatos
-        response_format: { type: "json_object" } // Força JSON se o modelo suportar
+        response_format: { type: "json_object" }, // Força JSON se o modelo suportar
+        usage: { include: true },
       })
     });
 
@@ -108,6 +127,15 @@ serve(async (req) => {
     }
 
     const data = await response.json();
+
+    const usage = extractUsage(data)
+    if (usage) {
+      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+        workspaceId,
+        source: 'learn-memory',
+        ...usage,
+      })
+    }
     let memories = [];
     
     try {

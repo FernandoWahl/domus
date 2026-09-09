@@ -1,9 +1,11 @@
 # Cato — Arquitetura de IA / RAG
 
 **Papel:** assistente financeiro pessoal, multi-tenant (isolado por workspace).
-**Engine:** LLM (Google Gemini via OpenRouter) + RAG híbrido (SQL exato + busca vetorial via pgvector).
+**Engine:** LLM (`qwen/qwen3.5-9b`, fallback `z-ai/glm-5.3-flash`, via OpenRouter) + RAG híbrido (SQL exato + busca vetorial via pgvector).
 
-> Status de implementação: schema e RPCs de suporte existem (ver [04-database.md](./04-database.md)); a Edge Function `chat` foi copiada do projeto antigo mas o fluxo completo ainda não foi validado neste projeto reconstruído — ver [06-status-e-pendencias.md](./06-status-e-pendencias.md).
+> Status de implementação: fluxo completo validado localmente (tool-calling, anexo/OCR, memória, embeddings) — ver [06-status-e-pendencias.md](./06-status-e-pendencias.md) pro que ainda falta.
+
+**Chave de IA:** cada workspace cadastra a própria chave OpenRouter (Configurações → Chave de IA) — sem chave, Cato fica bloqueado na UI. Ver [03-ambiente-local.md](./03-ambiente-local.md).
 
 ## Arquitetura cognitiva
 
@@ -38,8 +40,10 @@ Definidos por `workspaces.cato_mode`:
 1. **Retrieval SQL:** busca saldos, faturas abertas, status de orçamento (`get_budget_status`).
 2. **Retrieval vetorial:** `search_memories` (fatos pessoais) e `search_transactions` (histórico similar).
 3. **Synthesis:** monta o system prompt injetando os dados encontrados + modo de personalidade do workspace.
-4. **Generation:** chama o modelo (Gemini via OpenRouter) pra gerar a resposta.
-5. **Post-process (aprendizado):** em background, extrai fatos novos da conversa e grava em `memories` (vetorizados) — feito pela função `learn-memory`.
+4. **Generation:** chama o modelo (`qwen/qwen3.5-9b`, fallback `z-ai/glm-5.3-flash`, via OpenRouter) pra gerar a resposta.
+5. **Post-process (aprendizado):** em background, extrai fatos novos da conversa e grava em `memories` (vetorizados) — feito pela função `learn-memory` (`google/gemini-2.5-flash`).
+
+Cada chamada de IA loga custo real em `ai_usage_log` (Usage Accounting da OpenRouter) — visível em Configurações → Chave de IA.
 
 ### Template base do system prompt
 
@@ -80,4 +84,4 @@ DIRETRIZES:
 | `learn-memory` | Pós-processamento: extrai fatos novos da conversa e grava em `memories` |
 | `manage-members` | Gestão de membros do workspace (fora do escopo do Cato, mas roda com `service_role`) |
 
-**Atenção:** no schema antigo, `embed-data` era disparada automaticamente por triggers de banco (`embed-memories`/`embed-transactions`) com um JWT de produção hardcoded na definição do trigger. Esses triggers **não foram reproduzidos** na reconstrução (risco de segurança — ver [04-database.md](./04-database.md)). Isso significa que, hoje, nada dispara `embed-data` automaticamente; o vetor precisa ser gerado explicitamente até que essa automação seja refeita com um mecanismo seguro (ex: chamada direta da função após insert, autenticada por secret via `supabase secrets`).
+`embed-data` é disparada automaticamente por trigger em `transactions`/`memories` (migration `20260909010000_fix_embed_pipeline.sql`), via `pg_net` + segredo guardado no Supabase Vault — não repete o problema do schema antigo (JWT de produção hardcoded no trigger). Detalhes em [06-status-e-pendencias.md](./06-status-e-pendencias.md) item 5.

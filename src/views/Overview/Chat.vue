@@ -1,6 +1,32 @@
 <template>
   <AdminLayout>
-    <div class="flex -m-4 md:-m-6 h-[calc(100vh-77px)] border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03] overflow-hidden">
+    <!-- Cato é 100% dependente de IA — sem chave configurada pro workspace,
+         nem mostra a UI de chat. hasOpenRouterKey null = ainda checando. -->
+    <div v-if="hasOpenRouterKey === null" class="flex h-[calc(100vh-140px)] items-center justify-center">
+      <LoadingSpinner size="lg" />
+    </div>
+
+    <div v-else-if="hasOpenRouterKey === false" class="flex h-[calc(100vh-140px)] flex-col items-center justify-center gap-4 text-center px-4">
+      <div class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 dark:bg-brand-500/10">
+        <svg class="w-7 h-7 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">Cato precisa de uma chave de IA</h3>
+        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400 max-w-sm">
+          Configure sua chave da OpenRouter pra conversar com o Cato, receber sugestões automáticas e insights.
+        </p>
+      </div>
+      <router-link
+        to="/settings/openrouter"
+        class="inline-flex items-center rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+      >
+        Configurar chave de IA
+      </router-link>
+    </div>
+
+    <div v-else class="flex -m-4 md:-m-6 h-[calc(100vh-77px)] border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03] overflow-hidden">
       <!-- Overlay mobile (sidebar de conversas) -->
       <div
         v-if="showSidebar"
@@ -343,6 +369,7 @@ import { ref, computed, nextTick, onMounted, watch, defineComponent, h } from "v
 import { useRoute } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import Button from "@/components/ui/Button.vue";
+import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import CatoCard from "@/components/chat/CatoCard.vue";
 import CatoChoices from "@/components/chat/CatoChoices.vue";
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -397,7 +424,7 @@ interface ConversationSummary {
 }
 
 const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { user } = useAuth();
 const { error: showError } = useToast();
 const route = useRoute();

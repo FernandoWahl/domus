@@ -167,6 +167,13 @@
               {{ validating ? 'Validando...' : 'Validar arquivo' }}
             </Button>
           </div>
+
+          <!-- Discreto, não bloqueia — o import funciona sem IA (categoria
+               fica em branco), só perde a sugestão automática. -->
+          <p v-if="hasOpenRouterKey === false" class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+            <router-link to="/settings/openrouter" class="font-medium text-brand-600 hover:underline dark:text-brand-400">Configure sua chave de IA</router-link>
+            pra sugestão automática de categoria.
+          </p>
         </div>
 
         <LoadingSpinner v-if="validating" />
@@ -327,7 +334,7 @@ interface ValidatedRow {
 }
 
 const workspaceStore = useWorkspaceStore()
-const { currentWorkspace } = storeToRefs(workspaceStore)
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore)
 const { success, error: showError } = useToast()
 
 const currentPageTitle = ref('Importar Transações')

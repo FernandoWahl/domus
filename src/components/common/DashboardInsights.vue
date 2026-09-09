@@ -34,6 +34,31 @@
       </div>
     </div>
   </div>
+
+  <!-- Sem insight nenhum pra mostrar E sem chave configurada — sem isso o
+       usuário nunca descobre que essa feature existe (card some em silêncio
+       quando não há nada, ver v-if acima). Se JÁ tem insight (mesmo em modo
+       degradado, sem IA reescrevendo), mostra normal — não trava o que já
+       funciona. -->
+  <div
+    v-else-if="openrouterConfigured === false"
+    class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700"
+  >
+    <div class="flex items-center gap-3">
+      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+      </span>
+      <div class="flex-1">
+        <p class="text-sm font-medium text-gray-800 dark:text-white/90">Insights automáticos</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">Configure sua chave de IA pra receber avisos de gasto fora do padrão.</p>
+      </div>
+      <router-link to="/settings/openrouter" class="shrink-0 text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">
+        Configurar
+      </router-link>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -54,6 +79,7 @@ const workspaceStore = useWorkspaceStore()
 const { currentWorkspace } = storeToRefs(workspaceStore)
 
 const insights = ref<Insight[]>([])
+const openrouterConfigured = ref<boolean | null>(null)
 
 const invokeInsightsFunction = async (body: Record<string, unknown>) => {
   const { data, error } = await supabase.functions.invoke('dashboard-insights', { body })
@@ -66,6 +92,7 @@ const fetchInsights = async () => {
   try {
     const data = await invokeInsightsFunction({ action: 'list', workspaceId: currentWorkspace.value.id })
     insights.value = data.insights ?? []
+    openrouterConfigured.value = !!data.openrouterConfigured
   } catch (err) {
     // Best-effort: insight é um extra, nunca deve travar o carregamento do
     // dashboard nem incomodar o usuário com toast de erro.

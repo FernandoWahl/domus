@@ -12,6 +12,8 @@ Convenção dos marcadores de viabilidade:
 - [x] 🟢 **Import (Conta/Cartão)** — categoria e tags sugeridas por IA (`nex-agi/nex-n2.5-mini:free`) quando a planilha chega sem `Categoria` preenchida. Batch de 30 linhas, concorrência 4, nunca sobrescreve categoria manual, nunca inventa categoria fora da lista do workspace.
 - [x] ⚪ **Import (Cartão)** — coluna `Fatura` (MM/AAAA) força a fatura de destino; coluna `Tipo` aceita estorno (Receita). Sem IA, é regra de negócio.
 - [x] — **Import** — tabela de preview redesenhada (badges reais success/warning/error, zebra striping, contraste).
+- [x] 🟢 **Dashboard** — card de Insights orgânico (sem cron/mensal — detecta desvio de gasto por categoria e transação fora do padrão via SQL toda vez que o dashboard carrega; IA só narra, com fallback pro texto cru do SQL se falhar). `DashboardInsights.vue` + edge function `dashboard-insights`.
+- [x] — **Chave de IA por workspace + relatório de uso** — Configurações → Chave de IA (`/settings/openrouter`): cadastro da chave OpenRouter (guardada no Supabase Vault, nunca texto puro), instruções de como obter, gráficos de custo por dia/feature (`ai_usage_log`, alimentado pelo Usage Accounting da OpenRouter). Cato/Import/Insights ficam bloqueados (ou com aviso) até configurar — mecanismo reusável (`supabase/functions/_shared/openrouter.ts`) pra qualquer feature de IA futura nascer já gateada.
 
 ## Backlog
 
@@ -33,9 +35,6 @@ Convenção dos marcadores de viabilidade:
 
 ### Orçamentos
 - [ ] 🟢 Sugestão de orçamento — média dos últimos 3-6 meses por categoria (SQL); IA opcionalmente explica o porquê.
-
-### Dashboard / Resumo
-- [ ] 🟢 Insight mensal em texto — "gastou X% a mais em Alimentação vs a média" gerado a partir de agregados já calculados em SQL. 1 chamada/mês por usuário.
 
 ### Categorias / Tags (gestão)
 - [ ] 🟢 Sugestão de merge de categorias/tags quase-duplicadas (comum após importar de fontes diferentes, ex: Pluggy em inglês). Lista curta, chamada ocasional.

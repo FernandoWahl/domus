@@ -66,13 +66,11 @@ Cria o usuário `teste@domus.dev` / `Teste@123` (já confirmado, com workspace p
 
 ## 5. (Opcional) Edge Functions
 
-As funções em `supabase/functions/` (`chat`, `embed-data`, `learn-memory`, `manage-members`, `pluggy-connect-token`, `pluggy-credentials`, `pluggy-disconnect-item`, `pluggy-sync`) não sobem automaticamente com `supabase start`. Para servi-las localmente:
+As funções em `supabase/functions/` (`chat`, `dashboard-insights`, `embed-data`, `import-transactions`, `learn-memory`, `manage-members`, `openrouter-credentials`, `pluggy-connect-token`, `pluggy-credentials`, `pluggy-disconnect-item`, `pluggy-sync`) já sobem junto com `supabase start` (edge runtime local hot-reload). Só é preciso rodar `supabase functions serve` à parte se quiser servir fora desse ciclo (ex: debugar com `--inspect`).
 
-```bash
-supabase functions serve
-```
+**Chave de IA (OpenRouter) — por workspace, não mais env global.** Desde a migration `20260909020000_add_openrouter_credentials.sql`, `chat`, `import-transactions`, `dashboard-insights` e `learn-memory` não leem mais `Deno.env.get('OPENROUTER_API_KEY')` — cada workspace cadastra a própria chave pela tela **Configurações → Chave de IA** (`/settings/openrouter`), guardada no Supabase Vault (`vault.secrets`, nunca em texto puro) via a function `openrouter-credentials`. Sem chave cadastrada, essas 4 functions respondem "não configurado" e o front mostra estado bloqueado (Cato) ou aviso discreto (Import/Insights) — ver `src/stores/workspace.ts` (`hasOpenRouterKey`). `embed-data` é a única exceção: continua lendo a env global, porque é um webhook de banco (trigger `pg_net`) sem contexto de usuário/workspace fácil de resolver — ver item 5 de [06-status-e-pendencias.md](./06-status-e-pendencias.md).
 
-Algumas dependem de chaves externas (OpenRouter/Gemini) que precisam ser configuradas via `supabase secrets set` ou `.env` das functions — ainda não configurado neste projeto (ver [06-status-e-pendencias.md](./06-status-e-pendencias.md)).
+Pra desenvolvimento local, `supabase/functions/.env` ainda precisa de `OPENROUTER_API_KEY` (só pro `embed-data`) e `EMBED_WEBHOOK_SECRET` (autentica o trigger de embedding — ver mesma seção). Um workspace de teste local configura a própria chave normalmente pela tela, igual produção.
 
 ## Comandos úteis
 

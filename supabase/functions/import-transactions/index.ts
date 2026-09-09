@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as XLSX from 'npm:xlsx@0.18.5'
+import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from '../_shared/openrouter.ts'
 
 // Importação em massa de transações (conta ou cartão de crédito) via XLSX.
 // Duas ações no mesmo endpoint, sempre via multipart/form-data:
@@ -200,6 +201,7 @@ async function suggestCategoriesForBatch(
   batch: { rowNumber: number; description: string; amount: number; type: 'income' | 'expense'; notes: string }[],
   categoryNames: string[],
   apiKey: string,
+  workspaceId: string,
 ): Promise<Map<number, string>> {
   const suggestions = new Map<number, string>()
   const prompt = [
@@ -220,7 +222,7 @@ async function suggestCategoriesForBatch(
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://cato-app.com',
+        'HTTP-Referer': 'https://domus.fwahl.me',
         'X-Title': 'Domus Import',
       },
       body: JSON.stringify({
@@ -253,6 +255,7 @@ async function suggestCategoriesForBatch(
             },
           },
         },
+        usage: { include: true },
       }),
     })
 
@@ -262,6 +265,16 @@ async function suggestCategoriesForBatch(
     }
 
     const data = await response.json()
+
+    const usage = extractUsage(data)
+    if (usage) {
+      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+        workspaceId,
+        source: 'import-transactions',
+        ...usage,
+      })
+    }
+
     const content = data.choices?.[0]?.message?.content
     if (!content) return suggestions
 
@@ -279,8 +292,9 @@ async function suggestCategoriesForBatch(
 async function suggestCategoriesForRows(
   rows: { rowNumber: number; description: string; amount: number; type: 'income' | 'expense'; notes: string }[],
   categoryNames: string[],
+  apiKey: string | null,
+  workspaceId: string,
 ): Promise<Map<number, string>> {
-  const apiKey = Deno.env.get('OPENROUTER_API_KEY')
   if (!apiKey || rows.length === 0 || categoryNames.length === 0) return new Map()
 
   const batches: typeof rows[number][][] = []
@@ -291,7 +305,7 @@ async function suggestCategoriesForRows(
   const merged = new Map<number, string>()
   for (let i = 0; i < batches.length; i += AI_CATEGORIZE_CONCURRENCY) {
     const group = batches.slice(i, i + AI_CATEGORIZE_CONCURRENCY)
-    const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categoryNames, apiKey)))
+    const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categoryNames, apiKey, workspaceId)))
     for (const result of results) {
       for (const [rowNumber, category] of result) merged.set(rowNumber, category)
     }
@@ -499,8 +513,14 @@ serve(async (req) => {
         .filter((r) => r.status !== 'error' && r.categoryId === null)
         .map((r) => ({ rowNumber: r.rowNumber, description: r.description, amount: r.amount ?? 0, type: r.type, notes: r.notes }))
 
+      const openRouterKey = await getWorkspaceOpenRouterKey(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+        workspaceId,
+      )
+
       if (rowsNeedingCategory.length > 0) {
-        const suggestions = await suggestCategoriesForRows(rowsNeedingCategory, categoryNames)
+        const suggestions = await suggestCategoriesForRows(rowsNeedingCategory, categoryNames, openRouterKey, workspaceId)
         const byRowNumber = new Map(results.map((r) => [r.rowNumber, r]))
         for (const [rowNumber, suggestedName] of suggestions) {
           const row = byRowNumber.get(rowNumber)
@@ -516,6 +536,7 @@ serve(async (req) => {
 
       return jsonResponse({
         rows: results,
+        categorizationAvailable: !!openRouterKey,
         summary: {
           total: results.length,
           ok: results.filter((r) => r.status === 'ok').length,

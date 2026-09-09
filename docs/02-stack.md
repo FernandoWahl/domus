@@ -40,8 +40,12 @@ Convenções de banco (ver detalhe em [04-database.md](./04-database.md)):
 | Item | Escolha |
 |---|---|
 | Gateway | OpenRouter.ai (evita vendor lock-in) |
-| Modelo principal | Google Gemini (via OpenRouter) — multimodal, usado para OCR de recibos e chat |
+| Modelo principal (Cato) | `qwen/qwen3.5-9b`, fallback `z-ai/glm-5.3-flash` — multimodal (OCR de recibo), tool-calling |
+| Extração de memória | `google/gemini-2.5-flash` |
+| Categorização (import) / Insights (dashboard) | `nex-agi/nex-n2.5-mini:free`, fallback `deepseek/deepseek-v4-flash-0731` |
+| Embeddings | `qwen/qwen3-embedding-8b` (1536 dim via Matryoshka truncation), fallback `openai/text-embedding-3-small` |
 | Busca semântica | pgvector (`extensions.vector`), embeddings 1536 dimensões |
+| Chave OpenRouter | Por workspace (Vault, não env global) — Configurações → Chave de IA. Ver [03-ambiente-local.md](./03-ambiente-local.md). |
 
 Arquitetura completa do Cato: [05-cato-ia.md](./05-cato-ia.md).
 

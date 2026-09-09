@@ -98,41 +98,52 @@ serve(async (req) => {
 
 // --- FUNÇÃO AUXILIAR ---
 
+// Qwen3 Embedding 8B primeiro (metade do preço da OpenAI, multilíngue de
+// propósito — nosso dado é todo pt-BR — e suporta Matryoshka truncation:
+// "dimensions: 1536" devolve exatamente 1536, testado ao vivo, compatível
+// com o vector(1536) do schema sem migration nenhuma). Fallback pra OpenAI
+// só se o Qwen falhar (rede, provider fora do ar) — /embeddings não tem o
+// campo "models" nativo de fallback que /chat/completions tem (confirmado:
+// 400 "expected string, received undefined" quando testado), então o
+// fallback é feito na mão aqui.
+const EMBEDDING_MODELS = ['qwen/qwen3-embedding-8b', 'openai/text-embedding-3-small']
+const EMBEDDING_DIMENSIONS = 1536
+
 async function generateEmbedding(text: string): Promise<number[] | null> {
-  try {
-    const cleanText = text.replace(/\n/g, ' ').trim();
-    
-    const response = await fetch('https://openrouter.ai/api/v1/embeddings', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENROUTER_API_KEY')}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://cato-app.com',
-        'X-Title': 'Cato Database Embedder',
-      },
-      body: JSON.stringify({
-        model: 'openai/text-embedding-3-small', // Modelo compatível com pgvector(1536)
-        input: cleanText
+  const cleanText = text.replace(/\n/g, ' ').trim()
+  const apiKey = Deno.env.get('OPENROUTER_API_KEY')
+
+  for (const model of EMBEDDING_MODELS) {
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/embeddings', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://domus.fwahl.me',
+          'X-Title': 'Cato Database Embedder',
+        },
+        body: JSON.stringify({
+          model,
+          input: cleanText,
+          dimensions: EMBEDDING_DIMENSIONS,
+        })
       })
-    });
 
-    if (!response.ok) {
-      const errText = await response.text();
-      console.error(`Erro OpenRouter API (${response.status}):`, errText);
-      return null;
+      if (!response.ok) {
+        console.error(`Erro OpenRouter API (${model}, ${response.status}):`, await response.text())
+        continue
+      }
+
+      const data = await response.json()
+      const embedding = data?.data?.[0]?.embedding
+      if (embedding?.length === EMBEDDING_DIMENSIONS) return embedding
+
+      console.error(`Formato/dimensão inesperada do OpenRouter (${model}):`, JSON.stringify(data).slice(0, 300))
+    } catch (e) {
+      console.error(`Erro no fetch do OpenRouter (${model}):`, e)
     }
-
-    const data = await response.json();
-    
-    if (data?.data?.[0]?.embedding) {
-      return data.data[0].embedding;
-    }
-    
-    console.error('Formato inesperado do OpenRouter:', JSON.stringify(data));
-    return null;
-
-  } catch (e) {
-    console.error('Erro no fetch do OpenRouter:', e);
-    return null;
   }
+
+  return null
 }

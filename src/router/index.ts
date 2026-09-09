@@ -253,6 +253,12 @@ const router = createRouter({
       meta: { title: 'Open Finance', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/openrouter',
+      name: 'SettingsOpenRouter',
+      component: () => import('../views/Management/Settings/OpenRouterConfig.vue'),
+      meta: { title: 'Chave de IA', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/signin',
       name: 'Signin',
       component: () => import('../views/Auth/Signin.vue'),

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { supabase } from '@/lib/supabase'
+import { callEdgeFunction } from '@/composables/useEdgeFunction'
 
 export const useWorkspaceStore = defineStore('workspace', () => {
   // Estado: Tenta pegar do LocalStorage primeiro, se não tiver, começa null
@@ -10,12 +11,36 @@ export const useWorkspaceStore = defineStore('workspace', () => {
 
   const showModal = ref(false)
 
+  // null = ainda não checou (evita "piscar" bloqueado antes da 1ª resposta),
+  // true/false = status real. Fonte única de verdade pra todo componente
+  // gateado (Chat, DashboardInsights, Import) e pra futuras features de IA.
+  const hasOpenRouterKey = ref<boolean | null>(null)
+
+  async function refreshOpenRouterKeyStatus() {
+    if (!currentWorkspace.value?.id) {
+      hasOpenRouterKey.value = false
+      return
+    }
+    try {
+      const result = await callEdgeFunction('openrouter-credentials', {
+        action: 'status',
+        workspaceId: currentWorkspace.value.id,
+      })
+      hasOpenRouterKey.value = !!result.configured
+    } catch (err) {
+      console.error('Erro ao checar status da chave de IA:', err)
+      hasOpenRouterKey.value = false
+    }
+  }
+
   // Ação: Define o workspace e salva no navegador
   function setWorkspace(workspace: any) {
     currentWorkspace.value = workspace
     showModal.value = false
     // Salva no LocalStorage para persistir após refresh (F5)
     localStorage.setItem('activeWorkspace', JSON.stringify(workspace))
+    hasOpenRouterKey.value = null
+    refreshOpenRouterKeyStatus()
   }
 
   // Ação: Abre modal de seleção
@@ -57,5 +82,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
-  return { currentWorkspace, showModal, setWorkspace, openModal, clearWorkspace, validateCurrentWorkspace }
+  return { currentWorkspace, showModal, hasOpenRouterKey, setWorkspace, openModal, clearWorkspace, validateCurrentWorkspace, refreshOpenRouterKeyStatus }
 })

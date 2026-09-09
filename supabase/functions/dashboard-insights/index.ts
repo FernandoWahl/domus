@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from '../_shared/openrouter.ts'
 
 // Insights do Dashboard — sem cron, sem calendário. A cada "list", detecta
 // fatos novos (SQL puro, function detect_dashboard_insight_candidates) e só
@@ -35,9 +36,8 @@ const OPENROUTER_MODELS = ['nex-agi/nex-n2.5-mini:free', 'deepseek/deepseek-v4-f
 // Reescreve os hints (já corretos, calculados em SQL) num tom mais natural.
 // A IA NUNCA recalcula número — só reescreve o texto. Falha de rede/API key
 // ausente/JSON malformado só faz cair no fallback (hint cru), nunca quebra.
-async function rephraseCandidates(candidates: Candidate[]): Promise<Map<string, string>> {
+async function rephraseCandidates(candidates: Candidate[], apiKey: string | null, workspaceId: string): Promise<Map<string, string>> {
   const result = new Map<string, string>()
-  const apiKey = Deno.env.get('OPENROUTER_API_KEY')
   if (!apiKey || candidates.length === 0) return result
 
   const prompt = [
@@ -55,7 +55,7 @@ async function rephraseCandidates(candidates: Candidate[]): Promise<Map<string, 
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://cato-app.com',
+        'HTTP-Referer': 'https://domus.fwahl.me',
         'X-Title': 'Domus Dashboard Insights',
       },
       body: JSON.stringify({
@@ -88,6 +88,7 @@ async function rephraseCandidates(candidates: Candidate[]): Promise<Map<string, 
             },
           },
         },
+        usage: { include: true },
       }),
     })
 
@@ -97,6 +98,16 @@ async function rephraseCandidates(candidates: Candidate[]): Promise<Map<string, 
     }
 
     const data = await response.json()
+
+    const usage = extractUsage(data)
+    if (usage) {
+      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+        workspaceId,
+        source: 'dashboard-insights',
+        ...usage,
+      })
+    }
+
     const content = data.choices?.[0]?.message?.content
     if (!content) return result
 
@@ -172,8 +183,14 @@ serve(async (req) => {
 
       const newCandidates = (candidates ?? []) as Candidate[]
 
+      const openRouterKey = await getWorkspaceOpenRouterKey(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+        workspaceId,
+      )
+
       if (newCandidates.length > 0) {
-        const rewrites = await rephraseCandidates(newCandidates)
+        const rewrites = await rephraseCandidates(newCandidates, openRouterKey, workspaceId)
         const rows = newCandidates.map((c) => ({
           workspace_id: workspaceId,
           fingerprint: c.fingerprint,
@@ -199,7 +216,7 @@ serve(async (req) => {
         .limit(5)
 
       if (listError) throw listError
-      return jsonResponse({ insights: insights ?? [] })
+      return jsonResponse({ insights: insights ?? [], openrouterConfigured: !!openRouterKey })
     }
 
     return jsonResponse({ error: 'action deve ser "list" ou "dismiss"' }, 400)

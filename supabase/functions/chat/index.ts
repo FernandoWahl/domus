@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { getWorkspaceOpenRouterKey, logAIUsage, notConfiguredResponse, extractUsage } from "../_shared/openrouter.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -127,6 +128,18 @@ serve(async (req) => {
     // um dos dois (texto ou anexo).
     if ((!message && !attachmentUrl) || !workspaceId) {
       return new Response(JSON.stringify({ error: 'Message and workspaceId are required' }), { status: 400, headers: corsHeaders })
+    }
+
+    // Cato é 100% dependente de IA — sem chave configurada pro workspace,
+    // nem tenta montar contexto/prompt. Front trata esse erro como "bloqueado,
+    // configure sua chave" (ver workspaceStore.hasOpenRouterKey).
+    const openRouterKey = await getWorkspaceOpenRouterKey(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      workspaceId,
+    )
+    if (!openRouterKey) {
+      return notConfiguredResponse(corsHeaders)
     }
 
     // Texto neutro usado pra salvar em chat_messages/título da conversa —
@@ -393,7 +406,7 @@ serve(async (req) => {
     // 8. GERAÇÃO DA RESPOSTA (LLM via OpenRouter, com tool calling)
     const tools = buildToolDefinitions();
     const toolExecutors = buildToolExecutors(supabase, workspaceId);
-    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors);
+    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, openRouterKey, workspaceId);
 
     // Salvar resposta da IA
     await supabase
@@ -1581,7 +1594,9 @@ async function generateCatoResponseAI(
   systemPrompt: string,
   userMessage: any,
   tools: any[],
-  toolExecutors: Record<string, (args: any) => Promise<any>>
+  toolExecutors: Record<string, (args: any) => Promise<any>>,
+  apiKey: string,
+  workspaceId: string,
 ): Promise<CatoResult> {
   const messages: any[] = [
     { role: 'system', content: systemPrompt },
@@ -1601,9 +1616,9 @@ async function generateCatoResponseAI(
       const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${Deno.env.get('OPENROUTER_API_KEY')}`,
+          'Authorization': `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://cato-app.com',
+          'HTTP-Referer': 'https://domus.fwahl.me',
           'X-Title': 'Cato AI',
         },
         body: JSON.stringify({
@@ -1620,6 +1635,7 @@ async function generateCatoResponseAI(
           // no fallback "Não consegui gerar uma resposta". effort:'low' zera
           // isso e garante espaço pro texto final.
           reasoning: { effort: 'low' },
+          usage: { include: true },
         })
       });
 
@@ -1629,6 +1645,19 @@ async function generateCatoResponseAI(
       }
 
       const data = await response.json();
+
+      const usage = extractUsage(data)
+      if (usage) {
+        // await (não fire-and-forget de verdade): sem waitUntil no runtime
+        // local, um insert disparado sem esperar corre risco de ser
+        // cortado quando a function termina de responder.
+        await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+          workspaceId,
+          source: 'chat',
+          ...usage,
+        })
+      }
+
       const choice = data.choices?.[0];
       const msg = choice?.message;
       if (!msg) return { text: "Desculpe, meus pergaminhos digitais estão ilegíveis no momento.", pendingAction: null, uiBlocks: [] };
