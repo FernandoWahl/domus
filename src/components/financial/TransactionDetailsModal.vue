@@ -158,6 +158,15 @@
       </div>
 
       <!-- Footer Actions -->
+      <div v-if="readonly && transactionPath" class="mt-6">
+        <Button variant="primary" class="w-full justify-center" :on-click="goToTransaction">
+          <svg class="mr-2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
+          </svg>
+          Ir para a transação
+        </Button>
+      </div>
+
       <div v-if="!readonly" class="mt-6 flex gap-3">
         <Button variant="outline" class="w-full justify-center" @click="$emit('edit', transaction)">
           <VIcon name="md-edit" class="mr-2 w-4 h-4" />
@@ -174,9 +183,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useRouter } from 'vue-router';
 import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
+
+const router = useRouter();
 
 const props = withDefaults(defineProps<{
   show: boolean;
@@ -216,6 +228,21 @@ const iconStyle = computed(() => {
   if (tx?.type === 'transfer') return tx.amount < 0 ? { backgroundColor: 'rgb(245, 158, 11)' } : { backgroundColor: '#3B82F6' };
   return { backgroundColor: '#9CA3AF' };
 });
+
+// URL própria da transação — despesa/receita/transferência de conta usa
+// /transactions/<tipo>/:id; se tiver cartão, é lançamento de fatura e mora
+// no extrato do cartão (/credit-cards/:cardId/statement/:txId).
+const transactionPath = computed(() => {
+  const tx = props.transaction;
+  if (!tx?.id) return null;
+  if (tx.credit_card_id) return `/credit-cards/${tx.credit_card_id}/statement/${tx.id}`;
+  if (!tx.type) return null;
+  return `/transactions/${tx.type}/${tx.id}`;
+});
+
+const goToTransaction = () => {
+  if (transactionPath.value) router.push(transactionPath.value);
+};
 
 const hasSystemDetails = computed(() => {
   const tx = props.transaction;

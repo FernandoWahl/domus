@@ -46,8 +46,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-2">
-            <Button v-if="configured" type="button" variant="outline" size="sm" :on-click="() => (editing = false)">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="saving">
+            <Button v-if="configured" type="button" variant="outline" size="sm" icon="cancel" :on-click="() => (editing = false)">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="saving">
               {{ saving ? 'Validando e salvando...' : 'Salvar' }}
             </Button>
           </div>

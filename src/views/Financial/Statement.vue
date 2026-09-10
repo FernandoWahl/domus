@@ -14,9 +14,31 @@
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto">
+            <!-- Search -->
+            <div class="relative w-full max-w-md">
+            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+                v-model="searchQuery"
+                type="text"
+                placeholder="Buscar por nome, conta ou categoria..."
+                class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            />
+            <button
+                v-if="searchQuery"
+                @click="searchQuery = ''"
+                class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+            </div>
+
             <!-- Tag Filter -->
             <div class="relative">
-                <button 
+                <button
                     @click="isTagFilterOpen = !isTagFilterOpen"
                     class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                     :class="{ 'border-brand-500 ring-1 ring-brand-500': isTagFilterOpen || selectedTags.length > 0 }"
@@ -86,30 +108,117 @@
                 <div v-if="isTagFilterOpen" class="fixed inset-0 z-40" @click="isTagFilterOpen = false"></div>
             </div>
 
+            <!-- Category Filter -->
+            <div class="relative">
+                <button
+                    @click="isCategoryFilterOpen = !isCategoryFilterOpen"
+                    class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    :class="{ 'border-brand-500 ring-1 ring-brand-500': isCategoryFilterOpen || selectedCategories.length > 0 }"
+                >
+                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    <span>Categorias</span>
+                    <span v-if="selectedCategories.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                        {{ selectedCategories.length }}
+                    </span>
+                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+
+                <!-- Dropdown -->
+                <div
+                    v-if="isCategoryFilterOpen"
+                    class="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2"
+                >
+                    <!-- Search inside Dropdown -->
+                    <div class="relative mb-2">
+                        <input
+                            v-model="categorySearchQuery"
+                            type="text"
+                            placeholder="Buscar categorias..."
+                            class="w-full pl-8 pr-3 py-1.5 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 focus:outline-none focus:border-brand-500"
+                        />
+                         <svg class="absolute left-2.5 top-1.5 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+
+                    <!-- Category List -->
+                    <div class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
+                         <div
+                            v-for="category in categoriesInView.filter(c => c.name.toLowerCase().includes(categorySearchQuery.toLowerCase()))"
+                            :key="category.id"
+                            class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                            @click="toggleCategory(category.id)"
+                         >
+                            <div
+                                class="w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0"
+                                :class="selectedCategories.includes(category.id) ? 'bg-brand-500 border-brand-500' : 'border-gray-300 dark:border-gray-600'"
+                            >
+                                <svg v-if="selectedCategories.includes(category.id)" class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </div>
+                            <div class="w-5 h-5 rounded flex items-center justify-center shrink-0" :style="{ backgroundColor: category.color || '#6b7280' }">
+                                <VIcon :name="category.icon_slug || 'md-category'" class="w-3 h-3 text-white" />
+                            </div>
+                            <span class="text-gray-700 dark:text-gray-300 truncate">
+                                {{ category.name }}
+                            </span>
+                         </div>
+                         <div v-if="categoriesInView.length === 0" class="text-xs text-gray-400 text-center py-2">
+                            Nenhuma categoria encontrada
+                         </div>
+                    </div>
+
+                    <!-- Clear Button -->
+                    <div v-if="selectedCategories.length > 0" class="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                        <button
+                            @click="selectedCategories = []"
+                            class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"
+                        >
+                            Limpar Filtros
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Overlay to close -->
+                <div v-if="isCategoryFilterOpen" class="fixed inset-0 z-40" @click="isCategoryFilterOpen = false"></div>
+            </div>
+
             <!-- Account/Credit Card Filter (não aparece no Extrato de um cartão específico) -->
             <AccountCardFilter v-if="!isCardStatement" v-model="accountCardFilter" />
 
-            <!-- IA — categorizar/tag pendentes em lote (não aparece no extrato de cartão) -->
-            <button
-              v-if="!isCardStatement && hasOpenRouterKey !== false"
-              :disabled="categorizingPending"
-              @click="handleCategorizePending"
-              class="h-11 flex items-center px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
+            <!-- IA — menu único agrupando as ações de IA (categorizar/tag pendentes em lote), separado dos filtros acima -->
+            <DropdownMenu
+              v-if="hasOpenRouterKey !== false"
+              buttonClass="h-11 flex items-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              menuClass="absolute right-0 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 top-full mt-2 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
             >
-              {{ categorizingPending ? 'Categorizando...' : 'Categorizar pendentes' }}
-            </button>
-            <button
-              v-if="!isCardStatement && hasOpenRouterKey !== false"
-              :disabled="suggestingTagsPending"
-              @click="handleSuggestTagsPending"
-              class="h-11 flex items-center px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap disabled:opacity-50"
-            >
-              {{ suggestingTagsPending ? 'Sugerindo tags...' : 'Sugerir tags' }}
-            </button>
+              <template #icon>
+                <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                <span>IA</span>
+                <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+              </template>
+              <template #menu>
+                <button
+                  :disabled="categorizingPending"
+                  @click="handleCategorizePending"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="md-category" class="w-4 h-4 shrink-0 text-gray-400" />
+                  {{ categorizingPending ? 'Categorizando...' : 'Categorizar pendentes' }}
+                </button>
+                <button
+                  :disabled="suggestingTagsPending"
+                  @click="handleSuggestTagsPending"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="md-localoffer" class="w-4 h-4 shrink-0 text-gray-400" />
+                  {{ suggestingTagsPending ? 'Sugerindo tags...' : 'Sugerir tags' }}
+                </button>
+              </template>
+            </DropdownMenu>
 
             <!-- Clear All Filters (só aparece com algum filtro ativo) -->
             <button
-              v-if="selectedTags.length > 0 || accountCardFilter.scope !== 'all'"
+              v-if="selectedTags.length > 0 || selectedCategories.length > 0 || accountCardFilter.scope !== 'all' || searchQuery"
               @click="clearAllFilters"
               class="h-11 flex items-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors whitespace-nowrap"
             >
@@ -119,13 +228,76 @@
         </div>
       </div>
 
-      <!-- Mês (conta) ou cabeçalho da fatura (cartão) -->
-      <div v-if="isCardStatement" class="mb-6 px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
-        <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura</p>
-        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ invoiceLabel || 'Sem fatura neste período' }}</p>
+      <!-- Card do cartão de crédito — sem isso não dava pra saber qual cartão
+           era essa fatura só olhando mês/ano. -->
+      <div
+        v-if="isCardStatement && currentCard"
+        class="mb-4 relative bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-5 text-white shadow-lg flex items-center gap-4"
+      >
+        <div class="w-12 h-12 shrink-0 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center overflow-hidden">
+          <img
+            v-if="currentCard.institutions?.logo_base64"
+            :src="currentCard.institutions.logo_base64"
+            alt=""
+            class="w-full h-full rounded-xl object-cover"
+          />
+          <CardBrandIcon v-else :brand="currentCard.brand" class="w-8 h-8 text-white" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <h3 class="text-base font-bold text-white truncate">{{ currentCard.name }}</h3>
+          <div class="flex items-center flex-wrap gap-2 mt-0.5 text-sm text-white/70">
+            <span>{{ currentCardBrandLabel }}</span>
+            <span v-if="currentCard.last_4_digits">•••• {{ currentCard.last_4_digits }}</span>
+            <span
+              v-if="cardInvoice"
+              :class="['flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full', invoiceStatusClass]"
+            >
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="invoiceStatusIcon" />
+              </svg>
+              {{ invoiceStatusText }}
+            </span>
+          </div>
+        </div>
+        <div class="flex gap-4 shrink-0">
+          <div class="text-right">
+            <p class="text-xs text-white/60 uppercase tracking-wider">Limite</p>
+            <p class="text-sm font-semibold text-white">{{ formatCurrency(currentCard.limit_amount) }}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-white/60 uppercase tracking-wider">Disponível</p>
+            <p class="text-sm font-semibold text-green-300">{{ formatCurrency(availableCardLimit) }}</p>
+          </div>
+        </div>
       </div>
-      <div v-else class="mb-6">
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
+
+      <!-- Mês (conta) ou cabeçalho da fatura (cartão) -->
+      <div v-if="isCardStatement" class="mb-6 px-2 py-2 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex items-center justify-between">
+        <button
+          @click="goToInvoiceOffset(-1)"
+          class="p-2 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          title="Fatura anterior"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
+        </button>
+        <div class="text-center">
+          <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura</p>
+          <p class="text-base font-semibold text-gray-900 dark:text-white">{{ invoiceLabel || 'Sem fatura neste período' }}</p>
+          <button
+            v-if="isViewingOtherInvoice"
+            @click="goToCurrentInvoice"
+            class="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
+          >
+            Voltar pra fatura atual
+          </button>
+        </div>
+        <button
+          @click="goToInvoiceOffset(1)"
+          class="p-2 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+          title="Próxima fatura"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+        </button>
       </div>
 
       <!-- Content -->
@@ -285,13 +457,13 @@
             <!-- Backdrop -->
             <div
             class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-            @click="isDetailsModalOpen = false"
+            @click="closeToList"
             ></div>
 
             <!-- Modal Content -->
             <div class="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
                 <!-- Close Button -->
-                <button class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="isDetailsModalOpen = false">
+                <button class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="closeToList">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
 
@@ -761,7 +933,7 @@
         <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
       </div>
       <div class="flex justify-end gap-3">
-        <Button variant="outline" size="sm" :on-click="closeCardExpenseModal">Cancelar</Button>
+        <Button variant="outline" size="sm" icon="cancel" :on-click="closeCardExpenseModal">Cancelar</Button>
         <Button variant="primary" size="sm" :disabled="cardExpenseLoading || !cardExpenseSelectedCardId" :on-click="confirmCardExpense">
           {{ cardExpenseLoading ? 'Convertendo...' : 'Converter' }}
         </Button>
@@ -775,7 +947,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 defineOptions({
   name: 'FinancialStatement'
 });
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from "pinia";
@@ -788,6 +960,7 @@ import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import Button from '@/components/ui/Button.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
+import CardBrandIcon from '@/components/financial/CardBrandIcon.vue';
 import Calculator from '@/components/common/Calculator.vue';
 import AccountCardFilter, { type AccountCardFilterValue } from '@/components/financial/AccountCardFilter.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
@@ -804,6 +977,7 @@ const props = defineProps<{
 }>();
 
 const route = useRoute();
+const router = useRouter();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const toast = useToast();
@@ -811,7 +985,46 @@ const toast = useToast();
 // Extrato de cartão só é acessível de dentro da tela de Cartões (botão "Ver
 // extrato" em CreditCards.vue → rota /credit-cards/:id/statement) — não tem
 // atalho no menu principal, diferente do Extrato de conta.
-const isCardStatement = computed(() => route.name === 'CreditCardStatement');
+const isCardStatement = computed(() => (
+  route.name === 'CreditCardStatement' ||
+  route.name === 'CreditCardStatementDetail' ||
+  route.name === 'CreditCardStatementEdit'
+));
+
+// Info do cartão exibida no topo do extrato — sem isso não dava pra saber
+// qual cartão era só olhando a fatura (mês/ano).
+const currentCard = ref<{
+  id: string;
+  name: string;
+  brand: string | null;
+  last_4_digits: string | null;
+  color: string | null;
+  limit_amount: number;
+  closing_day: number;
+  due_day: number;
+  institutions: { name: string; logo_base64: string | null } | null;
+} | null>(null);
+
+// brand vem sem padronização de caixa (ex: 'mastercard', 'MASTERCARD') — exibe
+// sempre em title case.
+const currentCardBrandLabel = computed(() => {
+  const brand = currentCard.value?.brand;
+  if (!brand) return 'Cartão';
+  return brand.trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+});
+
+const fetchCurrentCard = async () => {
+  if (!isCardStatement.value || !effectiveCreditCardId.value) {
+    currentCard.value = null;
+    return;
+  }
+  const { data } = await supabase
+    .from('credit_cards')
+    .select('id, name, brand, last_4_digits, color, limit_amount, closing_day, due_day, institutions (name, logo_base64)')
+    .eq('id', effectiveCreditCardId.value)
+    .maybeSingle();
+  currentCard.value = data as any;
+};
 
 // Fatura ativa no extrato do cartão (resolvida por ?invoice= ou ?month=&year=).
 const cardInvoice = ref<{
@@ -852,6 +1065,64 @@ const displayLabel = (tx: any) => {
 const effectiveAccountId = computed(() => (isCardStatement.value ? undefined : props.accountId || route.params.id as string));
 const effectiveCreditCardId = computed(() => props.creditCardId || (isCardStatement.value ? route.params.id as string : undefined));
 
+// Id da transação pro modal de detalhe/edição via URL — nome de param
+// diferente (txId) do :id usado acima pro cartão, pra não colidir.
+const transactionIdParam = computed(() => route.params.txId as string | undefined);
+const statementBasePath = computed(() => (
+  isCardStatement.value ? `/credit-cards/${route.params.id}/statement` : '/transactions/statement'
+));
+
+// Troca a fatura exibida (mês anterior/seguinte) — navega por ?month=&year=
+// (sem ?invoice=, que teria prioridade em resolveCardInvoice) pra deixar o
+// resolvedor de fatura achar a fatura daquele mês (ou "Sem fatura" se não
+// existir uma).
+const goToInvoiceOffset = (offset: number) => {
+  const baseMonth = cardInvoice.value?.month ?? (selectedMonth.value.getMonth() + 1);
+  const baseYear = cardInvoice.value?.year ?? selectedMonth.value.getFullYear();
+  const d = new Date(baseYear, baseMonth - 1 + offset, 1);
+  const query: Record<string, any> = { ...route.query };
+  delete query.invoice;
+  query.month = String(d.getMonth() + 1);
+  query.year = String(d.getFullYear());
+  router.push({ path: statementBasePath.value, query });
+};
+
+// true quando ?month=/?year=/?invoice= aponta pra uma fatura diferente da
+// atual (navegou via goToInvoiceOffset ou chegou por link antigo) — mostra
+// o atalho "Voltar pra fatura atual".
+// Compara com o mês/ano real de hoje (não só "tem query param") — um link
+// com ?invoice= apontando pra fatura que já é a atual não deve mostrar o
+// atalho "Voltar pra fatura atual".
+const isViewingOtherInvoice = computed(() => {
+  if (!cardInvoice.value) return false;
+  const now = new Date();
+  return cardInvoice.value.month !== now.getMonth() + 1 || cardInvoice.value.year !== now.getFullYear();
+});
+
+const goToCurrentInvoice = () => {
+  const query: Record<string, any> = { ...route.query };
+  delete query.invoice;
+  delete query.month;
+  delete query.year;
+  router.push({ path: statementBasePath.value, query });
+};
+
+const invoiceStatusMeta: Record<string, { text: string; class: string; icon: string }> = {
+  open: { text: 'Aberta', class: 'bg-blue-500/20 text-blue-300', icon: 'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z' },
+  closed: { text: 'Fechada', class: 'bg-red-500/20 text-red-300', icon: 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z' },
+  paid: { text: 'Paga', class: 'bg-green-500/20 text-green-300', icon: 'M5 13l4 4L19 7' },
+};
+const invoiceStatusText = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.text ?? 'Aberta');
+const invoiceStatusClass = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.class ?? 'bg-blue-500/20 text-blue-300');
+const invoiceStatusIcon = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.icon ?? invoiceStatusMeta.open.icon);
+
+// Limite menos o total da fatura sendo exibida (não necessariamente a fatura
+// aberta agora — ao navegar pra uma fatura antiga/fechada mostra quanto dela
+// consumiu o limite).
+const availableCardLimit = computed(() => (
+  (currentCard.value?.limit_amount || 0) - (cardInvoice.value?.total_amount || 0)
+));
+
 // State
 const loading = ref(false);
 const transactions = ref<any[]>([]);
@@ -886,6 +1157,8 @@ const cardExpenseSelectedCardId = ref('');
 const cardExpenseLoading = ref(false);
 const creditCardsForPicker = ref<any[]>([]);
 
+const searchQuery = ref('');
+
 // Tag Filter State
 const selectedTags = ref<string[]>([]);
 const isTagFilterOpen = ref(false);
@@ -899,6 +1172,11 @@ const accountCardFilter = ref<AccountCardFilterValue>(
 );
 const tagSearchQuery = ref('');
 const lastProcessedTag = ref<string | null>(null);
+
+// Category Filter State
+const selectedCategories = ref<string[]>([]);
+const isCategoryFilterOpen = ref(false);
+const categorySearchQuery = ref('');
 
 // IA — categorizar/tag pendentes em lote
 const categorizingPending = ref(false);
@@ -919,9 +1197,31 @@ const tags = computed(() => {
     return Array.from(uniqueTags.values()).sort((a: any, b: any) => a.name.localeCompare(b.name));
 });
 
+const categoriesInView = computed(() => {
+    const uniqueCategories = new Map();
+    transactions.value.forEach(tx => {
+        if (tx.categories && !uniqueCategories.has(tx.categories.id)) {
+            uniqueCategories.set(tx.categories.id, tx.categories);
+        }
+    });
+    return Array.from(uniqueCategories.values()).sort((a: any, b: any) => a.name.localeCompare(b.name));
+});
+
 // Filtering Logic
 const filteredTransactions = computed(() => {
   let filtered = transactions.value;
+
+  // Search filter
+  if (searchQuery.value) {
+    const q = searchQuery.value.toLowerCase();
+    filtered = filtered.filter(tx =>
+      (tx.merchant_name && tx.merchant_name.toLowerCase().includes(q)) ||
+      (tx.description && tx.description.toLowerCase().includes(q)) ||
+      (tx.categories?.name && tx.categories.name.toLowerCase().includes(q)) ||
+      (tx.accounts?.name && tx.accounts.name.toLowerCase().includes(q)) ||
+      (tx.credit_cards?.name && tx.credit_cards.name.toLowerCase().includes(q))
+    );
+  }
 
   // Tag filter (OR logic)
   if (selectedTags.value.length > 0) {
@@ -931,6 +1231,12 @@ const filteredTransactions = computed(() => {
           return tx.transaction_tags.some((t: any) => selectedTags.value.includes(t.tags.id));
       });
   }
+
+  // Category filter (OR logic)
+  if (selectedCategories.value.length > 0) {
+      filtered = filtered.filter(tx => tx.categories && selectedCategories.value.includes(tx.categories.id));
+  }
+
   return filtered;
 });
 
@@ -1153,8 +1459,25 @@ const getIconStyle = (tx: any) => {
 };
 
 const openDetails = (tx: any) => {
-    selectedTransaction.value = tx;
-    isDetailsModalOpen.value = true;
+    // Embutido (ex: dentro de outra tela) não tem rota própria — mantém o
+    // comportamento antigo, sem navegar.
+    if (props.embedded) {
+        selectedTransaction.value = tx;
+        isDetailsModalOpen.value = true;
+        return;
+    }
+    router.push({ path: `${statementBasePath.value}/${tx.id}`, query: route.query });
+};
+
+// Fecha o modal de detalhe voltando a URL pra lista (sem :txId) — só navega
+// se a rota atual realmente tem o :txId (evita push redundante quando a
+// origem foi o FAB "Nova Transação", que nunca muda a rota).
+const closeToList = () => {
+    if (props.embedded) {
+        isDetailsModalOpen.value = false;
+        return;
+    }
+    if (transactionIdParam.value) router.push({ path: statementBasePath.value, query: route.query });
 };
 
 const toggleTag = (tagId: string) => {
@@ -1165,9 +1488,19 @@ const toggleTag = (tagId: string) => {
     }
 };
 
+const toggleCategory = (categoryId: string) => {
+    if (selectedCategories.value.includes(categoryId)) {
+        selectedCategories.value = selectedCategories.value.filter(id => id !== categoryId);
+    } else {
+        selectedCategories.value.push(categoryId);
+    }
+};
+
 const clearAllFilters = () => {
     selectedTags.value = [];
+    selectedCategories.value = [];
     accountCardFilter.value = { scope: 'all', id: null };
+    searchQuery.value = '';
 };
 
 const handleCategorizePending = async () => {
@@ -1205,9 +1538,13 @@ const handleSuggestTagsPending = async () => {
 };
 
 const handleEdit = (tx: any) => {
-  isDetailsModalOpen.value = false;
-  editingTransaction.value = tx;
-  showTransactionModal.value = true;
+  if (props.embedded) {
+    isDetailsModalOpen.value = false;
+    editingTransaction.value = tx;
+    showTransactionModal.value = true;
+    return;
+  }
+  router.push({ path: `${statementBasePath.value}/${tx.id}/edit`, query: route.query });
 };
 
 const toggleFabMenu = () => {
@@ -1225,17 +1562,19 @@ const handleCloseTransactionModal = () => {
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
+  closeToList();
 };
 
 const handleTransactionSaved = () => {
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
+  closeToList();
   fetchTransactions();
 };
 
 const handleDelete = (tx: any) => {
-  isDetailsModalOpen.value = false;
+  closeToList();
   deleteModal.value = { show: true, loading: false, transaction: tx };
 };
 
@@ -1312,7 +1651,7 @@ const handleDuplicate = async (tx: any) => {
 };
 
 const handleChangeValue = (tx: any) => {
-  isDetailsModalOpen.value = false;
+  closeToList();
   valueCalculatorTransaction.value = tx;
   showValueCalculator.value = true;
 };
@@ -1342,7 +1681,7 @@ const handleCardExpense = async (tx: any) => {
     toast.warning('Só é possível converter despesas de conta bancária em despesa de cartão.');
     return;
   }
-  isDetailsModalOpen.value = false;
+  closeToList();
   cardExpenseTransaction.value = tx;
   cardExpenseSelectedCardId.value = '';
   showCardExpenseModal.value = true;
@@ -1533,11 +1872,45 @@ const fetchTransactions = async () => {
 watch(
   [currentWorkspace, selectedMonth, effectiveAccountId, effectiveCreditCardId, accountCardFilter, () => route.query.invoice, () => route.query.month, () => route.query.year],
   () => {
+    fetchCurrentCard();
     fetchPreviousBalance();
     fetchTransactions();
   },
   { immediate: true, deep: true }
 );
+
+// Sincroniza os modais de detalhe/edição com a URL (:txId e :txId/edit) —
+// permite compartilhar link direto pra uma transação e faz o botão voltar do
+// navegador fechar o modal em vez de sair da página. Não se aplica a
+// instâncias embutidas (sem rota própria). Só abre se a transação já
+// estiver na lista carregada (mês/fatura atual); um link direto pra uma
+// transação fora do período aberto não abre sozinho (limitação conhecida).
+const syncModalsWithRoute = () => {
+  if (props.embedded) return;
+  const id = transactionIdParam.value;
+  if (!id) {
+    isDetailsModalOpen.value = false;
+    if (!fabTransactionType.value) {
+      showTransactionModal.value = false;
+      editingTransaction.value = null;
+    }
+    return;
+  }
+  const tx = transactions.value.find((t: any) => t.id === id);
+  if (!tx) return;
+  if (route.path.endsWith('/edit')) {
+    isDetailsModalOpen.value = false;
+    selectedTransaction.value = null;
+    editingTransaction.value = tx;
+    showTransactionModal.value = true;
+  } else {
+    selectedTransaction.value = tx;
+    isDetailsModalOpen.value = true;
+    showTransactionModal.value = false;
+  }
+};
+watch(transactions, syncModalsWithRoute);
+watch(() => [transactionIdParam.value, route.path], syncModalsWithRoute, { immediate: true });
 
 // Reaplica o filtro de conta/cartão a partir da URL a cada navegação (ex:
 // clicar em "Extrato" pelo menu não deve manter o filtro da visita anterior;

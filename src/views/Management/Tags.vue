@@ -57,7 +57,7 @@
       />
 
       <CardGrid v-else>
-        <ListCard v-for="tag in filteredTags" :key="tag.id">
+        <ListCard v-for="tag in filteredTags" :key="tag.id" class="cursor-pointer" @click="router.push(`/tags/${tag.id}`)">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2">
               <div
@@ -70,9 +70,8 @@
             </div>
 
             <div class="flex items-center gap-1">
-              <IconButton icon="view" title="Ver lançamentos" @click="goToTransactions(tag)" />
-              <IconButton icon="edit" title="Editar" @click="openEditModal(tag)" />
-              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(tag)" />
+              <IconButton icon="edit" title="Editar" @click.stop="openEditModal(tag)" />
+              <IconButton icon="delete" variant="danger" title="Excluir" @click.stop="confirmDelete(tag)" />
             </div>
           </div>
 
@@ -156,8 +155,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Tag') }}
             </Button>
           </div>
@@ -193,31 +192,53 @@
     </svg>
   </button>
 
-  <!-- Modal Ver Lançamentos -->
-  <BaseModal :show="transactionsModal.show" size="md" :title="`Lançamentos — #${transactionsModal.tag?.name || ''}`" @close="transactionsModal.show = false">
-      <LoadingSpinner v-if="transactionsModal.loading" size="md" />
-
-      <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
-        Nenhum lançamento com essa tag ainda.
-      </div>
-
-      <div v-else class="space-y-2">
-        <div
-          v-for="tx in transactionsModal.transactions"
-          :key="tx.id"
-          @click="openTransactionDetail(tx.id)"
-          class="flex items-center justify-between gap-3 px-3 py-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ tx.merchant_name || 'Sem descrição' }}</p>
-            <p class="text-xs text-gray-400">{{ formatShortDate(tx.date) }}{{ tx.credit_card_id ? ' · Cartão' : '' }}</p>
+  <!-- Modal de Detalhes (Detalhes / Transações) -->
+  <EntityDetailModal
+    :show="transactionsModal.show"
+    :title="`#${transactionsModal.tag?.name || ''}`"
+    :subtitle="transactionsModal.tag ? `Criada em ${formatDate(transactionsModal.tag.created_at)}` : ''"
+    :avatar-color="transactionsModal.tag?.color"
+    icon-slug="md-tag"
+    :tabs="[
+      { key: 'details', label: 'Detalhes' },
+      { key: 'transactions', label: 'Transações', count: transactionsModal.transactions.length },
+    ]"
+    @close="router.push('/tags')"
+    @edit="transactionsModal.tag && openEditModal(transactionsModal.tag)"
+    @delete="deleteFromDetail"
+  >
+    <template #details>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <span class="block text-xs text-gray-400 uppercase tracking-wider">Cor</span>
+          <div class="flex items-center gap-2 mt-0.5">
+            <div class="w-3.5 h-3.5 rounded-full" :style="{ backgroundColor: transactionsModal.tag?.color || '#6366f1' }"></div>
+            <span class="font-medium text-gray-800 dark:text-white">{{ transactionsModal.tag?.color || '#6366f1' }}</span>
           </div>
-          <span class="text-sm font-semibold shrink-0" :class="tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-            {{ formatCurrency(tx.amount) }}
-          </span>
+        </div>
+        <div>
+          <span class="block text-xs text-gray-400 uppercase tracking-wider">Usos</span>
+          <span class="font-medium text-gray-800 dark:text-white">{{ transactionsModal.transactions.length }} lançamento(s) carregado(s)</span>
         </div>
       </div>
-  </BaseModal>
+    </template>
+
+    <template #chart>
+      <div v-if="tagMonthlyChartSeries[0].data.some(v => v > 0)">
+        <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Gasto por mês (últimos 6 meses)</h4>
+        <apexchart type="bar" height="220" :options="tagMonthlyChartOptions" :series="tagMonthlyChartSeries" />
+      </div>
+    </template>
+
+    <template #transactions>
+      <TransactionMiniList
+        :transactions="transactionsModal.transactions"
+        :loading="transactionsModal.loading"
+        empty-message="Nenhum lançamento com essa tag ainda."
+        @select="openTransactionDetail"
+      />
+    </template>
+  </EntityDetailModal>
 
   <TransactionDetailsModal
     :show="showTransactionDetail"
@@ -233,6 +254,8 @@ import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
+import EntityDetailModal from "@/components/common/EntityDetailModal.vue";
+import TransactionMiniList from "@/components/common/TransactionMiniList.vue";
 import PageCard from "@/components/ui/PageCard.vue";
 import PillTabs from "@/components/ui/PillTabs.vue";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
@@ -378,6 +401,93 @@ const formatDate = (dateString: string) => {
 };
 
 // Watcher para controlar modal via rotas
+// Rota /tags/:id (detalhe) — qualquer segmento único depois de /tags/ que não
+// seja "new" nem comece com "edit/".
+const detailIdFromPath = (path: string): string | null => {
+  const m = path.match(/^\/tags\/([^/]+)$/);
+  if (!m || m[1] === 'new') return null;
+  return m[1];
+};
+
+const transactionsModal = ref<{ show: boolean; loading: boolean; tag: any; transactions: any[] }>({
+  show: false,
+  loading: false,
+  tag: null,
+  transactions: [],
+});
+
+// Gasto (despesas) por mês, últimos 6 meses — a partir dos lançamentos já
+// carregados no modal (não busca de novo).
+const tagMonthlyChartSeries = computed(() => {
+  const months: string[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
+  transactionsModal.value.transactions.forEach((tx: any) => {
+    if (tx.type !== 'expense') return;
+    const key = tx.date?.slice(0, 7);
+    if (key in totals) totals[key] += Number(tx.amount) || 0;
+  });
+  return [{ name: 'Gasto', data: months.map(m => totals[m]) }];
+});
+
+const tagMonthlyChartOptions = computed(() => {
+  const now = new Date();
+  const labels: string[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
+  }
+  return {
+    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
+    colors: ['#ef4444'],
+    dataLabels: { enabled: false },
+    xaxis: { categories: labels },
+    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
+    grid: { strokeDashArray: 4 },
+    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
+  };
+});
+
+// Tag vale tanto pra conta quanto cartão (e qualquer tipo — receita, despesa,
+// transferência), então não filtra por account_id/credit_card_id nem type,
+// só pela tag mesmo, em vez de separar em 4 botões por tipo como antes.
+const goToTransactions = async (tag: any) => {
+  transactionsModal.value = { show: true, loading: true, tag, transactions: [] };
+  try {
+    const { data: tagRows, error: tagErr } = await supabase.from('transaction_tags').select('transaction_id').eq('tag_id', tag.id);
+    if (tagErr) throw tagErr;
+    const ids = (tagRows || []).map((r: any) => r.transaction_id);
+    if (!ids.length) {
+      transactionsModal.value.transactions = [];
+      return;
+    }
+    const { data, error: err } = await supabase
+      .from('transactions')
+      .select(`
+        id, date, merchant_name, amount, type, account_id, credit_card_id,
+        categories (id, name, color, icon_slug),
+        accounts:accounts!transactions_account_id_fkey (name),
+        credit_cards (name),
+        transaction_tags ( tags (id, name, color) )
+      `)
+      .in('id', ids)
+      .order('date', { ascending: false })
+      .limit(200);
+    if (err) throw err;
+    transactionsModal.value.transactions = data || [];
+  } catch (err: any) {
+    console.error('Erro ao buscar lançamentos da tag:', err);
+    error('Erro', 'Erro ao carregar lançamentos.');
+  } finally {
+    transactionsModal.value.loading = false;
+  }
+};
+
 watch(() => route.path, (newPath) => {
   if (newPath === '/tags/new') {
     modal.value = {
@@ -391,7 +501,9 @@ watch(() => route.path, (newPath) => {
         ai_instructions: ''
       }
     };
+    transactionsModal.value.show = false;
   } else if (newPath.startsWith('/tags/edit/')) {
+    modal.value.show = false; // fecha o form antigo, reabre com o handler abaixo
     const tagId = newPath.split('/').pop();
     if (tagId && tags.value.length > 0) {
       const tag = tags.value.find(t => t.id === tagId);
@@ -409,12 +521,21 @@ watch(() => route.path, (newPath) => {
         };
       }
     }
-  } else if (newPath === '/tags') {
+    transactionsModal.value.show = false;
+  } else {
     modal.value.show = false;
+    const tagId = detailIdFromPath(newPath);
+    if (tagId) {
+      const tag = tags.value.find(t => t.id === tagId);
+      if (tag) goToTransactions(tag);
+    } else {
+      transactionsModal.value.show = false;
+    }
   }
 }, { immediate: true });
 
-// Watcher para processar rota de edição quando tags são carregadas
+// Watcher pra processar rota de edição/detalhe quando tags são carregadas
+// depois da navegação (ex: F5 direto na URL, antes do fetchTags terminar).
 watch(tags, async () => {
   if (route.path.startsWith('/tags/edit/')) {
     const tagId = route.path.split('/').pop();
@@ -437,6 +558,13 @@ watch(tags, async () => {
       // Aguardar tags serem carregadas
       await fetchTags();
     }
+    return;
+  }
+
+  const tagId = detailIdFromPath(route.path);
+  if (tagId && !transactionsModal.value.show) {
+    const tag = tags.value.find(t => t.id === tagId);
+    if (tag) goToTransactions(tag);
   }
 });
 
@@ -455,42 +583,6 @@ const formatShortDate = (value: string) => {
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
-const transactionsModal = ref<{ show: boolean; loading: boolean; tag: any; transactions: any[] }>({
-  show: false,
-  loading: false,
-  tag: null,
-  transactions: [],
-});
-
-// Tag vale tanto pra conta quanto cartão (e qualquer tipo — receita, despesa,
-// transferência), então não filtra por account_id/credit_card_id nem type,
-// só pela tag mesmo, em vez de separar em 4 botões por tipo como antes.
-const goToTransactions = async (tag: any) => {
-  transactionsModal.value = { show: true, loading: true, tag, transactions: [] };
-  try {
-    const { data: tagRows, error: tagErr } = await supabase.from('transaction_tags').select('transaction_id').eq('tag_id', tag.id);
-    if (tagErr) throw tagErr;
-    const ids = (tagRows || []).map((r: any) => r.transaction_id);
-    if (!ids.length) {
-      transactionsModal.value.transactions = [];
-      return;
-    }
-    const { data, error: err } = await supabase
-      .from('transactions')
-      .select('id, date, merchant_name, amount, type, account_id, credit_card_id')
-      .in('id', ids)
-      .order('date', { ascending: false })
-      .limit(200);
-    if (err) throw err;
-    transactionsModal.value.transactions = data || [];
-  } catch (err: any) {
-    console.error('Erro ao buscar lançamentos da tag:', err);
-    error('Erro', 'Erro ao carregar lançamentos.');
-  } finally {
-    transactionsModal.value.loading = false;
-  }
-};
-
 const selectedTransactionDetail = ref<any>(null);
 const showTransactionDetail = ref(false);
 
@@ -502,7 +594,7 @@ const openTransactionDetail = async (txId: string) => {
     .select(`
       *,
       categories (id, name, color, icon_slug),
-      accounts (id, name),
+      accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),
       transaction_tags (
@@ -523,6 +615,15 @@ const openTransactionDetail = async (txId: string) => {
 const confirmDelete = (tag: any) => {
   deleteModal.value.tag = tag;
   deleteModal.value.show = true;
+};
+
+// Excluir a partir do modal de detalhes: fecha o detalhe (volta a lista) e
+// abre a confirmação por cima.
+const deleteFromDetail = () => {
+  const tag = transactionsModal.value.tag;
+  if (!tag) return;
+  router.push('/tags');
+  confirmDelete(tag);
 };
 
 const closeModal = () => {
@@ -584,21 +685,8 @@ const deleteTag = async () => {
 
   deleteModal.value.loading = true;
   try {
-    // Verificar se a tag está sendo usada
-    const { data: usageData, error: usageError } = await supabase
-      .from('transaction_tags')
-      .select('tag_id')
-      .eq('tag_id', deleteModal.value.tag.id)
-      .limit(1);
-
-    if (usageError) throw usageError;
-
-    if (usageData && usageData.length > 0) {
-      error('Erro', 'Esta tag não pode ser excluída pois está sendo usada em transações. Remova-a das transações primeiro.');
-      closeDeleteModal();
-      return;
-    }
-
+    // Excluir a tag desassocia (ON DELETE CASCADE em transaction_tags.tag_id)
+    // — não bloqueia mesmo com uso, nem apaga as transações.
     const { error: deleteError } = await supabase
       .from('tags')
       .delete()

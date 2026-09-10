@@ -1,8 +1,9 @@
 <template>
   <div>
-    <div 
-      class="flex items-center justify-between p-3 bg-gray-50 rounded-lg dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+    <div
+      class="flex items-center justify-between p-3 bg-gray-50 rounded-lg dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
       :style="{ marginLeft: `${level * 20}px` }"
+      @click="$emit('view-transactions', category)"
     >
       <div class="flex items-center gap-3">
         <div class="flex items-center gap-2">
@@ -12,7 +13,7 @@
           <!-- Botão expandir/recolher (só para categorias com filhos) -->
           <button
             v-if="category.children && category.children.length > 0"
-            @click="toggleExpanded"
+            @click.stop="toggleExpanded"
             class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
           >
             <svg 
@@ -57,7 +58,7 @@
         </div>
       </div>
       
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" @click.stop>
 
         <!-- Badge de Valor Gasto -->
         <span 
@@ -82,7 +83,7 @@
           </svg>
         </button>
         <div v-else class="w-6 h-6"></div>
-        
+
         <!-- Dropdown de Ações -->
         <DropdownMenu
           buttonClass="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
@@ -96,16 +97,6 @@
 
           <template #menu>
             <div class="p-1 space-y-1">
-              <button
-                @click="$emit('view-transactions', category)"
-                class="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5 whitespace-nowrap"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Ver lançamentos
-              </button>
-
               <button
                 @click="$emit('edit', category)"
                 class="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5 whitespace-nowrap"
@@ -154,6 +145,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import DropdownMenu from '@/components/common/DropdownMenu.vue'
+import IconButton from '@/components/ui/IconButton.vue'
 
 defineProps<{
   category: any

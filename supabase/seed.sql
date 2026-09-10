@@ -68,6 +68,31 @@ begin
     (null, 'Viagem', 'Turismo e passeios', false, 'expense', p1_id, 'md-cardtravel', '#10b981');
 end $$;
 
+-- Corrige parent_id das subcategorias de Investimentos (migration
+-- 20260909025000_add_investimentos_subcategories.sql) em reset local: essa
+-- migration resolve o parent por nome ANTES do bloco de categorias acima
+-- rodar (migrations sempre antes de seed.sql), então "Investimentos" ainda
+-- não existe nesse momento e as subcategorias entram com parent_id nulo.
+-- Produção não é afetada (lá "Investimentos" já existia antes da migration).
+do $$
+declare
+  v_investimentos_id uuid;
+begin
+  select id into v_investimentos_id
+  from public.categories
+  where name = 'Investimentos' and type = 'income' and workspace_id is null
+  limit 1;
+
+  if v_investimentos_id is not null then
+    update public.categories
+    set parent_id = v_investimentos_id
+    where workspace_id is null
+      and type = 'income'
+      and parent_id is null
+      and name in ('Dividendos', 'Bolsa de Valores', 'Criptomoedas', 'Renda Fixa', 'Fundos Imobiliários', 'Poupança');
+  end if;
+end $$;
+
 -- ============================================================================
 -- INSTITUIÇÕES FINANCEIRAS PADRÃO (catálogo global de bancos/ícones)
 -- ============================================================================

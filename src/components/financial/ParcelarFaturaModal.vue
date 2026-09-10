@@ -42,7 +42,7 @@
           </div>
 
           <div class="flex justify-end gap-2">
-            <Button variant="outline" size="sm" :on-click="() => $emit('close')">Cancelar</Button>
+            <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
             <Button variant="primary" size="sm" :disabled="!canReview" :on-click="() => (step = 2)">Continuar</Button>
           </div>
         </div>

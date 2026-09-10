@@ -129,7 +129,7 @@
             </div>
 
             <div class="flex gap-3 pt-4">
-              <Button type="button" variant="outline" class="flex-1 justify-center" :on-click="closeInviteModal">Cancelar</Button>
+              <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeInviteModal">Cancelar</Button>
               <Button type="submit" variant="primary" class="flex-1 justify-center" :disabled="inviteLoading">
                 {{ inviteLoading ? 'Convidando...' : 'Enviar Convite' }}
               </Button>
@@ -164,8 +164,8 @@
             </div>
 
             <div class="flex gap-3 pt-4">
-              <Button type="button" variant="outline" class="flex-1 justify-center" :on-click="closeRoleModal">Cancelar</Button>
-              <Button type="submit" variant="primary" class="flex-1 justify-center" :disabled="roleLoading">
+              <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeRoleModal">Cancelar</Button>
+              <Button type="submit" variant="primary" class="flex-1 justify-center" icon="save" :disabled="roleLoading">
                 {{ roleLoading ? 'Salvando...' : 'Salvar' }}
               </Button>
             </div>
@@ -211,7 +211,7 @@
             </div>
 
             <div class="flex gap-3 pt-4">
-              <Button type="button" variant="outline" class="flex-1 justify-center" :on-click="closeBanModal">Cancelar</Button>
+              <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeBanModal">Cancelar</Button>
               <button
                 type="submit"
                 :disabled="banLoading"

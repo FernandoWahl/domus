@@ -71,7 +71,7 @@
             @edit="openEditModal"
             @delete="confirmDelete"
             @create-child="openCreateChildModal"
-            @view-transactions="goToTransactions"
+            @view-transactions="(cat: any) => router.push(`/categories/${cat.id}`)"
           />
         </div>
       </div>
@@ -199,8 +199,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Categoria') }}
             </Button>
           </div>
@@ -234,31 +234,60 @@
     </svg>
   </button>
 
-  <!-- Modal Ver Lançamentos -->
-  <BaseModal :show="transactionsModal.show" size="md" :title="`Lançamentos — ${transactionsModal.category?.name || ''}`" @close="transactionsModal.show = false">
-      <LoadingSpinner v-if="transactionsModal.loading" size="md" />
-
-      <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
-        Nenhum lançamento nessa categoria ainda.
-      </div>
-
-      <div v-else class="space-y-2">
-        <div
-          v-for="tx in transactionsModal.transactions"
-          :key="tx.id"
-          @click="openTransactionDetail(tx.id)"
-          class="flex items-center justify-between gap-3 px-3 py-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-        >
-          <div class="min-w-0">
-            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ tx.merchant_name || 'Sem descrição' }}</p>
-            <p class="text-xs text-gray-400">{{ formatShortDate(tx.date) }}{{ tx.credit_card_id ? ' · Cartão' : '' }}</p>
-          </div>
-          <span class="text-sm font-semibold shrink-0" :class="tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-            {{ formatCurrency(tx.amount) }}
-          </span>
+  <!-- Modal de Detalhes (Detalhes / Transações) -->
+  <EntityDetailModal
+    :show="transactionsModal.show"
+    :title="transactionsModal.category?.name || ''"
+    :subtitle="transactionsModal.category?.type === 'income' ? 'Receita' : 'Despesa'"
+    :icon-slug="transactionsModal.category?.icon_slug || 'md-category'"
+    :avatar-color="transactionsModal.category?.color"
+    :tabs="[
+      { key: 'details', label: 'Detalhes' },
+      { key: 'transactions', label: 'Transações', count: transactionsModal.transactions.length },
+    ]"
+    @close="router.push('/categories')"
+    @edit="transactionsModal.category && router.push(`/categories/edit/${transactionsModal.category.id}`)"
+    @delete="deleteFromDetail"
+  >
+    <template #details>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <span class="block text-xs text-gray-400 uppercase tracking-wider">Tipo</span>
+          <span class="font-medium text-gray-800 dark:text-white">{{ transactionsModal.category?.type === 'income' ? 'Receita' : 'Despesa' }}</span>
+        </div>
+        <div>
+          <span class="block text-xs text-gray-400 uppercase tracking-wider">Essencial</span>
+          <span class="font-medium text-gray-800 dark:text-white">{{ transactionsModal.category?.is_essential ? 'Sim' : 'Não' }}</span>
+        </div>
+        <div v-if="transactionsModal.category?.parent_id">
+          <span class="block text-xs text-gray-400 uppercase tracking-wider">Categoria pai</span>
+          <span class="font-medium text-gray-800 dark:text-white">{{ categories.find(c => c.id === transactionsModal.category.parent_id)?.name || '—' }}</span>
+        </div>
+        <div v-if="categoryChildrenNames.length">
+          <span class="block text-xs text-gray-400 uppercase tracking-wider">Subcategorias</span>
+          <span class="font-medium text-gray-800 dark:text-white">{{ categoryChildrenNames.join(', ') }}</span>
         </div>
       </div>
-  </BaseModal>
+    </template>
+
+    <template #chart>
+      <div v-if="categoryMonthlyChartSeries[0].data.some((v: number) => v > 0)">
+        <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
+          {{ transactionsModal.category?.type === 'income' ? 'Recebido' : 'Gasto' }} por mês (últimos 6 meses)
+        </h4>
+        <apexchart type="bar" height="220" :options="categoryMonthlyChartOptions" :series="categoryMonthlyChartSeries" />
+      </div>
+    </template>
+
+    <template #transactions>
+      <TransactionMiniList
+        :transactions="transactionsModal.transactions"
+        :loading="transactionsModal.loading"
+        empty-message="Nenhum lançamento nessa categoria ainda."
+        @select="openTransactionDetail"
+      />
+    </template>
+  </EntityDetailModal>
 
   <TransactionDetailsModal
     :show="showTransactionDetail"
@@ -277,6 +306,8 @@ import CategoryItem from "@/components/categories/CategoryItem.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import IconSelector from "@/components/common/IconSelector.vue";
 import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
+import EntityDetailModal from "@/components/common/EntityDetailModal.vue";
+import TransactionMiniList from "@/components/common/TransactionMiniList.vue";
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue'
 import PageCard from "@/components/ui/PageCard.vue";
 import PillTabs from "@/components/ui/PillTabs.vue";
@@ -479,7 +510,13 @@ const goToTransactions = async (category: any) => {
     const ids = categoryTreeIds(category.id);
     const { data, error: err } = await supabase
       .from('transactions')
-      .select('id, date, merchant_name, amount, type, account_id, credit_card_id')
+      .select(`
+        id, date, merchant_name, amount, type, account_id, credit_card_id,
+        categories (id, name, color, icon_slug),
+        accounts:accounts!transactions_account_id_fkey (name),
+        credit_cards (name),
+        transaction_tags ( tags (id, name, color) )
+      `)
       .eq('workspace_id', currentWorkspace.value?.id)
       .in('category_id', ids)
       .order('date', { ascending: false })
@@ -494,6 +531,49 @@ const goToTransactions = async (category: any) => {
   }
 };
 
+const categoryChildrenNames = computed(() => {
+  const cat = transactionsModal.value.category;
+  if (!cat) return [];
+  return categories.value.filter(c => c.parent_id === cat.id).map(c => c.name);
+});
+
+// Gasto/recebido por mês, últimos 6 meses — a partir dos lançamentos já
+// carregados no modal (não busca de novo).
+const categoryMonthlyChartSeries = computed(() => {
+  const months: string[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
+  transactionsModal.value.transactions.forEach((tx: any) => {
+    const key = tx.date?.slice(0, 7);
+    if (key in totals) totals[key] += Number(tx.amount) || 0;
+  });
+  return [{ name: transactionsModal.value.category?.type === 'income' ? 'Recebido' : 'Gasto', data: months.map(m => totals[m]) }];
+});
+
+const categoryMonthlyChartOptions = computed(() => {
+  const now = new Date();
+  const labels: string[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
+  }
+  const isIncome = transactionsModal.value.category?.type === 'income';
+  return {
+    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
+    colors: [isIncome ? '#10b981' : '#ef4444'],
+    dataLabels: { enabled: false },
+    xaxis: { categories: labels },
+    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
+    grid: { strokeDashArray: 4 },
+    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
+  };
+});
+
 // Mesmo componente de detalhe usado em Transactions.vue/Budgets.vue — busca
 // a transação completa (com relacionamentos) sob demanda ao clicar.
 const selectedTransactionDetail = ref<any>(null);
@@ -507,7 +587,7 @@ const openTransactionDetail = async (txId: string) => {
     .select(`
       *,
       categories (id, name, color, icon_slug),
-      accounts (id, name),
+      accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),
       transaction_tags (
@@ -602,6 +682,13 @@ const confirmDelete = (category: any) => {
   deleteModal.value.show = true;
 };
 
+const deleteFromDetail = () => {
+  const category = transactionsModal.value.category;
+  if (!category) return;
+  router.push('/categories');
+  confirmDelete(category);
+};
+
 const closeDeleteModal = () => {
   deleteModal.value.show = false;
   deleteModal.value.category = null;
@@ -632,6 +719,7 @@ const deleteCategory = async () => {
 
 // Watcher para controlar modal baseado na rota
 watch(() => route.path, async (newPath) => {
+  transactionsModal.value.show = false;
   if (newPath === '/categories/new') {
     // Verificar se há categoria pai no sessionStorage
     const parentCategoryData = sessionStorage.getItem('parentCategory');
@@ -677,13 +765,31 @@ watch(() => route.path, async (newPath) => {
         }
       };
     }
+  } else if (newPath !== '/categories') {
+    modal.value.show = false;
+    const categoryId = route.params.id as string | undefined;
+    if (categoryId) {
+      const category = categories.value.find(c => c.id === categoryId);
+      if (category) goToTransactions(category);
+    } else {
+      transactionsModal.value.show = false;
+    }
   } else {
     modal.value.show = false;
+    transactionsModal.value.show = false;
   }
 }, { immediate: true });
 
-// Watcher para processar rota de edição quando categorias são carregadas
+// Watcher para processar rota de edição/detalhe quando categorias são carregadas
 watch(categories, () => {
+  if (!route.path.startsWith('/categories/edit/') && route.path !== '/categories' && route.path !== '/categories/new') {
+    const categoryId = route.params.id as string | undefined;
+    if (categoryId && !transactionsModal.value.show) {
+      const category = categories.value.find(c => c.id === categoryId);
+      if (category) goToTransactions(category);
+    }
+    return;
+  }
   if (route.path.startsWith('/categories/edit/') && categories.value.length > 0) {
     const categoryId = route.params.id;
     const category = categories.value.find(c => c.id === categoryId);

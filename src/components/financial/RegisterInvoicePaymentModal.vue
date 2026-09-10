@@ -38,7 +38,7 @@
           <div class="flex items-center justify-between gap-3">
             <button type="button" @click="goToInstallmentPlan" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">Parcelar fatura</button>
             <div class="flex gap-2">
-              <Button variant="outline" size="sm" :on-click="() => $emit('close')">Cancelar</Button>
+              <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
               <Button variant="primary" size="sm" :disabled="!amount || amount <= 0" :on-click="() => (step = 2)">Continuar</Button>
             </div>
           </div>

@@ -376,7 +376,12 @@
                 >
                   <span>Essa fatura já está {{ selectedInvoiceStatusLabel }}. Lançar mesmo assim?</span>
                   <div class="flex gap-3 shrink-0">
-                    <button type="button" @click="pendingConfirmClosedInvoice = false" class="text-sm font-medium underline">Cancelar</button>
+                    <button type="button" @click="pendingConfirmClosedInvoice = false" class="flex items-center gap-1 text-sm font-medium underline">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                      Cancelar
+                    </button>
                     <button type="button" @click="confirmClosedInvoiceAndSubmit" class="px-3 py-1 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700">Sim, lançar</button>
                   </div>
                 </div>

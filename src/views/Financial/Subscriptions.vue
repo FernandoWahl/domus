@@ -4,128 +4,125 @@
     <PageCard bare>
       <!-- Header com busca e filtros -->
       <div class="mb-6 space-y-4">
-        <div class="flex items-center justify-between">
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            Gerencie suas assinaturas recorrentes e controle gastos mensais.
-          </p>
-          <button
-            @click="openCreateModal"
-            class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
-            Nova Assinatura
-          </button>
-        </div>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          Gerencie suas assinaturas recorrentes e controle gastos mensais.
+        </p>
 
         <!-- Filtros -->
-        <div class="flex flex-col sm:flex-row gap-4">
+        <div class="flex flex-col sm:flex-row gap-2">
           <!-- Busca -->
-          <div class="flex-1">
-            <div class="relative">
-              <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-              <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="Buscar assinaturas..."
-                class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-            </div>
+          <div class="relative flex-1">
+            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="Buscar assinaturas..."
+              class="h-11 w-full pl-10 pr-4 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            />
           </div>
 
           <!-- Filtro por Status -->
-          <select
-            v-model="statusFilter"
-            class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option value="">Todos os status</option>
-            <option value="active">Ativas</option>
-            <option value="inactive">Inativas</option>
-          </select>
+          <div class="relative">
+            <button
+              @click="isStatusFilterOpen = !isStatusFilterOpen"
+              class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              :class="{ 'border-brand-500 ring-1 ring-brand-500': isStatusFilterOpen || statusFilter }"
+            >
+              <span>{{ statusFilterLabel }}</span>
+              <svg class="w-3 h-3 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div v-if="isStatusFilterOpen" class="absolute right-0 top-full mt-2 w-44 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2">
+              <div
+                v-for="opt in [{ value: '', label: 'Todos os status' }, { value: 'active', label: 'Ativas' }, { value: 'inactive', label: 'Inativas' }]"
+                :key="opt.value"
+                class="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                :class="{ 'bg-brand-50 dark:bg-brand-900/20': statusFilter === opt.value }"
+                @click="statusFilter = opt.value; isStatusFilterOpen = false"
+              >
+                {{ opt.label }}
+              </div>
+            </div>
+            <div v-if="isStatusFilterOpen" class="fixed inset-0 z-40" @click="isStatusFilterOpen = false"></div>
+          </div>
 
           <!-- Filtro por Frequência -->
-          <select
-            v-model="frequencyFilter"
-            class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option value="">Todas as frequências</option>
-            <option value="monthly">Mensal</option>
-            <option value="yearly">Anual</option>
-            <option value="weekly">Semanal</option>
-          </select>
+          <div class="relative">
+            <button
+              @click="isFrequencyFilterOpen = !isFrequencyFilterOpen"
+              class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              :class="{ 'border-brand-500 ring-1 ring-brand-500': isFrequencyFilterOpen || frequencyFilter }"
+            >
+              <span>{{ frequencyFilterLabel }}</span>
+              <svg class="w-3 h-3 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </button>
+            <div v-if="isFrequencyFilterOpen" class="absolute right-0 top-full mt-2 w-44 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2">
+              <div
+                v-for="opt in [{ value: '', label: 'Todas as frequências' }, { value: 'monthly', label: 'Mensal' }, { value: 'yearly', label: 'Anual' }, { value: 'weekly', label: 'Semanal' }]"
+                :key="opt.value"
+                class="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                :class="{ 'bg-brand-50 dark:bg-brand-900/20': frequencyFilter === opt.value }"
+                @click="frequencyFilter = opt.value; isFrequencyFilterOpen = false"
+              >
+                {{ opt.label }}
+              </div>
+            </div>
+            <div v-if="isFrequencyFilterOpen" class="fixed inset-0 z-40" @click="isFrequencyFilterOpen = false"></div>
+          </div>
         </div>
       </div>
 
+      <LoadingSpinner v-if="loading" />
+
       <!-- Lista de Assinaturas -->
-      <CardGrid v-if="filteredSubscriptions.length > 0">
-        <ListCard v-for="subscription in filteredSubscriptions" :key="subscription.id">
+      <CardGrid v-else-if="filteredSubscriptions.length > 0">
+        <ListCard v-for="subscription in filteredSubscriptions" :key="subscription.id" class="cursor-pointer" @click="router.push(`/subscriptions/${subscription.id}`)">
           <div class="flex items-start justify-between mb-3">
-            <div class="flex-1">
-              <div class="flex items-center gap-2 mb-1">
-                <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ subscription.name }}</h3>
-                <span 
-                  v-if="!subscription.active"
-                  class="px-2 py-1 text-xs bg-red-100 text-red-800 rounded-full dark:bg-red-900/20 dark:text-red-400"
-                >
-                  Inativa
-                </span>
-              </div>
-              
-              <!-- Categoria -->
-              <div v-if="subscription.categories" class="flex items-center gap-1 mb-2">
-                <VIcon 
-                  v-if="subscription.categories.icon_slug"
-                  :name="subscription.categories.icon_slug" 
-                  class="w-4 h-4"
-                  :style="{ color: subscription.categories.color }"
+            <div class="flex items-center gap-3 min-w-0">
+              <div
+                class="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                :style="{ backgroundColor: (subscription.categories?.color || '#6b7280') + '33' }"
+              >
+                <VIcon
+                  :name="subscription.categories?.icon_slug || 'fa-credit-card'"
+                  class="w-4.5 h-4.5"
+                  :style="{ color: subscription.categories?.color || '#6b7280' }"
                 />
-                <svg v-else class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                </svg>
-                <span class="text-sm text-gray-500 dark:text-gray-400">{{ subscription.categories.name }}</span>
               </div>
-              
-              <!-- Método de pagamento -->
-              <div class="flex items-center gap-1 mb-2">
-                <!-- Ícone da conta -->
-                <div v-if="subscription.accounts?.institutions?.logo_base64" 
-                     class="w-4 h-4 rounded overflow-hidden">
-                  <img :src="subscription.accounts.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h4 class="font-medium text-gray-900 dark:text-white truncate">{{ subscription.name }}</h4>
+                  <span
+                    v-if="!subscription.active"
+                    class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-red-500/20 text-red-500 dark:text-red-400 rounded-full shrink-0"
+                  >
+                    Inativa
+                  </span>
                 </div>
-                <!-- Ícone do cartão -->
-                <VIcon 
-                  v-else-if="subscription.credit_cards?.brand"
-                  :name="getBrandIcon(subscription.credit_cards.brand)" 
-                  class="w-4 h-4 text-blue-600"
-                />
-                <svg v-else class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
-                <span class="text-sm text-gray-500 dark:text-gray-400">
-                  {{ subscription.accounts?.name || subscription.credit_cards?.name || 'Não definido' }}
-                </span>
-              </div>
-              
-              <!-- Frequência e próximo vencimento -->
-              <div class="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
-                <span class="capitalize">{{ getFrequencyLabel(subscription.frequency) }}</span>
-                <span v-if="subscription.next_due_date">
-                  Próximo: {{ formatDate(subscription.next_due_date) }}
-                </span>
+                <div class="flex items-center gap-1.5 text-xs text-gray-400 truncate">
+                  <span>{{ subscription.accounts?.name || subscription.credit_cards?.name || 'Não definido' }}</span>
+                  <span v-if="subscription.categories" class="w-1 h-1 bg-gray-300 rounded-full shrink-0"></span>
+                  <span v-if="subscription.categories">{{ subscription.categories.name }}</span>
+                </div>
               </div>
             </div>
-            
-            <div class="flex flex-col items-end gap-2">
-              <p class="text-lg font-semibold text-gray-900 dark:text-white">
-                {{ formatCurrency(subscription.amount) }}
-              </p>
-              <div class="flex gap-2">
-                <IconButton icon="edit" title="Editar" @click="openEditModal(subscription)" />
-                <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(subscription)" />
-              </div>
+            <div class="flex items-center gap-1 shrink-0" @click.stop>
+              <IconButton icon="edit" title="Editar" @click="router.push(`/subscriptions/${subscription.id}/edit`)" />
+              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(subscription)" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <span class="block text-gray-400 uppercase tracking-wider">Valor</span>
+              <span class="font-semibold text-gray-800 dark:text-white">{{ formatCurrency(subscription.amount) }}</span>
+            </div>
+            <div>
+              <span class="block text-gray-400 uppercase tracking-wider">{{ getFrequencyLabel(subscription.frequency) }}</span>
+              <span class="font-semibold text-gray-800 dark:text-white">
+                {{ subscription.next_due_date ? formatDate(subscription.next_due_date) : '—' }}
+              </span>
             </div>
           </div>
         </ListCard>
@@ -133,18 +130,90 @@
 
       <!-- Empty State -->
       <EmptyState
-        v-else-if="subscriptions.length === 0 && !loading"
+        v-else-if="subscriptions.length === 0"
         title="Nenhuma assinatura encontrada"
-        description="Crie sua primeira assinatura recorrente"
+        description='Use o botão "+" pra criar a primeira.'
       />
 
       <!-- Nenhum resultado encontrado -->
       <EmptyState
-        v-else-if="filteredSubscriptions.length === 0 && subscriptions.length > 0"
+        v-else
         title="Nenhum resultado encontrado"
         description="Tente ajustar os filtros de busca"
       />
     </PageCard>
+
+    <!-- FAB -->
+    <button
+      @click="openCreateModal"
+      class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-[99999]"
+      title="Nova assinatura"
+    >
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+    </button>
+
+    <!-- Modal de Detalhes (Detalhes / Transações) -->
+    <EntityDetailModal
+      :show="transactionsModal.show"
+      :title="transactionsModal.subscription?.name || ''"
+      :subtitle="transactionsModal.subscription ? getFrequencyLabel(transactionsModal.subscription.frequency) : ''"
+      :icon-slug="transactionsModal.subscription?.categories?.icon_slug || 'fa-credit-card'"
+      :avatar-color="transactionsModal.subscription?.categories?.color"
+      :tabs="[
+        { key: 'details', label: 'Detalhes' },
+        { key: 'transactions', label: 'Transações', count: transactionsModal.transactions.length },
+      ]"
+      @close="router.push('/subscriptions')"
+      @edit="transactionsModal.subscription && router.push(`/subscriptions/${transactionsModal.subscription.id}/edit`)"
+      @delete="deleteFromDetail"
+    >
+      <template #details>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Valor</span>
+            <span class="font-medium text-gray-800 dark:text-white">{{ formatCurrency(transactionsModal.subscription?.amount || 0) }}</span>
+          </div>
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Frequência</span>
+            <span class="font-medium text-gray-800 dark:text-white capitalize">{{ getFrequencyLabel(transactionsModal.subscription?.frequency) }}</span>
+          </div>
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Método de pagamento</span>
+            <span class="font-medium text-gray-800 dark:text-white">
+              {{ transactionsModal.subscription?.accounts?.name || transactionsModal.subscription?.credit_cards?.name || 'Não definido' }}
+            </span>
+          </div>
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Próximo vencimento</span>
+            <span class="font-medium text-gray-800 dark:text-white">
+              {{ transactionsModal.subscription?.next_due_date ? formatDate(transactionsModal.subscription.next_due_date) : '—' }}
+            </span>
+          </div>
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Status</span>
+            <span class="font-medium" :class="transactionsModal.subscription?.active ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'">
+              {{ transactionsModal.subscription?.active ? 'Ativa' : 'Inativa' }}
+            </span>
+          </div>
+        </div>
+      </template>
+
+      <template #chart>
+        <div v-if="subscriptionMonthlyChartSeries[0].data.some((v: number) => v > 0)">
+          <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Pago por mês (últimos 6 meses)</h4>
+          <apexchart type="bar" height="220" :options="subscriptionMonthlyChartOptions" :series="subscriptionMonthlyChartSeries" />
+        </div>
+      </template>
+
+      <template #transactions>
+        <TransactionMiniList
+          :transactions="transactionsModal.transactions"
+          :loading="transactionsModal.loading"
+          empty-message="Nenhum lançamento vinculado a essa assinatura ainda."
+          @select="openTransactionDetail"
+        />
+      </template>
+    </EntityDetailModal>
 
     <!-- Modal de Criação/Edição -->
     <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Assinatura' : 'Nova Assinatura'" @close="closeModal">
@@ -385,8 +454,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
@@ -402,13 +471,24 @@
       @cancel="closeDeleteModal"
       @confirm="deleteSubscription"
     />
+
+    <TransactionDetailsModal
+      :show="showTransactionDetail"
+      :transaction="selectedTransactionDetail"
+      readonly
+      @close="showTransactionDetail = false"
+    />
   </AdminLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
+import EntityDetailModal from '@/components/common/EntityDetailModal.vue';
+import TransactionMiniList from '@/components/common/TransactionMiniList.vue';
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import flatPickr from 'vue-flatpickr-component'
 import 'flatpickr/dist/flatpickr.css'
@@ -417,6 +497,7 @@ import PageCard from '@/components/ui/PageCard.vue';
 import CardGrid from '@/components/ui/CardGrid.vue';
 import ListCard from '@/components/ui/ListCard.vue';
 import IconButton from '@/components/ui/IconButton.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
@@ -427,9 +508,104 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { useToast } from '@/composables/useToast';
 
+const router = useRouter();
+const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { user } = useAuth();
 const { error: showToastError } = useToast();
+
+// Modal de Detalhes (Detalhes / Transações) — sincronizado com
+// /subscriptions/:id (edição continua em /subscriptions/:id/edit).
+const transactionsModal = ref<{ show: boolean; loading: boolean; subscription: any; transactions: any[] }>({
+  show: false,
+  loading: false,
+  subscription: null,
+  transactions: [],
+});
+
+const goToTransactions = async (subscription: any) => {
+  transactionsModal.value = { show: true, loading: true, subscription, transactions: [] };
+  try {
+    const { data, error: err } = await supabase
+      .from('transactions')
+      .select(`
+        id, date, merchant_name, amount, type, account_id, credit_card_id,
+        categories (id, name, color, icon_slug),
+        accounts:accounts!transactions_account_id_fkey (name),
+        credit_cards (name),
+        transaction_tags ( tags (id, name, color) )
+      `)
+      .eq('subscription_id', subscription.id)
+      .order('date', { ascending: false })
+      .limit(200);
+    if (err) throw err;
+    transactionsModal.value.transactions = data || [];
+  } catch (err: any) {
+    console.error('Erro ao buscar lançamentos da assinatura:', err);
+    showToastError('Erro ao carregar lançamentos.');
+  } finally {
+    transactionsModal.value.loading = false;
+  }
+};
+
+const selectedTransactionDetail = ref<any>(null);
+const showTransactionDetail = ref(false);
+
+const openTransactionDetail = async (txId: string) => {
+  showTransactionDetail.value = true;
+  selectedTransactionDetail.value = null;
+  const { data } = await supabase
+    .from('transactions')
+    .select(`
+      *,
+      categories (id, name, color, icon_slug),
+      accounts:accounts!transactions_account_id_fkey (id, name),
+      credit_cards (id, name, brand, last_4_digits),
+      invoices (id, month, year, status),
+      transaction_tags ( tags (id, name, color) )
+    `)
+    .eq('id', txId)
+    .maybeSingle();
+  selectedTransactionDetail.value = data;
+};
+
+// Gasto por mês, últimos 6 meses — a partir dos lançamentos já carregados
+// no modal (não busca de novo).
+const subscriptionMonthlyChartSeries = computed(() => {
+  const months: string[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
+  transactionsModal.value.transactions.forEach((tx: any) => {
+    const key = tx.date?.slice(0, 7);
+    if (key in totals) totals[key] += Number(tx.amount) || 0;
+  });
+  return [{ name: 'Pago', data: months.map(m => totals[m]) }];
+});
+
+const subscriptionMonthlyChartOptions = computed(() => ({
+  chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+  plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
+  colors: ['#ef4444'],
+  dataLabels: { enabled: false },
+  xaxis: {
+    categories: (() => {
+      const now = new Date();
+      const labels: string[] = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
+      }
+      return labels;
+    })(),
+  },
+  yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
+  grid: { strokeDashArray: 4 },
+  tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
+}));
 
 const currentWorkspace = computed(() => workspaceStore.currentWorkspace);
 
@@ -443,6 +619,20 @@ const subscriptions = ref<any[]>([]);
 const searchQuery = ref('');
 const statusFilter = ref('');
 const frequencyFilter = ref('');
+const isStatusFilterOpen = ref(false);
+const isFrequencyFilterOpen = ref(false);
+
+const statusFilterLabel = computed(() => {
+  if (statusFilter.value === 'active') return 'Ativas';
+  if (statusFilter.value === 'inactive') return 'Inativas';
+  return 'Todos os status';
+});
+const frequencyFilterLabel = computed(() => {
+  if (frequencyFilter.value === 'monthly') return 'Mensal';
+  if (frequencyFilter.value === 'yearly') return 'Anual';
+  if (frequencyFilter.value === 'weekly') return 'Semanal';
+  return 'Todas as frequências';
+});
 
 // Assinaturas filtradas
 const filteredSubscriptions = computed(() => {
@@ -671,8 +861,40 @@ const openEditModal = (subscription: any) => {
 };
 
 const closeModal = () => {
+  if (route.path.includes('/edit')) router.push('/subscriptions');
   resetModal();
 };
+
+// Sincroniza detalhe (/subscriptions/:id) e edição (/subscriptions/:id/edit)
+// com a URL — "Nova Assinatura" (FAB) continua sem rota própria, só abre o
+// modal direto.
+watch(() => route.path, (newPath) => {
+  transactionsModal.value.show = false;
+  const editMatch = newPath.match(/^\/subscriptions\/([^/]+)\/edit$/);
+  const detailMatch = newPath.match(/^\/subscriptions\/([^/]+)$/);
+  if (editMatch) {
+    const sub = subscriptions.value.find(s => s.id === editMatch[1]);
+    if (sub) openEditModal(sub);
+  } else if (detailMatch) {
+    modal.value.show = false;
+    const sub = subscriptions.value.find(s => s.id === detailMatch[1]);
+    if (sub) goToTransactions(sub);
+  } else {
+    modal.value.show = false;
+  }
+}, { immediate: true });
+
+watch(subscriptions, () => {
+  const editMatch = route.path.match(/^\/subscriptions\/([^/]+)\/edit$/);
+  const detailMatch = route.path.match(/^\/subscriptions\/([^/]+)$/);
+  if (editMatch && !modal.value.show) {
+    const sub = subscriptions.value.find(s => s.id === editMatch[1]);
+    if (sub) openEditModal(sub);
+  } else if (detailMatch && !transactionsModal.value.show) {
+    const sub = subscriptions.value.find(s => s.id === detailMatch[1]);
+    if (sub) goToTransactions(sub);
+  }
+});
 
 const saveSubscription = async () => {
   if (!currentWorkspace.value) return;
@@ -739,6 +961,13 @@ const confirmDelete = (subscription: any) => {
     loading: false,
     subscription
   };
+};
+
+const deleteFromDetail = () => {
+  const subscription = transactionsModal.value.subscription;
+  if (!subscription) return;
+  router.push('/subscriptions');
+  confirmDelete(subscription);
 };
 
 const closeDeleteModal = () => {

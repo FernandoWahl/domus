@@ -475,6 +475,13 @@ const cashFlowSummaryChartOptions = computed(() => ({
   xaxis: {
     categories: ['Entradas', 'Saídas', 'Saldo Atual']
   },
+  // Sem eixo Y — as 3 barras já mostram o valor exato no dataLabel; o eixo
+  // só ocupava espaço horizontal ("R$ 20.000,00") deixando as barras
+  // espremidas no card estreito da coluna lateral.
+  yaxis: {
+    labels: { show: false }
+  },
+  grid: { show: false, padding: { top: 20 } },
   legend: { show: false },
   tooltip: { y: { formatter: (val: number) => formatCurrency(val) } }
 }));

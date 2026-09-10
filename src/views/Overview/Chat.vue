@@ -205,6 +205,7 @@
                         <Button
                           variant="outline"
                           size="sm"
+                          icon="cancel"
                           :disabled="confirmingAction"
                           :onClick="() => cancelPendingAction(message)"
                         >

@@ -49,10 +49,11 @@
         </div>
 
         <div class="flex justify-end gap-3">
-          <Button variant="outline" size="sm" :on-click="() => $emit('close')">Cancelar</Button>
+          <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
           <Button
             variant="primary"
             size="sm"
+            icon="save"
             :disabled="loading || isUnchanged"
             :title="isUnchanged ? 'Informe um saldo diferente do atual pra habilitar' : undefined"
             :on-click="handleSave"

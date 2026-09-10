@@ -26,7 +26,7 @@
       />
 
       <CardGrid v-else>
-        <ListCard v-for="g in filteredGoals" :key="g.id">
+        <ListCard v-for="g in filteredGoals" :key="g.id" class="cursor-pointer" @click="router.push(`/goals/${g.id}`)">
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center gap-3 min-w-0">
               <div
@@ -42,11 +42,8 @@
                 </p>
               </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button v-if="g.mode === 'deposits'" @click="openDepositsListModal(g)" class="p-1.5 text-gray-400 hover:text-brand-500" title="Ver depósitos">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
-              </button>
-              <IconButton icon="edit" title="Editar" @click="openEditModal(g)" />
+            <div class="flex items-center gap-1 shrink-0" @click.stop>
+              <IconButton icon="edit" title="Editar" @click="router.push(`/goals/${g.id}/edit`)" />
               <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(g)" />
             </div>
           </div>
@@ -82,6 +79,87 @@
       </svg>
     </button>
 
+    <!-- Modal de Detalhes (Detalhes / Depósitos ou Transações, conforme o modo) -->
+    <EntityDetailModal
+      :show="goalDetailModal.show"
+      :title="goalDetailModal.goal?.name || ''"
+      :subtitle="goalDetailModal.goal?.mode === 'account' ? `Conta: ${accountName(goalDetailModal.goal.account_id)}` : 'Depósitos manuais'"
+      :icon-slug="goalDetailModal.goal?.icon_slug || 'md-flag'"
+      :avatar-color="goalDetailModal.goal?.color"
+      :tabs="goalDetailModal.goal?.mode === 'account'
+        ? [{ key: 'details', label: 'Detalhes' }, { key: 'transactions', label: 'Transações', count: goalAccountTransactions.length }]
+        : [{ key: 'details', label: 'Detalhes' }, { key: 'deposits', label: 'Depósitos', count: goalDeposits.deposits.length }]"
+      @close="router.push('/goals')"
+      @edit="goalDetailModal.goal && router.push(`/goals/${goalDetailModal.goal.id}/edit`)"
+      @delete="deleteFromDetail"
+    >
+      <template #details>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Atual</span>
+            <span class="font-medium text-gray-800 dark:text-white">{{ goalDetailModal.goal ? formatCurrency(currentAmount(goalDetailModal.goal)) : '' }}</span>
+          </div>
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Meta</span>
+            <span class="font-medium text-gray-800 dark:text-white">{{ formatCurrency(goalDetailModal.goal?.target_amount || 0) }}</span>
+          </div>
+          <div v-if="goalDetailModal.goal?.target_date">
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Até</span>
+            <span class="font-medium text-gray-800 dark:text-white">{{ formatShortDate(goalDetailModal.goal.target_date) }}</span>
+          </div>
+        </div>
+        <ProgressBar v-if="goalDetailModal.goal" :value="percentage(goalDetailModal.goal)" variant="binary" :complete="isDone(goalDetailModal.goal)" label="Atual" />
+        <p v-if="goalDetailModal.goal?.motivation" class="text-sm text-gray-600 dark:text-gray-300">{{ goalDetailModal.goal.motivation }}</p>
+      </template>
+
+      <template #chart>
+        <div v-if="goalProgressChartSeries[0].data.some((v: number) => v !== 0)">
+          <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">Progresso acumulado</h4>
+          <apexchart type="line" height="220" :options="goalProgressChartOptions" :series="goalProgressChartSeries" />
+        </div>
+      </template>
+
+      <template #transactions>
+        <TransactionMiniList
+          :transactions="goalAccountTransactions"
+          :loading="goalAccountTransactionsLoading"
+          empty-message="Nenhum lançamento nessa conta ainda."
+          @select="openTransactionDetail"
+        />
+      </template>
+
+      <template #deposits>
+        <div class="flex justify-end mb-3">
+          <Button variant="outline" size="sm" :on-click="() => goalDetailModal.goal && openDepositModal(goalDetailModal.goal)">+ Novo depósito</Button>
+        </div>
+        <LoadingSpinner v-if="goalDeposits.loading" size="md" />
+        <div v-else-if="goalDeposits.deposits.length === 0" class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
+          Nenhum depósito registrado ainda.
+        </div>
+        <div v-else class="space-y-2">
+          <div
+            v-for="d in goalDeposits.deposits"
+            :key="d.id"
+            class="flex items-center justify-between gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700"
+          >
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold" :class="d.is_withdrawal ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'">
+                  {{ d.is_withdrawal ? '-' : '+' }}{{ formatCurrency(d.amount) }}
+                </span>
+                <span class="text-xs text-gray-400">{{ formatShortDate(d.date) }}</span>
+              </div>
+              <p v-if="d.notes" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ d.notes }}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <IconButton icon="edit" title="Editar" @click="goalDetailModal.goal && openEditDepositModal(goalDetailModal.goal, d)" />
+              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDeleteDeposit(d)" />
+            </div>
+          </div>
+        </div>
+      </template>
+    </EntityDetailModal>
+
     <!-- Modal Criar/Editar Objetivo -->
     <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Objetivo' : 'Novo Objetivo'" @close="closeModal">
         <form @submit.prevent="saveGoal" class="space-y-4">
@@ -112,14 +190,7 @@
 
             <div v-if="modal.form.mode === 'account'">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</label>
-              <select
-                v-model="modal.form.account_id"
-                required
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              >
-                <option value="" disabled>Selecione uma conta</option>
-                <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-              </select>
+              <AccountPicker v-model="modal.form.account_id" :accounts="accounts" />
               <p class="text-xs text-gray-500 mt-1">O progresso é o saldo real dessa conta — todas as transações contam.</p>
             </div>
 
@@ -163,53 +234,12 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Objetivo') }}
             </Button>
           </div>
         </form>
-    </BaseModal>
-
-    <!-- Modal Lista de Depósitos -->
-    <BaseModal :show="depositsListModal.show" size="md" @close="closeDepositsListModal">
-      <template #header>
-        <div class="min-w-0">
-          <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">Depósitos</h3>
-          <p class="text-sm text-gray-400 truncate">{{ depositsListModal.goal?.name }}</p>
-        </div>
-      </template>
-      <template #headerActions>
-        <IconButton icon="plus" title="Novo depósito" @click="openDepositModal(depositsListModal.goal!)" />
-      </template>
-
-      <LoadingSpinner v-if="depositsListModal.loading" size="md" />
-
-      <div v-else-if="depositsListModal.deposits.length === 0" class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
-        Nenhum depósito registrado ainda.
-      </div>
-
-      <div v-else class="space-y-2">
-        <div
-          v-for="d in depositsListModal.deposits"
-          :key="d.id"
-          class="flex items-center justify-between gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700"
-        >
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-semibold" :class="d.is_withdrawal ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'">
-                {{ d.is_withdrawal ? '-' : '+' }}{{ formatCurrency(d.amount) }}
-              </span>
-              <span class="text-xs text-gray-400">{{ formatShortDate(d.date) }}</span>
-            </div>
-            <p v-if="d.notes" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ d.notes }}</p>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <IconButton icon="edit" title="Editar" @click="openEditDepositModal(depositsListModal.goal!, d)" />
-            <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDeleteDeposit(d)" />
-          </div>
-        </div>
-      </div>
     </BaseModal>
 
     <!-- Modal Depositar -->
@@ -254,8 +284,8 @@
         </div>
 
         <div class="flex justify-end gap-3 pt-4">
-          <Button type="button" variant="outline" size="sm" :on-click="closeDepositModal">Cancelar</Button>
-          <Button type="submit" variant="primary" size="sm" :disabled="depositModal.loading">
+          <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeDepositModal">Cancelar</Button>
+          <Button type="submit" variant="primary" size="sm" icon="save" :disabled="depositModal.loading">
             {{ depositModal.loading ? 'Salvando...' : 'Salvar' }}
           </Button>
         </div>
@@ -293,12 +323,24 @@
         <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita — os depósitos registrados também serão apagados.</p>
       </template>
     </ConfirmModal>
+
+    <TransactionDetailsModal
+      :show="showTransactionDetail"
+      :transaction="selectedTransactionDetail"
+      readonly
+      @close="showTransactionDetail = false"
+    />
   </AdminLayout>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
+import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
+import EntityDetailModal from "@/components/common/EntityDetailModal.vue";
+import AccountPicker from "@/components/financial/AccountPicker.vue";
+import TransactionMiniList from "@/components/common/TransactionMiniList.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import IconSelector from "@/components/common/IconSelector.vue";
 import PageCard from "@/components/ui/PageCard.vue";
@@ -319,6 +361,8 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
 import { storeToRefs } from "pinia";
 
+const router = useRouter();
+const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { success, error } = useNotification();
@@ -340,6 +384,8 @@ interface Goal {
 interface AccountOption {
   id: string;
   name: string;
+  archived?: boolean;
+  institutions?: { logo_base64?: string | null } | null;
 }
 
 interface GoalDeposit {
@@ -378,8 +424,8 @@ const formatShortDate = (dateStr: string) => new Date(dateStr + "T00:00:00").toL
 
 const fetchAccounts = async () => {
   if (!currentWorkspace.value) return;
-  const { data } = await supabase.from("accounts").select("id, name").eq("workspace_id", currentWorkspace.value.id).eq("archived", false);
-  accounts.value = data || [];
+  const { data } = await supabase.from("accounts").select("id, name, archived, institutions(logo_base64)").eq("workspace_id", currentWorkspace.value.id).eq("archived", false);
+  accounts.value = (data || []).map((a: any) => ({ ...a, institutions: Array.isArray(a.institutions) ? a.institutions[0] : a.institutions }));
 };
 
 // Progresso do modo "conta" usa a mesma RPC do resto do app (Dashboard,
@@ -468,7 +514,10 @@ const openEditModal = (g: Goal) => {
   };
 };
 
-const closeModal = () => { modal.value.show = false; };
+const closeModal = () => {
+  if (route.path.includes('/edit')) router.push('/goals');
+  modal.value.show = false;
+};
 
 const saveGoal = async () => {
   if (!currentWorkspace.value) return;
@@ -534,16 +583,15 @@ const openEditDepositModal = (g: Goal, d: GoalDeposit) => {
 
 const closeDepositModal = () => { depositModal.value.show = false; };
 
-// Modal Lista de Depósitos
-const depositsListModal = ref({
-  show: false,
+// Depósitos do objetivo em modo "deposits" — exibidos na aba Depósitos do
+// modal de detalhes (sem modal solto próprio).
+const goalDeposits = ref({
   loading: false,
-  goal: null as Goal | null,
   deposits: [] as GoalDeposit[],
 });
 
 const fetchGoalDeposits = async (goalId: string) => {
-  depositsListModal.value.loading = true;
+  goalDeposits.value.loading = true;
   try {
     const { data, error: err } = await supabase
       .from("goal_deposits")
@@ -551,24 +599,17 @@ const fetchGoalDeposits = async (goalId: string) => {
       .eq("goal_id", goalId)
       .order("date", { ascending: false });
     if (err) throw err;
-    depositsListModal.value.deposits = data || [];
+    goalDeposits.value.deposits = data || [];
   } catch (err: any) {
     error("Erro", err?.message || "Não deu pra carregar os depósitos.");
   } finally {
-    depositsListModal.value.loading = false;
+    goalDeposits.value.loading = false;
   }
 };
 
-const openDepositsListModal = async (g: Goal) => {
-  depositsListModal.value = { show: true, loading: true, goal: g, deposits: [] };
-  await fetchGoalDeposits(g.id);
-};
-
-const closeDepositsListModal = () => { depositsListModal.value.show = false; };
-
 const refreshDepositsListIfOpen = async () => {
-  if (depositsListModal.value.show && depositsListModal.value.goal) {
-    await fetchGoalDeposits(depositsListModal.value.goal.id);
+  if (goalDetailModal.value.show && goalDetailModal.value.goal?.mode === "deposits") {
+    await fetchGoalDeposits(goalDetailModal.value.goal.id);
   }
 };
 
@@ -633,6 +674,13 @@ const deleteModal = ref({ show: false, loading: false, goal: null as Goal | null
 
 const confirmDelete = (g: Goal) => { deleteModal.value = { show: true, loading: false, goal: g }; };
 
+const deleteFromDetail = () => {
+  const g = goalDetailModal.value.goal;
+  if (!g) return;
+  router.push('/goals');
+  confirmDelete(g);
+};
+
 const deleteGoal = async () => {
   if (!deleteModal.value.goal) return;
   deleteModal.value.loading = true;
@@ -653,4 +701,159 @@ watch(currentWorkspace, () => {
   fetchAccounts();
   fetchGoals();
 }, { immediate: true });
+
+// Modal de Detalhes (Detalhes / Transações ou Depósitos, conforme o modo) —
+// sincronizado com /goals/:id (edição em /goals/:id/edit).
+const goalDetailModal = ref<{ show: boolean; goal: Goal | null }>({ show: false, goal: null });
+const goalAccountTransactions = ref<any[]>([]);
+const goalAccountTransactionsLoading = ref(false);
+
+const selectedTransactionDetail = ref<any>(null);
+const showTransactionDetail = ref(false);
+
+const openTransactionDetail = async (txId: string) => {
+  showTransactionDetail.value = true;
+  selectedTransactionDetail.value = null;
+  const { data } = await supabase
+    .from("transactions")
+    .select(`
+      *,
+      categories (id, name, color, icon_slug),
+      accounts:accounts!transactions_account_id_fkey (id, name),
+      credit_cards (id, name, brand, last_4_digits),
+      invoices (id, month, year, status),
+      transaction_tags ( tags (id, name, color) )
+    `)
+    .eq("id", txId)
+    .maybeSingle();
+  selectedTransactionDetail.value = data;
+};
+
+const fetchGoalAccountTransactions = async (accountId: string) => {
+  goalAccountTransactionsLoading.value = true;
+  try {
+    const { data, error: err } = await supabase
+      .from("transactions")
+      .select(`
+        id, date, merchant_name, amount, type, account_id, credit_card_id,
+        categories (id, name, color, icon_slug),
+        accounts:accounts!transactions_account_id_fkey (name),
+        credit_cards (name),
+        transaction_tags ( tags (id, name, color) )
+      `)
+      .eq("account_id", accountId)
+      .order("date", { ascending: false })
+      .limit(200);
+    if (err) throw err;
+    goalAccountTransactions.value = data || [];
+  } catch (err: any) {
+    error("Erro", err?.message || "Não deu pra carregar os lançamentos.");
+  } finally {
+    goalAccountTransactionsLoading.value = false;
+  }
+};
+
+const goToGoalDetail = async (g: Goal) => {
+  goalDetailModal.value = { show: true, goal: g };
+  if (g.mode === "account" && g.account_id) {
+    await fetchGoalAccountTransactions(g.account_id);
+  } else {
+    await fetchGoalDeposits(g.id);
+  }
+};
+
+// Progresso acumulado — depósitos: saldo inicial + soma corrida dos
+// depósitos/saques ao longo do tempo; conta: total corrido dos lançamentos
+// da conta nos últimos 6 meses (mesmo padrão de gráfico das outras telas).
+const goalProgressChartSeries = computed(() => {
+  const g = goalDetailModal.value.goal;
+  if (!g) return [{ name: "Progresso", data: [] as number[] }];
+
+  if (g.mode === "deposits") {
+    const sorted = [...goalDeposits.value.deposits].sort((a, b) => a.date.localeCompare(b.date));
+    let running = Number(g.initial_balance || 0);
+    const points = sorted.map(d => {
+      running += d.is_withdrawal ? -Number(d.amount) : Number(d.amount);
+      return running;
+    });
+    return [{ name: "Saldo acumulado", data: points }];
+  }
+
+  const months: string[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
+  goalAccountTransactions.value.forEach((tx: any) => {
+    const key = tx.date?.slice(0, 7);
+    if (key in totals) totals[key] += tx.type === "expense" ? -(Number(tx.amount) || 0) : Number(tx.amount) || 0;
+  });
+  return [{ name: "Movimentação", data: months.map(m => totals[m]) }];
+});
+
+const goalProgressChartOptions = computed(() => {
+  const g = goalDetailModal.value.goal;
+  const isDeposits = g?.mode === "deposits";
+  const labels = isDeposits
+    ? [...goalDeposits.value.deposits].sort((a, b) => a.date.localeCompare(b.date)).map(d => formatShortDate(d.date))
+    : (() => {
+        const now = new Date();
+        const l: string[] = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+          l.push(d.toLocaleDateString("pt-BR", { month: "short" }));
+        }
+        return l;
+      })();
+  return {
+    chart: { toolbar: { show: false }, fontFamily: "inherit" },
+    stroke: { curve: "smooth", width: 3 },
+    colors: [g?.color || "#f59e0b"],
+    dataLabels: { enabled: false },
+    xaxis: { categories: labels },
+    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
+    grid: { strokeDashArray: 4 },
+    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
+  };
+});
+
+const goalDetailIdFromPath = (path: string): string | null => {
+  const m = path.match(/^\/goals\/([^/]+)$/);
+  return m ? m[1] : null;
+};
+
+watch(() => route.path, (newPath) => {
+  goalDetailModal.value.show = false;
+  if (newPath === "/goals/new") {
+    return; // criação continua via FAB direto, sem rota própria
+  }
+  const editMatch = newPath.match(/^\/goals\/([^/]+)\/edit$/);
+  if (editMatch) {
+    const g = goals.value.find(x => x.id === editMatch[1]);
+    if (g) openEditModal(g);
+  } else {
+    modal.value.show = false;
+    const id = goalDetailIdFromPath(newPath);
+    if (id) {
+      const g = goals.value.find(x => x.id === id);
+      if (g) goToGoalDetail(g);
+    }
+  }
+}, { immediate: true });
+
+watch(goals, () => {
+  const editMatch = route.path.match(/^\/goals\/([^/]+)\/edit$/);
+  if (editMatch && !modal.value.show) {
+    const g = goals.value.find(x => x.id === editMatch[1]);
+    if (g) openEditModal(g);
+    return;
+  }
+  const id = goalDetailIdFromPath(route.path);
+  if (id && !goalDetailModal.value.show) {
+    const g = goals.value.find(x => x.id === id);
+    if (g) goToGoalDetail(g);
+  }
+});
 </script>

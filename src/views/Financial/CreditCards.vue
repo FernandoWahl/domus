@@ -65,26 +65,20 @@
           <!-- Header do Cartão -->
           <div class="flex items-start justify-between mb-6">
             <div class="flex items-center gap-3">
-              <div class="w-12 h-12 shrink-0 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center">
-                <img 
-                  v-if="getSelectedAccount(card.default_payment_account_id)?.institutions?.logo_base64" 
-                  :src="getSelectedAccount(card.default_payment_account_id).institutions.logo_base64" 
-                  alt="" 
-                  class="w-full h-full rounded-xl object-cover" 
+              <div class="w-12 h-12 shrink-0 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center overflow-hidden">
+                <img
+                  v-if="getSelectedAccount(card.default_payment_account_id)?.institutions?.logo_base64"
+                  :src="getSelectedAccount(card.default_payment_account_id).institutions.logo_base64"
+                  alt=""
+                  class="w-full h-full rounded-xl object-cover"
                 />
-                <VIcon 
-                  v-else-if="card.brand && brands.find(b => b.name === card.brand)?.icon" 
-                  :name="brands.find(b => b.name === card.brand)?.icon" 
-                  class="w-8 h-8 text-white" 
-                />
-                <svg v-else class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
+                <CardBrandIcon v-else :brand="card.brand" class="w-8 h-8 text-white" />
               </div>
               <div class="min-w-0">
                 <h3 class="text-base font-bold text-white truncate">{{ card.name }}</h3>
                 <div class="flex items-center gap-2 mt-0.5">
-                  <p class="text-sm text-white/70 truncate">{{ card.brand || 'Cartão' }}</p>
+                  <CardBrandIcon :brand="card.brand" class="w-5 h-5 shrink-0 text-white/70" />
+                  <p class="text-sm text-white/70 truncate">{{ brandLabel(card.brand) }}</p>
                   <div
                     v-if="card.is_main"
                     class="px-2 py-0.5 bg-green-500/20 text-green-300 text-[10px] font-bold uppercase tracking-wider rounded-md border border-green-500/30 shrink-0"
@@ -616,8 +610,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
@@ -778,6 +772,7 @@ import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import Button from '@/components/ui/Button.vue';
+import CardBrandIcon from '@/components/financial/CardBrandIcon.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -931,6 +926,13 @@ const brands = [
   { name: 'American Express', icon: 'fa-cc-amex' },
   { name: 'Hipercard', icon: 'fa-credit-card' }
 ];
+
+// card.brand vem sem padronização de caixa (ex: 'mastercard') — exibe sempre
+// em title case na listagem, independente de como foi salvo.
+const brandLabel = (brand: string | null | undefined) => {
+  if (!brand) return 'Cartão';
+  return brand.trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+};
 
 const filteredCards = computed(() => {
   let result = cards.value;

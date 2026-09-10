@@ -37,7 +37,10 @@ const icons: Record<IconName, { type: "svg"; path: string } | { type: "vicon"; n
   delete: { type: "svg", path: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" },
   close: { type: "svg", path: "M6 18L18 6M6 6l12 12" },
   plus: { type: "svg", path: "M12 4v16m8-8H4" },
-  view: { type: "vicon", name: "fa-eye" },
+  // Documento/extrato — mesmo ícone usado em "Ver extrato" (CreditCards.vue) e
+  // afins; fa-eye (padrão anterior) conflita com o significado já estabelecido
+  // de "olho" no app (mostrar/ocultar saldo, no header).
+  view: { type: "svg", path: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" },
 };
 
 const iconDef = computed(() => icons[props.icon]);

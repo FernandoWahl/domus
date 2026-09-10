@@ -142,8 +142,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeEditModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="editModal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeEditModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="editModal.loading">
               {{ editModal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
@@ -195,7 +195,7 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeCreateModal">Cancelar</Button>
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeCreateModal">Cancelar</Button>
             <Button type="submit" variant="primary" size="sm" :disabled="createModal.loading">
               {{ createModal.loading ? 'Criando...' : 'Criar Workspace' }}
             </Button>

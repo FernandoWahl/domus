@@ -106,7 +106,7 @@
         </div>
         <div class="flex justify-end gap-3 pt-6">
           <Button type="button" variant="outline" size="sm" :on-click="() => (isProfileInfoModal = false)">Fechar</Button>
-          <Button type="submit" variant="primary" size="sm">Salvar Alterações</Button>
+          <Button type="submit" variant="primary" size="sm" icon="save">Salvar Alterações</Button>
         </div>
       </form>
     </BaseModal>
@@ -157,7 +157,7 @@
         </div>
 
         <div class="flex justify-end gap-3 pt-4">
-          <Button type="button" variant="outline" size="sm" :on-click="closePasswordModal">Cancelar</Button>
+          <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closePasswordModal">Cancelar</Button>
           <Button type="submit" variant="primary" size="sm" :disabled="passwordLoading">
             {{ passwordLoading ? 'Alterando...' : 'Alterar Senha' }}
           </Button>

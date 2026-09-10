@@ -268,6 +268,13 @@ onMounted(async () => {
   } else if (route.query.success === 'password-updated') {
     successMessage.value = 'Senha atualizada com sucesso! Faça login com sua nova senha.'
   }
+
+  // Só em dev (vite dev, nunca em build de produção) — preenche com o
+  // usuário de teste do seed pra agilizar login local.
+  if (import.meta.env.DEV) {
+    email.value = 'teste@domus.dev'
+    password.value = 'Teste@123'
+  }
 })
 
 const togglePasswordVisibility = () => {

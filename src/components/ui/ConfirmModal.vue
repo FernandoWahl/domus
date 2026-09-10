@@ -12,9 +12,10 @@
     </div>
 
     <div class="flex justify-end gap-3">
-      <Button variant="outline" size="sm" :on-click="() => emit('cancel')">Cancelar</Button>
+      <Button variant="outline" size="sm" icon="cancel" :on-click="() => emit('cancel')">Cancelar</Button>
       <Button
         :variant="variant === 'danger' ? 'danger' : 'primary'"
+        :icon="variant === 'danger' ? 'delete' : 'save'"
         size="sm"
         :disabled="loading"
         :on-click="() => emit('confirm')"

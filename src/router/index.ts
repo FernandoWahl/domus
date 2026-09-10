@@ -36,10 +36,34 @@ const router = createRouter({
       meta: { title: 'Receitas', requiresAuth: true }
     },
     {
+      path: '/transactions/income/:id',
+      name: 'TransactionsIncomeDetail',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Receitas', requiresAuth: true }
+    },
+    {
+      path: '/transactions/income/:id/edit',
+      name: 'TransactionsIncomeEdit',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Editar Receita', requiresAuth: true }
+    },
+    {
       path: '/transactions/expense',
       name: 'TransactionsExpense',
       component: () => import('../views/Financial/Transactions.vue'),
       meta: { title: 'Despesas', requiresAuth: true }
+    },
+    {
+      path: '/transactions/expense/:id',
+      name: 'TransactionsExpenseDetail',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Despesas', requiresAuth: true }
+    },
+    {
+      path: '/transactions/expense/:id/edit',
+      name: 'TransactionsExpenseEdit',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Editar Despesa', requiresAuth: true }
     },
     {
       path: '/transactions/transfer',
@@ -48,10 +72,34 @@ const router = createRouter({
       meta: { title: 'Transferências', requiresAuth: true }
     },
     {
+      path: '/transactions/transfer/:id',
+      name: 'TransactionsTransferDetail',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Transferências', requiresAuth: true }
+    },
+    {
+      path: '/transactions/transfer/:id/edit',
+      name: 'TransactionsTransferEdit',
+      component: () => import('../views/Financial/Transactions.vue'),
+      meta: { title: 'Editar Transferência', requiresAuth: true }
+    },
+    {
       path: '/transactions/statement',
       name: 'TransactionsStatement',
       component: () => import('../views/Financial/Statement.vue'),
       meta: { title: 'Extrato', requiresAuth: true }
+    },
+    {
+      path: '/transactions/statement/:txId',
+      name: 'TransactionsStatementDetail',
+      component: () => import('../views/Financial/Statement.vue'),
+      meta: { title: 'Extrato', requiresAuth: true }
+    },
+    {
+      path: '/transactions/statement/:txId/edit',
+      name: 'TransactionsStatementEdit',
+      component: () => import('../views/Financial/Statement.vue'),
+      meta: { title: 'Editar Transação', requiresAuth: true }
     },
     {
       path: '/transactions/import',
@@ -64,6 +112,18 @@ const router = createRouter({
       name: 'Subscriptions',
       component: () => import('../views/Financial/Subscriptions.vue'),
       meta: { title: 'Assinaturas', requiresAuth: true }
+    },
+    {
+      path: '/subscriptions/:id',
+      name: 'SubscriptionsDetail',
+      component: () => import('../views/Financial/Subscriptions.vue'),
+      meta: { title: 'Assinaturas', requiresAuth: true }
+    },
+    {
+      path: '/subscriptions/:id/edit',
+      name: 'SubscriptionsEdit',
+      component: () => import('../views/Financial/Subscriptions.vue'),
+      meta: { title: 'Editar Assinatura', requiresAuth: true }
     },
     {
       path: '/accounts',
@@ -112,6 +172,18 @@ const router = createRouter({
       name: 'CreditCardStatement',
       component: () => import('../views/Financial/Statement.vue'),
       meta: { title: 'Extrato do Cartão', requiresAuth: true, parent: 'Cartões' }
+    },
+    {
+      path: '/credit-cards/:id/statement/:txId',
+      name: 'CreditCardStatementDetail',
+      component: () => import('../views/Financial/Statement.vue'),
+      meta: { title: 'Extrato do Cartão', requiresAuth: true, parent: 'Cartões' }
+    },
+    {
+      path: '/credit-cards/:id/statement/:txId/edit',
+      name: 'CreditCardStatementEdit',
+      component: () => import('../views/Financial/Statement.vue'),
+      meta: { title: 'Editar Transação', requiresAuth: true, parent: 'Cartões' }
     },
     {
       path: '/accounts/:id/transactions/statement',
@@ -170,6 +242,12 @@ const router = createRouter({
       meta: { title: 'Editar Categoria', requiresAuth: true }
     },
     {
+      path: '/categories/:id',
+      name: 'CategoriesDetail',
+      component: () => import('../views/Management/Categories.vue'),
+      meta: { title: 'Categorias', requiresAuth: true }
+    },
+    {
       path: '/tags',
       name: 'Tags',
       component: () => import('../views/Management/Tags.vue'),
@@ -188,6 +266,12 @@ const router = createRouter({
       meta: { title: 'Editar Tag', requiresAuth: true }
     },
     {
+      path: '/tags/:id',
+      name: 'TagsDetail',
+      component: () => import('../views/Management/Tags.vue'),
+      meta: { title: 'Tags', requiresAuth: true }
+    },
+    {
       path: '/budgets',
       name: 'Budgets',
       component: () => import('../views/Management/Budgets.vue'),
@@ -200,6 +284,18 @@ const router = createRouter({
       meta: { title: 'Objetivos', requiresAuth: true }
     },
     {
+      path: '/goals/:id',
+      name: 'GoalsDetail',
+      component: () => import('../views/Management/Goals.vue'),
+      meta: { title: 'Objetivos', requiresAuth: true }
+    },
+    {
+      path: '/goals/:id/edit',
+      name: 'GoalsEdit',
+      component: () => import('../views/Management/Goals.vue'),
+      meta: { title: 'Editar Objetivo', requiresAuth: true }
+    },
+    {
       path: '/budgets/new',
       name: 'BudgetsNew',
       component: () => import('../views/Management/Budgets.vue'),
@@ -210,6 +306,12 @@ const router = createRouter({
       name: 'BudgetsEdit',
       component: () => import('../views/Management/Budgets.vue'),
       meta: { title: 'Editar Orçamento', requiresAuth: true }
+    },
+    {
+      path: '/budgets/:id',
+      name: 'BudgetsDetail',
+      component: () => import('../views/Management/Budgets.vue'),
+      meta: { title: 'Orçamentos', requiresAuth: true }
     },
     // Configurações
     {

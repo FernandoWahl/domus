@@ -453,8 +453,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
@@ -608,12 +608,12 @@
         <div class="flex justify-between items-center mt-8 pt-4 border-t border-gray-100 dark:border-gray-800">
           <div class="flex gap-3">
             <Button variant="outline" size="sm" :on-click="closeViewModal">Fechar</Button>
-            <Button variant="danger" size="sm" :on-click="deleteFromViewModal">Excluir</Button>
+            <Button variant="danger" size="sm" icon="delete" :on-click="deleteFromViewModal">Excluir</Button>
           </div>
 
           <div class="flex gap-3">
             <Button variant="outline" size="sm" :on-click="() => openStatementModal(viewModal.account)">Ver Extrato</Button>
-            <Button variant="primary" size="sm" :on-click="editFromViewModal">Editar Conta</Button>
+            <Button variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Conta</Button>
           </div>
         </div>
     </BaseModal>

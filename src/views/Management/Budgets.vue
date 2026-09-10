@@ -29,7 +29,7 @@
       />
 
       <CardGrid v-else>
-        <ListCard v-for="b in activeBudgets" :key="b.budget_id">
+        <ListCard v-for="b in activeBudgets" :key="b.budget_id" class="cursor-pointer" @click="router.push(`/budgets/${b.budget_id}`)">
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center gap-3 min-w-0">
               <div
@@ -47,8 +47,7 @@
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <IconButton icon="view" title="Ver lançamentos" @click="goToTransactions(b)" />
+            <div class="flex items-center gap-1 shrink-0" @click.stop>
               <IconButton icon="edit" title="Editar" @click="openEditModal(b)" />
               <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(b)" />
             </div>
@@ -293,8 +292,8 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-2">
-            <Button type="button" variant="outline" size="sm" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="modal.loading">
+            <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
+            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Orçamento') }}
             </Button>
           </div>
@@ -318,31 +317,65 @@
       </template>
     </ConfirmModal>
 
-    <!-- Modal Ver Lançamentos -->
-    <BaseModal :show="transactionsModal.show" size="md" :title="`Lançamentos — ${transactionsModal.budget?.name || ''}`" @close="transactionsModal.show = false">
-        <LoadingSpinner v-if="transactionsModal.loading" size="md" />
-
-        <div v-else-if="transactionsModal.transactions.length === 0" class="text-center py-10 text-sm text-gray-400">
-          Nenhum lançamento nesse período ainda.
-        </div>
-
-        <div v-else class="space-y-2">
-          <div
-            v-for="tx in transactionsModal.transactions"
-            :key="tx.id"
-            @click="openTransactionDetail(tx.id)"
-            class="flex items-center justify-between gap-3 px-3 py-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-100 dark:border-gray-700 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-          >
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ tx.merchant_name || 'Sem descrição' }}</p>
-              <p class="text-xs text-gray-400">{{ formatShortDate(tx.date) }}{{ tx.credit_card_id ? ' · Cartão' : '' }}</p>
-            </div>
-            <span class="text-sm font-semibold shrink-0" :class="tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-              {{ formatCurrency(tx.amount) }}
+    <!-- Modal de Detalhes (Detalhes / Transações) -->
+    <EntityDetailModal
+      :show="transactionsModal.show"
+      :title="transactionsModal.budget?.name || ''"
+      :subtitle="periodLabels[transactionsModal.budget?.period] || ''"
+      :icon-slug="transactionsModal.budget ? budgetIconSlug(transactionsModal.budget) : undefined"
+      :avatar-color="transactionsModal.budget?.color"
+      :tabs="[
+        { key: 'details', label: 'Detalhes' },
+        { key: 'transactions', label: 'Transações', count: transactionsModal.transactions.length },
+      ]"
+      @close="router.push('/budgets')"
+      @edit="transactionsModal.budget && openEditModal(transactionsModal.budget)"
+      @delete="deleteFromDetail"
+    >
+      <template #details>
+        <div class="grid grid-cols-3 gap-3 text-sm">
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Meta</span>
+            <span class="font-medium text-gray-800 dark:text-white">{{ formatCurrency(transactionsModal.budget?.amount_limit || 0) }}</span>
+          </div>
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">{{ transactionsModal.budget?.category_type === 'income' ? 'Recebido' : 'Despesa' }}</span>
+            <span
+              class="font-medium"
+              :class="transactionsModal.budget?.category_type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'"
+            >{{ formatCurrency(transactionsModal.budget?.current_spent || 0) }}</span>
+          </div>
+          <div>
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Saldo</span>
+            <span class="font-medium" :class="balanceColorClass((transactionsModal.budget?.amount_limit || 0) - (transactionsModal.budget?.current_spent || 0))">
+              {{ formatCurrency((transactionsModal.budget?.amount_limit || 0) - (transactionsModal.budget?.current_spent || 0)) }}
             </span>
           </div>
         </div>
-    </BaseModal>
+        <ProgressBar v-if="transactionsModal.budget" :value="usagePercentage(transactionsModal.budget)" label="Usado" />
+        <p v-if="transactionsModal.budget?.income_budget_id" class="text-xs text-gray-500 dark:text-gray-400">
+          {{ transactionsModal.budget.percentage_of_income }}% de <span class="font-medium">{{ incomeBudgetName(transactionsModal.budget.income_budget_id) }}</span>
+        </p>
+      </template>
+
+      <template #chart>
+        <div v-if="budgetMonthlyChartSeries[0].data.some((v: number) => v > 0)">
+          <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
+            {{ transactionsModal.budget?.category_type === 'income' ? 'Recebido' : 'Gasto' }} por mês (últimos 6 meses)
+          </h4>
+          <apexchart type="bar" height="220" :options="budgetMonthlyChartOptions" :series="budgetMonthlyChartSeries" />
+        </div>
+      </template>
+
+      <template #transactions>
+        <TransactionMiniList
+          :transactions="transactionsModal.transactions"
+          :loading="transactionsModal.loading"
+          empty-message="Nenhum lançamento nesse período ainda."
+          @select="openTransactionDetail"
+        />
+      </template>
+    </EntityDetailModal>
 
   </AdminLayout>
 
@@ -370,6 +403,8 @@ import ListCard from '@/components/ui/ListCard.vue';
 import IconButton from '@/components/ui/IconButton.vue';
 import ProgressBar from '@/components/ui/ProgressBar.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
+import EntityDetailModal from '@/components/common/EntityDetailModal.vue';
+import TransactionMiniList from '@/components/common/TransactionMiniList.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import Button from '@/components/ui/Button.vue';
@@ -644,7 +679,63 @@ const populateEditForm = async (id: string) => {
   categorySearch.value = category?.name || '';
 };
 
+const budgetDetailIdFromPath = (path: string): string | null => {
+  const m = path.match(/^\/budgets\/([^/]+)$/);
+  if (!m || m[1] === 'new') return null;
+  return m[1];
+};
+
+// Modal com os lançamentos que compõem a soma do orçamento no período —
+// usa a RPC get_budget_transactions (mesmo filtro de budget_current_spent,
+// só devolvendo as linhas). Navegar pra Receitas/Despesas com filtro de
+// categoria/tag não bate exatamente com o período do orçamento (weekly,
+// biweekly, semestral etc não têm equivalente na tela de mês inteiro), por
+// isso lista aqui em vez de só redirecionar.
+const transactionsModal = ref<{ show: boolean; loading: boolean; budget: any; transactions: any[] }>({
+  show: false,
+  loading: false,
+  budget: null,
+  transactions: [],
+});
+
+const goToTransactions = async (b: any) => {
+  transactionsModal.value = { show: true, loading: true, budget: b, transactions: [] };
+  try {
+    const refDate = new Date(selectedMonth.value.getFullYear(), selectedMonth.value.getMonth(), 1);
+    const { data, error: err } = await supabase.rpc('get_budget_transactions', { p_budget_id: b.budget_id, p_ref: refDate.toISOString() });
+    if (err) throw err;
+
+    // A RPC devolve só colunas planas (ver comentário abaixo) — busca
+    // categoria/conta/cartão/tags à parte e mescla por id, igual ao padrão
+    // já usado noutras telas pra enriquecer uma lista vinda de RPC/flat query.
+    const rows = data || [];
+    const ids = rows.map((r: any) => r.id);
+    if (ids.length > 0) {
+      const { data: full } = await supabase
+        .from('transactions')
+        .select(`
+          id,
+          categories (id, name, color, icon_slug),
+          accounts:accounts!transactions_account_id_fkey (name),
+          credit_cards (name),
+          transaction_tags ( tags (id, name, color) )
+        `)
+        .in('id', ids);
+      const byId = new Map((full || []).map((f: any) => [f.id, f]));
+      transactionsModal.value.transactions = rows.map((r: any) => ({ ...r, ...byId.get(r.id) }));
+    } else {
+      transactionsModal.value.transactions = rows;
+    }
+  } catch (err: any) {
+    console.error('Erro ao buscar lançamentos do orçamento:', err);
+    error('Erro', 'Erro ao carregar lançamentos. Tente novamente.');
+  } finally {
+    transactionsModal.value.loading = false;
+  }
+};
+
 watch(() => route.path, (newPath) => {
+  transactionsModal.value.show = false;
   if (newPath === '/budgets/new') {
     const type = route.query.type === 'income' ? 'income' : 'expense';
     modal.value = { show: true, loading: false, isEdit: false, budget: null, form: defaultForm(type) };
@@ -654,6 +745,13 @@ watch(() => route.path, (newPath) => {
     if (id) populateEditForm(id);
   } else if (newPath === '/budgets') {
     modal.value.show = false;
+  } else {
+    modal.value.show = false;
+    const id = budgetDetailIdFromPath(newPath);
+    if (id) {
+      const b = activeBudgets.value.find((x: any) => x.budget_id === id) || rawBudgets.value.find((x: any) => x.id === id);
+      if (b) goToTransactions(b);
+    }
   }
 }, { immediate: true });
 
@@ -661,6 +759,12 @@ watch(rawBudgets, () => {
   if (route.path.startsWith('/budgets/edit/')) {
     const id = route.path.split('/').pop();
     if (id) populateEditForm(id);
+    return;
+  }
+  const id = budgetDetailIdFromPath(route.path);
+  if (id && !transactionsModal.value.show) {
+    const b = activeBudgets.value.find((x: any) => x.budget_id === id) || rawBudgets.value.find((x: any) => x.id === id);
+    if (b) goToTransactions(b);
   }
 });
 
@@ -732,6 +836,13 @@ const confirmDelete = async (b: any) => {
   deleteModal.value = { show: true, loading: false, budget: b, dependents };
 };
 
+const deleteFromDetail = () => {
+  const b = transactionsModal.value.budget;
+  if (!b) return;
+  router.push('/budgets');
+  confirmDelete(b);
+};
+
 const closeDeleteModal = () => {
   deleteModal.value.show = false;
 };
@@ -753,33 +864,42 @@ const deleteBudget = async () => {
   }
 };
 
-// Modal com os lançamentos que compõem a soma do orçamento no período —
-// usa a RPC get_budget_transactions (mesmo filtro de budget_current_spent,
-// só devolvendo as linhas). Navegar pra Receitas/Despesas com filtro de
-// categoria/tag não bate exatamente com o período do orçamento (weekly,
-// biweekly, semestral etc não têm equivalente na tela de mês inteiro), por
-// isso lista aqui em vez de só redirecionar.
-const transactionsModal = ref<{ show: boolean; loading: boolean; budget: any; transactions: any[] }>({
-  show: false,
-  loading: false,
-  budget: null,
-  transactions: [],
+// Gasto/recebido por mês, últimos 6 meses — a partir dos lançamentos já
+// carregados no modal (não busca de novo).
+const budgetMonthlyChartSeries = computed(() => {
+  const months: string[] = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  }
+  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
+  transactionsModal.value.transactions.forEach((tx: any) => {
+    const key = tx.date?.slice(0, 7);
+    if (key in totals) totals[key] += Number(tx.amount) || 0;
+  });
+  return [{ name: transactionsModal.value.budget?.category_type === 'income' ? 'Recebido' : 'Gasto', data: months.map(m => totals[m]) }];
 });
 
-const goToTransactions = async (b: any) => {
-  transactionsModal.value = { show: true, loading: true, budget: b, transactions: [] };
-  try {
-    const refDate = new Date(selectedMonth.value.getFullYear(), selectedMonth.value.getMonth(), 1);
-    const { data, error: err } = await supabase.rpc('get_budget_transactions', { p_budget_id: b.budget_id, p_ref: refDate.toISOString() });
-    if (err) throw err;
-    transactionsModal.value.transactions = data || [];
-  } catch (err: any) {
-    console.error('Erro ao buscar lançamentos do orçamento:', err);
-    error('Erro', 'Erro ao carregar lançamentos. Tente novamente.');
-  } finally {
-    transactionsModal.value.loading = false;
+const budgetMonthlyChartOptions = computed(() => {
+  const now = new Date();
+  const labels: string[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
   }
-};
+  const isIncome = transactionsModal.value.budget?.category_type === 'income';
+  return {
+    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
+    colors: [isIncome ? '#10b981' : '#ef4444'],
+    dataLabels: { enabled: false },
+    xaxis: { categories: labels },
+    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
+    grid: { strokeDashArray: 4 },
+    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
+  };
+});
 
 // get_budget_transactions só devolve colunas planas (id, date, amount...) —
 // pro modal de detalhes (mesmo componente de Transactions.vue) precisa dos
@@ -796,7 +916,7 @@ const openTransactionDetail = async (txId: string) => {
     .select(`
       *,
       categories (id, name, color, icon_slug),
-      accounts (id, name),
+      accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),
       transaction_tags (
