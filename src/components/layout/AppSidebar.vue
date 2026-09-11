@@ -117,7 +117,8 @@
                         : 'menu-item-icon-inactive',
                     ]"
                   >
-                    <component :is="item.icon" />
+                    <VIcon v-if="typeof item.icon === 'string'" :name="item.icon" />
+                    <component v-else :is="item.icon" />
                   </span>
                   <span
                     v-if="isExpanded || isHovered || isMobileOpen"
@@ -285,6 +286,7 @@ import {
   PlusIcon,
   TrashIcon,
   SendIcon,
+  BellIcon,
 } from "../../icons";
 import BoxCubeIcon from "@/icons/BoxCubeIcon.vue";
 import { useSidebar } from "@/composables/useSidebar";
@@ -311,7 +313,7 @@ const menuGroups = [
       {
         icon: GridIcon,
         name: "Resumo",
-        path: "/resumo",
+        path: "/dashboard",
       },
       {
         icon: ChatIcon,
@@ -321,7 +323,12 @@ const menuGroups = [
       {
         icon: CalenderIcon,
         name: "Calendário",
-        path: "/calendario",
+        path: "/calendar",
+      },
+      {
+        icon: "fa-chart-line",
+        name: "Gráficos",
+        path: "/graphs",
       },
     ],
   },
@@ -329,24 +336,15 @@ const menuGroups = [
     title: "FINANCEIRO",
     items: [
       {
-        icon: "fa-plus-circle",
-        name: "Receitas",
+        icon: "fa-receipt",
+        name: "Transações",
         path: "/transactions/income",
-      },
-      {
-        icon: "fa-minus-circle",
-        name: "Despesas",
-        path: "/transactions/expense",
-      },
-      {
-        icon: "fa-exchange-alt",
-        name: "Transferências",
-        path: "/transactions/transfer",
-      },
-      {
-        icon: "fa-file-alt",
-        name: "Extrato",
-        path: "/transactions/statement",
+        subItems: [
+          { name: "Receitas", path: "/transactions/income", icon: "fa-plus-circle" },
+          { name: "Despesas", path: "/transactions/expense", icon: "fa-minus-circle" },
+          { name: "Transferências", path: "/transactions/transfer", icon: "fa-exchange-alt" },
+          { name: "Extrato", path: "/transactions/statement", icon: "fa-file-alt" },
+        ],
       },
       {
         icon: UserCircleIcon,
@@ -399,12 +397,9 @@ const menuGroups = [
         path: "/tags",
       },
       {
-        icon: DocsIcon,
-        name: "Dados",
+        icon: "fa-file-upload",
+        name: "Importar Transações",
         path: "/transactions/import",
-        subItems: [
-          { name: "Importar Transações", path: "/transactions/import", icon: "fa-file-upload" },
-        ],
       },
       {
         icon: PlugInIcon,
@@ -416,6 +411,7 @@ const menuGroups = [
           { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
           { name: "Instituições", path: "/settings/institutions", icon: BoxCubeIcon },
           { name: "Chave de IA", path: "/settings/openrouter", icon: PlugInIcon },
+          { name: "Notificações", path: "/settings/notifications", icon: BellIcon },
           // { name: "Open Finance", path: "/settings/pluggy", icon: PlugInIcon },
           // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },
         ],

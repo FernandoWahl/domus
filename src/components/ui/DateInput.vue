@@ -3,7 +3,8 @@
     <flat-pickr
       v-model="proxyModel"
       :config="flatpickrConfig"
-      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+      :disabled="disabled"
+      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11 disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-gray-50 dark:disabled:bg-gray-900"
       :placeholder="placeholder"
     />
     <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
@@ -26,9 +27,11 @@ const props = withDefaults(
   defineProps<{
     modelValue: string;
     placeholder?: string;
+    disabled?: boolean;
   }>(),
   {
     placeholder: "dd/mm/aaaa",
+    disabled: false,
   }
 );
 

@@ -77,7 +77,7 @@
         <div class="flex items-center gap-2 2xsm:gap-3">
           <BalanceVisibilityToggle v-if="currentWorkspace" />
           <WorkspaceSelector v-if="currentWorkspace" />
-          <!-- <NotificationMenu /> -->
+          <NotificationMenu />
         </div>
         <UserMenu />
       </div>

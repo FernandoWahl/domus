@@ -363,7 +363,7 @@ const selectWorkspace = (workspace: any) => {
   showSuccess(`Workspace "${workspace.name}" selecionado!`);
   console.log('Workspace selecionado:', workspace.name);
   // 3. Redireciona para o resumo
-  router.push('/resumo');
+  router.push('/dashboard');
 };
 
 const openEditModal = (workspace: any) => {

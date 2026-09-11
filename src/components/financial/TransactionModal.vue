@@ -55,122 +55,7 @@
               <!-- Form -->
               <form @submit.prevent="handleSubmit" class="flex-1 flex flex-col min-h-0 space-y-4">
                 <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar -mr-2">
-                  <div class="space-y-4">
-                <!-- Grupo: Valor / Descrição / Categoria -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <!-- Amount -->
-                    <div class="col-span-1">
-                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
-                       <CurrencyInput ref="amountInput" v-model="form.amount" required />
-                    </div>
-
-                    <!-- Description -->
-                    <div class="col-span-1 sm:col-span-2">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Descrição</label>
-                      <input
-                        v-model="form.description"
-                        type="text"
-                        :required="form.type !== 'transfer'"
-                        placeholder="Ex: Supermercado, Salário..."
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                      />
-                    </div>
-                </div>
-
-                <!-- Grupo: Vencimento / Categoria / Juros -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4" v-if="form.type !== 'transfer'">
-                    <!-- Due Date -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vencimento</label>
-                        <DateInput v-model="form.due_date" />
-                    </div>
-
-                    <!-- Category -->
-                    <div class="col-span-1">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
-                      <div class="relative">
-                        <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                          <div v-if="form.category_id" class="w-5 h-5 rounded overflow-hidden flex items-center justify-center" :style="{ backgroundColor: getSelectedCategory()?.color }">
-                            <VIcon :name="getSelectedCategory()?.icon_slug || 'fa-tag'" class="w-3 h-3 text-white" />
-                          </div>
-                          <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                          </svg>
-                        </span>
-                        <input
-                          v-model="categorySearch"
-                          @focus="showCategoryDropdown = true; filterCategories()"
-                          @blur="hideCategoryDropdown"
-                          @input="filterCategories"
-                          type="text"
-                          required
-                          placeholder="Buscar categoria..."
-                           class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                          autocomplete="off"
-                        />
-
-                        <!-- Dropdown -->
-                        <div
-                          v-if="showCategoryDropdown"
-                          class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-                        >
-                          <div
-                            @mousedown="selectCategory(null)"
-                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                          >
-                             <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                              </svg>
-                            </div>
-                            <span class="text-gray-500 dark:text-gray-400">Nenhuma categoria</span>
-                          </div>
-                          <div
-                            v-for="category in filteredCategories"
-                            :key="category.id"
-                            @mousedown="selectCategory(category)"
-                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                            :class="{ 'pl-8': category.parent_id }"
-                          >
-                            <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center" :style="{ backgroundColor: category.color }">
-                               <VIcon :name="category.icon_slug || 'fa-tag'" class="w-4 h-4 text-white" />
-                            </div>
-                            <span class="text-gray-900 dark:text-white">
-                              {{ category.name }}
-                            </span>
-                          </div>
-                      </div>
-                    </div>
-                  </div>
-
-                    <!-- Fees -->
-                    <div class="col-span-1">
-                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Juros / Multa</label>
-                       <CurrencyInput v-model="form.fees" />
-                    </div>
-                </div>
-
-                <!-- Parcelas (só cartão de crédito — parcelamento não existe em conta bancária) -->
-                <div
-                  class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4"
-                  v-if="form.type === 'expense' && paymentMethod === 'credit_card' && !isEditing"
-                >
-                    <div class="col-span-1">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Parcelas</label>
-                      <input
-                        v-model.number="form.installments"
-                        type="number"
-                        min="1"
-                        max="60"
-                        title="Número de parcelas"
-                        class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:focus:border-brand-800"
-                      />
-                      <p v-if="form.installments > 1" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {{ form.installments }}x de {{ formatCurrencyShort(form.amount / form.installments) }} — resto fica na 1ª parcela
-                      </p>
-                    </div>
-                </div>
-
+                  <div class="flex flex-col gap-4">
                 <!-- Grupo: Método de Pagamento / Conta / Cartão / Conta de Destino -->
                 <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                      <!-- Payment Method -->
@@ -364,6 +249,122 @@
                     </div>
                 </div>
 
+                <!-- Grupo: Valor / Descrição / Categoria -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <!-- Amount -->
+                    <div class="col-span-1">
+                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
+                       <CurrencyInput ref="amountInput" v-model="form.amount" required />
+                    </div>
+
+                    <!-- Description -->
+                    <div class="col-span-1 sm:col-span-2">
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Descrição</label>
+                      <input
+                        v-model="form.description"
+                        type="text"
+                        :required="form.type !== 'transfer'"
+                        placeholder="Ex: Supermercado, Salário..."
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                      />
+                    </div>
+                </div>
+
+                <!-- Grupo: Vencimento / Categoria / Juros -->
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4" v-if="form.type !== 'transfer'">
+                    <!-- Due Date -->
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vencimento</label>
+                        <DateInput v-model="form.due_date" />
+                    </div>
+
+                    <!-- Category -->
+                    <div class="col-span-1">
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
+                      <div class="relative">
+                        <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
+                          <div v-if="form.category_id" class="w-5 h-5 rounded overflow-hidden flex items-center justify-center" :style="{ backgroundColor: getSelectedCategory()?.color }">
+                            <VIcon :name="getSelectedCategory()?.icon_slug || 'fa-tag'" class="w-3 h-3 text-white" />
+                          </div>
+                          <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                          </svg>
+                        </span>
+                        <input
+                          v-model="categorySearch"
+                          @focus="showCategoryDropdown = true; filterCategories()"
+                          @blur="hideCategoryDropdown"
+                          @input="filterCategories"
+                          type="text"
+                          required
+                          placeholder="Buscar categoria..."
+                           class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+                          autocomplete="off"
+                        />
+
+                        <!-- Dropdown -->
+                        <div
+                          v-if="showCategoryDropdown"
+                          class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
+                        >
+                          <div
+                            @mousedown="selectCategory(null)"
+                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+                          >
+                             <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
+                              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                              </svg>
+                            </div>
+                            <span class="text-gray-500 dark:text-gray-400">Nenhuma categoria</span>
+                          </div>
+                          <div
+                            v-for="category in filteredCategories"
+                            :key="category.id"
+                            @mousedown="selectCategory(category)"
+                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+                            :class="{ 'pl-8': category.parent_id }"
+                          >
+                            <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center" :style="{ backgroundColor: category.color }">
+                               <VIcon :name="category.icon_slug || 'fa-tag'" class="w-4 h-4 text-white" />
+                            </div>
+                            <span class="text-gray-900 dark:text-white">
+                              {{ category.name }}
+                            </span>
+                          </div>
+                      </div>
+                    </div>
+                  </div>
+
+                    <!-- Fees -->
+                    <div class="col-span-1">
+                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Juros / Multa</label>
+                       <CurrencyInput v-model="form.fees" />
+                    </div>
+                </div>
+
+                <!-- Parcelas (só cartão de crédito — parcelamento não existe em conta bancária) -->
+                <div
+                  class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4"
+                  v-if="form.type === 'expense' && paymentMethod === 'credit_card' && !isEditing"
+                >
+                    <div class="col-span-1">
+                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Parcelas</label>
+                      <input
+                        v-model.number="form.installments"
+                        type="number"
+                        min="1"
+                        max="60"
+                        title="Número de parcelas"
+                        class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:focus:border-brand-800"
+                      />
+                      <p v-if="form.installments > 1" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        {{ form.installments }}x de {{ formatCurrencyShort(form.amount / form.installments) }} — resto fica na 1ª parcela
+                      </p>
+                    </div>
+                </div>
+
+
 
                 
                 <!-- Tags -->
@@ -375,12 +376,32 @@
                     />
                 </div>
 
-                <!-- Data Efetivação / Data de Lançamento / Status -->
+                <!-- Status / Data Efetivação / Data de Lançamento -->
                 <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <!-- Effective Date (Conditional) -->
-                    <div class="col-span-1" v-if="form.done">
+                    <!-- Status (Done) -->
+                    <div class="col-span-1">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">&nbsp;</label>
+                        <div class="flex items-center justify-between bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-300 dark:border-gray-600 h-11">
+                            <span class="text-sm font-medium text-gray-900 dark:text-gray-300">
+                                {{ form.done ? 'Efetivada' : 'Pendente' }}
+                            </span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" v-model="form.done" class="sr-only peer">
+                                <div
+                                    class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
+                                    :class="form.done ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
+                                ></div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Effective Date — sempre visível, só bloqueada quando
+                         pendente (some some era confuso: parecia que a data
+                         de efetivação tinha sumido, não que só tava travada
+                         até marcar como efetivada). -->
+                    <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
-                        <DateInput v-model="form.date" />
+                        <DateInput v-model="form.date" :disabled="!form.done" />
                     </div>
 
                      <!-- Launch Date (created_at) -->
@@ -401,23 +422,6 @@
                                     <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                                 </svg>
                             </span>
-                        </div>
-                    </div>
-
-                    <!-- Status (Done) -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">&nbsp;</label>
-                        <div class="flex items-center justify-between bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-300 dark:border-gray-600 h-11">
-                            <span class="text-sm font-medium text-gray-900 dark:text-gray-300">
-                                {{ form.done ? 'Efetivada' : 'Pendente' }}
-                            </span>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" v-model="form.done" class="sr-only peer">
-                                <div
-                                    class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
-                                    :class="form.done ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
-                                ></div>
-                            </label>
                         </div>
                     </div>
                 </div>
@@ -792,6 +796,27 @@ const getSelectedDestinationAccount = () => {
     return accounts.value.find(a => a.id === form.value.destination_account_id);
 };
 
+// Descrição automática de transferência quando o campo fica vazio — só usa
+// os nomes das contas se as duas já foram selecionadas, senão cai no
+// genérico "Transferência" (mesmo fallback de antes).
+const defaultTransferDescription = () => {
+    const origin = getSelectedAccount()?.name;
+    const destination = getSelectedDestinationAccount()?.name;
+    return origin && destination ? `Transferência ${origin} para ${destination}` : 'Transferência';
+};
+
+// Preenche o campo Descrição assim que origem+destino são escolhidas (não
+// só no submit) — só se ainda estiver vazio, pra não sobrescrever o que o
+// usuário já digitou.
+watch(
+  () => [form.value.type, form.value.account_id, form.value.destination_account_id],
+  () => {
+    if (form.value.type === 'transfer' && !form.value.description && form.value.account_id && form.value.destination_account_id) {
+      form.value.description = defaultTransferDescription();
+    }
+  }
+);
+
 const selectAccount = (account: Account | null) => {
     if (account) {
         form.value.account_id = account.id;
@@ -1015,7 +1040,7 @@ const handleSubmit = async () => {
              // (bug corrigido: o código antigo chamava create_transfer sempre,
              // mesmo editando).
              const { originTransactionId, destinationTransactionId, transferId } = editingTransferIds.value;
-             const description = form.value.description || 'Transferência';
+             const description = form.value.description || defaultTransferDescription();
 
              const { error: originError } = await supabase
                 .from('transactions')
@@ -1024,7 +1049,8 @@ const handleSubmit = async () => {
                     amount: -Math.abs(form.value.amount),
                     date: form.value.date,
                     merchant_name: description,
-                    notes: form.value.notes || null
+                    notes: form.value.notes || null,
+                    done: form.value.done
                 })
                 .eq('id', originTransactionId);
              if (originError) throw originError;
@@ -1036,7 +1062,8 @@ const handleSubmit = async () => {
                     amount: Math.abs(form.value.amount),
                     date: form.value.date,
                     merchant_name: description,
-                    notes: form.value.notes || null
+                    notes: form.value.notes || null,
+                    done: form.value.done
                 })
                 .eq('id', destinationTransactionId);
              if (destError) throw destError;
@@ -1057,8 +1084,9 @@ const handleSubmit = async () => {
                 p_destination_account_id: form.value.destination_account_id,
                 p_amount: form.value.amount,
                 p_date: form.value.date,
-                p_description: form.value.description || 'Transferência',
+                p_description: form.value.description || defaultTransferDescription(),
                 p_notes: form.value.notes || null,
+                p_done: form.value.done,
              });
 
              if (error) throw error;

@@ -477,6 +477,8 @@
       :transaction="selectedTransactionDetail"
       readonly
       @close="showTransactionDetail = false"
+      @toggle-done="() => transactionsModal.subscription && goToTransactions(transactionsModal.subscription)"
+      @switch-transaction="(tx: any) => selectedTransactionDetail = tx"
     />
   </AdminLayout>
 </template>

@@ -198,6 +198,7 @@
               </template>
               <template #menu>
                 <button
+                  v-if="transactionType !== 'transfer'"
                   :disabled="categorizingPending"
                   @click="handleCategorizePending"
                   class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
@@ -429,6 +430,8 @@
       @close="closeToList"
       @edit="handleEdit"
       @delete="handleDelete"
+      @toggle-done="fetchTransactions"
+      @switch-transaction="handleSwitchTransaction"
     />
 
     <!-- Modal de Exclusão -->
@@ -774,6 +777,14 @@ const handleEdit = (tx: any) => {
   router.push({ path: `/transactions/${transactionType.value}/${tx.id}/edit`, query: route.query });
 };
 
+// Troca pra outra perna de uma transferência sem depender dela estar na lista
+// carregada (pode estar em outra conta filtrada) — modal já traz o objeto
+// completo buscado direto no banco.
+const handleSwitchTransaction = (tx: any) => {
+  selectedTransaction.value = tx;
+  router.replace({ path: `/transactions/transfer/${tx.id}`, query: route.query });
+};
+
 const handleDelete = (tx: any) => {
   closeToList();
   deleteModal.value = { show: true, loading: false, transaction: tx };
@@ -818,7 +829,11 @@ const confirmValueChange = async (value: number) => {
   const tx = valueCalculatorTransaction.value;
   if (!tx) return;
   try {
-    const { error } = await supabase.from('transactions').update({ amount: value }).eq('id', tx.id);
+    // Transferência guarda sinal (origem negativa/destino positiva) — o
+    // calculator só devolve magnitude, então preserva o sinal que a
+    // transação já tinha (senão inverte origem/destino sem querer).
+    const amount = tx.type === 'transfer' ? Math.abs(value) * Math.sign(tx.amount || 1) : value;
+    const { error } = await supabase.from('transactions').update({ amount }).eq('id', tx.id);
     if (error) throw error;
     toast.success('Valor atualizado com sucesso!');
     showValueCalculator.value = false;

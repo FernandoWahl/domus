@@ -295,7 +295,13 @@ const handlePay = async () => {
       newTotal -= restante.value;
     }
 
-    const { error: updErr } = await supabase.from('invoices').update({ total_amount: newTotal }).eq('id', props.invoice.id);
+    // Quitou (considerando arredondamento de centavos) — fatura muda pra
+    // "paga"; senão mantém o status atual (open/closed), só abate o valor.
+    const isFullyPaid = newTotal <= 0.005;
+    const { error: updErr } = await supabase
+      .from('invoices')
+      .update({ total_amount: newTotal, status: isFullyPaid ? 'paid' : props.invoice.status })
+      .eq('id', props.invoice.id);
     if (updErr) throw updErr;
 
     if (keepAccount.value) {

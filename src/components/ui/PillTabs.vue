@@ -13,6 +13,7 @@
           : 'text-gray-500 hover:text-gray-700 dark:text-gray-400',
       ]"
     >
+      <VIcon v-if="option.icon" :name="option.icon" class="w-3.5 h-3.5 mr-1.5 inline-block align-[-2px]" />
       {{ option.label }}
       <span v-if="option.count !== undefined" class="ml-1.5 px-1.5 py-0.5 text-xs bg-gray-200 dark:bg-gray-600 rounded-full">{{ option.count }}</span>
     </button>
@@ -25,6 +26,7 @@ interface PillOption {
   label: string;
   activeColor?: string;
   count?: number;
+  icon?: string;
 }
 
 withDefaults(

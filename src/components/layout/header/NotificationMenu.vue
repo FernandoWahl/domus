@@ -1,25 +1,16 @@
 <template>
-  <div class="relative" ref="dropdownRef">
+  <div v-if="currentWorkspace" class="relative" ref="dropdownRef">
     <button
-      class="relative flex items-center justify-center text-gray-500 transition-colors bg-white border border-gray-200 rounded-full hover:text-dark-900 h-11 w-11 hover:bg-gray-100 hover:text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+      class="relative hidden lg:flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-transparent text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
       @click="toggleDropdown"
     >
       <span
-        :class="{ hidden: !notifying, flex: notifying }"
+        :class="{ hidden: unreadCount === 0, flex: unreadCount > 0 }"
         class="absolute right-0 top-0.5 z-1 h-2 w-2 rounded-full bg-orange-400"
       >
-        <span
-          class="absolute inline-flex w-full h-full bg-orange-400 rounded-full opacity-75 -z-1 animate-ping"
-        ></span>
+        <span class="absolute inline-flex w-full h-full bg-orange-400 rounded-full opacity-75 -z-1 animate-ping"></span>
       </span>
-      <svg
-        class="fill-current"
-        width="20"
-        height="20"
-        viewBox="0 0 20 20"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
+      <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path
           fill-rule="evenodd"
           clip-rule="evenodd"
@@ -34,20 +25,10 @@
       v-if="dropdownOpen"
       class="absolute -right-[240px] mt-[17px] flex h-[480px] w-[350px] flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900 sm:w-[361px] lg:right-0"
     >
-      <div
-        class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800"
-      >
+      <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
         <h5 class="text-lg font-semibold text-gray-800 dark:text-white/90">Notificações</h5>
-
         <button @click="closeDropdown" class="text-gray-500 dark:text-gray-400">
-          <svg
-            class="fill-current"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
+          <svg class="fill-current" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path
               fill-rule="evenodd"
               clip-rule="evenodd"
@@ -58,27 +39,29 @@
         </button>
       </div>
 
-      <ul class="flex flex-col h-auto overflow-y-auto custom-scrollbar">
-        <li v-for="notification in notifications" :key="notification.id" @click="handleItemClick">
-          <a
-            class="flex gap-3 rounded-lg border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-            href="#"
-          >
-            <span class="block">
-              <span class="mb-1.5 block text-theme-sm text-gray-500 dark:text-gray-400">
-                <span class="font-medium text-gray-800 dark:text-white/90">
-                  {{ notification.userName }}
-                </span>
-                {{ notification.action }}
-                <span class="font-medium text-gray-800 dark:text-white/90">
-                  {{ notification.project }}
-                </span>
-              </span>
+      <LoadingSpinner v-if="loading && notifications.length === 0" size="md" />
 
-              <span class="flex items-center gap-2 text-gray-500 text-theme-xs dark:text-gray-400">
-                <span>{{ notification.type }}</span>
-                <span class="w-1 h-1 bg-gray-400 rounded-full"></span>
-                <span>{{ notification.time }}</span>
+      <div v-else-if="notifications.length === 0" class="flex-1 flex items-center justify-center text-sm text-gray-400 dark:text-gray-500">
+        Nenhuma notificação por aqui.
+      </div>
+
+      <ul v-else class="flex flex-col h-auto overflow-y-auto custom-scrollbar">
+        <li v-for="notification in notifications.slice(0, 8)" :key="notification.id">
+          <a
+            class="flex gap-3 rounded-lg border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5 cursor-pointer"
+            :class="{ 'bg-brand-50/50 dark:bg-brand-500/5': !notification.read_at }"
+            @click="handleItemClick(notification)"
+          >
+            <VIcon :name="notificationIcon(notification.type)" :class="['w-4 h-4 mt-0.5 shrink-0', severityColor(notification.severity)]" />
+            <span class="block min-w-0">
+              <span class="block text-theme-sm font-medium text-gray-800 dark:text-white/90 truncate">
+                {{ notification.title }}
+              </span>
+              <span v-if="notification.body" class="block text-theme-xs text-gray-500 dark:text-gray-400 truncate">
+                {{ notification.body }}
+              </span>
+              <span class="flex items-center gap-2 text-gray-400 text-theme-xs mt-1">
+                {{ formatRelativeTime(notification.created_at) }}
               </span>
             </span>
           </a>
@@ -86,9 +69,9 @@
       </ul>
 
       <router-link
-        to="#"
+        :to="{ name: 'Notifications' }"
         class="mt-3 flex justify-center rounded-lg border border-gray-300 bg-white p-3 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-200"
-        @click="handleViewAllClick"
+        @click="closeDropdown"
       >
         Ver Todas as Notificações
       </router-link>
@@ -97,85 +80,53 @@
   </div>
 </template>
 
-<script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
-import { RouterLink } from 'vue-router'
+<script setup lang="ts">
+import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { useUserNotifications } from '@/composables/useUserNotifications'
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
+import type { AppNotification } from '@/composables/useUserNotifications'
+
+const router = useRouter()
+const workspaceStore = useWorkspaceStore()
+const { currentWorkspace } = storeToRefs(workspaceStore)
+
+const { notifications, loading, unreadCount, fetchNotifications, markAsRead, startPolling, stopPolling, formatRelativeTime, notificationIcon, severityColor, notificationLink } = useUserNotifications()
 
 const dropdownOpen = ref(false)
-const notifying = ref(true)
 const dropdownRef = ref(null)
-
-const notifications = ref([
-  {
-    id: 1,
-    userName: 'Cato',
-    action: 'detectou um gasto alto em',
-    project: 'Alimentação',
-    type: 'Alerta',
-    time: '5 min atrás',
-  },
-  {
-    id: 2,
-    userName: 'Sistema',
-    action: 'fatura do cartão vence em',
-    project: '3 dias',
-    type: 'Lembrete',
-    time: '1 hora atrás',
-  },
-  {
-    id: 3,
-    userName: 'Cato',
-    action: 'orçamento de',
-    project: 'Lazer estourado em 15%',
-    type: 'Orçamento',
-    time: '2 horas atrás',
-  },
-  {
-    id: 4,
-    userName: 'Sistema',
-    action: 'nova transação processada:',
-    project: 'R$ 45,00',
-    type: 'Transação',
-    time: '3 horas atrás',
-  },
-  {
-    id: 5,
-    userName: 'Cato',
-    action: 'sugestão de economia em',
-    project: 'Transporte',
-    type: 'Dica',
-    time: '1 dia atrás',
-  },
-])
 
 const toggleDropdown = () => {
   dropdownOpen.value = !dropdownOpen.value
-  notifying.value = false
+  if (dropdownOpen.value && currentWorkspace.value) fetchNotifications(currentWorkspace.value.id)
 }
 
 const closeDropdown = () => {
   dropdownOpen.value = false
 }
 
-const handleClickOutside = (event) => {
-  if (dropdownRef.value && !dropdownRef.value.contains(event.target)) {
+const handleClickOutside = (event: MouseEvent) => {
+  if (dropdownRef.value && !(dropdownRef.value as HTMLElement).contains(event.target as Node)) {
     closeDropdown()
   }
 }
 
-const handleItemClick = (event) => {
-  event.preventDefault()
-  // Handle the item click action here
-  console.log('Notification item clicked')
+const handleItemClick = (notification: AppNotification) => {
+  markAsRead(notification.id)
+  const link = notificationLink(notification)
   closeDropdown()
+  if (link) router.push(link)
 }
 
-const handleViewAllClick = (event) => {
-  event.preventDefault()
-  // Handle the "View All Notification" action here
-  console.log('View All Notifications clicked')
-  closeDropdown()
-}
+watch(currentWorkspace, (ws) => {
+  stopPolling()
+  if (ws) {
+    fetchNotifications(ws.id)
+    startPolling(ws.id)
+  }
+}, { immediate: true })
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
@@ -183,5 +134,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
+  stopPolling()
 })
 </script>

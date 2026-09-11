@@ -4,7 +4,7 @@
     <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="$emit('close')"></div>
 
     <!-- Modal Content -->
-    <div class="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
+    <div class="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
       <!-- Close Button -->
       <button class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="$emit('close')">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -18,7 +18,10 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-1">
+        <h3
+          v-if="transaction?.categories?.name || transaction?.type !== 'transfer'"
+          class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-1"
+        >
           {{ transaction?.categories?.name || 'Sem categoria' }}
         </h3>
         <h2 class="text-2xl font-bold text-gray-900 dark:text-white text-center leading-tight mb-1">
@@ -50,12 +53,16 @@
 
           <div class="flex justify-between items-center">
             <span class="text-sm text-gray-500">Efetivada</span>
-            <span
-              class="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider"
-              :class="transaction?.done ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'"
+            <button
+              type="button"
+              @click="toggleDone"
+              :disabled="togglingDone"
+              class="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider transition-opacity disabled:opacity-50 disabled:cursor-wait"
+              :class="transaction?.done ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/40' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'"
+              :title="transaction?.done ? 'Clique pra voltar como pendente' : 'Clique pra efetivar hoje'"
             >
               {{ transaction?.done ? 'Sim' : 'Não' }}
-            </span>
+            </button>
           </div>
 
           <div class="flex justify-between items-center" v-if="transaction?.merchant_name">
@@ -107,6 +114,23 @@
               {{ new Date(transaction.invoices.year, transaction.invoices.month - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) }}
             </span>
           </div>
+        </div>
+
+        <!-- Section: Sibling transfer leg -->
+        <div class="space-y-3 pt-2" v-if="transaction?.type === 'transfer' && siblingTransaction">
+          <div class="flex justify-between items-center">
+            <span class="text-sm text-gray-500">{{ transaction.amount < 0 ? 'Conta de destino' : 'Conta de origem' }}</span>
+            <span class="text-sm font-medium text-gray-900 dark:text-white">{{ siblingTransaction.accounts?.name || '—' }}</span>
+          </div>
+
+          <button
+            type="button"
+            @click="switchToSibling"
+            class="w-full flex items-center justify-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700 border border-brand-200 dark:border-brand-900/40 rounded-lg py-2 hover:bg-brand-50 dark:hover:bg-brand-900/10 transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
+            Ver a outra ponta da transferência
+          </button>
         </div>
 
         <!-- Section: Installments -->
@@ -182,7 +206,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
@@ -198,9 +222,78 @@ const props = withDefaults(defineProps<{
   readonly: false,
 });
 
-defineEmits<{ close: []; edit: [tx: any]; delete: [tx: any] }>();
+const emit = defineEmits<{ close: []; edit: [tx: any]; delete: [tx: any]; 'toggle-done': [tx: any]; 'switch-transaction': [tx: any] }>();
 
-const { error: toastError } = useToast();
+const { success: toastSuccess, error: toastError } = useToast();
+
+// Busca a outra perna da transferência direto no banco (não depende da
+// lista carregada pelo pai, que pode estar filtrada por conta/categoria e
+// não conter a perna irmã).
+const siblingTransaction = ref<any>(null);
+const fetchSibling = async () => {
+  siblingTransaction.value = null;
+  const tx = props.transaction;
+  if (!tx?.id || tx.type !== 'transfer') return;
+  try {
+    const { data: transfer, error: transferErr } = await supabase
+      .from('transfers')
+      .select('origin_transaction_id, destination_transaction_id')
+      .or(`origin_transaction_id.eq.${tx.id},destination_transaction_id.eq.${tx.id}`)
+      .maybeSingle();
+    if (transferErr || !transfer) return;
+    const partnerId = transfer.origin_transaction_id === tx.id ? transfer.destination_transaction_id : transfer.origin_transaction_id;
+    const { data: partner, error: partnerErr } = await supabase
+      .from('transactions')
+      .select(`
+        *,
+        categories (id, name, color, icon_slug),
+        accounts:accounts!transactions_account_id_fkey (id, name),
+        credit_cards (id, name, brand, last_4_digits),
+        invoices (id, month, year, status),
+        transaction_tags ( tags (id, name, color) )
+      `)
+      .eq('id', partnerId)
+      .maybeSingle();
+    if (partnerErr) throw partnerErr;
+    siblingTransaction.value = partner;
+  } catch (err) {
+    console.error('Erro ao buscar transação irmã:', err);
+  }
+};
+watch(() => props.transaction?.id, fetchSibling, { immediate: true });
+
+const switchToSibling = () => {
+  if (!siblingTransaction.value) return;
+  emit('switch-transaction', siblingTransaction.value);
+};
+
+// Efetivar/voltar pra pendente direto na tela de detalhe — marcar como
+// efetivada seta a data de efetivação pro dia do clique (pedido explícito);
+// voltar pra pendente não mexe na data. Muta o objeto da prop em vez de só
+// emitir: em Transactions.vue/Statement.vue é a MESMA referência da linha na
+// lista (selectedTransaction = transactions.value.find(...)), então a linha
+// na lista já atualiza sozinha por reatividade.
+const togglingDone = ref(false);
+const toggleDone = async () => {
+  const tx = props.transaction;
+  if (!tx?.id || togglingDone.value) return;
+  togglingDone.value = true;
+  try {
+    const newDone = !tx.done;
+    const payload: Record<string, any> = { done: newDone };
+    if (newDone) payload.date = new Date().toISOString();
+    const { error } = await supabase.from('transactions').update(payload).eq('id', tx.id);
+    if (error) throw error;
+    tx.done = newDone;
+    if (newDone) tx.date = payload.date;
+    toastSuccess(newDone ? 'Transação efetivada hoje.' : 'Transação voltou a ficar pendente.');
+    emit('toggle-done', tx);
+  } catch (err: any) {
+    toastError(err?.message || 'Não foi possível atualizar o status da transação.');
+  } finally {
+    togglingDone.value = false;
+  }
+};
 
 const formattedAmount = computed(() => {
   if (!props.transaction) return '';

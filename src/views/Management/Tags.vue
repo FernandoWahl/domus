@@ -245,6 +245,8 @@
     :transaction="selectedTransactionDetail"
     readonly
     @close="showTransactionDetail = false"
+    @toggle-done="() => transactionsModal.tag && goToTransactions(transactionsModal.tag)"
+    @switch-transaction="(tx: any) => selectedTransactionDetail = tx"
   />
 </template>
 

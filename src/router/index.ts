@@ -4,15 +4,15 @@ import { useAuth } from '@/composables/useAuth'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    // Redirect root to resumo
+    // Redirect root to dashboard
     {
       path: '/',
-      redirect: '/resumo'
+      redirect: '/dashboard'
     },
     // Domus Routes - VISÃO GERAL
     {
-      path: '/resumo',
-      name: 'Resumo',
+      path: '/dashboard',
+      name: 'Dashboard',
       component: () => import('../views/Overview/Dashboard.vue'),
       meta: { title: 'Resumo', requiresAuth: true }
     },
@@ -23,10 +23,16 @@ const router = createRouter({
       meta: { title: 'Chat', requiresAuth: true }
     },
     {
-      path: '/calendario',
+      path: '/calendar',
       name: 'Calendar',
       component: () => import('../views/Overview/Calendar.vue'),
       meta: { title: 'Calendário', requiresAuth: true }
+    },
+    {
+      path: '/graphs',
+      name: 'Graphs',
+      component: () => import('../views/Overview/Graphs.vue'),
+      meta: { title: 'Gráficos', requiresAuth: true }
     },
     // Domus Routes - FINANCEIRO
     {
@@ -359,6 +365,18 @@ const router = createRouter({
       name: 'SettingsOpenRouter',
       component: () => import('../views/Management/Settings/OpenRouterConfig.vue'),
       meta: { title: 'Chave de IA', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/notifications',
+      name: 'SettingsNotifications',
+      component: () => import('../views/Management/Settings/NotificationsConfig.vue'),
+      meta: { title: 'Notificações', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/notifications',
+      name: 'Notifications',
+      component: () => import('../views/Management/Notifications.vue'),
+      meta: { title: 'Notificações', requiresAuth: true }
     },
     {
       path: '/signin',

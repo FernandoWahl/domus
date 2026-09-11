@@ -23,12 +23,13 @@
               :key="type.value"
               @click="toggleFilter(type.value)"
               :class="[
-                'px-4 py-2 text-sm font-medium rounded-lg transition-colors border',
+                'flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-colors border',
                 activeFilters.includes(type.value)
                   ? 'bg-brand-50, border-brand-200 text-brand-700 dark:bg-brand-900/20 dark:border-brand-800 dark:text-brand-300'
                   : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700'
               ]"
             >
+              <VIcon :name="type.icon" class="w-3.5 h-3.5" />
               {{ type.label }}
             </button>
           </div>
@@ -1028,9 +1029,9 @@ onMounted(() => {
 });
 
 const accountTypes = [
-  { value: 'checking', label: 'Corrente' },
-  { value: 'investment', label: 'Investimento' },
-  { value: 'cash', label: 'Dinheiro' }
+  { value: 'checking', label: 'Corrente', icon: 'fa-university' },
+  { value: 'investment', label: 'Investimento', icon: 'fa-chart-line' },
+  { value: 'cash', label: 'Dinheiro', icon: 'fa-wallet' }
 ];
 
 // Form padrão para reset

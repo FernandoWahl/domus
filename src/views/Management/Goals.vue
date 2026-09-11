@@ -329,6 +329,8 @@
       :transaction="selectedTransactionDetail"
       readonly
       @close="showTransactionDetail = false"
+      @toggle-done="() => goalDetailModal.goal?.account_id && fetchGoalAccountTransactions(goalDetailModal.goal.account_id)"
+      @switch-transaction="(tx: any) => selectedTransactionDetail = tx"
     />
   </AdminLayout>
 </template>

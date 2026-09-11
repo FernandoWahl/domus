@@ -232,42 +232,70 @@
            era essa fatura só olhando mês/ano. -->
       <div
         v-if="isCardStatement && currentCard"
-        class="mb-4 relative bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-5 text-white shadow-lg flex items-center gap-4"
+        class="mb-4 relative bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-5 text-white shadow-lg"
       >
-        <div class="w-12 h-12 shrink-0 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center overflow-hidden">
-          <img
-            v-if="currentCard.institutions?.logo_base64"
-            :src="currentCard.institutions.logo_base64"
-            alt=""
-            class="w-full h-full rounded-xl object-cover"
-          />
-          <CardBrandIcon v-else :brand="currentCard.brand" class="w-8 h-8 text-white" />
-        </div>
-        <div class="min-w-0 flex-1">
-          <h3 class="text-base font-bold text-white truncate">{{ currentCard.name }}</h3>
-          <div class="flex items-center flex-wrap gap-2 mt-0.5 text-sm text-white/70">
-            <span>{{ currentCardBrandLabel }}</span>
-            <span v-if="currentCard.last_4_digits">•••• {{ currentCard.last_4_digits }}</span>
-            <span
-              v-if="cardInvoice"
-              :class="['flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full', invoiceStatusClass]"
-            >
-              <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="invoiceStatusIcon" />
-              </svg>
-              {{ invoiceStatusText }}
-            </span>
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 shrink-0 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center overflow-hidden">
+            <img
+              v-if="currentCard.institutions?.logo_base64"
+              :src="currentCard.institutions.logo_base64"
+              alt=""
+              class="w-full h-full rounded-xl object-cover"
+            />
+            <CardBrandIcon v-else :brand="currentCard.brand" class="w-8 h-8 text-white" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <h3 class="text-base font-bold text-white truncate">{{ currentCard.name }}</h3>
+            <div class="flex items-center flex-wrap gap-2 mt-0.5 text-sm text-white/70">
+              <span>{{ currentCardBrandLabel }}</span>
+              <span v-if="currentCard.last_4_digits">•••• {{ currentCard.last_4_digits }}</span>
+              <span
+                v-if="cardInvoice"
+                :class="['flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full', invoiceStatusClass]"
+              >
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="invoiceStatusIcon" />
+                </svg>
+                {{ invoiceStatusText }}
+              </span>
+            </div>
+          </div>
+          <div class="flex gap-4 shrink-0">
+            <div class="text-right">
+              <p class="text-xs text-white/60 uppercase tracking-wider">Limite</p>
+              <p class="text-sm font-semibold text-white">{{ formatCurrency(currentCard.limit_amount) }}</p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-white/60 uppercase tracking-wider">Disponível</p>
+              <p class="text-sm font-semibold text-green-300">{{ formatCurrency(availableCardLimit) }}</p>
+            </div>
           </div>
         </div>
-        <div class="flex gap-4 shrink-0">
-          <div class="text-right">
-            <p class="text-xs text-white/60 uppercase tracking-wider">Limite</p>
-            <p class="text-sm font-semibold text-white">{{ formatCurrency(currentCard.limit_amount) }}</p>
-          </div>
-          <div class="text-right">
-            <p class="text-xs text-white/60 uppercase tracking-wider">Disponível</p>
-            <p class="text-sm font-semibold text-green-300">{{ formatCurrency(availableCardLimit) }}</p>
-          </div>
+
+        <!-- Ações da fatura — mesmas 3 ações do menu de Cartões, aplicadas na
+             fatura em exibição aqui (não necessariamente a aberta). -->
+        <div v-if="cardInvoice" class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
+          <button
+            @click="openRegisterPaymentModal"
+            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+          >
+            <VIcon name="fa-hand-holding-usd" class="w-3.5 h-3.5" />
+            Realizar Pagamento
+          </button>
+          <button
+            @click="openAdjustInvoiceModal"
+            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+          >
+            <VIcon name="fa-sync-alt" class="w-3.5 h-3.5" />
+            Reajustar Fatura
+          </button>
+          <button
+            @click="openParcelarFaturaModal"
+            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+          >
+            <VIcon name="fa-calculator" class="w-3.5 h-3.5" />
+            Parcelar Fatura
+          </button>
         </div>
       </div>
 
@@ -883,7 +911,10 @@
     <CardTransactionModal
       v-if="isCardStatement"
       :is-open="showTransactionModal"
-      :initial-type="editingTransaction?.type || 'expense'"
+      :initial-type="editingTransaction?.type || cardTransactionType || 'expense'"
+      :preset-credit-card-id="cardTransactionPresetId"
+      :initial-amount="cardTransactionPrefilledAmount"
+      :initial-description="cardTransactionPrefilledDescription"
       :transaction-to-edit="editingTransaction"
       @close="handleCloseTransactionModal"
       @save="handleTransactionSaved"
@@ -898,6 +929,40 @@
       @save="handleTransactionSaved"
     />
   </Teleport>
+
+  <!-- Reajustar Fatura -->
+  <BalanceAdjustmentModal
+    :show="adjustInvoiceModal.show"
+    title="Reajustar Fatura"
+    :entity-name="currentCard?.name || ''"
+    entity-subtitle="Fatura em exibição"
+    :current-balance="cardInvoice?.total_amount || 0"
+    :loading="adjustInvoiceLoading"
+    balance-label="Total da fatura atual"
+    :show-transfer-option="false"
+    :show-initial-option="false"
+    @close="closeAdjustInvoiceModal"
+    @save="handleAdjustInvoiceSave"
+  />
+
+  <!-- Registrar Pagamento -->
+  <RegisterInvoicePaymentModal
+    :show="registerPaymentModal.show"
+    :card="currentCard"
+    :invoice="cardInvoice"
+    @close="closeRegisterPaymentModal"
+    @save="handleRegisterPaymentSaved"
+    @parcelar="handleGoToParcelarFromPayment"
+  />
+
+  <!-- Parcelar Fatura -->
+  <ParcelarFaturaModal
+    :show="parcelarFaturaModal.show"
+    :card="currentCard"
+    :invoice="cardInvoice"
+    @close="closeParcelarFaturaModal"
+    @save="handleParcelarFaturaSaved"
+  />
 
   <!-- Modal de Exclusão -->
   <ConfirmModal
@@ -960,6 +1025,9 @@ import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import Button from '@/components/ui/Button.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
+import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
+import RegisterInvoicePaymentModal from '@/components/financial/RegisterInvoicePaymentModal.vue';
+import ParcelarFaturaModal from '@/components/financial/ParcelarFaturaModal.vue';
 import CardBrandIcon from '@/components/financial/CardBrandIcon.vue';
 import Calculator from '@/components/common/Calculator.vue';
 import AccountCardFilter, { type AccountCardFilterValue } from '@/components/financial/AccountCardFilter.vue';
@@ -1142,6 +1210,21 @@ const showTransactionModal = ref(false);
 const editingTransaction = ref<any>(null);
 const showFabMenu = ref(false);
 const fabTransactionType = ref<'income' | 'expense' | 'transfer' | null>(null);
+
+// Prefill do CardTransactionModal quando "Reajustar Fatura" cai na opção
+// manual (usuário mesmo lança o ajuste, já com cartão/valor/descrição
+// preenchidos) — mesmo padrão de CreditCards.vue.
+const cardTransactionType = ref<'expense' | 'income' | undefined>(undefined);
+const cardTransactionPresetId = ref<string | undefined>(undefined);
+const cardTransactionPrefilledAmount = ref<number | undefined>(undefined);
+const cardTransactionPrefilledDescription = ref<string | undefined>(undefined);
+
+// Reajustar Fatura / Registrar Pagamento / Parcelar Fatura — mesmas 3 ações
+// do menu de Cartões, aplicadas na fatura em exibição aqui.
+const adjustInvoiceModal = ref({ show: false });
+const adjustInvoiceLoading = ref(false);
+const registerPaymentModal = ref({ show: false });
+const parcelarFaturaModal = ref({ show: false });
 
 // Exclusão
 const deleteModal = ref<{ show: boolean; loading: boolean; transaction: any }>({ show: false, loading: false, transaction: null });
@@ -1558,10 +1641,18 @@ const openNewTransaction = (type: 'income' | 'expense' | 'transfer') => {
   showTransactionModal.value = true;
 };
 
+const resetCardTransactionPrefill = () => {
+  cardTransactionType.value = undefined;
+  cardTransactionPresetId.value = undefined;
+  cardTransactionPrefilledAmount.value = undefined;
+  cardTransactionPrefilledDescription.value = undefined;
+};
+
 const handleCloseTransactionModal = () => {
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
+  resetCardTransactionPrefill();
   closeToList();
 };
 
@@ -1569,8 +1660,128 @@ const handleTransactionSaved = () => {
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
+  resetCardTransactionPrefill();
   closeToList();
   fetchTransactions();
+};
+
+// Reajustar Fatura
+const openAdjustInvoiceModal = () => {
+  if (!currentCard.value || !cardInvoice.value) {
+    toast.error('Não há fatura pra reajustar nessa visualização.');
+    return;
+  }
+  adjustInvoiceModal.value = { show: true };
+};
+
+const closeAdjustInvoiceModal = () => {
+  adjustInvoiceModal.value = { show: false };
+};
+
+const handleAdjustInvoiceSave = async ({ option, newBalance, diff }: BalanceAdjustmentPayload) => {
+  const card = currentCard.value;
+  const invoice = cardInvoice.value;
+  if (!card || !invoice) {
+    closeAdjustInvoiceModal();
+    return;
+  }
+
+  if (option === 'manual') {
+    cardTransactionPresetId.value = card.id;
+    cardTransactionPrefilledAmount.value = Math.abs(diff);
+    cardTransactionPrefilledDescription.value = 'Ajuste de Fatura';
+    cardTransactionType.value = diff >= 0 ? 'expense' : 'income';
+    showTransactionModal.value = true;
+    closeAdjustInvoiceModal();
+    return;
+  }
+
+  if (Math.abs(diff) < 0.005) {
+    closeAdjustInvoiceModal();
+    return;
+  }
+
+  adjustInvoiceLoading.value = true;
+  try {
+    if (option === 'auto') {
+      const adjustType = diff >= 0 ? 'expense' : 'income';
+      const { data: adjustCategory } = await supabase
+        .from('categories')
+        .select('id')
+        .is('workspace_id', null)
+        .eq('type', adjustType)
+        .eq('name', 'Ajuste de Saldo')
+        .maybeSingle();
+      const { error: insErr } = await supabase.from('transactions').insert({
+        workspace_id: currentWorkspace.value!.id,
+        credit_card_id: card.id,
+        invoice_id: invoice.id,
+        amount: Math.abs(diff),
+        type: adjustType,
+        category_id: adjustCategory?.id || null,
+        merchant_name: 'Ajuste de Fatura',
+        date: new Date().toISOString(),
+        done: true,
+      });
+      if (insErr) throw insErr;
+      const { error: updErr } = await supabase
+        .from('invoices')
+        .update({ total_amount: newBalance })
+        .eq('id', invoice.id);
+      if (updErr) throw updErr;
+    }
+    toast.success('Fatura reajustada com sucesso!');
+    closeAdjustInvoiceModal();
+    await resolveCardInvoice();
+    await fetchTransactions();
+  } catch (err: any) {
+    toast.error(err?.message || 'Erro ao reajustar fatura.');
+  } finally {
+    adjustInvoiceLoading.value = false;
+  }
+};
+
+// Registrar Pagamento
+const openRegisterPaymentModal = () => {
+  if (!currentCard.value || !cardInvoice.value) {
+    toast.error('Não há fatura pra registrar pagamento nessa visualização.');
+    return;
+  }
+  registerPaymentModal.value = { show: true };
+};
+
+const closeRegisterPaymentModal = () => {
+  registerPaymentModal.value = { show: false };
+};
+
+const handleRegisterPaymentSaved = async () => {
+  closeRegisterPaymentModal();
+  await resolveCardInvoice();
+  await fetchTransactions();
+};
+
+const handleGoToParcelarFromPayment = () => {
+  closeRegisterPaymentModal();
+  openParcelarFaturaModal();
+};
+
+// Parcelar Fatura
+const openParcelarFaturaModal = () => {
+  if (!currentCard.value || !cardInvoice.value) {
+    toast.error('Não há fatura pra parcelar nessa visualização.');
+    return;
+  }
+  parcelarFaturaModal.value = { show: true };
+};
+
+const closeParcelarFaturaModal = () => {
+  parcelarFaturaModal.value = { show: false };
+};
+
+const handleParcelarFaturaSaved = async () => {
+  closeParcelarFaturaModal();
+  await resolveCardInvoice();
+  await fetchTransactions();
 };
 
 const handleDelete = (tx: any) => {
@@ -1665,7 +1876,11 @@ const confirmValueChange = async (value: number) => {
   const tx = valueCalculatorTransaction.value;
   if (!tx) return;
   try {
-    const { error } = await supabase.from('transactions').update({ amount: value }).eq('id', tx.id);
+    // Transferência guarda sinal (origem negativa/destino positiva) — o
+    // calculator só devolve magnitude, então preserva o sinal que a
+    // transação já tinha (senão inverte origem/destino sem querer).
+    const amount = tx.type === 'transfer' ? Math.abs(value) * Math.sign(tx.amount || 1) : value;
+    const { error } = await supabase.from('transactions').update({ amount }).eq('id', tx.id);
     if (error) throw error;
     toast.success('Valor atualizado com sucesso!');
     showValueCalculator.value = false;
