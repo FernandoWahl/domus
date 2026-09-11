@@ -44,6 +44,17 @@
         </div>
       </div>
     </div>
+
+    <div v-if="maxExpense > minExpense" class="border-t border-gray-100 dark:border-gray-700 pt-3">
+      <p class="text-[11px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
+        Mapa de calor de gastos
+      </p>
+      <div class="h-2 w-full rounded-full" style="background: linear-gradient(to right, rgb(253, 164, 175), rgb(190, 18, 60));"></div>
+      <div class="flex justify-between mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+        <span>{{ formatCurrency(minExpense) }}</span>
+        <span>{{ formatCurrency(maxExpense) }}</span>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -64,6 +75,8 @@ const props = defineProps<{
   summary: DaySummary;
   hasTransactions: boolean;
   loading: boolean;
+  minExpense: number;
+  maxExpense: number;
 }>();
 
 const router = useRouter();

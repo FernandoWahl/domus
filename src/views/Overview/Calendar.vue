@@ -42,6 +42,19 @@
             </div>
           </template>
         </FullCalendar>
+
+        <!-- Tooltip do mapa de calor — segue o mouse. `title` nativo não é
+             confiável (delay do SO, não aparece em automação/alguns setups),
+             então renderiza a própria caixa. -->
+        <Teleport to="body">
+          <div
+            v-if="heatTooltip.visible"
+            class="fixed z-[9999] pointer-events-none px-2.5 py-1.5 rounded-lg text-xs font-medium text-white bg-gray-900 dark:bg-gray-700 shadow-lg whitespace-nowrap"
+            :style="{ left: `${heatTooltip.x + 12}px`, top: `${heatTooltip.y + 12}px` }"
+          >
+            {{ heatTooltip.text }}
+          </div>
+        </Teleport>
       </div>
 
       <DayDetailPanel
@@ -49,13 +62,15 @@
         :summary="selectedSummary"
         :has-transactions="selectedHasTransactions"
         :loading="loading"
+        :min-expense="minExpense"
+        :max-expense="maxExpense"
       />
     </div>
   </AdminLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed, watch, nextTick } from "vue";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import DayDetailPanel from "@/components/calendar/DayDetailPanel.vue";
@@ -84,9 +99,13 @@ interface DaySummary {
   balanco: number;
   transferencias: number;
   hasRealTransactions: boolean;
+  // Só soma expense (conta+cartão) direto de `transactions`, sem os extras
+  // de invoices/subscriptions que entram em `cartoes` — mantém a métrica
+  // do mapa de calor consistente com o que get_daily_expense_minmax calcula.
+  gastoTotal: number;
 }
 
-const emptySummary: DaySummary = { receitas: 0, despesas: 0, cartoes: 0, balanco: 0, transferencias: 0, hasRealTransactions: false };
+const emptySummary: DaySummary = { receitas: 0, despesas: 0, cartoes: 0, balanco: 0, transferencias: 0, hasRealTransactions: false, gastoTotal: 0 };
 
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -114,7 +133,7 @@ const fetchMonthData = async (rangeStart: Date, rangeEnd: Date) => {
   const summaries: Record<string, DaySummary> = {};
 
   const ensure = (key: string): DaySummary => {
-    if (!summaries[key]) summaries[key] = { receitas: 0, despesas: 0, cartoes: 0, balanco: 0, transferencias: 0, hasRealTransactions: false };
+    if (!summaries[key]) summaries[key] = { receitas: 0, despesas: 0, cartoes: 0, balanco: 0, transferencias: 0, hasRealTransactions: false, gastoTotal: 0 };
     return summaries[key];
   };
 
@@ -154,6 +173,7 @@ const fetchMonthData = async (rangeStart: Date, rangeEnd: Date) => {
         } else {
           s.despesas += amount;
         }
+        s.gastoTotal += amount;
         s.hasRealTransactions = true;
       } else if (tx.type === "transfer" && Number(tx.amount) < 0) {
         s.transferencias += amount;
@@ -185,7 +205,101 @@ const fetchMonthData = async (rangeStart: Date, rangeEnd: Date) => {
     console.error("Erro ao carregar dados do calendário:", error);
   } finally {
     loading.value = false;
+    nextTick(applyHeatmap);
   }
+};
+
+// Mapa de calor — escala calculada sobre o histórico geral do workspace
+// (todos os meses), não só o mês visível, via RPC que já agrega no banco.
+const minExpense = ref(0);
+const maxExpense = ref(0);
+
+const fetchExpenseRange = async () => {
+  if (!currentWorkspace.value) return;
+  try {
+    const { data, error } = await supabase
+      .rpc("get_daily_expense_minmax", { p_workspace_id: currentWorkspace.value.id })
+      .single();
+    if (error) throw error;
+    minExpense.value = Number((data as any)?.min_total) || 0;
+    maxExpense.value = Number((data as any)?.max_total) || 0;
+  } catch (error) {
+    console.error("Erro ao carregar faixa de gastos do calendário:", error);
+  } finally {
+    nextTick(applyHeatmap);
+  }
+};
+
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+const currencyFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+// Interpolação linear em RGB entre vermelho claro (baixo, --color-error-200)
+// e vermelho forte (alto, --color-error-700) — mesma paleta usada no resto
+// do app. `percent` vai de 1 a 100 (não 0) pra exibir no tooltip.
+const heatInfo = (value: number): { color: string; percent: number } | null => {
+  if (value <= 0 || maxExpense.value <= minExpense.value) return null;
+  // sqrt em vez de linear — sem isso, um único dia bem acima da mediana vira
+  // o "máximo" e empurra quase todo o resto pra perto do claro.
+  const t = Math.sqrt(clamp01((value - minExpense.value) / (maxExpense.value - minExpense.value)));
+  const low = [253, 164, 175]; // --color-error-200 (mais leve)
+  const high = [190, 18, 60]; // --color-error-700 (mais forte)
+  const r = Math.round(low[0] + (high[0] - low[0]) * t);
+  const g = Math.round(low[1] + (high[1] - low[1]) * t);
+  const b = Math.round(low[2] + (high[2] - low[2]) * t);
+  return { color: `rgba(${r}, ${g}, ${b}, 0.8)`, percent: Math.round(1 + t * 99) };
+};
+
+// Tooltip customizado do mapa de calor — `title` nativo tem delay do SO e
+// não é confiável em todo setup, então segue o mouse via listeners.
+const heatTooltip = ref({ visible: false, x: 0, y: 0, text: "" });
+
+const showHeatTooltip = (evt: MouseEvent, date: string) => {
+  const summary = daySummaries.value[date];
+  const info = summary ? heatInfo(summary.gastoTotal) : null;
+  if (!summary || !info) {
+    heatTooltip.value.visible = false;
+    return;
+  }
+  heatTooltip.value = {
+    visible: true,
+    x: evt.clientX,
+    y: evt.clientY,
+    text: `${currencyFmt.format(summary.gastoTotal)} gastos (${info.percent}% do maior gasto do histórico)`,
+  };
+};
+const moveHeatTooltip = (evt: MouseEvent) => {
+  if (!heatTooltip.value.visible) return;
+  heatTooltip.value.x = evt.clientX;
+  heatTooltip.value.y = evt.clientY;
+};
+const hideHeatTooltip = () => {
+  heatTooltip.value.visible = false;
+};
+
+// Tinge o fundo real da célula do dia via DOM direto — o slot
+// #dayCellContent só preenche uma área interna, não a .fc-daygrid-day-frame
+// inteira, então não dá pra fazer isso só com template/CSS. Também liga os
+// listeners do tooltip (1x por célula, via dataset flag — a mesma célula
+// DOM é reaproveitada pelo FullCalendar entre atualizações do mesmo mês).
+const applyHeatmap = () => {
+  const api = calendarRef.value?.getApi();
+  if (!api) return;
+  api.el.querySelectorAll(".fc-daygrid-day").forEach((cell: Element) => {
+    const date = cell.getAttribute("data-date");
+    const frame = cell.querySelector(".fc-daygrid-day-frame") as HTMLElement | null;
+    if (!frame) return;
+    const summary = date ? daySummaries.value[date] : undefined;
+    const info = summary ? heatInfo(summary.gastoTotal) : null;
+    frame.style.backgroundColor = info?.color || "";
+
+    if (!frame.dataset.heatBound) {
+      frame.dataset.heatBound = "1";
+      frame.addEventListener("mouseenter", (e) => showHeatTooltip(e as MouseEvent, date || ""));
+      frame.addEventListener("mousemove", (e) => moveHeatTooltip(e as MouseEvent));
+      frame.addEventListener("mouseleave", hideHeatTooltip);
+    }
+  });
 };
 
 // computed (não objeto fixo) pra que dayCellClassNames seja reavaliado
@@ -209,16 +323,22 @@ const calendarOptions = computed(() => ({
     // dayCellClassNames não é reaplicado automaticamente pelo resetOptions
     // do wrapper vue3 pra células já renderizadas — força recalcular.
     calendarRef.value?.getApi()?.render();
+    nextTick(applyHeatmap);
   },
   datesSet: (arg: any) => {
     fetchMonthData(arg.start, arg.end);
   },
 }));
 
-watch(currentWorkspace, () => {
-  const api = calendarRef.value?.getApi();
-  if (api) fetchMonthData(api.view.activeStart, api.view.activeEnd);
-});
+watch(
+  currentWorkspace,
+  () => {
+    fetchExpenseRange();
+    const api = calendarRef.value?.getApi();
+    if (api) fetchMonthData(api.view.activeStart, api.view.activeEnd);
+  },
+  { immediate: true },
+);
 </script>
 
 <style scoped>
@@ -246,6 +366,7 @@ watch(currentWorkspace, () => {
 }
 .calendar-compact :deep(.fc .fc-daygrid-day-frame) {
   min-height: 60px;
+  border-radius: 0.5rem;
 }
 .calendar-compact :deep(.fc .fc-daygrid-body-natural .fc-daygrid-day-events) {
   margin-bottom: 0;
@@ -254,18 +375,21 @@ watch(currentWorkspace, () => {
   cursor: pointer;
   transition: background-color 0.1s ease-in-out;
 }
+/* box-shadow em vez de background-color — um bg sólido some por trás da
+   cor inline do mapa de calor (que cobre quase todo dia com gasto); um
+   contorno sempre pinta por cima, independente do que já tá no fundo. */
 .calendar-compact :deep(.fc .fc-daygrid-day:hover .fc-daygrid-day-frame) {
-  background-color: rgba(125, 125, 125, 0.12);
+  box-shadow: inset 0 0 0 2px rgba(125, 125, 125, 0.6);
   border-radius: 0.5rem;
 }
-.calendar-compact :deep(.fc .fc-daygrid-day.cato-selected-day .fc-daygrid-day-frame) {
-  background-color: rgb(245 158 11 / 0.4);
-  border-radius: 0.5rem;
-}
-.calendar-compact :deep(.fc .fc-daygrid-day.cato-selected-day .fc-daygrid-day-number) {
-  font-weight: 600;
+/* Marca o dia atual só com um contorno (não preenche o quadrado inteiro) —
+   um preenchimento sólido escondia/distorcia a cor do mapa de calor daquele
+   dia. */
+.calendar-compact :deep(.fc .fc-day-today) {
+  background-color: transparent !important;
 }
 .calendar-compact :deep(.fc .fc-day-today .fc-daygrid-day-frame) {
   border-radius: 0.5rem;
+  box-shadow: inset 0 0 0 2px var(--color-brand-500, #f59e0b);
 }
 </style>
