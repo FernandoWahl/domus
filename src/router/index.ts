@@ -439,6 +439,18 @@ const router = createRouter({
       meta: { title: 'Update Password' }
     },
     {
+      path: '/terms',
+      name: 'Terms',
+      component: () => import('../views/Legal/Terms.vue'),
+      meta: { title: 'Termos de Uso' }
+    },
+    {
+      path: '/privacy',
+      name: 'Privacy',
+      component: () => import('../views/Legal/Privacy.vue'),
+      meta: { title: 'Política de Privacidade' }
+    },
+    {
       path: '/error-404',
       name: 'Error404',
       component: () => import('../views/Errors/FourZeroFour.vue'),
@@ -467,6 +479,12 @@ router.beforeEach(async (to) => {
 
   // Update document title
   document.title = `${to.meta.title} | Domus - O seu lar, organizado`
+
+  // Termos/Privacidade são públicos por natureza (precisam de URL acessível
+  // sem login — ex: BotFather > setprivacypolicyurl exige isso).
+  if (to.name === 'Terms' || to.name === 'Privacy') {
+    return true
+  }
 
   // Redirect to login if not authenticated (except for auth pages)
   if (!isAuthenticated.value && to.name !== 'Signin' && to.name !== 'Signup' && to.name !== 'ResetPassword' && to.name !== 'Invite') {
