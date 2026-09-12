@@ -93,7 +93,7 @@ serve(async (req) => {
     if (action === 'list') {
       const { data: links } = await supabaseClient
         .from('channel_links')
-        .select('id, channel, external_id, linked_at, user_id')
+        .select('id, channel, external_id, linked_at, user_id, display_name')
         .eq('workspace_id', workspaceId)
         .eq('channel', channel)
         .order('linked_at', { ascending: false })

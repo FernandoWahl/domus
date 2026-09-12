@@ -37,6 +37,27 @@ const sendTelegramMessage = async (chatId: number | string, text: string) => {
   }
 }
 
+// "Digitando..." — o Telegram some com o indicador sozinho depois de ~5s,
+// então precisa reenviar em loop enquanto o Cato ainda tá processando (loop
+// LLM com tool calling pode passar bem disso). startTyping() já dispara o
+// primeiro envio na hora e retorna a função de parar (chamar no finally).
+const startTyping = (chatId: number | string): (() => void) => {
+  const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
+  if (!botToken) return () => {}
+
+  const ping = () => {
+    fetch(`https://api.telegram.org/bot${botToken}/sendChatAction`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, action: 'typing' }),
+    }).catch((err) => console.error('Erro ao enviar "digitando..." pro Telegram:', err))
+  }
+
+  ping()
+  const interval = setInterval(ping, 4000)
+  return () => clearInterval(interval)
+}
+
 const WELCOME_TEXT = 'Oi! Ainda não encontrei seu vínculo. Abra o Domus → Configurações → Telegram → Gerar código, e me manda "/start <código>" aqui (ou clica no link que a tela gera).'
 const NOT_LINKED_TEXT = 'Esse chat ainda não está vinculado a nenhuma casa do Domus. Abra o app → Configurações → Telegram → Gerar código, e me manda "/start <código>" aqui.'
 
@@ -96,12 +117,18 @@ serve(async (req) => {
         .single()
       if (convErr) throw convErr
 
+      const from = message?.from
+      const displayName = from?.username
+        ? `@${from.username}`
+        : [from?.first_name, from?.last_name].filter(Boolean).join(' ') || null
+
       const { error: linkErr } = await supabase.from('channel_links').upsert({
         workspace_id: pairing.workspace_id,
         user_id: pairing.user_id,
         channel: 'telegram',
         external_id: externalId,
         conversation_id: conversation.id,
+        display_name: displayName,
       }, { onConflict: 'channel,external_id' })
       if (linkErr) throw linkErr
 
@@ -124,94 +151,102 @@ serve(async (req) => {
       return new Response('ok')
     }
 
-    // ---- confirmação de ação pendente ----
-    const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
-    if (pendingStillValid && AFFIRMATIVE.test(text)) {
-      const pending = link.pending_action as { action: string; payload: any }
-      const commitHandlers = buildCommitHandlers(supabase, link.workspace_id)
-      const handler = commitHandlers[pending.action]
-      let resultText: string
-      try {
-        resultText = handler ? await handler(pending.payload || {}) : 'Ação desconhecida — não consegui confirmar.'
-      } catch (err: any) {
-        resultText = `Erro ao confirmar: ${err.message || 'erro desconhecido'}.`
+    // A partir daqui todo caminho faz pelo menos 1 escrita/chamada de IA —
+    // liga o "digitando..." e só desliga no finally (garante que para mesmo
+    // se algo no meio der erro).
+    const stopTyping = startTyping(chatId)
+    try {
+      // ---- confirmação de ação pendente ----
+      const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
+      if (pendingStillValid && AFFIRMATIVE.test(text)) {
+        const pending = link.pending_action as { action: string; payload: any }
+        const commitHandlers = buildCommitHandlers(supabase, link.workspace_id)
+        const handler = commitHandlers[pending.action]
+        let resultText: string
+        try {
+          resultText = handler ? await handler(pending.payload || {}) : 'Ação desconhecida — não consegui confirmar.'
+        } catch (err: any) {
+          resultText = `Erro ao confirmar: ${err.message || 'erro desconhecido'}.`
+        }
+        await supabase.from('channel_links').update({ pending_action: null, pending_action_expires_at: null }).eq('id', link.id)
+        if (link.conversation_id) {
+          await supabase.from('chat_messages').insert([
+            { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
+            { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
+          ])
+        }
+        await sendTelegramMessage(chatId, resultText)
+        return new Response('ok')
       }
-      await supabase.from('channel_links').update({ pending_action: null, pending_action_expires_at: null }).eq('id', link.id)
+
+      if (pendingStillValid && NEGATIVE.test(text)) {
+        await supabase.from('channel_links').update({ pending_action: null, pending_action_expires_at: null }).eq('id', link.id)
+        await sendTelegramMessage(chatId, 'Cancelado.')
+        return new Response('ok')
+      }
+
+      // ---- fluxo normal do Cato ----
+      const openRouterKey = await getWorkspaceOpenRouterKey(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+        link.workspace_id,
+      )
+      if (!openRouterKey) {
+        await sendTelegramMessage(chatId, 'A IA não está configurada pra essa casa ainda — peça pra quem administra configurar em Configurações > Chave de IA no app.')
+        return notConfiguredResponse({})
+      }
+
+      const { data: workspace } = await supabase
+        .from('workspaces')
+        .select('name, cato_mode, financial_goals')
+        .eq('id', link.workspace_id)
+        .single()
+
+      const contextText = await buildStaticContext(supabase, link.workspace_id, workspace?.financial_goals ?? null)
+
+      let conversationHistory = ''
+      if (link.conversation_id) {
+        const { data: historyMessages } = await supabase
+          .from('chat_messages')
+          .select('content, is_user')
+          .eq('conversation_id', link.conversation_id)
+          .order('created_at', { ascending: true })
+          .limit(10)
+        if (historyMessages?.length) {
+          conversationHistory = '\n### HISTÓRICO DA CONVERSA ATUAL:\n'
+          historyMessages.forEach((msg: any) => {
+            conversationHistory += `${msg.is_user ? 'Usuário' : 'Cato'}: ${msg.content}\n`
+          })
+          conversationHistory += '\n'
+        }
+      }
+
+      const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory)
+      const tools = buildToolDefinitions()
+      const toolExecutors = buildToolExecutors(supabase, link.workspace_id, openRouterKey)
+      const { text: catoResponse, pendingAction } = await generateCatoResponseAI(systemPrompt, text, tools, toolExecutors, openRouterKey, link.workspace_id)
+
       if (link.conversation_id) {
         await supabase.from('chat_messages').insert([
           { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
-          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
+          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: catoResponse, is_user: false, pending_action: pendingAction || null },
         ])
       }
-      await sendTelegramMessage(chatId, resultText)
-      return new Response('ok')
-    }
 
-    if (pendingStillValid && NEGATIVE.test(text)) {
-      await supabase.from('channel_links').update({ pending_action: null, pending_action_expires_at: null }).eq('id', link.id)
-      await sendTelegramMessage(chatId, 'Cancelado.')
-      return new Response('ok')
-    }
-
-    // ---- fluxo normal do Cato ----
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      link.workspace_id,
-    )
-    if (!openRouterKey) {
-      await sendTelegramMessage(chatId, 'A IA não está configurada pra essa casa ainda — peça pra quem administra configurar em Configurações > Chave de IA no app.')
-      return notConfiguredResponse({})
-    }
-
-    const { data: workspace } = await supabase
-      .from('workspaces')
-      .select('name, cato_mode, financial_goals')
-      .eq('id', link.workspace_id)
-      .single()
-
-    const contextText = await buildStaticContext(supabase, link.workspace_id, workspace?.financial_goals ?? null)
-
-    let conversationHistory = ''
-    if (link.conversation_id) {
-      const { data: historyMessages } = await supabase
-        .from('chat_messages')
-        .select('content, is_user')
-        .eq('conversation_id', link.conversation_id)
-        .order('created_at', { ascending: true })
-        .limit(10)
-      if (historyMessages?.length) {
-        conversationHistory = '\n### HISTÓRICO DA CONVERSA ATUAL:\n'
-        historyMessages.forEach((msg: any) => {
-          conversationHistory += `${msg.is_user ? 'Usuário' : 'Cato'}: ${msg.content}\n`
-        })
-        conversationHistory += '\n'
+      if (pendingAction) {
+        await supabase.from('channel_links').update({
+          pending_action: pendingAction,
+          pending_action_expires_at: new Date(Date.now() + PENDING_ACTION_TTL_MS).toISOString(),
+        }).eq('id', link.id)
       }
+
+      const replyText = pendingAction ? `${catoResponse}\n\nResponda SIM pra confirmar ou NÃO pra cancelar.` : catoResponse
+      await sendTelegramMessage(chatId, replyText)
+
+      return new Response('ok')
+    } finally {
+      stopTyping()
     }
-
-    const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory)
-    const tools = buildToolDefinitions()
-    const toolExecutors = buildToolExecutors(supabase, link.workspace_id, openRouterKey)
-    const { text: catoResponse, pendingAction } = await generateCatoResponseAI(systemPrompt, text, tools, toolExecutors, openRouterKey, link.workspace_id)
-
-    if (link.conversation_id) {
-      await supabase.from('chat_messages').insert([
-        { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
-        { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: catoResponse, is_user: false, pending_action: pendingAction || null },
-      ])
-    }
-
-    if (pendingAction) {
-      await supabase.from('channel_links').update({
-        pending_action: pendingAction,
-        pending_action_expires_at: new Date(Date.now() + PENDING_ACTION_TTL_MS).toISOString(),
-      }).eq('id', link.id)
-    }
-
-    const replyText = pendingAction ? `${catoResponse}\n\nResponda SIM pra confirmar ou NÃO pra cancelar.` : catoResponse
-    await sendTelegramMessage(chatId, replyText)
-
-    return new Response('ok')
   } catch (err) {
     console.error('Erro em telegram-webhook:', err)
     // Telegram reenvia o update se a resposta não for 200 — melhor engolir o

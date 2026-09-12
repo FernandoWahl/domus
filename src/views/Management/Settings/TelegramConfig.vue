@@ -11,7 +11,7 @@
             <div>
               <p class="text-sm font-medium text-gray-800 dark:text-white/90">
                 <span class="mr-2 inline-block h-2 w-2 rounded-full bg-success-500 align-middle"></span>
-                Telegram vinculado
+                {{ link.display_name || 'Telegram vinculado' }}
               </p>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Desde {{ formatDate(link.linked_at) }}</p>
             </div>
@@ -98,6 +98,7 @@ interface ChannelLink {
   id: string;
   external_id: string;
   linked_at: string;
+  display_name: string | null;
 }
 
 const currentPageTitle = ref('Telegram');
