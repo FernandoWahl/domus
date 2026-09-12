@@ -384,6 +384,21 @@ const menuGroups = [
     ],
   },
   {
+    title: "ESTOQUE",
+    items: [
+      {
+        icon: "fa-box",
+        name: "Itens",
+        path: "/inventory/items",
+      },
+      {
+        icon: "fa-clipboard-list",
+        name: "Cadastros",
+        path: "/inventory/catalogs",
+      },
+    ],
+  },
+  {
     title: "GESTÃO",
     items: [
       {
@@ -411,6 +426,7 @@ const menuGroups = [
           { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
           { name: "Instituições", path: "/settings/institutions", icon: BoxCubeIcon },
           { name: "Chave de IA", path: "/settings/openrouter", icon: PlugInIcon },
+          { name: "Telegram", path: "/settings/telegram", icon: PlugInIcon },
           { name: "Notificações", path: "/settings/notifications", icon: BellIcon },
           // { name: "Open Finance", path: "/settings/pluggy", icon: PlugInIcon },
           // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },

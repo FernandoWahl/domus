@@ -395,6 +395,13 @@ allow_dynamic_registration = false
 # EMBED_WEBHOOK_SECRET checado dentro da function (ver index.ts).
 verify_jwt = false
 
+[functions.telegram-webhook]
+# Webhook do Telegram (chamado pelo servidor do Telegram, não por usuário
+# logado) — não tem JWT de usuário pra verificar. Segurança real é o header
+# X-Telegram-Bot-Api-Secret-Token comparado contra TELEGRAM_WEBHOOK_SECRET
+# dentro da function (ver index.ts).
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

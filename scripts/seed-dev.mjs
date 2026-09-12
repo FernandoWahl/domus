@@ -81,6 +81,11 @@ const counts = {
   invoicesPaid: 0,
   invoicesAdvanced: 0,
   installmentPlans: 0,
+  estoqueLocations: 0,
+  estoqueBrands: 0,
+  estoqueItems: 0,
+  goals: 0,
+  goalDeposits: 0,
 };
 
 function fail(message) {
@@ -350,6 +355,11 @@ async function createBudgets(workspaceId, categories, tags) {
     { workspace_id: workspaceId, category_id: categories.expense.transporte, tag_id: null, amount_limit: 500, period: 'monthly', alert_threshold: 80 },
     { workspace_id: workspaceId, category_id: categories.expense.lazer, tag_id: null, amount_limit: 400, period: 'monthly', alert_threshold: 80 },
     { workspace_id: workspaceId, category_id: null, tag_id: tags['Viagem'], amount_limit: 6000, period: 'yearly', alert_threshold: 80 },
+    // weekly/biweekly (20260907070000) sem cobertura nenhuma até então —
+    // budget_status calcula a janela de gasto diferente por period, vale
+    // exercitar os dois.
+    { workspace_id: workspaceId, category_id: categories.expense.vestuario, tag_id: null, amount_limit: 300, period: 'biweekly', alert_threshold: 80 },
+    { workspace_id: workspaceId, category_id: null, tag_id: tags['Casa'], amount_limit: 150, period: 'weekly', alert_threshold: 80 },
   ];
   const { error } = await userClient.from('budgets').insert(rows);
   if (error) throw error;
@@ -550,6 +560,79 @@ async function createInstallmentPurchase(workspaceId, accounts, categories) {
   counts.installments += 6;
 }
 
+// goals (20260908000000) tinha ZERO cobertura no seed até então. Cobre os 2
+// modos (account/deposits), um objetivo já batido (exercita a notificação
+// goal_achieved) e outro em andamento com target_date (exercita
+// goal_deadline, desligada por padrão mas configurável).
+async function createGoals(workspaceId, accounts) {
+  const today = new Date();
+
+  const { data: accountGoal, error: accGoalErr } = await userClient
+    .from('goals')
+    .insert({
+      workspace_id: workspaceId,
+      name: 'Reserva de Emergência',
+      description: 'Cobrir uns 6 meses de despesas essenciais',
+      color: '#059669',
+      icon_slug: 'fa-piggy-bank',
+      mode: 'account',
+      account_id: accounts.investment,
+      target_amount: 30000,
+      motivation: 'Segurança pra imprevistos',
+    })
+    .select('id')
+    .single();
+  if (accGoalErr) throw accGoalErr;
+
+  const { data: travelGoal, error: travelErr } = await userClient
+    .from('goals')
+    .insert({
+      workspace_id: workspaceId,
+      name: 'Viagem para a Praia',
+      description: 'Férias em família no fim do ano',
+      color: '#0ea5e9',
+      icon_slug: 'fa-umbrella-beach',
+      mode: 'deposits',
+      target_amount: 5000,
+      motivation: 'Descanso merecido',
+      target_date: isoDate(addMonths(today, 4)),
+    })
+    .select('id')
+    .single();
+  if (travelErr) throw travelErr;
+
+  const { data: giftGoal, error: giftErr } = await userClient
+    .from('goals')
+    .insert({
+      workspace_id: workspaceId,
+      name: 'Presente de Aniversário',
+      description: 'Presente pro cônjuge',
+      color: '#ec4899',
+      icon_slug: 'fa-gift',
+      mode: 'deposits',
+      target_amount: 400,
+    })
+    .select('id')
+    .single();
+  if (giftErr) throw giftErr;
+
+  counts.goals += 3;
+
+  // Viagem: 3 depósitos + 1 saque, fecha em 62% do alvo (em andamento).
+  // Presente: 2 depósitos somam acima do alvo (objetivo já batido).
+  const depositRows = [
+    { goal_id: travelGoal.id, workspace_id: workspaceId, amount: 1500, is_withdrawal: false, date: isoDate(addDays(today, -60)), notes: 'Economia do mês' },
+    { goal_id: travelGoal.id, workspace_id: workspaceId, amount: 1200, is_withdrawal: false, date: isoDate(addDays(today, -30)), notes: 'Economia do mês' },
+    { goal_id: travelGoal.id, workspace_id: workspaceId, amount: 600, is_withdrawal: false, date: isoDate(addDays(today, -10)), notes: 'Bônus do trabalho' },
+    { goal_id: travelGoal.id, workspace_id: workspaceId, amount: 200, is_withdrawal: true, date: isoDate(addDays(today, -5)), notes: 'Precisei tirar um pouco pra uma emergência' },
+    { goal_id: giftGoal.id, workspace_id: workspaceId, amount: 250, is_withdrawal: false, date: isoDate(addDays(today, -20)), notes: null },
+    { goal_id: giftGoal.id, workspace_id: workspaceId, amount: 200, is_withdrawal: false, date: isoDate(addDays(today, -5)), notes: null },
+  ];
+  const { error: depErr } = await userClient.from('goal_deposits').insert(depositRows);
+  if (depErr) throw depErr;
+  counts.goalDeposits += depositRows.length;
+}
+
 async function createTransfer(workspaceId, accounts) {
   const date = addMonths(new Date(), -1);
   const { error } = await userClient.rpc('create_transfer', {
@@ -693,6 +776,102 @@ async function settleInvoices(workspaceId, accounts, categories, cardId) {
 // Main
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Passo — Estoque (despensa/casa). EANs reais do OpenFoodFacts (produtos que
+// existem de verdade na API), pra dar pra testar "Buscar EAN" no ItemModal
+// com um valor conhecido depois do reset.
+// ---------------------------------------------------------------------------
+
+async function createEstoqueLocations(workspaceId) {
+  const names = ['Geladeira', 'Despensa'];
+  const { data, error } = await userClient
+    .from('estoque_locations')
+    .insert(names.map((name) => ({ workspace_id: workspaceId, name })))
+    .select('id, name');
+  if (error) throw error;
+  counts.estoqueLocations += data.length;
+  return Object.fromEntries(data.map((l) => [l.name, l.id]));
+}
+
+async function fetchEstoqueCategories() {
+  const { data, error } = await userClient.from('categories').select('id, name').eq('type', 'estoque').is('workspace_id', null);
+  if (error) throw error;
+  return Object.fromEntries(data.map((c) => [c.name, c.id]));
+}
+
+async function createEstoqueBrands(workspaceId) {
+  const names = ['Ferrero', 'Nestlé', 'União', 'Coca-Cola', 'Ypê'];
+  const { data, error } = await userClient
+    .from('estoque_brands')
+    .insert(names.map((name) => ({ workspace_id: workspaceId, name })))
+    .select('id, name');
+  if (error) throw error;
+  counts.estoqueBrands += data.length;
+  return Object.fromEntries(data.map((b) => [b.name, b.id]));
+}
+
+async function createEstoqueItems(workspaceId, locations, estoqueCategories, estoqueBrands) {
+  const inDays = (n) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return d.toISOString().slice(0, 10);
+  };
+
+  // Cobre os cenários visuais do módulo: normal, estoque baixo (Leite
+  // Condensado, min_quantity 2 > saldo 1), vencendo em breve (Coca-Cola, 5
+  // dias), vencido (Leite Condensado, -10 dias) e sem validade (Detergente —
+  // mesmo exemplo já citado no comentário da migration de estoque_lotes).
+  const specs = [
+    {
+      name: 'Nutella', brand: 'Ferrero', ean: '3017620422003', unit: 'g',
+      category: 'Alimentos', location: 'Despensa',
+      min_quantity: 0, initial_quantity: 400, expiration_date: inDays(120),
+    },
+    {
+      name: 'Leite Condensado Moça', brand: 'Nestlé', ean: '7891000100103', unit: 'un',
+      category: 'Alimentos', location: 'Despensa',
+      min_quantity: 2, initial_quantity: 1, expiration_date: inDays(-10),
+    },
+    {
+      name: 'Açúcar União Refinado', brand: 'União', ean: '7891910000197', unit: 'kg',
+      category: 'Alimentos', location: 'Despensa',
+      min_quantity: 1, initial_quantity: 2, expiration_date: inDays(200),
+    },
+    {
+      name: 'Coca-Cola', brand: 'Coca-Cola', ean: '5449000000996', unit: 'ml',
+      category: 'Bebidas', location: 'Geladeira',
+      min_quantity: 0, initial_quantity: 330, expiration_date: inDays(5),
+    },
+    {
+      name: 'Detergente', brand: 'Ypê', ean: null, unit: 'un',
+      category: 'Limpeza', location: null,
+      min_quantity: 1, initial_quantity: 3, expiration_date: null,
+    },
+  ];
+
+  for (const spec of specs) {
+    const { error } = await userClient.rpc('upsert_estoque_item_with_lote', {
+      p_item_id: null,
+      p_workspace_id: workspaceId,
+      p_name: spec.name,
+      p_brand_id: spec.brand ? estoqueBrands[spec.brand] : null,
+      p_ean: spec.ean,
+      p_unit: spec.unit,
+      p_category_id: estoqueCategories[spec.category] || null,
+      p_product_catalog_id: null,
+      p_source: 'manual',
+      p_min_quantity: spec.min_quantity,
+      p_notes: null,
+      p_image_path: null,
+      p_initial_quantity: spec.initial_quantity,
+      p_expiration_date: spec.expiration_date,
+      p_location_id: spec.location ? locations[spec.location] : null,
+    });
+    if (error) throw error;
+    counts.estoqueItems += 1;
+  }
+}
+
 async function main() {
   console.log('Verificando/criando usuário de teste...');
   const { workspace } = await ensureTestUser();
@@ -722,11 +901,20 @@ async function main() {
   console.log('Criando compra parcelada...');
   await createInstallmentPurchase(workspace.id, accounts, categories);
 
+  console.log('Criando objetivos...');
+  await createGoals(workspace.id, accounts);
+
   console.log('Criando transferência...');
   await createTransfer(workspace.id, accounts);
 
   console.log('Pagando/parcelando faturas...');
   await settleInvoices(workspace.id, accounts, categories, cardId);
+
+  console.log('Criando itens de estoque...');
+  const estoqueLocations = await createEstoqueLocations(workspace.id);
+  const estoqueCategories = await fetchEstoqueCategories();
+  const estoqueBrands = await createEstoqueBrands(workspace.id);
+  await createEstoqueItems(workspace.id, estoqueLocations, estoqueCategories, estoqueBrands);
 
   console.log('\n✔ Seed concluído!\n');
   console.log(`Login:     ${TEST_EMAIL}`);
@@ -745,6 +933,11 @@ async function main() {
   console.log(`  Faturas quitadas: ${counts.invoicesPaid}`);
   console.log(`  Faturas com pagamento parcial/adiantamento: ${counts.invoicesAdvanced}`);
   console.log(`  Parcelamentos de fatura: ${counts.installmentPlans}`);
+  console.log(`  Localizações de estoque: ${counts.estoqueLocations}`);
+  console.log(`  Marcas de estoque: ${counts.estoqueBrands}`);
+  console.log(`  Itens de estoque: ${counts.estoqueItems}`);
+  console.log(`  Objetivos: ${counts.goals}`);
+  console.log(`  Depósitos/saques de objetivo: ${counts.goalDeposits}`);
 }
 
 main().catch((err) => {

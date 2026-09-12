@@ -132,6 +132,30 @@ const router = createRouter({
       meta: { title: 'Editar Assinatura', requiresAuth: true }
     },
     {
+      path: '/inventory/items',
+      name: 'Inventory',
+      component: () => import('../views/Inventory/Items.vue'),
+      meta: { title: 'Estoque', requiresAuth: true }
+    },
+    {
+      path: '/inventory/items/:id',
+      name: 'InventoryDetail',
+      component: () => import('../views/Inventory/Items.vue'),
+      meta: { title: 'Estoque', requiresAuth: true }
+    },
+    {
+      path: '/inventory/items/:id/edit',
+      name: 'InventoryEdit',
+      component: () => import('../views/Inventory/Items.vue'),
+      meta: { title: 'Editar Item', requiresAuth: true }
+    },
+    {
+      path: '/inventory/catalogs',
+      name: 'InventoryCatalogs',
+      component: () => import('../views/Inventory/Catalogs.vue'),
+      meta: { title: 'Cadastros de Estoque', requiresAuth: true }
+    },
+    {
       path: '/accounts',
       name: 'Accounts',
       component: () => import('../views/Financial/Accounts.vue'),
@@ -365,6 +389,12 @@ const router = createRouter({
       name: 'SettingsOpenRouter',
       component: () => import('../views/Management/Settings/OpenRouterConfig.vue'),
       meta: { title: 'Chave de IA', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/telegram',
+      name: 'SettingsTelegram',
+      component: () => import('../views/Management/Settings/TelegramConfig.vue'),
+      meta: { title: 'Telegram', requiresAuth: true, parent: 'Configurações' }
     },
     {
       path: '/settings/notifications',

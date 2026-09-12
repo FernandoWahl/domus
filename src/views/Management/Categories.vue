@@ -16,6 +16,7 @@
             :options="[
               { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: categories.filter(c => c.type === 'expense').length },
               { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: categories.filter(c => c.type === 'income').length },
+              { value: 'estoque', label: 'Estoque', activeColor: 'text-amber-600', count: categories.filter(c => c.type === 'estoque').length },
             ]"
           />
 
@@ -46,8 +47,9 @@
         </div>
       </div>
 
-      <!-- Mês Carousel -->
-      <div class="mb-6">
+      <!-- Mês Carousel — sem sentido pra categoria de estoque (não tem "gasto
+           do mês", é só um dicionário de nome/ícone/cor). -->
+      <div v-if="typeFilter !== 'estoque'" class="mb-6">
         <MonthCarousel v-model="selectedMonth" full-width bordered />
       </div>
 
@@ -71,7 +73,7 @@
             @edit="openEditModal"
             @delete="confirmDelete"
             @create-child="openCreateChildModal"
-            @view-transactions="(cat: any) => router.push(`/categories/${cat.id}`)"
+            @view-transactions="(cat: any) => cat.type === 'estoque' ? router.push(`/categories/edit/${cat.id}`) : router.push(`/categories/${cat.id}`)"
           />
         </div>
       </div>
@@ -103,7 +105,8 @@
               v-model="modal.form.type"
               :options="[
                 { value: 'expense', label: 'Despesa' },
-                { value: 'income', label: 'Receita' }
+                { value: 'income', label: 'Receita' },
+                { value: 'estoque', label: 'Estoque' }
               ]"
             />
           </div>
@@ -133,7 +136,7 @@
                   color: modal.parentCategory.color || '#6b7280'
                 }"
               >
-                {{ modal.parentCategory.type === 'expense' ? 'Despesa' : 'Receita' }}
+                {{ modal.parentCategory.type === 'expense' ? 'Despesa' : modal.parentCategory.type === 'income' ? 'Receita' : 'Estoque' }}
               </span>
             </div>
           </div>
@@ -160,7 +163,7 @@
             </p>
           </div>
 
-          <div>
+          <div v-if="modal.form.type !== 'estoque'">
             <div class="flex items-center justify-between mb-2">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Instruções pra IA (opcional)
@@ -187,7 +190,7 @@
             </p>
           </div>
 
-          <div>
+          <div v-if="modal.form.type !== 'estoque'">
             <CheckboxSingle
               v-model="modal.form.is_essential"
               label="Categoria essencial"
@@ -336,7 +339,7 @@ const { success, error } = useNotification();
 interface Category {
   id: string;
   name: string;
-  type: 'income' | 'expense';
+  type: 'income' | 'expense' | 'estoque';
   parent_id: string | null;
   is_essential: boolean;
   color: string | null;
@@ -348,7 +351,7 @@ interface Category {
 const loading = ref(false);
 const categories = ref<Category[]>([]);
 const searchQuery = ref('');
-const typeFilter = ref<'income' | 'expense'>('expense');
+const typeFilter = ref<'income' | 'expense' | 'estoque'>('expense');
 const selectedMonth = ref(new Date());
 const categorySpending = ref<Record<string, number>>({});
 
@@ -360,7 +363,7 @@ const modal = ref({
   parentCategory: null as Category | null,
   form: {
     name: '',
-    type: 'expense' as 'income' | 'expense',
+    type: 'expense' as 'income' | 'expense' | 'estoque',
     is_essential: false,
     color: '',
     icon_slug: '',
@@ -735,7 +738,7 @@ watch(() => route.path, async (newPath) => {
       parentCategory: parentCategory,
       form: {
         name: '',
-        type: parentCategory?.type || 'expense',
+        type: parentCategory?.type || typeFilter.value,
         is_essential: false,
         color: parentCategory?.color || '',
         icon_slug: parentCategory?.icon_slug || '',

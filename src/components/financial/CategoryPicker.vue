@@ -66,7 +66,7 @@ import { ref, computed, watch } from 'vue'
 interface Category {
   id: string
   name: string
-  type: 'income' | 'expense' | 'both'
+  type: 'income' | 'expense' | 'both' | 'estoque'
   color?: string | null
   icon_slug?: string | null
   parent_id?: string | null
@@ -75,7 +75,7 @@ interface Category {
 const props = defineProps<{
   modelValue: string | null
   categories: Category[]
-  type: 'income' | 'expense'
+  type: 'income' | 'expense' | 'estoque'
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()

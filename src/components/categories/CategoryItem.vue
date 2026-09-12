@@ -60,8 +60,9 @@
       
       <div class="flex items-center gap-2" @click.stop>
 
-        <!-- Badge de Valor Gasto -->
-        <span 
+        <!-- Badge de Valor Gasto — não faz sentido pra categoria de estoque -->
+        <span
+          v-if="category.type !== 'estoque'"
           class="px-2 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300"
         >
           {{ formatCurrency(category.current_spending || 0) }}
@@ -171,7 +172,8 @@ const toggleExpanded = () => {
 const getTypeColor = (type: string) => {
   const colors: Record<string, string> = {
     'expense': '#ef4444',
-    'income': '#22c55e'
+    'income': '#22c55e',
+    'estoque': '#f59e0b'
   }
   return colors[type] || '#6b7280'
 }

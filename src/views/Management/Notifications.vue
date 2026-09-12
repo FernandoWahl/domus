@@ -2,7 +2,7 @@
   <AdminLayout>
     <PageBreadcrumb pageTitle="Notificações" />
     <PageCard bare>
-      <div class="mb-6">
+      <div class="mb-6 flex items-center justify-between gap-3">
         <PillTabs
           v-model="activeFilter"
           :options="[
@@ -10,6 +10,13 @@
             { value: 'unread', label: 'Não lidas', count: unreadCount },
           ]"
         />
+        <button
+          v-if="notifications.length > 0"
+          class="text-theme-sm font-medium text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 whitespace-nowrap"
+          @click="dismissAll"
+        >
+          Apagar todas
+        </button>
       </div>
 
       <LoadingSpinner v-if="loading && notifications.length === 0" />
@@ -68,7 +75,7 @@ const router = useRouter();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
-const { notifications, loading, unreadCount, fetchNotifications, markAsRead, dismiss, formatRelativeTime, notificationIcon, severityColor, notificationLink } = useUserNotifications();
+const { notifications, loading, unreadCount, fetchNotifications, markAsRead, dismiss, dismissAll, formatRelativeTime, notificationIcon, severityColor, notificationLink } = useUserNotifications();
 
 const handleItemClick = (n: AppNotification) => {
   markAsRead(n.id);

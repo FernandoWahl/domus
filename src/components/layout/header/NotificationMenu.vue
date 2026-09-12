@@ -27,7 +27,15 @@
     >
       <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
         <h5 class="text-lg font-semibold text-gray-800 dark:text-white/90">Notificações</h5>
-        <button @click="closeDropdown" class="text-gray-500 dark:text-gray-400">
+        <div class="flex items-center gap-3">
+          <button
+            v-if="notifications.length > 0"
+            class="text-theme-xs font-medium text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 whitespace-nowrap"
+            @click="dismissAll"
+          >
+            Apagar todas
+          </button>
+          <button @click="closeDropdown" class="text-gray-500 dark:text-gray-400">
           <svg class="fill-current" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path
               fill-rule="evenodd"
@@ -36,7 +44,8 @@
               fill=""
             />
           </svg>
-        </button>
+          </button>
+        </div>
       </div>
 
       <LoadingSpinner v-if="loading && notifications.length === 0" size="md" />
@@ -93,7 +102,7 @@ const router = useRouter()
 const workspaceStore = useWorkspaceStore()
 const { currentWorkspace } = storeToRefs(workspaceStore)
 
-const { notifications, loading, unreadCount, fetchNotifications, markAsRead, startPolling, stopPolling, formatRelativeTime, notificationIcon, severityColor, notificationLink } = useUserNotifications()
+const { notifications, loading, unreadCount, fetchNotifications, markAsRead, dismissAll, startPolling, stopPolling, formatRelativeTime, notificationIcon, severityColor, notificationLink } = useUserNotifications()
 
 const dropdownOpen = ref(false)
 const dropdownRef = ref(null)

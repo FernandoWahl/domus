@@ -12,7 +12,8 @@ export type NotificationType =
   | 'subscription_upcoming' | 'subscription_alert'
   | 'budget_warning' | 'card_limit_warning'
   | 'account_low_balance' | 'transaction_pending_stale' | 'transaction_anomaly'
-  | 'goal_achieved' | 'goal_deadline';
+  | 'goal_achieved' | 'goal_deadline'
+  | 'estoque_expiring' | 'estoque_low_stock';
 
 export interface AppNotification {
   id: string;
@@ -42,6 +43,8 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'transaction_anomaly', label: 'Gasto atípico', description: 'Avisa quando uma despesa foge muito da média da categoria.', hasAnomalyConfig: true },
   { value: 'goal_achieved', label: 'Objetivo atingido', description: 'Comemora quando um objetivo bate o valor alvo.' },
   { value: 'goal_deadline', label: 'Objetivo perto do prazo', description: 'Avisa quando o prazo de um objetivo se aproxima sem bater o valor. Desativado por padrão.' },
+  { value: 'estoque_expiring', label: 'Item de estoque vencendo', description: 'Avisa quando um lote está perto de vencer, ou já venceu.', hasLeadDays: true },
+  { value: 'estoque_low_stock', label: 'Estoque baixo', description: 'Avisa quando um item fica abaixo da quantidade mínima configurada nele.' },
 ];
 
 const notifications = ref<AppNotification[]>([]);
@@ -116,6 +119,18 @@ const dismiss = async (id: string) => {
   );
 };
 
+const dismissAll = async () => {
+  const { user } = useAuth();
+  if (!user.value || notifications.value.length === 0) return;
+  const ids = notifications.value.map(n => n.id);
+  const now = new Date().toISOString();
+  notifications.value = [];
+  await supabase.from('notification_reads').upsert(
+    ids.map(id => ({ notification_id: id, user_id: user.value!.id, dismissed_at: now })),
+    { onConflict: 'notification_id,user_id' }
+  );
+};
+
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 const startPolling = (workspaceId: string, intervalMs = 180000) => {
   stopPolling();
@@ -157,6 +172,8 @@ const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   transaction_anomaly: 'fa-receipt',
   goal_achieved: 'fa-flag',
   goal_deadline: 'fa-flag',
+  estoque_expiring: 'fa-box',
+  estoque_low_stock: 'fa-box',
 };
 
 const SEVERITY_COLOR: Record<AppNotification['severity'], string> = {
@@ -194,6 +211,12 @@ const notificationLink = (n: AppNotification): string | null => {
     case 'goal_achieved':
     case 'goal_deadline':
       return `/goals/${n.related_entity_id}`;
+    case 'estoque_expiring':
+      // related_entity_id é o LOTE, não o item (lotes do mesmo item podem
+      // vencer em datas diferentes) — o item_id pra navegação vem do metadata.
+      return meta.item_id ? `/inventory/items/${meta.item_id}/edit` : null;
+    case 'estoque_low_stock':
+      return `/inventory/items/${n.related_entity_id}/edit`;
     default:
       return null;
   }
@@ -208,6 +231,7 @@ export const useUserNotifications = () => {
     fetchNotifications,
     markAsRead,
     dismiss,
+    dismissAll,
     startPolling,
     stopPolling,
     formatRelativeTime,

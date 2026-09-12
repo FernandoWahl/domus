@@ -1,0 +1,159 @@
+<template>
+  <AdminLayout>
+    <PageBreadcrumb :pageTitle="currentPageTitle" />
+
+    <div class="space-y-6">
+      <PageCard title="Vínculos ativos">
+        <LoadingSpinner v-if="loadingLinks" size="md" />
+
+        <div v-else-if="links.length" class="divide-y divide-gray-100 dark:divide-gray-700">
+          <div v-for="link in links" :key="link.id" class="flex items-center justify-between py-3 first:pt-0 last:pb-0">
+            <div>
+              <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+                <span class="mr-2 inline-block h-2 w-2 rounded-full bg-success-500 align-middle"></span>
+                Telegram vinculado
+              </p>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Desde {{ formatDate(link.linked_at) }}</p>
+            </div>
+            <Button variant="outline" size="sm" :on-click="() => (unlinkTarget = link)">Desvincular</Button>
+          </div>
+        </div>
+
+        <p v-else class="text-sm text-gray-500 dark:text-gray-400">Nenhum chat do Telegram vinculado ainda.</p>
+      </PageCard>
+
+      <PageCard title="Vincular novo chat">
+        <div v-if="!pairing" class="space-y-3">
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            Gera um código de 6 dígitos, válido por 10 minutos, pra vincular seu Telegram a essa casa.
+          </p>
+          <Button variant="primary" size="sm" :disabled="generating" :on-click="generateCode">
+            {{ generating ? 'Gerando...' : 'Gerar código' }}
+          </Button>
+        </div>
+
+        <div v-else class="space-y-4">
+          <div>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-2">Código (válido por 10 minutos):</p>
+            <p class="text-3xl font-bold tracking-widest text-gray-800 dark:text-white/90">{{ pairing.code }}</p>
+          </div>
+
+          <a
+            v-if="pairing.deep_link"
+            :href="pairing.deep_link"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600"
+          >
+            Abrir no Telegram
+          </a>
+          <p v-else class="text-sm text-amber-600 dark:text-amber-400">
+            Bot ainda não configurado (falta TELEGRAM_BOT_USERNAME) — copie o código e mande "/start {{ pairing.code }}" direto pro bot.
+          </p>
+
+          <p class="text-sm text-gray-500 dark:text-gray-400">
+            Se não tiver o botão acima, procure o bot do Domus no Telegram e mande <code>/start {{ pairing.code }}</code> pra ele.
+          </p>
+
+          <Button variant="outline" size="sm" :on-click="() => (pairing = null)">Fechar</Button>
+        </div>
+      </PageCard>
+
+      <PageCard title="O que dá pra fazer pelo Telegram">
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+          Depois de vinculado, o mesmo Cato do app responde por lá — perguntar saldo, registrar transação, dar
+          baixa ou entrada de estoque etc. Ações que gravam alguma coisa pedem confirmação em texto
+          (responda "sim" ou "não") antes de executar.
+        </p>
+      </PageCard>
+    </div>
+
+    <ConfirmModal
+      :show="!!unlinkTarget"
+      title="Desvincular Telegram"
+      message="Esse chat deixa de conseguir falar com o Cato até vincular de novo."
+      confirm-label="Desvincular"
+      confirming-label="Desvinculando..."
+      :loading="unlinking"
+      @cancel="unlinkTarget = null"
+      @confirm="confirmUnlink"
+    />
+  </AdminLayout>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
+import { storeToRefs } from 'pinia';
+import AdminLayout from '@/components/layout/AdminLayout.vue';
+import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageCard from '@/components/ui/PageCard.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import Button from '@/components/ui/Button.vue';
+import { useNotification } from '@/composables/useNotification';
+import { callEdgeFunction } from '@/composables/useEdgeFunction';
+import { useWorkspaceStore } from '@/stores/workspace';
+
+interface ChannelLink {
+  id: string;
+  external_id: string;
+  linked_at: string;
+}
+
+const currentPageTitle = ref('Telegram');
+const { success, error: notifyError } = useNotification();
+const { currentWorkspace } = storeToRefs(useWorkspaceStore());
+
+const loadingLinks = ref(true);
+const links = ref<ChannelLink[]>([]);
+const generating = ref(false);
+const pairing = ref<{ code: string; expires_at: string; deep_link: string | null } | null>(null);
+const unlinkTarget = ref<ChannelLink | null>(null);
+const unlinking = ref(false);
+
+const formatDate = (value: string) => new Date(value).toLocaleDateString('pt-BR');
+
+const callPairing = (body: Record<string, unknown>) =>
+  callEdgeFunction('channel-pairing', { ...body, workspaceId: currentWorkspace.value?.id });
+
+const fetchLinks = async () => {
+  if (!currentWorkspace.value) return;
+  loadingLinks.value = true;
+  try {
+    const result = await callPairing({ action: 'list' });
+    links.value = result.links || [];
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível carregar os vínculos.');
+  } finally {
+    loadingLinks.value = false;
+  }
+};
+
+const generateCode = async () => {
+  generating.value = true;
+  try {
+    pairing.value = await callPairing({ action: 'generate' });
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível gerar o código.');
+  } finally {
+    generating.value = false;
+  }
+};
+
+const confirmUnlink = async () => {
+  if (!unlinkTarget.value) return;
+  unlinking.value = true;
+  try {
+    await callPairing({ action: 'unlink', linkId: unlinkTarget.value.id });
+    success('Desvinculado', 'Chat do Telegram desvinculado.');
+    unlinkTarget.value = null;
+    await fetchLinks();
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível desvincular.');
+  } finally {
+    unlinking.value = false;
+  }
+};
+
+onMounted(fetchLinks);
+</script>
