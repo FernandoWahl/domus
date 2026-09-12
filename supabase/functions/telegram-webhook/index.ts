@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI } from "../_shared/cato-core.ts"
 import { getWorkspaceOpenRouterKey, notConfiguredResponse } from "../_shared/openrouter.ts"
+import { parseCommand, COMMAND_HANDLERS, HELP_TEXT } from "../_shared/telegram-commands.ts"
 
 // Recebe update do Telegram e conversa com o Cato pelo mesmo motor do chat
 // web (_shared/cato-core.ts). Sem JWT de usuário — quem prova identidade é o
@@ -17,8 +18,8 @@ import { getWorkspaceOpenRouterKey, notConfiguredResponse } from "../_shared/ope
 // validado por secret compartilhado), configurado 1x no `setWebhook`.
 
 const PENDING_ACTION_TTL_MS = 5 * 60 * 1000
-const AFFIRMATIVE = /^(sim|s|confirma|confirmar|confirmado|ok|okay|yes|y)$/i
-const NEGATIVE = /^(não|nao|n|cancela|cancelar|cancelado|no)$/i
+const AFFIRMATIVE = /^\/?(sim|s|confirma|confirmar|confirmado|ok|okay|yes|y)$/i
+const NEGATIVE = /^\/?(não|nao|n|cancela|cancelar|cancelado|no)$/i
 
 const sendTelegramMessage = async (chatId: number | string, text: string) => {
   const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
@@ -134,7 +135,7 @@ serve(async (req) => {
 
       await supabase.from('channel_pairing_codes').update({ used_at: new Date().toISOString() }).eq('id', pairing.id)
 
-      await sendTelegramMessage(chatId, 'Vinculado! Pode falar comigo por aqui.')
+      await sendTelegramMessage(chatId, `Vinculado! Pode falar comigo por aqui.\n\n${HELP_TEXT}`)
       return new Response('ok')
     }
 
@@ -148,6 +149,25 @@ serve(async (req) => {
 
     if (!link) {
       await sendTelegramMessage(chatId, NOT_LINKED_TEXT)
+      return new Response('ok')
+    }
+
+    // ---- comandos fixos (sem IA, sem OpenRouter) ----
+    const parsedCommand = parseCommand(text)
+    if (parsedCommand && COMMAND_HANDLERS[parsedCommand.command]) {
+      let resultText: string
+      try {
+        resultText = await COMMAND_HANDLERS[parsedCommand.command]({ supabase, workspaceId: link.workspace_id, argsText: parsedCommand.argsText })
+      } catch (err: any) {
+        resultText = `Erro ao executar comando: ${err.message || 'erro desconhecido'}.`
+      }
+      if (link.conversation_id) {
+        await supabase.from('chat_messages').insert([
+          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
+          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
+        ])
+      }
+      await sendTelegramMessage(chatId, resultText)
       return new Response('ok')
     }
 

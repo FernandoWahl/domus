@@ -744,7 +744,9 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
     query_transactions: async (args: any) => {
       let query = supabase
         .from('transactions')
-        .select('id, merchant_name, amount, type, date, done, installment_number, installment_total, categories(name), accounts(name), credit_cards(name)')
+        // accounts precisa da FK explícita — accounts.initial_balance_transaction_id
+        // aponta de volta pra transactions, criando ambiguidade no embed default.
+        .select('id, merchant_name, amount, type, date, done, installment_number, installment_total, categories(name), accounts!transactions_account_id_fkey(name), credit_cards(name)')
         .eq('workspace_id', workspaceId);
 
       const applied = await applyCommonTransactionFilters(supabase, workspaceId, args, query);
