@@ -32,13 +32,17 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
         .from('accounts')
         .select('id, name, type, is_default, overdraft_limit')
         .eq('workspace_id', workspaceId)
-        .eq('archived', false),
+        .eq('archived', false)
+        .order('is_default', { ascending: false })
+        .order('name'),
 
       supabase
         .from('credit_cards')
         .select('id, name, limit_amount, is_main, closing_day, due_day, last_4_digits')
         .eq('workspace_id', workspaceId)
-        .eq('archived', false),
+        .eq('archived', false)
+        .order('is_main', { ascending: false })
+        .order('name'),
 
       supabase
         .rpc('get_budget_status', { filter_workspace_id: workspaceId }),
@@ -829,14 +833,19 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
       const { data, error } = await supabase.rpc('get_balances_for_month', { p_month: monthDate, p_workspace_id: workspaceId });
       if (error) return { error: error.message };
 
-      const { data: allAccs } = await supabase.from('accounts').select('id, name').eq('workspace_id', workspaceId);
+      const { data: allAccs } = await supabase.from('accounts').select('id, name, is_default').eq('workspace_id', workspaceId);
       const nameById = Object.fromEntries((allAccs || []).map((a: any) => [a.id, a.name]));
+      const isDefaultById = Object.fromEntries((allAccs || []).map((a: any) => [a.id, !!a.is_default]));
 
       let rows = data || [];
       if (args.account_name) {
         const wanted = String(args.account_name).toLowerCase();
         rows = rows.filter((r: any) => (nameById[r.account_id] || '').toLowerCase().includes(wanted));
       }
+
+      // Conta principal sempre primeiro (mesma convenção de ordenação usada
+      // no resto do app pra accounts/credit_cards).
+      rows = [...rows].sort((a: any, b: any) => Number(isDefaultById[b.account_id]) - Number(isDefaultById[a.account_id]));
 
       return {
         month, year,
@@ -853,13 +862,14 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
     },
 
     get_credit_card_invoices: async (args: any) => {
-      let cardsQuery = supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId);
+      let cardsQuery = supabase.from('credit_cards').select('id, name, is_main').eq('workspace_id', workspaceId);
       if (args.card_name) cardsQuery = cardsQuery.ilike('name', `%${args.card_name}%`);
       const { data: cards } = await cardsQuery;
       if (!cards?.length) return { invoices: [], note: 'Nenhum cartão encontrado.' };
 
       const cardIds = cards.map((c: any) => c.id);
       const nameById = Object.fromEntries(cards.map((c: any) => [c.id, c.name]));
+      const isMainById = Object.fromEntries(cards.map((c: any) => [c.id, !!c.is_main]));
 
       const { data: invoices, error } = await supabase
         .from('invoices')
@@ -875,10 +885,13 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
       const monthsForward = args.months_forward ?? 1;
       const minKey = (now.getFullYear() * 12 + now.getMonth()) - monthsBack;
       const maxKey = (now.getFullYear() * 12 + now.getMonth()) + monthsForward;
-      const filtered = (invoices || []).filter((i: any) => {
+      let filtered = (invoices || []).filter((i: any) => {
         const key = i.year * 12 + (i.month - 1);
         return key >= minKey && key <= maxKey;
       });
+      // Cartão principal sempre primeiro (sort estável — mantém a ordem por
+      // ano/mês já aplicada dentro de cada cartão).
+      filtered = [...filtered].sort((a: any, b: any) => Number(isMainById[b.credit_card_id]) - Number(isMainById[a.credit_card_id]));
 
       const invoiceIds = filtered.map((i: any) => i.id);
       const breakdown: Record<string, { paid: number; refunded: number }> = {};

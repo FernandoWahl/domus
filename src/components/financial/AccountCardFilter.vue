@@ -78,9 +78,10 @@ const fetchOptions = async () => {
   if (!currentWorkspace.value) return;
   const { data: accs } = await supabase
     .from('accounts')
-    .select('id, name')
+    .select('id, name, is_default')
     .eq('workspace_id', currentWorkspace.value.id)
     .eq('archived', false)
+    .order('is_default', { ascending: false })
     .order('name');
   accounts.value = accs || [];
 };

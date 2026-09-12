@@ -622,7 +622,7 @@ const fetchAll = async () => {
       supabase.from('budgets').select('*').eq('workspace_id', workspaceId),
       supabase.from('categories').select('*').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).order('name', { ascending: true }),
       supabase.from('tags').select('*').eq('workspace_id', workspaceId).order('name', { ascending: true }),
-      supabase.from('credit_cards').select('id, name, last_4_digits').eq('workspace_id', workspaceId).eq('archived', false).order('name', { ascending: true })
+      supabase.from('credit_cards').select('id, name, last_4_digits, is_main').eq('workspace_id', workspaceId).eq('archived', false).order('is_main', { ascending: false }).order('name', { ascending: true })
     ]);
 
     if (statusRes.error) throw statusRes.error;

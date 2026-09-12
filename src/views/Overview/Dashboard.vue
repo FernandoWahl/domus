@@ -538,7 +538,7 @@ const fetchAll = async () => {
       creditCardsRes,
       transfersRes
     ] = await Promise.all([
-      supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).eq('archived', false).order('name', { ascending: true }),
+      supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).eq('archived', false).order('is_default', { ascending: false }).order('name', { ascending: true }),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(currentMonthStart), p_workspace_id: workspaceId }),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevMonthDate), p_workspace_id: workspaceId }),
       supabase.from('transactions').select('account_id, amount, type').eq('workspace_id', workspaceId).eq('done', false).not('account_id', 'is', null)

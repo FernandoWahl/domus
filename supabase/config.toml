@@ -402,6 +402,12 @@ verify_jwt = false
 # dentro da function (ver index.ts).
 verify_jwt = false
 
+[functions.telegram-notify]
+# Database Webhook (chamado pelo trigger via pg_net, não por usuário logado)
+# — não tem JWT de usuário pra verificar. Segurança real é o próprio bearer
+# TELEGRAM_NOTIFY_WEBHOOK_SECRET checado dentro da function (ver index.ts).
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

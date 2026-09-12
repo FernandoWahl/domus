@@ -15,7 +15,17 @@
               </p>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Desde {{ formatDate(link.linked_at) }}</p>
             </div>
-            <Button variant="outline" size="sm" :on-click="() => (unlinkTarget = link)">Desvincular</Button>
+            <div class="flex items-center gap-4">
+              <label class="flex items-center gap-2 cursor-pointer" :title="'Enviar notificações (fatura, orçamento, estoque etc) pro Telegram'">
+                <span class="text-xs text-gray-500 dark:text-gray-400">Notificações</span>
+                <input type="checkbox" :checked="link.notify_enabled" class="sr-only peer" @change="toggleNotify(link, ($event.target as HTMLInputElement).checked)" />
+                <span
+                  class="w-9 h-5 rounded-full transition-colors duration-200 relative after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600"
+                  :class="link.notify_enabled ? 'bg-brand-500 after:translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
+                ></span>
+              </label>
+              <Button variant="outline" size="sm" :on-click="() => (unlinkTarget = link)">Desvincular</Button>
+            </div>
           </div>
         </div>
 
@@ -99,6 +109,7 @@ interface ChannelLink {
   external_id: string;
   linked_at: string;
   display_name: string | null;
+  notify_enabled: boolean;
 }
 
 const currentPageTitle = ref('Telegram');
@@ -153,6 +164,17 @@ const confirmUnlink = async () => {
     notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível desvincular.');
   } finally {
     unlinking.value = false;
+  }
+};
+
+const toggleNotify = async (link: ChannelLink, enabled: boolean) => {
+  const previous = link.notify_enabled;
+  link.notify_enabled = enabled;
+  try {
+    await callPairing({ action: 'set_notify_enabled', linkId: link.id, enabled });
+  } catch (err: unknown) {
+    link.notify_enabled = previous;
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível alterar.');
   }
 };
 

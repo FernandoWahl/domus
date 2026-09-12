@@ -44,7 +44,7 @@ serve(async (req) => {
       return jsonResponse({ error: 'Não autorizado' }, 401)
     }
 
-    const { action, workspaceId, linkId } = await req.json()
+    const { action, workspaceId, linkId, enabled } = await req.json()
     const channel = 'telegram'
 
     if (!workspaceId) {
@@ -93,12 +93,35 @@ serve(async (req) => {
     if (action === 'list') {
       const { data: links } = await supabaseClient
         .from('channel_links')
-        .select('id, channel, external_id, linked_at, user_id, display_name')
+        .select('id, channel, external_id, linked_at, user_id, display_name, notify_enabled')
         .eq('workspace_id', workspaceId)
         .eq('channel', channel)
         .order('linked_at', { ascending: false })
 
       return jsonResponse({ links: links || [] })
+    }
+
+    if (action === 'set_notify_enabled') {
+      if (!linkId) return jsonResponse({ error: 'linkId é obrigatório' }, 400)
+
+      const { data: link } = await supabaseClient
+        .from('channel_links')
+        .select('id, user_id, workspace_id')
+        .eq('id', linkId)
+        .eq('workspace_id', workspaceId)
+        .maybeSingle()
+
+      if (!link) return jsonResponse({ error: 'Vínculo não encontrado' }, 404)
+
+      // Mesma regra do unlink — só quem vinculou ou owner/admin mexe nisso.
+      if (link.user_id !== user.id && !['owner', 'admin'].includes(membership.role)) {
+        return jsonResponse({ error: 'Sem permissão pra alterar esse vínculo' }, 403)
+      }
+
+      const { error } = await supabaseClient.from('channel_links').update({ notify_enabled: !!enabled }).eq('id', linkId)
+      if (error) throw error
+
+      return jsonResponse({ success: true })
     }
 
     if (action === 'unlink') {
@@ -124,7 +147,7 @@ serve(async (req) => {
       return jsonResponse({ success: true })
     }
 
-    return jsonResponse({ error: 'action deve ser "generate", "list" ou "unlink"' }, 400)
+    return jsonResponse({ error: 'action deve ser "generate", "list", "unlink" ou "set_notify_enabled"' }, 400)
   } catch (err) {
     console.error('Erro em channel-pairing:', err)
     return jsonResponse({ error: err instanceof Error ? err.message : 'Erro interno' }, 500)

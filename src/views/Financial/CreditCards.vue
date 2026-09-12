@@ -1021,6 +1021,7 @@ const fetchCards = async () => {
       .eq('archived', statusFilter.value === 'archived')
       .eq('invoices.month', month)
       .eq('invoices.year', year)
+      .order('is_main', { ascending: false })
       .order('name', { ascending: true });
 
     if (error) throw error;
@@ -1099,12 +1100,14 @@ const fetchAccounts = async () => {
         name,
         type,
         archived,
+        is_default,
         institutions (
           name,
           logo_base64
         )
       `)
       .eq('workspace_id', currentWorkspace.value.id)
+      .order('is_default', { ascending: false })
       .order('name', { ascending: true });
 
     if (error) throw error;

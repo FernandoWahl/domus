@@ -1404,6 +1404,7 @@ const fetchAccounts = async () => {
       `)
       .eq('workspace_id', currentWorkspace.value.id)
       .eq('archived', statusFilter.value === 'archived')
+      .order('is_default', { ascending: false })
       .order('name', { ascending: true });
 
     if (accountsError) throw accountsError;
