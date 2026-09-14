@@ -407,11 +407,17 @@ serve(async (req) => {
         },
       })
 
-      log('linhas totais:', results.length, '— precisam de categoria:', rowsNeedingCategory.length, '— openRouterKey configurada:', !!openRouterKey, '— categorizationSkipped:', categorizationSkipped)
+      // Usuário pode desmarcar "Sugerir categorias por IA" na tela de import
+      // (default ligado, pra manter compatibilidade com chamadas antigas sem
+      // esse campo) — evita a etapa mais lenta/instável do fluxo quando ele
+      // já sabe que vai categorizar na mão ou em lote depois.
+      const useAiCategorization = formData.get('useAiCategorization')?.toString() !== 'false'
 
-      // Nada pra rodar de IA (sem chave, sem categoria faltando, ou pulado por
-      // volume) — devolve reto, sem precisar de stream.
-      if (rowsNeedingCategory.length === 0 || categorizationSkipped) {
+      log('linhas totais:', results.length, '— precisam de categoria:', rowsNeedingCategory.length, '— openRouterKey configurada:', !!openRouterKey, '— categorizationSkipped:', categorizationSkipped, '— useAiCategorization:', useAiCategorization)
+
+      // Nada pra rodar de IA (sem chave, sem categoria faltando, pulado por
+      // volume, ou o usuário desligou) — devolve reto, sem precisar de stream.
+      if (rowsNeedingCategory.length === 0 || categorizationSkipped || !useAiCategorization) {
         log('sem IA a rodar — devolvendo direto')
         return jsonResponse(buildDoneEvent())
       }

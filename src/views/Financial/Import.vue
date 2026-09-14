@@ -162,6 +162,17 @@
             />
           </label>
 
+          <div v-if="hasOpenRouterKey !== false" class="mt-3">
+            <label class="flex items-center gap-2 cursor-pointer w-fit" title="Manda as linhas sem categoria pra IA sugerir automaticamente — pode demorar em arquivos grandes">
+              <input type="checkbox" v-model="useAiCategorization" class="sr-only peer" />
+              <span
+                class="w-9 h-5 rounded-full transition-colors duration-200 relative after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600"
+                :class="useAiCategorization ? 'bg-brand-500 after:translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
+              ></span>
+              <span class="text-sm text-gray-600 dark:text-gray-300">Sugerir categorias por IA</span>
+            </label>
+          </div>
+
           <div class="mt-3">
             <Button variant="primary" size="sm" :disabled="!canValidate" :on-click="handleValidate">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -462,6 +473,7 @@ const previewRows = ref<ValidatedRow[]>([])
 const selectedRows = ref<Record<number, boolean>>({})
 const categorizationSkippedCount = ref(0)
 const validationProgress = ref<{ message: string; current?: number; total?: number } | null>(null)
+const useAiCategorization = ref(true)
 
 const filteredAccounts = computed(() => {
   if (!targetSearch.value) return accounts.value
@@ -810,6 +822,7 @@ const handleValidate = async () => {
     formData.append('targetId', targetId.value)
     formData.append('file', selectedFile.value)
     formData.append('jobId', jobId)
+    formData.append('useAiCategorization', String(useAiCategorization.value))
 
     const data = await invokeImportValidate(formData, jobId, (p) => { validationProgress.value = { message: 'Sugerindo categorias por IA...', ...p } })
     previewRows.value = data.rows
