@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="show" class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-99999">
+    <div v-if="show" :class="['fixed inset-0 flex items-center justify-center overflow-y-auto modal', zIndexClass]">
       <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" aria-hidden="true" @click="onBackdropClick"></div>
       <div :class="['bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 relative z-10 max-h-[85vh] flex flex-col', sizeClasses[size]]">
         <div class="flex items-center justify-between px-6 pt-6 pb-4 shrink-0">
@@ -32,10 +32,12 @@ const props = withDefaults(
     size?: "sm" | "md" | "lg" | "xl";
     title?: string;
     closeOnBackdrop?: boolean;
+    zIndexClass?: string;
   }>(),
   {
     size: "md",
     closeOnBackdrop: true,
+    zIndexClass: "z-99999",
   }
 );
 

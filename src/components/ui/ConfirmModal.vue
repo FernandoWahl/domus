@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="sm" :close-on-backdrop="!loading" @close="emit('cancel')">
+  <BaseModal :show="show" size="sm" z-index-class="z-[100000]" :close-on-backdrop="!loading" @close="emit('cancel')">
     <template #header>
       <h3 :class="['text-lg font-semibold', variant === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-white/90']">
         {{ title }}
