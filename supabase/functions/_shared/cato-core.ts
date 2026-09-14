@@ -255,9 +255,17 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
     mensagem do usuário incluir uma imagem sem instrução clara em texto,
     assuma que é um comprovante/nota e que ele quer registrar essa transação —
-    leia o valor total, o estabelecimento e a data (use a data de hoje só se o
-    documento não mostrar nenhuma), e chame propose_create_transaction com esses
-    dados. Se o comprovante mostrar os últimos 4 dígitos do cartão (ex: "VISA
+    leia o valor total, o estabelecimento e a data+hora (use a data/hora de
+    hoje só se o documento não mostrar nenhuma), e chame propose_create_transaction
+    com esses dados. O nome do ESTABELECIMENTO é quem vendeu (lojista/CNPJ/CPF
+    impresso perto de "VIA LOJISTA" ou similar) — NUNCA a marca da maquininha/
+    adquirente (Stone, Cielo, Rede, GetNet, PagSeguro, SumUp etc. só processam
+    o pagamento, não são o estabelecimento). Se o comprovante mostrar hora
+    junto da data (ex: "13/09/2026 · 12:29"), inclua a hora no campo date.
+    Tente sempre determinar uma category_name plausível pelo nome do
+    estabelecimento (chame list_categories primeiro se precisar ver as
+    opções) — nunca deixe de propor categoria só por não ter 100% de certeza.
+    Se o comprovante mostrar os últimos 4 dígitos do cartão (ex: "VISA
     •••• 5782"), SEMPRE preencha card_last_4_digits com eles, mesmo que
     também preencha credit_card_name com o que estiver impresso (bandeira,
     banco) — é o jeito confiável de achar o cartão certo, já que o nome
@@ -425,9 +433,9 @@ export function buildToolDefinitions() {
           properties: {
             type: { type: 'string', enum: ['expense', 'income'] },
             amount: { type: 'number', description: 'Valor, sempre positivo' },
-            date: dateProp,
-            merchant_name: { type: 'string', description: 'Nome do estabelecimento/descrição' },
-            category_name: { type: 'string' },
+            date: { type: 'string', description: 'Data (e hora, se souber) no formato YYYY-MM-DD ou YYYY-MM-DDTHH:MM:SS. Se a fonte da informação mostrar um horário (ex: comprovante de maquininha com "13/09/2026 · 12:29"), SEMPRE inclua a hora — o horário do cadastro deve ser o horário real da compra, não meia-noite nem o horário em que a mensagem foi enviada.' },
+            merchant_name: { type: 'string', description: 'Nome do ESTABELECIMENTO/vendedor de verdade (ex: nome do lojista, do CNPJ/CPF, do comércio) — NUNCA o nome da maquininha/adquirente/processadora de pagamento (Stone, Cielo, Rede, GetNet, PagSeguro, SumUp etc. são só quem processou o pagamento, não quem vendeu). Num comprovante de maquininha, o nome do lojista costuma vir logo abaixo de "VIA LOJISTA" ou perto do CPF/CNPJ — é isso que vai aqui, nunca a marca da maquininha.' },
+            category_name: { type: 'string', description: 'Categoria da despesa/receita — SEMPRE tente preencher (use list_categories se precisar ver as opções existentes antes de decidir); nunca deixe em branco só porque não tinha 100% de certeza, escolha a mais provável pelo estabelecimento/itens.' },
             account_name: { type: 'string', description: 'Conta bancária — use isso OU credit_card_name, nunca os dois. Use EXATAMENTE o nome que o usuário mencionou (ou leu no documento) — NUNCA troque por outra conta/cartão só porque essa não existe; se não existir, a tool retorna erro, é isso que deve acontecer.' },
             credit_card_name: { type: 'string', description: 'Nome do cartão de crédito — use EXATAMENTE o nome que o usuário mencionou (ou leu no comprovante/nota), mesmo que pareça que não existe esse cartão cadastrado. NUNCA substitua por outro cartão/conta que já existe no workspace — deixe a tool retornar erro nesse caso.' },
             card_last_4_digits: { type: 'string', description: 'Últimos 4 dígitos do cartão, se aparecerem legíveis no comprovante/nota (ex: "VISA •••• 5782" → "5782"). Preencha isso SEMPRE que o documento mostrar os 4 dígitos, mesmo já tendo preenchido credit_card_name — o nome impresso no comprovante (bandeira/banco) quase nunca bate com o apelido que o usuário deu ao cartão no app, mas os 4 dígitos são um jeito confiável de achar o cartão certo mesmo assim.' },

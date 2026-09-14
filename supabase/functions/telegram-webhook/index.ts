@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI } from "../_shared/cato-core.ts"
 import { getWorkspaceOpenRouterKey, notConfiguredResponse } from "../_shared/openrouter.ts"
-import { parseCommand, COMMAND_HANDLERS, HELP_TEXT } from "../_shared/telegram-commands.ts"
+import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
 
 // Recebe update do Telegram e conversa com o Cato pelo mesmo motor do chat
 // web (_shared/cato-core.ts). Sem JWT de usuário — quem prova identidade é o
@@ -31,7 +31,7 @@ const sendTelegramMessage = async (chatId: number | string, text: string) => {
     await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
     })
   } catch (err) {
     console.error('Erro ao enviar mensagem pro Telegram:', err)
@@ -59,8 +59,37 @@ const startTyping = (chatId: number | string): (() => void) => {
   return () => clearInterval(interval)
 }
 
-const WELCOME_TEXT = 'Oi! Ainda não encontrei seu vínculo. Abra o Domus → Configurações → Telegram → Gerar código, e me manda "/start <código>" aqui (ou clica no link que a tela gera).'
-const NOT_LINKED_TEXT = 'Esse chat ainda não está vinculado a nenhuma casa do Domus. Abra o app → Configurações → Telegram → Gerar código, e me manda "/start <código>" aqui.'
+const WELCOME_TEXT = '👋 <b>Oi! Ainda não encontrei seu vínculo.</b>\n\nAbra o Domus → Configurações → Telegram → Gerar código, e me manda <code>/start &lt;código&gt;</code> aqui (ou clica no link que a tela gera).'
+const NOT_LINKED_TEXT = '🔒 <b>Esse chat ainda não está vinculado</b> a nenhuma casa do Domus.\n\nAbra o app → Configurações → Telegram → Gerar código, e me manda <code>/start &lt;código&gt;</code> aqui.'
+
+// Card visual (emoji + título em negrito) pro resultado de uma ação
+// confirmada (SIM) — resultText já vem pronto do buildCommitHandlers
+// (cato-core.ts, compartilhado com o chat web em texto puro), aqui só
+// decoramos pro Telegram. Nunca usa dado bruto sem escapar: resultText pode
+// conter nome de estabelecimento/categoria com "&"/"<" digitado pelo
+// usuário.
+const ACTION_CARD: Record<string, { emoji: string; title: string }> = {
+  update_transaction: { emoji: '✏️', title: 'Transação atualizada' },
+  delete_transaction: { emoji: '🗑️', title: 'Transação apagada' },
+  create_category: { emoji: '🏷️', title: 'Categoria criada' },
+  rename_category: { emoji: '✏️', title: 'Categoria renomeada' },
+  delete_category: { emoji: '🗑️', title: 'Categoria apagada' },
+  create_tag: { emoji: '🔖', title: 'Tag criada' },
+  rename_tag: { emoji: '✏️', title: 'Tag renomeada' },
+  delete_tag: { emoji: '🗑️', title: 'Tag apagada' },
+  create_subscription: { emoji: '🔁', title: 'Assinatura criada' },
+  update_subscription: { emoji: '✏️', title: 'Assinatura atualizada' },
+  delete_subscription: { emoji: '🗑️', title: 'Assinatura apagada' },
+  estoque_consumption: { emoji: '📦', title: 'Baixa de estoque registrada' },
+  estoque_entry: { emoji: '📦', title: 'Entrada de estoque registrada' },
+}
+
+const formatCommitCard = (action: string, payload: any, resultText: string): string => {
+  const meta = action === 'create_transaction'
+    ? (payload?.type === 'income' ? { emoji: '💰', title: 'Receita registrada' } : { emoji: '💸', title: 'Despesa registrada' })
+    : ACTION_CARD[action] || { emoji: '✅', title: 'Feito' }
+  return `${meta.emoji} <b>${meta.title}</b>\n\n${escapeHtml(resultText)}`
+}
 
 // Baixa um arquivo do Telegram (foto ou documento) e devolve já em base64 —
 // mesmo formato "data: URL" que chat/index.ts usa pro anexo do chat web
@@ -120,15 +149,15 @@ serve(async (req) => {
     // — o bloqueio só existe respondendo em vez de processar. Só foto é
     // aceita como comprovante — documento/PDF não (mesmo um PDF é recusado).
     if (message?.media_group_id) {
-      await sendTelegramMessage(chatId, 'Manda 1 comprovante por vez, por favor.')
+      await sendTelegramMessage(chatId, '🚫 Manda 1 comprovante por vez, por favor.')
       return new Response('ok')
     }
     if (message?.document) {
-      await sendTelegramMessage(chatId, 'Só aceito foto de comprovante/nota — arquivo/documento (incluindo PDF) não é suportado.')
+      await sendTelegramMessage(chatId, '🚫 Só aceito <b>foto</b> de comprovante/nota — arquivo/documento (incluindo PDF) não é suportado.')
       return new Response('ok')
     }
     if (!text && !message?.photo?.length && (message?.video || message?.voice || message?.audio || message?.sticker || message?.video_note || message?.animation || message?.location || message?.contact)) {
-      await sendTelegramMessage(chatId, 'Esse tipo de mensagem não é suportado — manda texto ou foto do comprovante.')
+      await sendTelegramMessage(chatId, '🚫 Esse tipo de mensagem não é suportado — manda texto ou foto do comprovante.')
       return new Response('ok')
     }
 
@@ -158,7 +187,7 @@ serve(async (req) => {
         .maybeSingle()
 
       if (!pairing || pairing.used_at || new Date(pairing.expires_at) < new Date()) {
-        await sendTelegramMessage(chatId, 'Código inválido ou expirado. Gere um novo em Configurações > Telegram no app.')
+        await sendTelegramMessage(chatId, '⚠️ <b>Código inválido ou expirado.</b>\nGere um novo em Configurações → Telegram no app.')
         return new Response('ok')
       }
 
@@ -186,7 +215,7 @@ serve(async (req) => {
 
       await supabase.from('channel_pairing_codes').update({ used_at: new Date().toISOString() }).eq('id', pairing.id)
 
-      await sendTelegramMessage(chatId, `Vinculado! Pode falar comigo por aqui.\n\n${HELP_TEXT}`)
+      await sendTelegramMessage(chatId, `✅ <b>Vinculado!</b> Pode falar comigo por aqui.\n\n${HELP_TEXT}`)
       return new Response('ok')
     }
 
@@ -211,7 +240,7 @@ serve(async (req) => {
         try {
           resultText = await COMMAND_HANDLERS[parsedCommand.command]({ supabase, workspaceId: link.workspace_id, argsText: parsedCommand.argsText })
         } catch (err: any) {
-          resultText = `Erro ao executar comando: ${err.message || 'erro desconhecido'}.`
+          resultText = `⚠️ Erro ao executar comando: ${escapeHtml(err.message || 'erro desconhecido')}.`
         }
         if (link.conversation_id) {
           await supabase.from('chat_messages').insert([
@@ -234,12 +263,15 @@ serve(async (req) => {
       if (pendingStillValid && AFFIRMATIVE.test(text)) {
         const pending = link.pending_action as { action: string; payload: any }
         const commitHandlers = buildCommitHandlers(supabase, link.workspace_id)
-        const handler = commitHandlers[pending.action]
+        const handler = commitHandlers[pending.action] as ((payload: any) => Promise<string>) | undefined
         let resultText: string
+        let cardText: string
         try {
           resultText = handler ? await handler(pending.payload || {}) : 'Ação desconhecida — não consegui confirmar.'
+          cardText = handler ? formatCommitCard(pending.action, pending.payload, resultText) : `⚠️ ${escapeHtml(resultText)}`
         } catch (err: any) {
           resultText = `Erro ao confirmar: ${err.message || 'erro desconhecido'}.`
+          cardText = `⚠️ <b>Erro ao confirmar</b>\n\n${escapeHtml(err.message || 'erro desconhecido')}`
         }
         await supabase.from('channel_links').update({ pending_action: null, pending_action_expires_at: null }).eq('id', link.id)
         if (link.conversation_id) {
@@ -248,13 +280,13 @@ serve(async (req) => {
             { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
           ])
         }
-        await sendTelegramMessage(chatId, resultText)
+        await sendTelegramMessage(chatId, cardText)
         return new Response('ok')
       }
 
       if (pendingStillValid && NEGATIVE.test(text)) {
         await supabase.from('channel_links').update({ pending_action: null, pending_action_expires_at: null }).eq('id', link.id)
-        await sendTelegramMessage(chatId, 'Cancelado.')
+        await sendTelegramMessage(chatId, '❌ Cancelado.')
         return new Response('ok')
       }
 
@@ -265,7 +297,7 @@ serve(async (req) => {
         link.workspace_id,
       )
       if (!openRouterKey) {
-        await sendTelegramMessage(chatId, 'A IA não está configurada pra essa casa ainda — peça pra quem administra configurar em Configurações > Chave de IA no app.')
+        await sendTelegramMessage(chatId, '🤖 <b>IA não configurada</b>\n\nPeça pra quem administra configurar em Configurações → Chave de IA no app.')
         return notConfiguredResponse({})
       }
 
@@ -307,7 +339,7 @@ serve(async (req) => {
       if (hasMedia) {
         const file = await downloadTelegramFile(photo.file_id, 'image/jpeg')
         if (!file) {
-          await sendTelegramMessage(chatId, 'Não consegui processar essa foto — manda de novo ou descreve a compra em texto.')
+          await sendTelegramMessage(chatId, '⚠️ Não consegui processar essa foto — manda de novo ou descreve a compra em texto.')
           return new Response('ok')
         }
         const caption = (message.caption || '').trim() || 'Registre essa transação a partir do comprovante/nota em anexo.'
@@ -331,7 +363,9 @@ serve(async (req) => {
         }).eq('id', link.id)
       }
 
-      const replyText = pendingAction ? `${catoResponse}\n\nResponda SIM pra confirmar ou NÃO pra cancelar.` : catoResponse
+      const replyText = pendingAction
+        ? `🧾 <b>Confirmar?</b>\n\n${escapeHtml(catoResponse)}\n\n✅ Responda <b>SIM</b> pra confirmar\n❌ Responda <b>NÃO</b> pra cancelar`
+        : escapeHtml(catoResponse)
       await sendTelegramMessage(chatId, replyText)
 
       return new Response('ok')
