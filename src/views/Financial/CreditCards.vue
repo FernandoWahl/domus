@@ -1313,9 +1313,21 @@ const closeModal = () => {
   router.push('/credit-cards');
 };
 
+// credit_cards.last_4_digits é `text` (um valor só) — mas o form/modal
+// deixa adicionar "mais um dígito" e vira array por baixo (last4DigitsArray).
+// Mandar esse array direto pro Supabase (RPC ou update) faz o JS
+// stringificar em JSON ('["5782"]') e gravar isso como texto literal na
+// coluna, em vez de "5782" — bug real que afetou cartão em produção. Sempre
+// coage pro primeiro valor preenchido antes de persistir.
+const normalizeLast4Digits = (value: string | string[] | null | undefined): string | null => {
+  const arr = Array.isArray(value) ? value : [value];
+  const first = arr.find((d) => d && String(d).trim());
+  return first ? String(first).trim() : null;
+};
+
 const saveCard = async () => {
   if (!currentWorkspace.value) return;
-  
+
   modal.value.loading = true;
 
   try {
@@ -1334,7 +1346,7 @@ const saveCard = async () => {
       color: formData.color,
       brand: formData.brand,
       is_main: formData.is_main,
-      last_4_digits: formData.last_4_digits,
+      last_4_digits: normalizeLast4Digits(formData.last_4_digits),
       // NOVOS CAMPOS >>>
       adjust_due_date_to_business_day: formData.adjust_due_date_to_business_day,
       is_closing_date_dynamic: formData.is_closing_date_dynamic,
@@ -1367,7 +1379,7 @@ const saveCard = async () => {
         p_color: commonFields.color || '#000000',
         p_brand: commonFields.brand || 'outros',
         p_is_main: commonFields.is_main || false,
-        p_last_4_digits: commonFields.last_4_digits || [],
+        p_last_4_digits: commonFields.last_4_digits,
         p_initial_balance: formData.initial_balance || 0,
         
         // NOVOS PARÂMETROS ENVIADOS AQUI >>>

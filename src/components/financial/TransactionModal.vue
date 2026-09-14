@@ -444,13 +444,26 @@
                        <!-- Recibo já existente (edição) -->
                        <div
                          v-if="form.receipt_url && !removeExistingReceipt"
-                         class="flex flex-1 items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
+                         class="flex flex-1 flex-col gap-2 px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
                        >
-                           <span class="text-sm text-gray-600 dark:text-gray-300">Recibo anexado</span>
-                           <div class="flex gap-3">
-                               <button type="button" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline" @click="viewReceipt(form.receipt_url)">Ver</button>
+                           <div class="flex items-center justify-between">
+                               <span class="text-sm text-gray-600 dark:text-gray-300">Recibo anexado</span>
                                <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="removeExistingReceipt = true">Remover</button>
                            </div>
+                           <a
+                             v-if="receiptSignedUrl && !isReceiptPdf"
+                             :href="receiptSignedUrl"
+                             target="_blank"
+                             rel="noopener noreferrer"
+                             class="block rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
+                           >
+                               <img :src="receiptSignedUrl" alt="Comprovante" class="w-full max-h-56 object-contain" />
+                           </a>
+                           <iframe
+                             v-else-if="receiptSignedUrl && isReceiptPdf"
+                             :src="receiptSignedUrl"
+                             class="w-full h-56 rounded-lg border border-gray-200 dark:border-gray-700"
+                           ></iframe>
                        </div>
 
                        <!-- Arquivo novo já selecionado -->
@@ -656,7 +669,7 @@ const form = ref({
   // Parcelamento (create_installment_transaction) — 1 = transação normal
   installments: 1,
   // Path no bucket "receipts" (não é uma URL de verdade — bucket é privado,
-  // a leitura é sempre via signed URL gerada na hora, ver viewReceipt()).
+  // a leitura é sempre via signed URL gerada na hora, ver fetchReceiptSignedUrl()).
   receipt_url: null as string | null
 });
 
@@ -967,16 +980,20 @@ const clearSelectedReceiptFile = () => {
     if (receiptFileInputRef.value) receiptFileInputRef.value.value = '';
 };
 
-// Bucket "receipts" é privado — link de visualização precisa de uma signed
-// URL gerada na hora do clique (não dá pra guardar uma URL fixa funcional).
-const viewReceipt = async (path: string) => {
-    const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 60);
-    if (error || !data) {
-        showError('Não foi possível abrir o recibo.');
-        return;
-    }
-    window.open(data.signedUrl, '_blank');
+// Bucket "receipts" é privado — preview inline precisa de uma signed URL
+// gerada assim que o recibo existente aparece no form (não dá pra guardar
+// uma URL fixa funcional). TTL de 5min cobre o tempo editando o modal.
+const receiptSignedUrl = ref<string | null>(null);
+const isReceiptPdf = computed(() => !!form.value.receipt_url?.toLowerCase().endsWith('.pdf'));
+const fetchReceiptSignedUrl = async () => {
+    receiptSignedUrl.value = null;
+    const path = form.value.receipt_url;
+    if (!path) return;
+    const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 300);
+    if (error || !data) return;
+    receiptSignedUrl.value = data.signedUrl;
 };
+watch(() => form.value.receipt_url, fetchReceiptSignedUrl, { immediate: true });
 
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
