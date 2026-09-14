@@ -1467,7 +1467,12 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
         await supabase.from('invoices').update({ total_amount: Number(inv.total_amount) + delta }).eq('id', invoice_id);
       }
 
-      const link = `https://domus.fwahl.me/transactions/${payload.type === 'income' ? 'income' : 'expense'}/${tx.id}`;
+      // Transação de cartão não aparece na lista de /transactions/expense
+      // (essa tela só lista as de conta — filtra credit_card_id is null),
+      // o link tem que apontar pro extrato do cartão/fatura em vez disso.
+      const link = payload.credit_card_id
+        ? `https://domus.fwahl.me/credit-cards/${payload.credit_card_id}/statement/${tx.id}?invoice=${invoice_id}`
+        : `https://domus.fwahl.me/transactions/${payload.type === 'income' ? 'income' : 'expense'}/${tx.id}`;
       return `${payload.type === 'income' ? 'Receita' : 'Despesa'} de R$ ${Number(payload.amount).toFixed(2)} criada com sucesso. ${link}`;
     },
 
