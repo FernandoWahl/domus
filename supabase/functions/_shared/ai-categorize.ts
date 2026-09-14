@@ -42,7 +42,12 @@ export function resolveCategory(
 // da OpenRouter (campo "models", tentado em ordem até um responder).
 const OPENROUTER_CATEGORIZE_MODELS = ['nex-agi/nex-n2.5-mini:free', 'deepseek/deepseek-v4-flash-0731']
 const AI_CATEGORIZE_BATCH_SIZE = 40
-const AI_CATEGORIZE_CONCURRENCY = 6
+// Reduzido de 6 pra 3: modelo padrão (nex-agi/nex-n2.5-mini:free) é free-tier
+// da OpenRouter — 6 chamadas concorrentes pro mesmo modelo grátis causavam
+// timeout em massa e respostas 200 com content vazio (rate limit/sobrecarga
+// do provedor gratuito, não bug no código). Ver logs [ai-categorize] com
+// finish_reason/content vazio pra confirmar se persistir.
+const AI_CATEGORIZE_CONCURRENCY = 3
 
 // Sugere categoria pra linhas sem categoria resolvida. Best-effort: qualquer
 // falha (sem API key, rate limit, JSON malformado, nome sugerido que não
@@ -143,12 +148,23 @@ export async function suggestCategoriesForBatch(
     }
 
     const content = data.choices?.[0]?.message?.content
-    if (!content) return suggestions
+    console.log(`[ai-categorize] modelo que respondeu: ${data.model ?? '?'} — finish_reason: ${data.choices?.[0]?.finish_reason ?? '?'} — content presente: ${!!content} (${content?.length ?? 0} chars)`)
+    if (!content) {
+      console.error(`[ai-categorize] content vazio — resposta completa:`, JSON.stringify(data).slice(0, 2000))
+      return suggestions
+    }
 
-    const parsed = JSON.parse(content) as { suggestions?: { rowNumber: number; category: string }[] }
+    let parsed: { suggestions?: { rowNumber: number; category: string }[] }
+    try {
+      parsed = JSON.parse(content)
+    } catch (parseErr) {
+      console.error(`[ai-categorize] JSON.parse do content falhou:`, parseErr instanceof Error ? parseErr.message : parseErr, '— content bruto:', content.slice(0, 2000))
+      return suggestions
+    }
     for (const s of parsed.suggestions ?? []) {
       if (s.category) suggestions.set(s.rowNumber, s.category)
     }
+    console.log(`[ai-categorize] parsed.suggestions.length: ${parsed.suggestions?.length ?? 0} — matched: ${suggestions.size}`)
   } catch (err) {
     if (controller.signal.aborted) {
       console.error(`[ai-categorize] lote de ${batch.length} linhas ABORTADO por timeout (${AI_CATEGORIZE_BATCH_TIMEOUT_MS}ms) — seguindo sem sugestão pra esse lote`)
