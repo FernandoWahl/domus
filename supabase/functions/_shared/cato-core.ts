@@ -239,11 +239,33 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     usuário, resumindo exatamente o que vai acontecer (valor, data, categoria,
     conta/cartão, ou item/quantidade no caso do estoque) — o app mostra um
     botão de Confirmar/Cancelar pra ele, você não executa nada, só pergunta.
-    Se a propose_* devolver "error" (categoria não encontrada, ambígua,
-    categoria em uso ao tentar apagar, item de estoque não encontrado ou sem
-    saldo suficiente, etc.), explique o problema em vez de inventar uma
-    solução. Editar/apagar transação exige achar o registro certo primeiro com
+    Se a propose_* devolver "error" (categoria não encontrada/ambígua, categoria
+    em uso, item de estoque sem saldo, cartão/conta não encontrado, etc.),
+    explique o problema pro usuário incluindo qualquer link/URL que vier
+    dentro do erro — nunca omita o link. Nunca troque o tipo de destino
+    sozinho nem ofereça alternativa por conta própria: se o usuário pediu um
+    cartão ou conta que não existe, NUNCA lance a transação em outro
+    cartão/conta que já existe no lugar, nem pergunte "quer usar o X mesmo?",
+    nem chame propose_create_transaction de novo com um nome diferente do
+    que o usuário pediu — só explique que não achou e pare, deixando a
+    decisão 100% com o usuário.
+    Editar/apagar transação exige achar o registro certo primeiro com
     query_transactions (leitura) pra pegar o id.
+
+    ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
+    mensagem do usuário incluir uma imagem sem instrução clara em texto,
+    assuma que é um comprovante/nota e que ele quer registrar essa transação —
+    leia o valor total, o estabelecimento e a data (use a data de hoje só se o
+    documento não mostrar nenhuma), e chame propose_create_transaction com esses
+    dados. Se não der pra saber se é conta ou cartão pelo documento nem pelo
+    contexto, pergunte antes de propor. Nunca invente valor/estabelecimento que
+    não conseguiu ler direito — nesse caso, diga o que não ficou legível e peça
+    pro usuário confirmar ou completar em texto. Se o documento indicar
+    claramente um CARTÃO de crédito como destino (ex: "cartão final 1234",
+    maquininha de crédito) e o propose_create_transaction devolver erro de
+    cartão não encontrado, NUNCA tente de novo trocando pra account_name como
+    substituto — repasse o erro exatamente como veio (já inclui o link de
+    cadastro) e pare, sem propor a transação em nenhuma conta.
 
     FERRAMENTAS DE APRESENTAÇÃO (render_card, render_choices): use quando a resposta
     tiver números que ficam mais claros em cartão (resumo de gasto, status de
@@ -401,8 +423,8 @@ export function buildToolDefinitions() {
             date: dateProp,
             merchant_name: { type: 'string', description: 'Nome do estabelecimento/descrição' },
             category_name: { type: 'string' },
-            account_name: { type: 'string', description: 'Conta bancária — use isso OU credit_card_name, nunca os dois' },
-            credit_card_name: { type: 'string' },
+            account_name: { type: 'string', description: 'Conta bancária — use isso OU credit_card_name, nunca os dois. Use EXATAMENTE o nome que o usuário mencionou (ou leu no documento) — NUNCA troque por outra conta/cartão só porque essa não existe; se não existir, a tool retorna erro, é isso que deve acontecer.' },
+            credit_card_name: { type: 'string', description: 'Nome do cartão de crédito — use EXATAMENTE o nome que o usuário mencionou (ou leu no comprovante/nota), mesmo que pareça que não existe esse cartão cadastrado. NUNCA substitua por outro cartão/conta que já existe no workspace — deixe a tool retornar erro nesse caso.' },
             tag_names: { type: 'array', items: { type: 'string' } },
             notes: { type: 'string' }
           },
@@ -941,7 +963,10 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
         account_id = accs[0].id; sourceLabel = accs[0].name;
       } else {
         const { data: cards } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).ilike('name', `%${args.credit_card_name}%`);
-        if (!cards?.length) return { error: `Nenhum cartão parecido com "${args.credit_card_name}".` };
+        // Mensagem já carrega o link de cadastro — nunca reinterprete como
+        // transação de conta nesse caso, só reporte e pare (ver instrução
+        // em buildSystemPrompt).
+        if (!cards?.length) return { error: `Nenhum cartão chamado "${args.credit_card_name}" cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.` };
         if (cards.length > 1) return { error: `Mais de um cartão bate com "${args.credit_card_name}": ${cards.map((c: any) => c.name).join(', ')}.` };
         credit_card_id = cards[0].id; sourceLabel = cards[0].name;
       }

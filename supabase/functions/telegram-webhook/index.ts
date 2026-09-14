@@ -62,6 +62,32 @@ const startTyping = (chatId: number | string): (() => void) => {
 const WELCOME_TEXT = 'Oi! Ainda não encontrei seu vínculo. Abra o Domus → Configurações → Telegram → Gerar código, e me manda "/start <código>" aqui (ou clica no link que a tela gera).'
 const NOT_LINKED_TEXT = 'Esse chat ainda não está vinculado a nenhuma casa do Domus. Abra o app → Configurações → Telegram → Gerar código, e me manda "/start <código>" aqui.'
 
+// Baixa um arquivo do Telegram (foto ou documento) e devolve já em base64 —
+// mesmo formato "data: URL" que chat/index.ts usa pro anexo do chat web
+// (getFile pega o path, o endpoint /file/ devolve os bytes de verdade).
+// Loop manual de byte pra string (em vez de spread) evita estourar o limite
+// de argumentos do V8 em imagem grande — mesmo cuidado do chat/index.ts.
+const downloadTelegramFile = async (fileId: string, mime: string): Promise<{ base64: string; mime: string } | null> => {
+  const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
+  if (!botToken) return null
+  try {
+    const infoRes = await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${fileId}`)
+    const info = await infoRes.json()
+    const filePath = info?.result?.file_path
+    if (!filePath) return null
+
+    const fileRes = await fetch(`https://api.telegram.org/file/bot${botToken}/${filePath}`)
+    if (!fileRes.ok) return null
+    const buf = new Uint8Array(await fileRes.arrayBuffer())
+    let binary = ''
+    for (let i = 0; i < buf.length; i++) binary += String.fromCharCode(buf[i])
+    return { base64: btoa(binary), mime }
+  } catch (err) {
+    console.error('Erro ao baixar arquivo do Telegram:', err)
+    return null
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok')
@@ -84,11 +110,36 @@ serve(async (req) => {
     const chatId: number | undefined = message?.chat?.id
     const text: string = (message?.text ?? '').trim()
 
-    if (!chatId || !text) {
-      // Update sem texto (foto, sticker, etc) — fora de escopo desta v1.
+    if (!chatId) {
       return new Response('ok')
     }
     const externalId = String(chatId)
+
+    // ---- bloqueio explícito (nunca silencioso) de álbum/formato não suportado ----
+    // Telegram não deixa "impedir" o usuário de anexar isso do lado do cliente
+    // — o bloqueio só existe respondendo em vez de processar. Só foto é
+    // aceita como comprovante — documento/PDF não (mesmo um PDF é recusado).
+    if (message?.media_group_id) {
+      await sendTelegramMessage(chatId, 'Manda 1 comprovante por vez, por favor.')
+      return new Response('ok')
+    }
+    if (message?.document) {
+      await sendTelegramMessage(chatId, 'Só aceito foto de comprovante/nota — arquivo/documento (incluindo PDF) não é suportado.')
+      return new Response('ok')
+    }
+    if (!text && !message?.photo?.length && (message?.video || message?.voice || message?.audio || message?.sticker || message?.video_note || message?.animation || message?.location || message?.contact)) {
+      await sendTelegramMessage(chatId, 'Esse tipo de mensagem não é suportado — manda texto ou foto do comprovante.')
+      return new Response('ok')
+    }
+
+    const photo = message?.photo?.length ? message.photo[message.photo.length - 1] : null // último = maior resolução
+    const hasMedia = !!photo
+
+    if (!hasMedia && !text) {
+      // Update sem texto nem mídia suportada (ex: mensagem só com emoji de
+      // reação, edição de mensagem antiga etc) — silencioso mesmo.
+      return new Response('ok')
+    }
 
     // ---- /start (pareamento) ----
     if (text === '/start' || text === '/start@') {
@@ -152,23 +203,25 @@ serve(async (req) => {
       return new Response('ok')
     }
 
-    // ---- comandos fixos (sem IA, sem OpenRouter) ----
-    const parsedCommand = parseCommand(text)
-    if (parsedCommand && COMMAND_HANDLERS[parsedCommand.command]) {
-      let resultText: string
-      try {
-        resultText = await COMMAND_HANDLERS[parsedCommand.command]({ supabase, workspaceId: link.workspace_id, argsText: parsedCommand.argsText })
-      } catch (err: any) {
-        resultText = `Erro ao executar comando: ${err.message || 'erro desconhecido'}.`
+    // ---- comandos fixos (sem IA, sem OpenRouter) — só faz sentido pra texto ----
+    if (!hasMedia) {
+      const parsedCommand = parseCommand(text)
+      if (parsedCommand && COMMAND_HANDLERS[parsedCommand.command]) {
+        let resultText: string
+        try {
+          resultText = await COMMAND_HANDLERS[parsedCommand.command]({ supabase, workspaceId: link.workspace_id, argsText: parsedCommand.argsText })
+        } catch (err: any) {
+          resultText = `Erro ao executar comando: ${err.message || 'erro desconhecido'}.`
+        }
+        if (link.conversation_id) {
+          await supabase.from('chat_messages').insert([
+            { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
+            { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
+          ])
+        }
+        await sendTelegramMessage(chatId, resultText)
+        return new Response('ok')
       }
-      if (link.conversation_id) {
-        await supabase.from('chat_messages').insert([
-          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
-          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
-        ])
-      }
-      await sendTelegramMessage(chatId, resultText)
-      return new Response('ok')
     }
 
     // A partir daqui todo caminho faz pelo menos 1 escrita/chamada de IA —
@@ -176,8 +229,8 @@ serve(async (req) => {
     // se algo no meio der erro).
     const stopTyping = startTyping(chatId)
     try {
-      // ---- confirmação de ação pendente ----
-      const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
+      // ---- confirmação de ação pendente — só faz sentido pra texto ----
+      const pendingStillValid = !hasMedia && link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
       if (pendingStillValid && AFFIRMATIVE.test(text)) {
         const pending = link.pending_action as { action: string; payload: any }
         const commitHandlers = buildCommitHandlers(supabase, link.workspace_id)
@@ -244,11 +297,29 @@ serve(async (req) => {
       const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory)
       const tools = buildToolDefinitions()
       const toolExecutors = buildToolExecutors(supabase, link.workspace_id, openRouterKey)
-      const { text: catoResponse, pendingAction } = await generateCatoResponseAI(systemPrompt, text, tools, toolExecutors, openRouterKey, link.workspace_id)
+
+      // Foto de comprovante/nota — baixa do Telegram e monta o mesmo
+      // conteúdo multimodal que o chat web já manda pro modelo (vision),
+      // em vez do texto puro. Nunca grava o base64 em chat_messages, só um
+      // placeholder (savedText).
+      let userContent: any = text
+      let savedText = text
+      if (hasMedia) {
+        const file = await downloadTelegramFile(photo.file_id, 'image/jpeg')
+        if (!file) {
+          await sendTelegramMessage(chatId, 'Não consegui processar essa foto — manda de novo ou descreve a compra em texto.')
+          return new Response('ok')
+        }
+        const caption = (message.caption || '').trim() || 'Registre essa transação a partir do comprovante/nota em anexo.'
+        userContent = [{ type: 'text', text: caption }, { type: 'image_url', image_url: { url: `data:${file.mime};base64,${file.base64}` } }]
+        savedText = '[Usuário enviou uma foto de comprovante/nota]'
+      }
+
+      const { text: catoResponse, pendingAction } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, openRouterKey, link.workspace_id)
 
       if (link.conversation_id) {
         await supabase.from('chat_messages').insert([
-          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
+          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: savedText, is_user: true },
           { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: catoResponse, is_user: false, pending_action: pendingAction || null },
         ])
       }
