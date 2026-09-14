@@ -257,7 +257,12 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     assuma que é um comprovante/nota e que ele quer registrar essa transação —
     leia o valor total, o estabelecimento e a data (use a data de hoje só se o
     documento não mostrar nenhuma), e chame propose_create_transaction com esses
-    dados. Se não der pra saber se é conta ou cartão pelo documento nem pelo
+    dados. Se o comprovante mostrar os últimos 4 dígitos do cartão (ex: "VISA
+    •••• 5782"), SEMPRE preencha card_last_4_digits com eles, mesmo que
+    também preencha credit_card_name com o que estiver impresso (bandeira,
+    banco) — é o jeito confiável de achar o cartão certo, já que o nome
+    impresso no comprovante quase nunca é o apelido que o usuário deu ao
+    cartão no app. Se não der pra saber se é conta ou cartão pelo documento nem pelo
     contexto, pergunte antes de propor. Nunca invente valor/estabelecimento que
     não conseguiu ler direito — nesse caso, diga o que não ficou legível e peça
     pro usuário confirmar ou completar em texto. Se o documento indicar
@@ -425,6 +430,7 @@ export function buildToolDefinitions() {
             category_name: { type: 'string' },
             account_name: { type: 'string', description: 'Conta bancária — use isso OU credit_card_name, nunca os dois. Use EXATAMENTE o nome que o usuário mencionou (ou leu no documento) — NUNCA troque por outra conta/cartão só porque essa não existe; se não existir, a tool retorna erro, é isso que deve acontecer.' },
             credit_card_name: { type: 'string', description: 'Nome do cartão de crédito — use EXATAMENTE o nome que o usuário mencionou (ou leu no comprovante/nota), mesmo que pareça que não existe esse cartão cadastrado. NUNCA substitua por outro cartão/conta que já existe no workspace — deixe a tool retornar erro nesse caso.' },
+            card_last_4_digits: { type: 'string', description: 'Últimos 4 dígitos do cartão, se aparecerem legíveis no comprovante/nota (ex: "VISA •••• 5782" → "5782"). Preencha isso SEMPRE que o documento mostrar os 4 dígitos, mesmo já tendo preenchido credit_card_name — o nome impresso no comprovante (bandeira/banco) quase nunca bate com o apelido que o usuário deu ao cartão no app, mas os 4 dígitos são um jeito confiável de achar o cartão certo mesmo assim.' },
             tag_names: { type: 'array', items: { type: 'string' } },
             notes: { type: 'string' }
           },
@@ -952,7 +958,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
     // ---- ESCRITA: propose_* só resolve nomes→ids e valida, nunca grava ----
     propose_create_transaction: async (args: any) => {
       if (!args.amount || args.amount <= 0) return { error: 'Valor precisa ser maior que zero.' };
-      if (!args.account_name && !args.credit_card_name) return { error: 'Preciso saber a conta ou o cartão.' };
+      if (!args.account_name && !args.credit_card_name && !args.card_last_4_digits) return { error: 'Preciso saber a conta ou o cartão.' };
       if (args.account_name && args.credit_card_name) return { error: 'Só pode ser conta OU cartão, não os dois.' };
 
       let account_id = null, credit_card_id = null, sourceLabel = '';
@@ -962,12 +968,31 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
         if (accs.length > 1) return { error: `Mais de uma conta bate com "${args.account_name}": ${accs.map((a: any) => a.name).join(', ')}. Seja mais específico.` };
         account_id = accs[0].id; sourceLabel = accs[0].name;
       } else {
-        const { data: cards } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).ilike('name', `%${args.credit_card_name}%`);
+        // Comprovante/nota mostra bandeira + últimos 4 dígitos (ex: "VISA
+        // •••• 5782"), quase nunca o apelido que o usuário deu ao cartão no
+        // app — por isso tenta achar por nome primeiro, e se não achar (ou
+        // nem tinha nome legível), tenta pelos últimos 4 dígitos.
+        let cards: any[] = [];
+        if (args.credit_card_name) {
+          const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).ilike('name', `%${args.credit_card_name}%`);
+          cards = data || [];
+        }
+        if (!cards.length && args.card_last_4_digits) {
+          const digits = String(args.card_last_4_digits).replace(/\D/g, '');
+          const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).eq('last_4_digits', digits);
+          cards = data || [];
+        }
         // Mensagem já carrega o link de cadastro — nunca reinterprete como
         // transação de conta nesse caso, só reporte e pare (ver instrução
         // em buildSystemPrompt).
-        if (!cards?.length) return { error: `Nenhum cartão chamado "${args.credit_card_name}" cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.` };
-        if (cards.length > 1) return { error: `Mais de um cartão bate com "${args.credit_card_name}": ${cards.map((c: any) => c.name).join(', ')}.` };
+        if (!cards.length) {
+          const parts = [
+            args.credit_card_name ? `chamado "${args.credit_card_name}"` : null,
+            args.card_last_4_digits ? `terminado em ${args.card_last_4_digits}` : null,
+          ].filter(Boolean);
+          return { error: `Nenhum cartão ${parts.length ? parts.join(' nem ') : 'encontrado'} cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.` };
+        }
+        if (cards.length > 1) return { error: `Mais de um cartão bate: ${cards.map((c: any) => c.name).join(', ')}. Seja mais específico.` };
         credit_card_id = cards[0].id; sourceLabel = cards[0].name;
       }
 
