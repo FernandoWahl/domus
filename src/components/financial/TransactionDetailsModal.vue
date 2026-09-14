@@ -70,13 +70,6 @@
             <span class="text-sm font-medium text-gray-900 dark:text-white truncate max-w-[200px]">{{ transaction.merchant_name }}</span>
           </div>
 
-          <div class="flex justify-between items-center" v-if="transaction?.receipt_url">
-            <span class="text-sm text-gray-500">Comprovante</span>
-            <button type="button" @click="viewReceipt(transaction.receipt_url)" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">
-              Visualizar Recibo
-            </button>
-          </div>
-
           <div class="flex justify-between items-center" v-if="transaction?.created_at">
             <span class="text-sm text-gray-500">Criado em</span>
             <span class="text-sm font-medium text-gray-900 dark:text-white">
@@ -179,6 +172,28 @@
             </div>
           </div>
         </div>
+
+        <!-- Section: Receipt image -->
+        <div class="space-y-2 pt-2" v-if="transaction?.receipt_url">
+          <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Comprovante</h4>
+          <a
+            v-if="receiptSignedUrl && !isReceiptPdf"
+            :href="receiptSignedUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="block rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800"
+          >
+            <img :src="receiptSignedUrl" alt="Comprovante" class="w-full max-h-80 object-contain" />
+          </a>
+          <iframe
+            v-else-if="receiptSignedUrl && isReceiptPdf"
+            :src="receiptSignedUrl"
+            class="w-full h-80 rounded-lg border border-gray-200 dark:border-gray-700"
+          ></iframe>
+          <div v-else class="h-40 flex items-center justify-center text-sm text-gray-400 rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
+            Carregando comprovante...
+          </div>
+        </div>
       </div>
 
       <!-- Footer Actions -->
@@ -261,6 +276,25 @@ const fetchSibling = async () => {
   }
 };
 watch(() => props.transaction?.id, fetchSibling, { immediate: true });
+
+// Bucket "receipts" é privado — precisa de signed URL gerada na hora de
+// abrir o modal, não dá pra usar o path guardado como src fixo. TTL de 5min
+// cobre o tempo que a pessoa fica olhando o modal (bem mais que os 60s de
+// antes, que eram só pra um clique único de "abrir em nova aba").
+const receiptSignedUrl = ref<string | null>(null);
+const isReceiptPdf = computed(() => !!props.transaction?.receipt_url?.toLowerCase().endsWith('.pdf'));
+const fetchReceiptUrl = async () => {
+  receiptSignedUrl.value = null;
+  const path = props.transaction?.receipt_url;
+  if (!path) return;
+  const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 300);
+  if (error || !data) {
+    toastError('Não foi possível carregar o comprovante.');
+    return;
+  }
+  receiptSignedUrl.value = data.signedUrl;
+};
+watch(() => props.transaction?.receipt_url, fetchReceiptUrl, { immediate: true });
 
 const switchToSibling = () => {
   if (!siblingTransaction.value) return;
@@ -361,16 +395,5 @@ const formatDateHeader = (dateStr: string) => {
   const month = date.toLocaleDateString('pt-BR', { month: 'long' });
   const weekdayCap = weekday.charAt(0).toUpperCase() + weekday.slice(1);
   return `${weekdayCap}, ${day} de ${month}`;
-};
-
-// Bucket "receipts" é privado — precisa de signed URL gerada na hora do
-// clique, não dá pra usar o path guardado como href fixo.
-const viewReceipt = async (path: string) => {
-  const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 60);
-  if (error || !data) {
-    toastError('Não foi possível abrir o recibo.');
-    return;
-  }
-  window.open(data.signedUrl, '_blank');
 };
 </script>
