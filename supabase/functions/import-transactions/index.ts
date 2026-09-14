@@ -413,7 +413,7 @@ serve(async (req) => {
       const jobId = formData.get('jobId')?.toString()
       const progressChannel = jobId ? supabaseClient.channel(`import-progress-${jobId}`) : null
       const sendProgress = async (current: number, total: number) => {
-        await progressChannel?.send({ type: 'broadcast', event: 'progress', payload: { current, total } })
+        await progressChannel?.httpSend('progress', { current, total })
       }
 
       try {
