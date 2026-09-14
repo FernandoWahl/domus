@@ -244,7 +244,10 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  const t0 = Date.now()
+  const log = (...args: unknown[]) => console.log(`[import-transactions +${Date.now() - t0}ms]`, ...args)
   try {
+    log('request recebido, method=', req.method)
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
@@ -255,13 +258,17 @@ serve(async (req) => {
 
     const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token)
     if (authError || !user) {
+      log('auth falhou:', authError?.message)
       return jsonResponse({ error: 'Não autorizado' }, 401)
     }
+    log('usuário autenticado:', user.id)
 
     const formData = await req.formData()
     const action = formData.get('action')?.toString()
     const type = formData.get('type')?.toString() as ImportType
     const targetId = formData.get('targetId')?.toString()
+    const jobIdLog = formData.get('jobId')?.toString()
+    log('formData parseado — action:', action, 'type:', type, 'targetId:', targetId, 'jobId:', jobIdLog)
 
     if (!type || (type !== 'account' && type !== 'credit_card')) {
       return jsonResponse({ error: 'type deve ser "account" ou "credit_card"' }, 400)
@@ -278,10 +285,12 @@ serve(async (req) => {
       .maybeSingle()
 
     if (!target) {
+      log('target não encontrado em', targetTable, 'id=', targetId)
       return jsonResponse({ error: `${type === 'account' ? 'Conta' : 'Cartão'} não encontrado` }, 404)
     }
 
     const workspaceId = target.workspace_id
+    log('target resolvido — workspaceId:', workspaceId)
 
     const { data: membership } = await supabaseClient
       .from('workspace_members')
@@ -291,14 +300,17 @@ serve(async (req) => {
       .maybeSingle()
 
     if (!membership) {
+      log('membership não encontrada pro usuário nesse workspace')
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
     }
+    log('membership confirmada, prosseguindo pra action=', action)
 
     if (action === 'validate') {
       const file = formData.get('file') as File | null
       if (!file) {
         return jsonResponse({ error: 'Arquivo XLSX é obrigatório' }, 400)
       }
+      log('arquivo recebido:', file.name, file.size, 'bytes')
 
       const buffer = await file.arrayBuffer()
       const workbook = XLSX.read(buffer, { type: 'array' })
@@ -306,6 +318,7 @@ serve(async (req) => {
       if (!sheet) {
         return jsonResponse({ error: 'Planilha vazia ou inválida' }, 400)
       }
+      log('planilha parseada, sheet:', workbook.SheetNames[0])
 
       const parsedRows = parseRows(sheet, type)
       if (parsedRows.length === 0) {
@@ -394,9 +407,12 @@ serve(async (req) => {
         },
       })
 
+      log('linhas totais:', results.length, '— precisam de categoria:', rowsNeedingCategory.length, '— openRouterKey configurada:', !!openRouterKey, '— categorizationSkipped:', categorizationSkipped)
+
       // Nada pra rodar de IA (sem chave, sem categoria faltando, ou pulado por
       // volume) — devolve reto, sem precisar de stream.
       if (rowsNeedingCategory.length === 0 || categorizationSkipped) {
+        log('sem IA a rodar — devolvendo direto')
         return jsonResponse(buildDoneEvent())
       }
 
@@ -412,13 +428,22 @@ serve(async (req) => {
       // precisa se inscrever/manter conexão aberta.
       const jobId = formData.get('jobId')?.toString()
       const progressChannel = jobId ? supabaseClient.channel(`import-progress-${jobId}`) : null
+      log('canal de progresso criado?', !!progressChannel, 'jobId:', jobId)
       const sendProgress = async (current: number, total: number) => {
-        await progressChannel?.httpSend('progress', { current, total })
+        log('enviando progresso via httpSend:', current, '/', total)
+        try {
+          const result = await progressChannel?.httpSend('progress', { current, total })
+          log('httpSend retornou:', JSON.stringify(result))
+        } catch (sendErr) {
+          // Progresso é só UX — nunca pode derrubar a categorização real.
+          log('httpSend falhou (ignorando, categorização continua):', sendErr instanceof Error ? sendErr.message : sendErr)
+        }
       }
 
       try {
         await sendProgress(0, rowsNeedingCategory.length)
 
+        log('chamando suggestCategoriesForRows — batches de', rowsNeedingCategory.length, 'linhas')
         const suggestions = await suggestCategoriesForRows(
           rowsNeedingCategory,
           categoryHints,
@@ -427,6 +452,7 @@ serve(async (req) => {
           'import-transactions',
           (processed, total) => sendProgress(processed, total),
         )
+        log('suggestCategoriesForRows terminou — sugestões recebidas:', suggestions.size)
 
         const byRowNumber = new Map(results.map((r) => [r.rowNumber, r]))
         for (const [rowNumber, suggestedName] of suggestions) {
@@ -439,6 +465,7 @@ serve(async (req) => {
             row.categorySource = 'ai'
           }
         }
+        log('sugestões aplicadas — devolvendo resultado final')
 
         return jsonResponse(buildDoneEvent())
       } catch (err) {
@@ -447,10 +474,14 @@ serve(async (req) => {
         // resultado da validação mesmo assim — categoria em branco é
         // recuperável (usuário categoriza depois), perder a validação
         // inteira por um erro na sugestão não é.
-        console.error('Erro na categorização:', err)
+        log('ERRO na categorização:', err instanceof Error ? err.stack ?? err.message : err)
         return jsonResponse(buildDoneEvent())
       } finally {
-        if (progressChannel) await supabaseClient.removeChannel(progressChannel)
+        if (progressChannel) {
+          log('removendo canal de progresso')
+          await supabaseClient.removeChannel(progressChannel)
+        }
+        log('validate finalizado, total:', Date.now() - t0, 'ms')
       }
     }
 

@@ -740,25 +740,57 @@ const invokeImportValidate = async (
   jobId: string,
   onProgress: (p: { current: number; total: number }) => void,
 ): Promise<ImportValidateDoneEvent> => {
+  console.log('[import-validate] iniciando jobId=', jobId)
   const channel = supabase.channel(`import-progress-${jobId}`)
-  channel.on('broadcast', { event: 'progress' }, ({ payload }) => onProgress(payload as { current: number; total: number }))
-  await new Promise<void>((resolve) => channel.subscribe((status) => { if (status === 'SUBSCRIBED') resolve() }))
+  channel.on('broadcast', { event: 'progress' }, ({ payload }) => {
+    console.log('[import-validate] progresso recebido via broadcast:', payload)
+    onProgress(payload as { current: number; total: number })
+  })
+
+  // Nunca travar o import esperando o canal Realtime — se ele falhar/demorar
+  // (auth do canal, rede), a barra de progresso fica sem atualizar, mas o
+  // fetch abaixo tem que rodar do mesmo jeito.
+  await new Promise<void>((resolve) => {
+    const timeout = setTimeout(() => {
+      console.warn('[import-validate] timeout (5s) esperando subscribe do canal Realtime — seguindo sem barra de progresso')
+      resolve()
+    }, 5000)
+    channel.subscribe((status, err) => {
+      console.log('[import-validate] status do canal Realtime:', status, err ?? '')
+      if (status === 'SUBSCRIBED') {
+        clearTimeout(timeout)
+        resolve()
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        clearTimeout(timeout)
+        console.warn('[import-validate] canal Realtime falhou (', status, ') — seguindo sem barra de progresso')
+        resolve()
+      }
+    })
+  })
 
   try {
+    console.log('[import-validate] chamando edge function import-transactions (action=validate)')
     const { data: { session } } = await supabase.auth.getSession()
     const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/import-transactions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${session?.access_token}` },
       body: formData,
     })
+    console.log('[import-validate] resposta recebida — status:', response.status, 'ok:', response.ok)
 
-    const data = await response.json().catch(() => null)
+    const data = await response.json().catch((e) => {
+      console.error('[import-validate] falha ao parsear JSON da resposta:', e)
+      return null
+    })
     if (!response.ok) {
+      console.error('[import-validate] resposta com erro:', data)
       throw new Error(data?.error || 'Erro na comunicação com o servidor')
     }
     if (!data) throw new Error('Resposta inválida do servidor')
+    console.log('[import-validate] sucesso — linhas:', data.rows?.length, 'categorizationAvailable:', data.categorizationAvailable)
     return data as ImportValidateDoneEvent
   } finally {
+    console.log('[import-validate] removendo canal Realtime')
     await supabase.removeChannel(channel)
   }
 }
