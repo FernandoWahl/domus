@@ -1213,13 +1213,24 @@ const getMonthName = (monthNumber: number) => {
   return months[monthNumber - 1] || 'JAN';
 };
 
+// Mês selecionado sem invoice real (join left não achou linha): mês
+// passado sintetiza como "Fechada" (ciclo já passou sem gasto, mesmo
+// critério do card de faturas em Invoices.vue), mês atual/futuro como
+// "Aberta" (é o que vai acontecer quando a invoice de verdade existir).
+const fallbackInvoiceStatus = () => {
+  const now = new Date();
+  const selectedKey = selectedMonth.value.getFullYear() * 12 + selectedMonth.value.getMonth();
+  const currentKey = now.getFullYear() * 12 + now.getMonth();
+  return selectedKey < currentKey ? 'closed' : 'open';
+};
+
 const getInvoiceStatusText = (status: string) => {
   const statusMap: Record<string, string> = {
     'open': 'Aberta',
     'closed': 'Fechada',
     'paid': 'Paga'
   };
-  return statusMap[status] || 'Aberta';
+  return statusMap[status] || statusMap[fallbackInvoiceStatus()];
 };
 
 const getInvoiceStatusClass = (status: string) => {
@@ -1228,7 +1239,7 @@ const getInvoiceStatusClass = (status: string) => {
     'closed': 'bg-red-500/20 text-red-300',
     'paid': 'bg-green-500/20 text-green-300'
   };
-  return classMap[status] || 'bg-blue-500/20 text-blue-300';
+  return classMap[status] || classMap[fallbackInvoiceStatus()];
 };
 
 const getInvoiceStatusIcon = (status: string) => {
@@ -1237,7 +1248,7 @@ const getInvoiceStatusIcon = (status: string) => {
     'closed': 'M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.732-.833-2.464 0L4.35 16.5c-.77.833.192 2.5 1.732 2.5z', // Aviso
     'paid': 'M5 13l4 4L19 7' // Check
   };
-  return iconMap[status] || iconMap['open'];
+  return iconMap[status] || iconMap[fallbackInvoiceStatus()];
 };
 
 const getLimitUsagePercentage = (card: any) => {
