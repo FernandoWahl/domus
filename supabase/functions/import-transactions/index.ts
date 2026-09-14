@@ -371,14 +371,12 @@ serve(async (req) => {
         workspaceId,
       )
 
-      // A validate agora responde em stream (progresso real, ver abaixo),
-      // então o risco de "parece travado" já não existe — o limite aqui é só
-      // contra o teto de execução da própria plataforma (edge function),
-      // que streaming não estende: em ~2000 linhas / batch 40 / concorrência
-      // 6 são ~9 rounds sequenciais de chamada à OpenRouter, ainda dentro de
-      // uma margem segura. Acima disso, pula a IA aqui (commit segue normal,
-      // categoria em branco) — usuário categoriza depois em lotes controlados
-      // com "Categorizar pendentes" no Extrato.
+      // Limite contra o teto de execução da própria plataforma (edge
+      // function): em ~2000 linhas / batch 40 / concorrência 6 são ~9 rounds
+      // sequenciais de chamada à OpenRouter, ainda dentro de uma margem
+      // segura. Acima disso, pula a IA aqui (commit segue normal, categoria
+      // em branco) — usuário categoriza depois em lotes controlados com
+      // "Categorizar pendentes" no Extrato.
       const AI_CATEGORIZE_IMPORT_ROW_LIMIT = 2000
       const categorizationSkipped = rowsNeedingCategory.length > AI_CATEGORIZE_IMPORT_ROW_LIMIT
 
@@ -403,57 +401,57 @@ serve(async (req) => {
       }
 
       // Categorização por IA é a única etapa realmente lenta/variável daqui
-      // (dezenas de chamadas sequenciais em grupo pra OpenRouter) — resposta
-      // em stream NDJSON (1 objeto JSON por linha) pra frontend mostrar
-      // progresso real em vez de só um spinner mudo. Encoding manual em vez
-      // de usar jsonResponse: aqui a resposta é aberta aos poucos, não de uma
-      // vez.
-      const encoder = new TextEncoder()
-      const stream = new ReadableStream({
-        async start(controller) {
-          const write = (obj: unknown) => controller.enqueue(encoder.encode(JSON.stringify(obj) + '\n'))
-          try {
-            write({ type: 'progress', message: 'Sugerindo categorias por IA...', current: 0, total: rowsNeedingCategory.length })
+      // (dezenas de chamadas sequenciais em grupo pra OpenRouter). Progresso
+      // real pro frontend via Realtime Broadcast (canal import-progress-
+      // <jobId>) em vez de resposta em stream HTTP: streaming NDJSON não
+      // atravessa de forma confiável o gateway da Supabase hospedada (Kong
+      // buferiza a resposta inteira até a function terminar), então o
+      // browser só recebia todos os eventos de uma vez no final — a barra
+      // ficava presa em "0 / N" o tempo todo. Broadcast é WebSocket, caminho
+      // separado do gateway HTTP, e a function só manda a mensagem — não
+      // precisa se inscrever/manter conexão aberta.
+      const jobId = formData.get('jobId')?.toString()
+      const progressChannel = jobId ? supabaseClient.channel(`import-progress-${jobId}`) : null
+      const sendProgress = async (current: number, total: number) => {
+        await progressChannel?.send({ type: 'broadcast', event: 'progress', payload: { current, total } })
+      }
 
-            const suggestions = await suggestCategoriesForRows(
-              rowsNeedingCategory,
-              categoryHints,
-              openRouterKey,
-              workspaceId,
-              'import-transactions',
-              (processed, total) => write({ type: 'progress', message: 'Sugerindo categorias por IA...', current: processed, total }),
-            )
+      try {
+        await sendProgress(0, rowsNeedingCategory.length)
 
-            const byRowNumber = new Map(results.map((r) => [r.rowNumber, r]))
-            for (const [rowNumber, suggestedName] of suggestions) {
-              const row = byRowNumber.get(rowNumber)
-              if (!row || row.categoryId) continue
-              const resolved = resolveCategory(suggestedName, row.type, categories ?? [])
-              if (resolved.category) {
-                row.categoryId = resolved.category.id
-                row.categoryName = resolved.category.name
-                row.categorySource = 'ai'
-              }
-            }
+        const suggestions = await suggestCategoriesForRows(
+          rowsNeedingCategory,
+          categoryHints,
+          openRouterKey,
+          workspaceId,
+          'import-transactions',
+          (processed, total) => sendProgress(processed, total),
+        )
 
-            write(buildDoneEvent())
-          } catch (err) {
-            // Best-effort: qualquer erro aqui não deveria acontecer (a IA já é
-            // tolerante a falha por dentro), mas se acontecer devolve o
-            // resultado da validação mesmo assim — categoria em branco é
-            // recuperável (usuário categoriza depois), perder a validação
-            // inteira por um erro na sugestão não é.
-            console.error('Erro no stream de categorização:', err)
-            write(buildDoneEvent())
-          } finally {
-            controller.close()
+        const byRowNumber = new Map(results.map((r) => [r.rowNumber, r]))
+        for (const [rowNumber, suggestedName] of suggestions) {
+          const row = byRowNumber.get(rowNumber)
+          if (!row || row.categoryId) continue
+          const resolved = resolveCategory(suggestedName, row.type, categories ?? [])
+          if (resolved.category) {
+            row.categoryId = resolved.category.id
+            row.categoryName = resolved.category.name
+            row.categorySource = 'ai'
           }
-        },
-      })
+        }
 
-      return new Response(stream, {
-        headers: { ...corsHeaders, 'Content-Type': 'application/x-ndjson' },
-      })
+        return jsonResponse(buildDoneEvent())
+      } catch (err) {
+        // Best-effort: qualquer erro aqui não deveria acontecer (a IA já é
+        // tolerante a falha por dentro), mas se acontecer devolve o
+        // resultado da validação mesmo assim — categoria em branco é
+        // recuperável (usuário categoriza depois), perder a validação
+        // inteira por um erro na sugestão não é.
+        console.error('Erro na categorização:', err)
+        return jsonResponse(buildDoneEvent())
+      } finally {
+        if (progressChannel) await supabaseClient.removeChannel(progressChannel)
+      }
     }
 
     if (action === 'commit') {

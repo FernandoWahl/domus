@@ -721,11 +721,13 @@ const invokeImportFunction = async (formData: FormData) => {
 }
 
 // A validação (categorização por IA) pode levar bastante tempo em arquivos
-// grandes — supabase.functions.invoke espera o corpo inteiro antes de
-// devolver, sem meio de mostrar progresso. Aqui a function responde em NDJSON
-// (1 objeto JSON por linha: "progress"* -> "done"), então usa fetch cru +
-// leitura incremental do body pra ir atualizando a tela conforme os eventos
-// chegam, em vez de só esperar tudo de uma vez.
+// grandes. Progresso real via Realtime Broadcast (canal import-progress-
+// <jobId>, a function manda os eventos) em vez de ler a resposta HTTP aos
+// poucos — streaming NDJSON não atravessa de forma confiável o gateway da
+// Supabase hospedada (Kong buferiza a resposta inteira até a function
+// terminar), então a barra ficava presa em "0 / N" até tudo acabar de uma
+// vez. Com Broadcast (WebSocket, caminho separado do gateway HTTP) os
+// eventos chegam de verdade conforme cada lote é processado.
 interface ImportValidateDoneEvent {
   rows: ValidatedRow[]
   categorizationAvailable: boolean
@@ -733,56 +735,32 @@ interface ImportValidateDoneEvent {
   categorizationSkippedCount: number
 }
 
-const invokeImportValidateStreaming = async (
+const invokeImportValidate = async (
   formData: FormData,
-  onProgress: (p: { message: string; current?: number; total?: number }) => void,
+  jobId: string,
+  onProgress: (p: { current: number; total: number }) => void,
 ): Promise<ImportValidateDoneEvent> => {
-  const { data: { session } } = await supabase.auth.getSession()
-  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/import-transactions`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${session?.access_token}` },
-    body: formData,
-  })
+  const channel = supabase.channel(`import-progress-${jobId}`)
+  channel.on('broadcast', { event: 'progress' }, ({ payload }) => onProgress(payload as { current: number; total: number }))
+  await new Promise<void>((resolve) => channel.subscribe((status) => { if (status === 'SUBSCRIBED') resolve() }))
 
-  if (!response.ok) {
-    let errMsg = 'Erro na comunicação com o servidor'
-    try {
-      const errBody = await response.json()
-      if (errBody?.error) errMsg = errBody.error
-    } catch {
-      // corpo não era JSON parseável; mantém mensagem genérica
+  try {
+    const { data: { session } } = await supabase.auth.getSession()
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/import-transactions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+      body: formData,
+    })
+
+    const data = await response.json().catch(() => null)
+    if (!response.ok) {
+      throw new Error(data?.error || 'Erro na comunicação com o servidor')
     }
-    throw new Error(errMsg)
+    if (!data) throw new Error('Resposta inválida do servidor')
+    return data as ImportValidateDoneEvent
+  } finally {
+    await supabase.removeChannel(channel)
   }
-  if (!response.body) throw new Error('Resposta sem corpo')
-
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-  let buffer = ''
-  let doneEvent: ImportValidateDoneEvent | null = null
-
-  const handleLine = (line: string) => {
-    const trimmed = line.trim()
-    if (!trimmed) return
-    const evt = JSON.parse(trimmed)
-    if (evt.type === 'progress') onProgress(evt)
-    else if (evt.type === 'done') doneEvent = evt
-    else if (evt.type === 'error') throw new Error(evt.error || 'Erro ao processar o arquivo')
-  }
-
-  while (true) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += value
-    let newlineIndex
-    while ((newlineIndex = buffer.indexOf('\n')) >= 0) {
-      handleLine(buffer.slice(0, newlineIndex))
-      buffer = buffer.slice(newlineIndex + 1)
-    }
-  }
-  if (buffer) handleLine(buffer)
-
-  if (!doneEvent) throw new Error('Resposta incompleta do servidor')
-  return doneEvent
 }
 
 const handleValidate = async () => {
@@ -793,13 +771,15 @@ const handleValidate = async () => {
   categorizationSkippedCount.value = 0
   validationProgress.value = null
   try {
+    const jobId = crypto.randomUUID()
     const formData = new FormData()
     formData.append('action', 'validate')
     formData.append('type', importType.value)
     formData.append('targetId', targetId.value)
     formData.append('file', selectedFile.value)
+    formData.append('jobId', jobId)
 
-    const data = await invokeImportValidateStreaming(formData, (p) => { validationProgress.value = p })
+    const data = await invokeImportValidate(formData, jobId, (p) => { validationProgress.value = { message: 'Sugerindo categorias por IA...', ...p } })
     previewRows.value = data.rows
     categorizationSkippedCount.value = data.categorizationSkipped ? data.categorizationSkippedCount : 0
     const initialSelection: Record<number, boolean> = {}

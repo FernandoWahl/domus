@@ -150,7 +150,7 @@ export async function suggestCategoriesForRows(
   apiKey: string | null,
   workspaceId: string,
   source: string,
-  onProgress?: (processed: number, total: number) => void,
+  onProgress?: (processed: number, total: number) => void | Promise<void>,
 ): Promise<Map<number, string>> {
   if (!apiKey || rows.length === 0 || categories.length === 0) return new Map()
 
@@ -168,7 +168,7 @@ export async function suggestCategoriesForRows(
       for (const [rowNumber, category] of result) merged.set(rowNumber, category)
     }
     processed += group.reduce((sum, batch) => sum + batch.length, 0)
-    onProgress?.(Math.min(processed, rows.length), rows.length)
+    await onProgress?.(Math.min(processed, rows.length), rows.length)
   }
   return merged
 }
