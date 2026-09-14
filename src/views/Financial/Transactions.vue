@@ -801,6 +801,18 @@ const confirmDeleteTransaction = async () => {
   try {
     const { error } = await supabase.from('transactions').delete().eq('id', tx.id);
     if (error) throw error;
+
+    // total_amount da fatura não é recalculado por trigger nenhum — cada
+    // lugar que grava/apaga transação é responsável por ajustar manualmente
+    // (mesmo padrão do delete_transaction do Cato, cato-core.ts). Faltava
+    // aqui: apagar transação de cartão por essa tela deixava a fatura com o
+    // valor antigo.
+    if (tx.invoice_id) {
+      const signedAmount = tx.type === 'expense' ? -Number(tx.amount) : Number(tx.amount);
+      const { data: inv } = await supabase.from('invoices').select('total_amount').eq('id', tx.invoice_id).single();
+      if (inv) await supabase.from('invoices').update({ total_amount: Number(inv.total_amount) + signedAmount }).eq('id', tx.invoice_id);
+    }
+
     toast.success('Transação excluída com sucesso!');
     deleteModal.value.show = false;
     fetchTransactions();
