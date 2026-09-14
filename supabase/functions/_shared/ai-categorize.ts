@@ -71,9 +71,20 @@ export async function suggestCategoriesForBatch(
     ...batch.map((r) => `${r.rowNumber}. [${r.type === 'income' ? 'receita' : 'despesa'}] ${r.description}${r.notes ? ` (${r.notes})` : ''} — R$ ${r.amount.toFixed(2)}`),
   ].join('\n')
 
+  // fetch sem timeout travava a Edge Function inteira (e a isolate levava
+  // shutdown forçado da plataforma, sem erro nenhum pra tratar) se a
+  // OpenRouter demorasse demais/nunca respondesse pra um lote. AbortController
+  // garante que o lote falha rápido (cai no catch, vira "sem sugestão" pro
+  // lote, best-effort) em vez de travar a importação inteira.
+  const AI_CATEGORIZE_BATCH_TIMEOUT_MS = 30_000
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), AI_CATEGORIZE_BATCH_TIMEOUT_MS)
+
   try {
+    console.log(`[ai-categorize] lote de ${batch.length} linhas — chamando OpenRouter (timeout ${AI_CATEGORIZE_BATCH_TIMEOUT_MS}ms)`)
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         'Authorization': `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -114,6 +125,7 @@ export async function suggestCategoriesForBatch(
       }),
     })
 
+    console.log(`[ai-categorize] OpenRouter respondeu — status ${response.status}`)
     if (!response.ok) {
       console.error(`Erro OpenRouter categorização (${response.status}):`, await response.text())
       return suggestions
@@ -138,8 +150,15 @@ export async function suggestCategoriesForBatch(
       if (s.category) suggestions.set(s.rowNumber, s.category)
     }
   } catch (err) {
-    console.error('Erro ao chamar categorização por IA:', err)
+    if (controller.signal.aborted) {
+      console.error(`[ai-categorize] lote de ${batch.length} linhas ABORTADO por timeout (${AI_CATEGORIZE_BATCH_TIMEOUT_MS}ms) — seguindo sem sugestão pra esse lote`)
+    } else {
+      console.error('Erro ao chamar categorização por IA:', err)
+    }
+  } finally {
+    clearTimeout(timeoutId)
   }
+  console.log(`[ai-categorize] lote de ${batch.length} linhas terminou — ${suggestions.size} sugestões`)
 
   return suggestions
 }
@@ -159,16 +178,20 @@ export async function suggestCategoriesForRows(
     batches.push(rows.slice(i, i + AI_CATEGORIZE_BATCH_SIZE))
   }
 
+  console.log(`[ai-categorize] ${rows.length} linhas — ${batches.length} lotes de até ${AI_CATEGORIZE_BATCH_SIZE}, concorrência ${AI_CATEGORIZE_CONCURRENCY}`)
   const merged = new Map<number, string>()
   let processed = 0
   for (let i = 0; i < batches.length; i += AI_CATEGORIZE_CONCURRENCY) {
     const group = batches.slice(i, i + AI_CATEGORIZE_CONCURRENCY)
+    console.log(`[ai-categorize] iniciando grupo de ${group.length} lotes em paralelo (${i}-${i + group.length} de ${batches.length})`)
     const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categories, apiKey, workspaceId, source)))
+    console.log(`[ai-categorize] grupo terminou`)
     for (const result of results) {
       for (const [rowNumber, category] of result) merged.set(rowNumber, category)
     }
     processed += group.reduce((sum, batch) => sum + batch.length, 0)
     await onProgress?.(Math.min(processed, rows.length), rows.length)
   }
+  console.log(`[ai-categorize] terminou tudo — ${merged.size} sugestões de ${rows.length} linhas`)
   return merged
 }
