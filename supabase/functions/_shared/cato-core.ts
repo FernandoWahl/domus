@@ -1467,7 +1467,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
         await supabase.from('invoices').update({ total_amount: Number(inv.total_amount) + delta }).eq('id', invoice_id);
       }
 
-      return `${payload.type === 'income' ? 'Receita' : 'Despesa'} de R$ ${Number(payload.amount).toFixed(2)} criada com sucesso.`;
+      const link = `https://domus.fwahl.me/transactions/${payload.type === 'income' ? 'income' : 'expense'}/${tx.id}`;
+      return `${payload.type === 'income' ? 'Receita' : 'Despesa'} de R$ ${Number(payload.amount).toFixed(2)} criada com sucesso. ${link}`;
     },
 
     update_transaction: async (payload: any) => {

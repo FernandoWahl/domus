@@ -122,9 +122,11 @@ const cardId = route.params.id as string;
 // Computed
 
 // Sempre os 12 meses do ano escolhido — usa a fatura real quando existe,
-// senão sintetiza zerada: mês futuro (ou o atual) ainda não tem fatura
-// gerada, mas conta como "Aberta" (é o mesmo que vai acontecer quando a
-// fatura de verdade for criada). Mês passado sem fatura real fica sem badge.
+// senão sintetiza: mês futuro (ou o atual) ainda não tem fatura gerada, mas
+// conta como "Aberta" (é o mesmo que vai acontecer quando a fatura de
+// verdade for criada). Mês passado sem fatura real vira "Fechada" zerada —
+// o ciclo já passou sem gasto nenhum, mesmo resultado de uma fatura real
+// fechada em R$0 (vale mesmo pra mês anterior à criação do cartão).
 const yearInvoices = computed(() => {
   const realByMonth = new Map(
     invoices.value.filter(inv => inv.year === selectedYear.value).map(inv => [inv.month, inv])
@@ -142,7 +144,7 @@ const yearInvoices = computed(() => {
       id: null,
       month,
       year: selectedYear.value,
-      status: isFutureOrCurrent ? 'open' : 'none',
+      status: isFutureOrCurrent ? 'open' : 'closed',
       total_amount: 0,
       due_date: null,
       credit_card_id: cardId,
