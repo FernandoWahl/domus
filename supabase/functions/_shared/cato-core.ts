@@ -1435,8 +1435,18 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
 export function buildCommitHandlers(supabase: any, workspaceId: string): Record<string, (payload: any) => Promise<string>> {
   return {
     create_transaction: async (payload: any) => {
+      // get_or_create_invoice_for_card e register_estoque_consumption têm proteção
+      // própria por is_workspace_member, mas ela só roda quando o chamador NÃO é
+      // service_role — como este handler chama via client SERVICE_ROLE_KEY, a
+      // checagem é pulada dentro do RPC. Confirmar posse aqui antes de invocar.
+      if (payload.account_id) {
+        const { data: acc } = await supabase.from('accounts').select('id').eq('id', payload.account_id).eq('workspace_id', workspaceId).maybeSingle();
+        if (!acc) throw new Error('Conta não encontrada.');
+      }
       let invoice_id = null;
       if (payload.credit_card_id) {
+        const { data: card } = await supabase.from('credit_cards').select('id').eq('id', payload.credit_card_id).eq('workspace_id', workspaceId).maybeSingle();
+        if (!card) throw new Error('Cartão não encontrado.');
         const { data: invId, error } = await supabase.rpc('get_or_create_invoice_for_card', { p_card_id: payload.credit_card_id, p_date: payload.date });
         if (error) throw new Error(error.message);
         invoice_id = invId;
@@ -1477,10 +1487,10 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
     },
 
     update_transaction: async (payload: any) => {
-      const { data: before } = await supabase.from('transactions').select('amount, type, invoice_id').eq('id', payload.transaction_id).single();
+      const { data: before } = await supabase.from('transactions').select('amount, type, invoice_id').eq('id', payload.transaction_id).eq('workspace_id', workspaceId).maybeSingle();
       if (!before) throw new Error('Transação não encontrada.');
 
-      const { error } = await supabase.from('transactions').update(payload.changes).eq('id', payload.transaction_id);
+      const { error } = await supabase.from('transactions').update(payload.changes).eq('id', payload.transaction_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
 
       if (payload.changes.amount !== undefined && before.invoice_id) {
@@ -1494,8 +1504,9 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
     },
 
     delete_transaction: async (payload: any) => {
-      const { data: tx } = await supabase.from('transactions').select('amount, type, invoice_id').eq('id', payload.transaction_id).single();
-      const { error } = await supabase.from('transactions').delete().eq('id', payload.transaction_id);
+      const { data: tx } = await supabase.from('transactions').select('amount, type, invoice_id').eq('id', payload.transaction_id).eq('workspace_id', workspaceId).maybeSingle();
+      if (!tx) throw new Error('Transação não encontrada.');
+      const { error } = await supabase.from('transactions').delete().eq('id', payload.transaction_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
 
       if (tx?.invoice_id) {
@@ -1508,55 +1519,55 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
     },
 
     create_category: async (payload: any) => {
-      const { error } = await supabase.from('categories').insert(payload);
+      const { error } = await supabase.from('categories').insert({ ...payload, workspace_id: workspaceId });
       if (error) throw new Error(error.message);
       return `Categoria "${payload.name}" criada.`;
     },
 
     rename_category: async (payload: any) => {
-      const { error } = await supabase.from('categories').update({ name: payload.new_name }).eq('id', payload.category_id);
+      const { error } = await supabase.from('categories').update({ name: payload.new_name }).eq('id', payload.category_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
       return `Categoria renomeada pra "${payload.new_name}".`;
     },
 
     delete_category: async (payload: any) => {
-      const { error } = await supabase.from('categories').delete().eq('id', payload.category_id);
+      const { error } = await supabase.from('categories').delete().eq('id', payload.category_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
       return `Categoria "${payload.name}" apagada.`;
     },
 
     create_tag: async (payload: any) => {
-      const { error } = await supabase.from('tags').insert(payload);
+      const { error } = await supabase.from('tags').insert({ ...payload, workspace_id: workspaceId });
       if (error) throw new Error(error.message);
       return `Tag "${payload.name}" criada.`;
     },
 
     rename_tag: async (payload: any) => {
-      const { error } = await supabase.from('tags').update({ name: payload.new_name }).eq('id', payload.tag_id);
+      const { error } = await supabase.from('tags').update({ name: payload.new_name }).eq('id', payload.tag_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
       return `Tag renomeada pra "${payload.new_name}".`;
     },
 
     delete_tag: async (payload: any) => {
-      const { error } = await supabase.from('tags').delete().eq('id', payload.tag_id);
+      const { error } = await supabase.from('tags').delete().eq('id', payload.tag_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
       return `Tag "${payload.name}" apagada.`;
     },
 
     create_subscription: async (payload: any) => {
-      const { error } = await supabase.from('subscriptions').insert(payload);
+      const { error } = await supabase.from('subscriptions').insert({ ...payload, workspace_id: workspaceId });
       if (error) throw new Error(error.message);
       return `Assinatura "${payload.name}" criada.`;
     },
 
     update_subscription: async (payload: any) => {
-      const { error } = await supabase.from('subscriptions').update(payload.changes).eq('id', payload.subscription_id);
+      const { error } = await supabase.from('subscriptions').update(payload.changes).eq('id', payload.subscription_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
       return 'Assinatura atualizada com sucesso.';
     },
 
     delete_subscription: async (payload: any) => {
-      const { error } = await supabase.from('subscriptions').delete().eq('id', payload.subscription_id);
+      const { error } = await supabase.from('subscriptions').delete().eq('id', payload.subscription_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
       return `Assinatura "${payload.name}" apagada.`;
     },
@@ -1564,6 +1575,10 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
     // source='ia' (não 'manual') pra diferenciar no histórico o que foi
     // baixado via Cato — mesmo campo extensível já usado por scan/futuro.
     estoque_consumption: async (payload: any) => {
+      // register_estoque_consumption pula a checagem de is_workspace_member quando
+      // chamada via service_role (ver comentário em create_transaction acima).
+      const { data: item } = await supabase.from('estoque_items').select('id').eq('id', payload.item_id).eq('workspace_id', workspaceId).maybeSingle();
+      if (!item) throw new Error('Item não encontrado.');
       const { error } = await supabase.rpc('register_estoque_consumption', {
         p_item_id: payload.item_id, p_quantity: payload.quantity, p_source: 'ia', p_notes: payload.notes,
       });
@@ -1591,13 +1606,14 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
       }
 
       if (payload.lote_id) {
-        const { data: lote, error: fetchErr } = await supabase.from('estoque_lotes').select('quantity').eq('id', payload.lote_id).single();
+        const { data: lote, error: fetchErr } = await supabase.from('estoque_lotes').select('quantity').eq('id', payload.lote_id).eq('workspace_id', workspaceId).maybeSingle();
         if (fetchErr) throw new Error(fetchErr.message);
+        if (!lote) throw new Error('Lote não encontrado.');
         const { error: movErr } = await supabase.from('estoque_movements').insert({
           item_id: payload.item_id, lote_id: payload.lote_id, workspace_id: workspaceId, type: 'in', quantity: payload.quantity, source: 'ia', notes: payload.notes,
         });
         if (movErr) throw new Error(movErr.message);
-        const { error: updErr } = await supabase.from('estoque_lotes').update({ quantity: Number(lote.quantity) + Number(payload.quantity) }).eq('id', payload.lote_id);
+        const { error: updErr } = await supabase.from('estoque_lotes').update({ quantity: Number(lote.quantity) + Number(payload.quantity) }).eq('id', payload.lote_id).eq('workspace_id', workspaceId);
         if (updErr) throw new Error(updErr.message);
         return `${payload.quantity} adicionado ao lote existente de "${payload.item_name}".`;
       }

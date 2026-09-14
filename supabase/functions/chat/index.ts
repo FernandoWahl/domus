@@ -4,12 +4,17 @@ import { getWorkspaceOpenRouterKey, notConfiguredResponse } from "../_shared/ope
 import {
   buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI,
 } from "../_shared/cato-core.ts"
+import { resolvePendingAction } from "../_shared/pending-action.ts"
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // mora em _shared/cato-core.ts — reusado também pelo telegram-webhook. Esse
 // arquivo cuida só do fluxo HTTP em si (auth JWT, ações get_history/
 // list_conversations/execute_action, anexos, persistência em
 // chat_conversations/chat_messages).
+
+// Mesmo TTL do telegram-webhook (PENDING_TTL_MS) — pending_action de
+// chat_messages segue o mesmo contrato de channel_links.pending_action.
+const PENDING_TTL_MS = 5 * 60 * 1000
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -47,7 +52,7 @@ serve(async (req) => {
     }
 
     // 4. Parse do Request
-    const { message, conversationId, workspaceId, action, attachmentUrl, attachmentName, actionType, payload, card } = await req.json()
+    const { message, conversationId, workspaceId, action, attachmentUrl, attachmentName, actionType, card } = await req.json()
 
     // 5. Autorização: usuário precisa ser membro do workspaceId informado
     //    (checagem única, cobre tanto get_history quanto o fluxo principal)
@@ -98,29 +103,48 @@ serve(async (req) => {
     }
 
     // 7c. AÇÃO: EXECUTAR AÇÃO CONFIRMADA (fase 2 — escrita) — o usuário
-    // clicou "Confirmar" no cartão de proposta do chat. payload já vem com
-    // ids resolvidos (não nomes) do passo de proposta (propose_*); aqui só
-    // grava de verdade. Nunca chamado direto pelo modelo.
-    if (action === 'execute_action' && workspaceId && actionType) {
+    // clicou "Confirmar" no cartão de proposta do chat. F-01 (auditoria
+    // 14/09/2026): actionType/payload NUNCA vêm mais do body — só serviam
+    // pra IDOR (usuário forjava payload.transaction_id de outro workspace).
+    // A pendência real é lida de volta de chat_messages.pending_action
+    // (gravada pelo próprio servidor na resposta da IA, ver passo 8 abaixo)
+    // — mesmo padrão que telegram-webhook já usa com channel_links.pending_action.
+    if (action === 'execute_action' && workspaceId && conversationId) {
+      const { data: lastAiMessage } = await supabase
+        .from('chat_messages')
+        .select('id, pending_action, pending_action_expires_at')
+        .eq('conversation_id', conversationId)
+        .eq('workspace_id', workspaceId)
+        .eq('is_user', false)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const resolved = resolvePendingAction(lastAiMessage, actionType);
+      if (!resolved.valid) {
+        return new Response(JSON.stringify({ error: resolved.error }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
       const commitHandlers = buildCommitHandlers(supabase, workspaceId);
-      const handler = commitHandlers[actionType];
+      const handler = commitHandlers[resolved.action!];
       if (!handler) {
-        return new Response(JSON.stringify({ error: `Ação "${actionType}" desconhecida.` }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ error: `Ação "${resolved.action}" desconhecida.` }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
       try {
-        const resultText = await handler(payload || {});
+        const resultText = await handler(resolved.payload || {});
         // Reaproveita o card que veio da proposta (propose_*) pra também
         // persistir/mostrar o resultado como cartão, só marcando concluído.
         const resultUiBlocks = card ? [{ type: 'card', ...card, footer: card.footer || 'Registrado com sucesso.' }] : null;
-        if (conversationId) {
-          await supabase.from('chat_messages').insert({
-            conversation_id: conversationId,
-            workspace_id: workspaceId,
-            content: resultText,
-            is_user: false,
-            ui_blocks: resultUiBlocks
-          });
-        }
+        // Zera a pendência ANTES de responder — impede reexecução da mesma
+        // pending_action (mesmo padrão de clearPending do telegram-webhook).
+        await supabase.from('chat_messages').update({ pending_action: null, pending_action_expires_at: null }).eq('id', lastAiMessage!.id);
+        await supabase.from('chat_messages').insert({
+          conversation_id: conversationId,
+          workspace_id: workspaceId,
+          content: resultText,
+          is_user: false,
+          ui_blocks: resultUiBlocks
+        });
         return new Response(JSON.stringify({ response: resultText, uiBlocks: resultUiBlocks }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       } catch (commitError: any) {
         return new Response(JSON.stringify({ error: commitError.message || 'Erro ao executar ação.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -289,7 +313,8 @@ serve(async (req) => {
         content: catoResponse,
         is_user: false,
         ui_blocks: uiBlocks.length ? uiBlocks : null,
-        pending_action: pendingAction || null
+        pending_action: pendingAction || null,
+        pending_action_expires_at: pendingAction ? new Date(Date.now() + PENDING_TTL_MS).toISOString() : null
       });
 
     // chat_conversations.updated_at já é atualizado sozinho por

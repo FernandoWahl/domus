@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { getWorkspaceMember, assertRoleNotOwner, sanitizeAuthUser } from '../_shared/tenant-guard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -109,11 +110,11 @@ serve(async (req) => {
       })
       const authById = new Map((authUsers.users || []).map(u => [u.id, u]))
 
-      // Combina dado de auth (email, banned_until etc) com role/joined_at da
-      // membership — mantém o formato antigo (spread do auth user) por
-      // compatibilidade, só adiciona os campos novos.
+      // Combina dado de auth (email, banned_until) com role/joined_at da
+      // membership — só os campos que a UI usa (ver Members.vue), nunca o
+      // objeto de auth inteiro (identities/app_metadata/tokens).
       const users = members.map(m => ({
-        ...(authById.get(m.user_id) || { id: m.user_id }),
+        ...sanitizeAuthUser(authById.get(m.user_id), m.user_id),
         membership_id: m.id,
         role: m.role,
         joined_at: m.joined_at,
@@ -125,6 +126,15 @@ serve(async (req) => {
     }
 
     if (action === 'invite') {
+      try {
+        assertRoleNotOwner(role)
+      } catch (e: any) {
+        return new Response(JSON.stringify({ error: e.message }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
       // Verificar se usuário já existe
       const { data: existingUser } = await supabaseClient
         .from('profiles')
@@ -206,19 +216,16 @@ serve(async (req) => {
       // silenciosamente (PATCH retornava 204 com 0 linhas afetadas). A
       // checagem de permissão owner/admin já acontece acima, antes de
       // chegar aqui — só falta a ação em si, rodando com service_role.
-      if (role === 'owner') {
-        return new Response(JSON.stringify({ error: 'Não é possível definir o papel de proprietário por aqui' }), {
+      try {
+        assertRoleNotOwner(role)
+      } catch (e: any) {
+        return new Response(JSON.stringify({ error: e.message }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
 
-      const { data: targetMember } = await supabaseClient
-        .from('workspace_members')
-        .select('role')
-        .eq('workspace_id', workspace_id)
-        .eq('user_id', user_id)
-        .single()
+      const targetMember = await getWorkspaceMember(supabaseClient, workspace_id, user_id)
 
       if (targetMember?.role === 'owner') {
         return new Response(JSON.stringify({ error: 'Não é possível alterar o papel do proprietário' }), {
@@ -240,26 +247,37 @@ serve(async (req) => {
       })
     }
 
-    if (action === 'ban') {
+    if (action === 'ban' || action === 'unban') {
+      // admin.updateUserById é ação GLOBAL do Supabase Auth (afeta a conta
+      // inteira em toda a plataforma) — o gate acima só prova que o
+      // CHAMADOR é owner/admin do workspace_id informado por ele mesmo,
+      // nunca que o user_id ALVO pertence a esse mesmo workspace.
+      const targetMember = await getWorkspaceMember(supabaseClient, workspace_id, user_id)
+
+      if (!targetMember) {
+        return new Response(JSON.stringify({ error: 'Usuário não pertence a este workspace' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
+      if (targetMember.role === 'owner') {
+        return new Response(JSON.stringify({ error: 'Não é possível banir o proprietário' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+
       const { error } = await admin.updateUserById(user_id, {
-        ban_duration: `${hours}h`
+        ban_duration: action === 'ban' ? `${hours}h` : 'none'
       })
 
       if (error) throw error
 
-      return new Response(JSON.stringify({ success: true, message: `Usuário banido por ${hours} horas` }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      })
-    }
-
-    if (action === 'unban') {
-      const { error } = await admin.updateUserById(user_id, {
-        ban_duration: 'none'
-      })
-
-      if (error) throw error
-
-      return new Response(JSON.stringify({ success: true, message: 'Usuário desbanido' }), {
+      return new Response(JSON.stringify({
+        success: true,
+        message: action === 'ban' ? `Usuário banido por ${hours} horas` : 'Usuário desbanido'
+      }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }

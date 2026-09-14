@@ -1,0 +1,164 @@
+// Testes de regressão de isolamento de tenant pros commit handlers de
+// cato-core.ts (auditoria de segurança 14/09/2026 — F-02, F-03, F-04, e 2
+// achados extras encontrados na auditoria dos 14 handlers: create_transaction
+// e estoque_consumption confiando em RPCs cuja própria checagem de
+// is_workspace_member é pulada quando chamadas com SERVICE_ROLE_KEY).
+//
+// Rodar: deno test supabase/functions/_shared/cato-core.test.ts
+
+import { assertEquals, assertRejects } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
+import { buildCommitHandlers } from './cato-core.ts'
+import { makeFakeSupabase } from './test-utils/fake-supabase.ts'
+
+const WORKSPACE_A = 'workspace-a'
+const WORKSPACE_B = 'workspace-b'
+
+function seedDb() {
+  return {
+    transactions: [{ id: 'tx-b', workspace_id: WORKSPACE_B, amount: 100, type: 'expense', invoice_id: null }],
+    subscriptions: [{ id: 'sub-b', workspace_id: WORKSPACE_B, name: 'Netflix' }],
+    categories: [{ id: 'cat-b', workspace_id: WORKSPACE_B, name: 'Mercado' }],
+    tags: [{ id: 'tag-b', workspace_id: WORKSPACE_B, name: 'Casa' }],
+    estoque_lotes: [{ id: 'lote-b', workspace_id: WORKSPACE_B, quantity: 5 }],
+    estoque_movements: [] as any[],
+    accounts: [{ id: 'acc-b', workspace_id: WORKSPACE_B }],
+    credit_cards: [{ id: 'card-b', workspace_id: WORKSPACE_B }],
+    estoque_items: [{ id: 'item-b', workspace_id: WORKSPACE_B }],
+  }
+}
+
+// ---- F-02: update/delete por id sem filtro de workspace_id ----
+
+Deno.test('F-02 update_transaction rejeita transação de outro workspace e não altera o registro', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.update_transaction({ transaction_id: 'tx-b', changes: { amount: 0.01 } }))
+  assertEquals(db.transactions[0].amount, 100) // não foi alterada
+})
+
+Deno.test('F-02 delete_transaction rejeita transação de outro workspace e não apaga o registro', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.delete_transaction({ transaction_id: 'tx-b' }))
+  assertEquals(db.transactions.length, 1) // continua existindo
+})
+
+Deno.test('F-02 update_transaction funciona normalmente dentro do próprio workspace', async () => {
+  const db = seedDb()
+  db.transactions.push({ id: 'tx-a', workspace_id: WORKSPACE_A, amount: 50, type: 'expense', invoice_id: null })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  const result = await handlers.update_transaction({ transaction_id: 'tx-a', changes: { amount: 75 } })
+  assertEquals(result, 'Transação atualizada com sucesso.')
+  assertEquals(db.transactions.find((t) => t.id === 'tx-a')?.amount, 75)
+})
+
+Deno.test('F-02 update_subscription/delete_subscription rejeitam assinatura de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.update_subscription({ subscription_id: 'sub-b', changes: { name: 'Hackeado' } })
+  assertEquals(db.subscriptions[0].name, 'Netflix') // update com filtro errado não bate em nenhuma linha — nome intacto
+
+  await handlers.delete_subscription({ subscription_id: 'sub-b' })
+  assertEquals(db.subscriptions.length, 1) // delete com filtro errado não apaga nada
+})
+
+Deno.test('F-02 estoque_entry (lote existente) rejeita lote de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.estoque_entry({ item_id: 'item-b', lote_id: 'lote-b', quantity: 999, item_name: 'x' }))
+  assertEquals(db.estoque_lotes[0].quantity, 5) // não foi incrementado
+})
+
+// ---- F-03: insert de payload cru (incluindo workspace_id do chamador) ----
+
+Deno.test('F-03 create_category ignora workspace_id vindo do payload e usa o do chamador', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.create_category({ workspace_id: WORKSPACE_B, name: 'Forjada', type: 'expense' })
+  const created = db.categories.find((c) => c.name === 'Forjada')
+  assertEquals(created?.workspace_id, WORKSPACE_A)
+})
+
+Deno.test('F-03 create_tag ignora workspace_id vindo do payload', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.create_tag({ workspace_id: WORKSPACE_B, name: 'Forjada' })
+  const created = db.tags.find((t) => t.name === 'Forjada')
+  assertEquals(created?.workspace_id, WORKSPACE_A)
+})
+
+Deno.test('F-03 create_subscription ignora workspace_id vindo do payload', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.create_subscription({ workspace_id: WORKSPACE_B, name: 'Forjada' })
+  const created = db.subscriptions.find((s) => s.name === 'Forjada')
+  assertEquals(created?.workspace_id, WORKSPACE_A)
+})
+
+// ---- F-04: rename/delete de categoria/tag sem filtro de workspace_id ----
+
+Deno.test('F-04 rename_category/delete_category rejeitam categoria de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.rename_category({ category_id: 'cat-b', new_name: 'Hackeada' })
+  assertEquals(db.categories[0].name, 'Mercado')
+
+  await handlers.delete_category({ category_id: 'cat-b', name: 'Mercado' })
+  assertEquals(db.categories.length, 1)
+})
+
+Deno.test('F-04 rename_tag/delete_tag rejeitam tag de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.rename_tag({ tag_id: 'tag-b', new_name: 'Hackeada' })
+  assertEquals(db.tags[0].name, 'Casa')
+
+  await handlers.delete_tag({ tag_id: 'tag-b', name: 'Casa' })
+  assertEquals(db.tags.length, 1)
+})
+
+// ---- Extras encontrados na auditoria dos 14 handlers (P2 do plano) ----
+
+Deno.test('create_transaction rejeita account_id de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.create_transaction({ type: 'expense', amount: 10, date: '2026-09-14', merchant_name: 'x', account_id: 'acc-b' }))
+})
+
+Deno.test('create_transaction rejeita credit_card_id de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.create_transaction({ type: 'expense', amount: 10, date: '2026-09-14', merchant_name: 'x', credit_card_id: 'card-b' }))
+})
+
+Deno.test('estoque_consumption rejeita item_id de outro workspace (RPC pula is_workspace_member com service_role)', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.estoque_consumption({ item_id: 'item-b', quantity: 1, notes: null }))
+})

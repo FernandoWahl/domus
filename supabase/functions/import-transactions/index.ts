@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as XLSX from 'npm:xlsx@0.18.5'
 import { getWorkspaceOpenRouterKey } from '../_shared/openrouter.ts'
 import { normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
+import { sanitizeImportRow } from '../_shared/import-row-guard.ts'
 
 // Importação em massa de transações (conta ou cartão de crédito) via XLSX.
 // Duas ações no mesmo endpoint, sempre via multipart/form-data:
@@ -465,6 +466,35 @@ serve(async (req) => {
         return jsonResponse({ error: 'Nenhuma linha selecionada para importar' }, 400)
       }
 
+      // F-08 (auditoria de segurança 14/09/2026): categoryId/tagIds vêm do
+      // JSON que o cliente reenvia depois do `validate` — o passo `validate`
+      // já resolve os dois escopados a `workspaceId` (linhas 317-325), mas o
+      // `commit` não reconfirmava que o cliente não trocou esses ids por
+      // outros de outro workspace antes de reenviar. Revalida aqui, uma vez,
+      // antes do loop de insert.
+      const requestedCategoryIds = [...new Set(rows.map((r) => r.categoryId).filter(Boolean))] as string[]
+      const requestedTagIds = [...new Set(rows.flatMap((r) => r.tagIds || []))] as string[]
+
+      const validCategoryIds = new Set<string>()
+      if (requestedCategoryIds.length > 0) {
+        const { data: validCategories } = await supabaseClient
+          .from('categories')
+          .select('id')
+          .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+          .in('id', requestedCategoryIds)
+        for (const c of validCategories ?? []) validCategoryIds.add(c.id)
+      }
+
+      const validTagIds = new Set<string>()
+      if (requestedTagIds.length > 0) {
+        const { data: validTags } = await supabaseClient
+          .from('tags')
+          .select('id')
+          .eq('workspace_id', workspaceId)
+          .in('id', requestedTagIds)
+        for (const t of validTags ?? []) validTagIds.add(t.id)
+      }
+
       const results: { rowNumber: number; success: boolean; error?: string }[] = []
 
       for (const row of rows) {
@@ -472,6 +502,8 @@ serve(async (req) => {
           if (!row.date || row.amount === null) {
             throw new Error('Linha sem data/valor válidos')
           }
+
+          const { categoryId, tagIds } = sanitizeImportRow(row, validCategoryIds, validTagIds)
 
           let transactionIds: string[] = []
 
@@ -481,7 +513,7 @@ serve(async (req) => {
               .insert({
                 workspace_id: workspaceId,
                 account_id: targetId,
-                category_id: row.categoryId,
+                category_id: categoryId,
                 amount: row.amount,
                 type: row.type,
                 date: row.date,
@@ -502,7 +534,7 @@ serve(async (req) => {
               {
                 p_workspace_id: workspaceId,
                 p_credit_card_id: targetId,
-                p_category_id: row.categoryId,
+                p_category_id: categoryId,
                 p_merchant_name: row.description,
                 p_amount_total: row.amount,
                 p_installments_count: row.installments || 1,
@@ -535,7 +567,7 @@ serve(async (req) => {
                 workspace_id: workspaceId,
                 credit_card_id: targetId,
                 invoice_id: invoiceId,
-                category_id: row.categoryId,
+                category_id: categoryId,
                 amount: row.amount,
                 type: row.type,
                 date: row.date,
@@ -564,9 +596,9 @@ serve(async (req) => {
             }
           }
 
-          if (row.tagIds.length > 0 && transactionIds.length > 0) {
+          if (tagIds.length > 0 && transactionIds.length > 0) {
             const tagInserts = transactionIds.flatMap((txId) =>
-              row.tagIds.map((tagId) => ({ transaction_id: txId, tag_id: tagId })),
+              tagIds.map((tagId) => ({ transaction_id: txId, tag_id: tagId })),
             )
             await supabaseClient.from('transaction_tags').insert(tagInserts)
           }
