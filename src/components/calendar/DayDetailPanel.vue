@@ -16,17 +16,6 @@
         </svg>
         Adicionar
       </button>
-      <button
-        v-if="hasTransactions"
-        @click="goToView"
-        class="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700 transition-colors"
-      >
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-        Visualizar
-      </button>
     </div>
 
     <div v-if="loading" class="py-6 text-center text-xs text-gray-400">Carregando...</div>
@@ -73,7 +62,6 @@ interface DaySummary {
 const props = defineProps<{
   date: Date;
   summary: DaySummary;
-  hasTransactions: boolean;
   loading: boolean;
   minExpense: number;
   maxExpense: number;
@@ -91,7 +79,6 @@ const formattedDate = computed(() => props.date.toLocaleDateString('pt-BR', { da
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
 
 const goToAdd = () => router.push(`/transactions/expense?date=${isoDate.value}`);
-const goToView = () => router.push(`/transactions/statement?date=${isoDate.value}`);
 
 const rows = computed(() => [
   {

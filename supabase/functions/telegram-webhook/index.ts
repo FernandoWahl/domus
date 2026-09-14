@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI } from "../_shared/cato-core.ts"
 import { getWorkspaceOpenRouterKey } from "../_shared/openrouter.ts"
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
+import decodeJpeg from "https://esm.sh/@jsquash/jpeg@1.4.0/decode"
+import encodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/encode"
 
 // Recebe update do Telegram e conversa com o Cato pelo mesmo motor do chat
 // web (_shared/cato-core.ts). Sem JWT de usuário — quem prova identidade é o
@@ -150,7 +152,7 @@ type ChannelLink = {
   id: string
   workspace_id: string
   conversation_id: string | null
-  pending_action: { action: string; summary: string; payload: any } | null
+  pending_action: { action: string; summary: string; payload: any; telegramPhotoFileId?: string } | null
   pending_action_expires_at: string | null
   pending_choices: { options: { label: string; value: string }[] } | null
   pending_choices_expires_at: string | null
@@ -166,7 +168,7 @@ const clearPending = (supabase: any, linkId: string) =>
 // verdade (grava no banco) e devolve o card já formatado pro Telegram.
 // Compartilhado entre o fluxo de texto e o callback do botão.
 const resolvePendingConfirm = async (supabase: any, link: ChannelLink, userText: string): Promise<string> => {
-  const pending = link.pending_action as { action: string; payload: any }
+  const pending = link.pending_action as { action: string; payload: any; telegramPhotoFileId?: string }
   const commitHandlers = buildCommitHandlers(supabase, link.workspace_id)
   const handler = commitHandlers[pending.action] as ((payload: any) => Promise<string>) | undefined
   let resultText: string
@@ -174,6 +176,23 @@ const resolvePendingConfirm = async (supabase: any, link: ChannelLink, userText:
   try {
     resultText = handler ? await handler(pending.payload || {}) : 'Ação desconhecida — não consegui confirmar.'
     cardText = handler ? formatCommitCard(pending.action, pending.payload, resultText) : `⚠️ ${escapeHtml(resultText)}`
+
+    // Comprovante mandado por foto: anexa a mesma imagem (convertida pra
+    // WebP) na transação recém-criada. O id vem raspado do link que o
+    // próprio resultText carrega (.../<uuid> ou .../<uuid>?invoice=...) —
+    // evita mudar o retorno dos outros 13 commit handlers só por causa
+    // desse único caso.
+    if (handler && pending.action === 'create_transaction' && pending.telegramPhotoFileId) {
+      const txIdMatch = resultText.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\?|$)/i)
+      if (txIdMatch) {
+        try {
+          await attachReceiptToTransaction(supabase, link.workspace_id, txIdMatch[1], pending.telegramPhotoFileId)
+        } catch (attachErr: any) {
+          console.error('Erro ao anexar comprovante na transação:', attachErr)
+          cardText += `\n\n⚠️ Transação criada, mas não consegui anexar o comprovante: ${escapeHtml(attachErr.message || 'erro desconhecido')}`
+        }
+      }
+    }
   } catch (err: any) {
     resultText = `Erro ao confirmar: ${err.message || 'erro desconhecido'}.`
     cardText = `⚠️ <b>Erro ao confirmar</b>\n\n${escapeHtml(err.message || 'erro desconhecido')}`
@@ -198,7 +217,7 @@ const resolvePendingCancel = async (supabase: any, link: ChannelLink): Promise<s
 // (getFile pega o path, o endpoint /file/ devolve os bytes de verdade).
 // Loop manual de byte pra string (em vez de spread) evita estourar o limite
 // de argumentos do V8 em imagem grande — mesmo cuidado do chat/index.ts.
-const downloadTelegramFile = async (fileId: string, mime: string): Promise<{ base64: string; mime: string } | null> => {
+const downloadTelegramFile = async (fileId: string, mime: string): Promise<{ base64: string; bytes: Uint8Array; mime: string } | null> => {
   const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
   if (!botToken) return null
   try {
@@ -212,11 +231,38 @@ const downloadTelegramFile = async (fileId: string, mime: string): Promise<{ bas
     const buf = new Uint8Array(await fileRes.arrayBuffer())
     let binary = ''
     for (let i = 0; i < buf.length; i++) binary += String.fromCharCode(buf[i])
-    return { base64: btoa(binary), mime }
+    return { base64: btoa(binary), bytes: buf, mime }
   } catch (err) {
     console.error('Erro ao baixar arquivo do Telegram:', err)
     return null
   }
+}
+
+// Converte a foto (sempre JPEG no Telegram) pra WebP antes de anexar na
+// transação — mesmo formato já aceito pelo upload manual de comprovante no
+// app (TransactionModal.vue), só que menor. jSquash decodifica/codifica via
+// WASM (busca o binário por rede no primeiro uso) — sem lib nativa de
+// imagem disponível no runtime do Deno.
+const convertJpegToWebp = async (jpegBytes: Uint8Array): Promise<Uint8Array> => {
+  const buffer = jpegBytes.buffer.slice(jpegBytes.byteOffset, jpegBytes.byteOffset + jpegBytes.byteLength) as ArrayBuffer
+  const imageData = await decodeJpeg(buffer)
+  const webp = await encodeWebp(imageData, { quality: 80 })
+  return new Uint8Array(webp)
+}
+
+// Sobe o comprovante convertido pro bucket "receipts" e vincula na
+// transação — mesmo bucket/convenção de path do upload manual
+// (`<workspace_id>/<transaction_id>/<nome>`), só que carimbado a partir da
+// foto que o próprio usuário mandou pro Cato no Telegram.
+const attachReceiptToTransaction = async (supabase: any, workspaceId: string, transactionId: string, photoFileId: string): Promise<void> => {
+  const file = await downloadTelegramFile(photoFileId, 'image/jpeg')
+  if (!file) throw new Error('Não consegui baixar a foto do Telegram de novo pra anexar.')
+  const webpBytes = await convertJpegToWebp(file.bytes)
+  const path = `${workspaceId}/${transactionId}/${crypto.randomUUID()}.webp`
+  const { error: uploadError } = await supabase.storage.from('receipts').upload(path, webpBytes, { contentType: 'image/webp' })
+  if (uploadError) throw new Error(uploadError.message)
+  const { error: updateError } = await supabase.from('transactions').update({ receipt_url: path }).eq('id', transactionId)
+  if (updateError) throw new Error(updateError.message)
 }
 
 // Turno normal do Cato: contexto + system prompt + generateCatoResponseAI +
@@ -225,7 +271,7 @@ const downloadTelegramFile = async (fileId: string, mime: string): Promise<{ bas
 // aplicável). Usado tanto por mensagem de texto/foto quanto pelo clique num
 // botão de "escolha" (que reenvia o value da opção como se fosse texto
 // digitado).
-const runCatoFlow = async (supabase: any, chatId: number | string, link: ChannelLink, userContent: any, savedText: string) => {
+const runCatoFlow = async (supabase: any, chatId: number | string, link: ChannelLink, userContent: any, savedText: string, photoFileId?: string) => {
   const stopTyping = startTyping(chatId)
   try {
     const openRouterKey = await getWorkspaceOpenRouterKey(
@@ -280,9 +326,15 @@ const runCatoFlow = async (supabase: any, chatId: number | string, link: Channel
     // Cada turno novo substitui qualquer pendência anterior — só um
     // pending_action OU pending_choices por vez faz sentido (o Cato ou
     // propõe uma ação, ou pergunta qual opção; nunca as duas coisas pro
-    // mesmo turno na prática).
+    // mesmo turno na prática). Guarda o file_id da foto junto do
+    // pending_action de criar transação — na hora de confirmar (mensagem
+    // seguinte, invocação separada) é isso que permite baixar a foto nesse
+    // exato comprovante de novo pra anexar.
+    const pendingActionToStore = pendingAction && photoFileId && pendingAction.action === 'create_transaction'
+      ? { ...pendingAction, telegramPhotoFileId: photoFileId }
+      : pendingAction
     await supabase.from('channel_links').update({
-      pending_action: pendingAction || null,
+      pending_action: pendingActionToStore || null,
       pending_action_expires_at: pendingAction ? new Date(Date.now() + PENDING_TTL_MS).toISOString() : null,
       pending_choices: pendingAction ? null : (choicesBlock ? { options: choicesBlock.options } : null),
       pending_choices_expires_at: !pendingAction && choicesBlock ? new Date(Date.now() + PENDING_TTL_MS).toISOString() : null,
@@ -529,7 +581,7 @@ serve(async (req) => {
       savedText = '[Usuário enviou uma foto de comprovante/nota]'
     }
 
-    await runCatoFlow(supabase, chatId, link, userContent, savedText)
+    await runCatoFlow(supabase, chatId, link, userContent, savedText, hasMedia ? photo.file_id : undefined)
     return new Response('ok')
   } catch (err) {
     console.error('Erro em telegram-webhook:', err)

@@ -60,7 +60,6 @@
       <DayDetailPanel
         :date="selectedDate"
         :summary="selectedSummary"
-        :has-transactions="selectedHasTransactions"
         :loading="loading"
         :min-expense="minExpense"
         :max-expense="maxExpense"
@@ -115,7 +114,6 @@ const selectedDate = ref<Date>(new Date());
 const calendarRef = ref();
 
 const selectedSummary = computed<DaySummary>(() => daySummaries.value[isoDate(selectedDate.value)] || emptySummary);
-const selectedHasTransactions = computed(() => selectedSummary.value.hasRealTransactions);
 
 // Regras do resumo do dia — não existe um campo genérico de "agendado" em
 // transactions (due_date só é usado internamente pra parcelamento de
