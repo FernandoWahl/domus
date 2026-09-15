@@ -63,6 +63,18 @@
             {{ showBalances ? 'Ocultar saldos' : 'Exibir saldos' }}
           </button>
         </li>
+        <li v-if="canInstall">
+          <button
+            @click="handleInstall"
+            class="flex w-full items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+          >
+            <VIcon
+              name="fa-download"
+              class="text-gray-500 group-hover:text-gray-700 dark:group-hover:text-gray-300"
+            />
+            Instalar app
+          </button>
+        </li>
       </ul>
       <button
         @click="handleSignOut"
@@ -85,12 +97,19 @@ import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { useSidebar } from '@/composables/useSidebar'
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility'
+import { useInstallPrompt } from '@/composables/useInstallPrompt'
 import UserAvatar from '@/components/common/UserAvatar.vue'
 
 const router = useRouter()
 const { user, signOut } = useAuth()
 const { isMobileOpen } = useSidebar()
 const { showBalances, toggleBalanceVisibility } = useBalanceVisibility()
+const { canInstall, promptInstall } = useInstallPrompt()
+
+const handleInstall = async () => {
+  await promptInstall()
+  closeDropdown()
+}
 
 const handleToggleBalances = () => {
   if (!user.value) return

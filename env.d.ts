@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/client" />
 
 // Injetados pelo vite.config.ts (build-time, define) — versão do package.json
 // + hash curto do commit, pra dar pra confirmar visualmente se um deploy

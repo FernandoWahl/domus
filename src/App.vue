@@ -1,7 +1,9 @@
 <template>
   <ThemeProvider>
     <SidebarProvider>
+      <OfflineBanner />
       <RouterView />
+      <UpdatePrompt />
     </SidebarProvider>
   </ThemeProvider>
 </template>
@@ -9,6 +11,8 @@
 <script setup lang="ts">
 import ThemeProvider from './components/layout/ThemeProvider.vue'
 import SidebarProvider from './components/layout/SidebarProvider.vue'
+import UpdatePrompt from './components/common/UpdatePrompt.vue'
+import OfflineBanner from './components/common/OfflineBanner.vue'
 import { onMounted, onUnmounted } from 'vue'
 
 const logWindowSize = () => {

@@ -275,6 +275,19 @@ const hideHeatTooltip = () => {
   heatTooltip.value.visible = false;
 };
 
+// Fallback de toque (F11 da auditoria mobile) — mouseenter/mousemove/
+// mouseleave não disparam em touch, então o resumo do dia (heatmap) ficava
+// invisível no mobile. Um toque no dia mostra o tooltip na posição tocada
+// e ele some sozinho depois de um tempo ou no próximo toque em outro lugar.
+let heatTooltipTimer: ReturnType<typeof setTimeout> | null = null;
+const showHeatTooltipTouch = (evt: TouchEvent, date: string) => {
+  const touch = evt.touches[0] ?? evt.changedTouches[0];
+  if (!touch) return;
+  showHeatTooltip({ clientX: touch.clientX, clientY: touch.clientY } as MouseEvent, date);
+  if (heatTooltipTimer) clearTimeout(heatTooltipTimer);
+  heatTooltipTimer = setTimeout(hideHeatTooltip, 2500);
+};
+
 // Tinge o fundo real da célula do dia via DOM direto — o slot
 // #dayCellContent só preenche uma área interna, não a .fc-daygrid-day-frame
 // inteira, então não dá pra fazer isso só com template/CSS. Também liga os
@@ -296,6 +309,7 @@ const applyHeatmap = () => {
       frame.addEventListener("mouseenter", (e) => showHeatTooltip(e as MouseEvent, date || ""));
       frame.addEventListener("mousemove", (e) => moveHeatTooltip(e as MouseEvent));
       frame.addEventListener("mouseleave", hideHeatTooltip);
+      frame.addEventListener("touchstart", (e) => showHeatTooltipTouch(e as TouchEvent, date || ""), { passive: true });
     }
   });
 };

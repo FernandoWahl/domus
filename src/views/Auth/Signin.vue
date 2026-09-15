@@ -1,9 +1,9 @@
 <template>
   <FullScreenLayout>
-    <div ref="vantaRef" class="fixed inset-0 w-screen h-screen"></div>
+    <div ref="vantaRef" class="fixed inset-0 w-screen h-dvh"></div>
     <div class="relative p-6 z-1 sm:p-0">
       <div
-        class="relative flex flex-col justify-center w-full h-screen lg:flex-row"
+        class="relative flex flex-col justify-center w-full h-dvh lg:flex-row"
       >
         <div class="relative flex flex-col flex-1 w-full h-full lg:w-1/2">
           <div class="relative z-10 flex flex-col w-full max-w-md px-6 py-8 mx-auto my-auto rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md dark:bg-white/5">
@@ -83,6 +83,8 @@
                         type="email"
                         id="email"
                         name="email"
+                        autocomplete="email"
+                        inputmode="email"
                         placeholder="info@gmail.com"
                         class="dark:bg-dark-900 h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
                       />
@@ -100,12 +102,15 @@
                           v-model="password"
                           :type="showPassword ? 'text' : 'password'"
                           id="password"
+                          autocomplete="current-password"
                           placeholder="Digite sua senha"
                           class="dark:bg-dark-900 h-11 w-full rounded-lg border border-gray-300 bg-transparent py-2.5 pl-4 pr-11 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
                         />
-                        <span
+                        <button
+                          type="button"
                           @click="togglePasswordVisibility"
-                          class="absolute z-30 text-gray-500 -translate-y-1/2 cursor-pointer right-4 top-1/2 dark:text-gray-400"
+                          :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
+                          class="absolute z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-gray-500 cursor-pointer right-0 top-1/2 dark:text-gray-400"
                         >
                           <svg
                             v-if="!showPassword"
@@ -139,7 +144,7 @@
                               fill="#98A2B3"
                             />
                           </svg>
-                        </span>
+                        </button>
                       </div>
                     </div>
                     <!-- Checkbox -->

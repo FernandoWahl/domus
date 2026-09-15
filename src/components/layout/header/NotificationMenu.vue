@@ -1,7 +1,8 @@
 <template>
   <div v-if="currentWorkspace" class="relative" ref="dropdownRef">
     <button
-      class="relative hidden lg:flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-transparent text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
+      class="relative flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-transparent text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
+      aria-label="Notificações"
       @click="toggleDropdown"
     >
       <span
@@ -23,7 +24,7 @@
     <!-- Dropdown Start -->
     <div
       v-if="dropdownOpen"
-      class="absolute -right-[240px] mt-[17px] flex h-[480px] w-[350px] flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900 sm:w-[361px] lg:right-0"
+      class="fixed left-4 right-4 top-[4.5rem] z-50 flex max-h-[70vh] flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900 lg:absolute lg:left-auto lg:right-0 lg:top-auto lg:mt-[17px] lg:h-[480px] lg:max-h-none lg:w-[361px]"
     >
       <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
         <h5 class="text-lg font-semibold text-gray-800 dark:text-white/90">Notificações</h5>

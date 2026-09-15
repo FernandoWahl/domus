@@ -166,8 +166,21 @@ layer(base);
   }
 }
 
+/* Abaixo de sm (640px): força 16px em campos de formulário. iOS Safari
+   dispara zoom automático de página quando o font-size de um <input>/
+   <select>/<textarea> focado é menor que 16px — como o design system usa
+   text-sm (14px) na maioria dos campos, isso afetava praticamente todo
+   formulário do app em mobile (achado F15 da auditoria PWA/mobile). */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 @utility menu-item {
-  @apply relative flex items-center w-full gap-3 px-3 py-2 font-medium rounded-lg text-theme-sm;
+  @apply relative flex min-h-11 items-center w-full gap-3 px-3 py-2 font-medium rounded-lg text-theme-sm;
 }
 
 @utility menu-item-active {

@@ -1,6 +1,6 @@
 <template>
   <div
-    class="relative flex flex-col items-center justify-center min-h-screen p-6 overflow-hidden z-1 bg-gradient-to-br from-brand-50 to-brand-100 dark:from-gray-900 dark:to-gray-800"
+    class="relative flex flex-col items-center justify-center min-h-dvh p-6 overflow-hidden z-1 bg-gradient-to-br from-brand-50 to-brand-100 dark:from-gray-900 dark:to-gray-800"
   >
     <common-grid-shape />
     <!-- Centered Content -->

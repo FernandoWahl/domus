@@ -1,12 +1,16 @@
 <template>
-  <div v-if="show" class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[100010]">
+  <div v-if="show" class="fixed inset-0 flex items-stretch justify-center sm:items-center sm:overflow-y-auto z-[100010]">
     <!-- Backdrop -->
     <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="$emit('close')"></div>
 
-    <!-- Modal Content -->
-    <div class="relative w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
+    <!-- Modal Content — full page abaixo de sm, cartão centralizado a partir dali -->
+    <div
+      class="relative w-full h-dvh rounded-none border-0 sm:w-full sm:max-w-xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col overflow-y-auto bg-white p-4 sm:p-6 shadow-xl dark:bg-gray-900 border-gray-200 dark:border-gray-800 z-10"
+      style="padding-top: max(env(safe-area-inset-top, 0px), 1rem); padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
+      @click.stop
+    >
       <!-- Close Button -->
-      <button class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="$emit('close')">
+      <button class="absolute top-4 right-4 flex items-center justify-center w-11 h-11 -m-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="$emit('close')">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
       </button>
 

@@ -14,34 +14,35 @@
       <span class="text-sm text-gray-500">{{ getIconName(selectedIcon) || 'Selecionar ícone' }}</span>
     </button>
 
-    <!-- Modal de seleção -->
+    <!-- Modal de seleção — full page abaixo de sm, cartão centralizado a partir dali -->
     <div
       v-if="showModal"
-      class="fixed inset-0 flex items-center justify-center overflow-y-auto modal z-[99999]"
+      class="fixed inset-0 flex items-stretch justify-center sm:items-center sm:overflow-y-auto modal z-[99999]"
     >
       <div
         class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
         @click="showModal = false"
       ></div>
       <div
-        class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[460px] max-w-[90vw] relative z-10 max-h-[96vh] overflow-hidden"
+        class="bg-white dark:bg-gray-900 border-0 sm:border sm:border-gray-200 sm:dark:border-gray-800 p-4 sm:p-6 w-full h-dvh rounded-none sm:rounded-2xl sm:w-[460px] sm:max-w-[90vw] relative z-10 sm:h-auto sm:max-h-[96vh] overflow-y-auto sm:overflow-hidden flex flex-col"
+        style="padding-top: max(env(safe-area-inset-top, 0px), 1rem)"
         @click.stop
       >
-        <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center justify-between mb-4 shrink-0">
           <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">
             Selecionar Ícone
           </h3>
           <button
             @click="showModal = false"
             type="button"
-            class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+            class="flex items-center justify-center w-11 h-11 -m-2.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           >
             <VIcon name="md-close" class="w-6 h-6" />
           </button>
         </div>
 
         <!-- Busca -->
-        <div class="mb-4">
+        <div class="mb-4 shrink-0">
           <input
             v-model="searchQuery"
             type="text"
@@ -51,7 +52,10 @@
         </div>
 
         <!-- Grid de ícones por categoria -->
-        <div class="max-h-80 overflow-y-auto space-y-4">
+        <div
+          class="flex-1 min-h-0 sm:max-h-80 overflow-y-auto space-y-4"
+          style="padding-bottom: env(safe-area-inset-bottom, 0px)"
+        >
           <div v-for="(icons, categoryName) in filteredCategories" :key="categoryName">
             <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ categoryName }}</h4>
             <div class="grid grid-cols-4 gap-2">

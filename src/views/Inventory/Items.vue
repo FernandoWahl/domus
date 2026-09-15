@@ -265,13 +265,15 @@
               </span>
             </div>
 
-            <!-- Ações, aparecem no hover -->
-            <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity" @click.stop>
-              <button class="w-7 h-7 flex items-center justify-center rounded-full bg-white/90 dark:bg-gray-900/90 text-gray-600 dark:text-gray-300 hover:text-brand-600 shadow-sm" title="Editar" @click="openEditItem(item)">
-                <VIcon name="md-edit" class="w-3.5 h-3.5" />
+            <!-- Ações — sempre visíveis abaixo de lg (toque não tem :hover
+                 persistente); só ficam ocultas até o hover a partir de lg,
+                 onde o mouse cobre esse gesto (F13/F14 da auditoria mobile). -->
+            <div class="absolute top-2 right-2 flex gap-1.5 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 transition-opacity" @click.stop>
+              <button class="w-11 h-11 lg:w-8 lg:h-8 flex items-center justify-center rounded-full bg-white/90 dark:bg-gray-900/90 text-gray-600 dark:text-gray-300 hover:text-brand-600 shadow-sm" title="Editar" aria-label="Editar item" @click="openEditItem(item)">
+                <VIcon name="md-edit" class="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               </button>
-              <button class="w-7 h-7 flex items-center justify-center rounded-full bg-white/90 dark:bg-gray-900/90 text-gray-600 dark:text-gray-300 hover:text-red-600 shadow-sm" title="Excluir" @click="confirmDelete(item)">
-                <VIcon name="md-delete" class="w-3.5 h-3.5" />
+              <button class="w-11 h-11 lg:w-8 lg:h-8 flex items-center justify-center rounded-full bg-white/90 dark:bg-gray-900/90 text-gray-600 dark:text-gray-300 hover:text-red-600 shadow-sm" title="Excluir" aria-label="Excluir item" @click="confirmDelete(item)">
+                <VIcon name="md-delete" class="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               </button>
             </div>
 

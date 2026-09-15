@@ -1,8 +1,8 @@
 <template>
   <FullScreenLayout>
-    <div ref="vantaRef" class="fixed inset-0 w-screen h-screen"></div>
+    <div ref="vantaRef" class="fixed inset-0 w-screen h-dvh"></div>
     <div class="relative p-6 z-1 sm:p-0">
-      <div class="relative flex flex-col justify-center w-full h-screen lg:flex-row">
+      <div class="relative flex flex-col justify-center w-full h-dvh lg:flex-row">
         <div class="relative flex flex-col flex-1 w-full lg:w-1/2">
           <div class="relative z-10 flex flex-col w-full max-w-md p-6 mx-auto my-auto rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md dark:bg-white/5 sm:p-8">
           <div class="w-full mx-auto mb-4">
@@ -88,6 +88,8 @@
                         id="email"
                         v-model="email"
                         type="email"
+                        autocomplete="email"
+                        inputmode="email"
                         required
                         class="w-full px-4 py-3 text-sm text-gray-700 transition-colors bg-white border border-gray-300 rounded-lg outline-none dark:bg-gray-800 dark:border-gray-700 dark:text-white/90 focus:border-primary-500 dark:focus:border-primary-500"
                         placeholder="Digite seu email"
@@ -104,6 +106,7 @@
                           id="password"
                           v-model="password"
                           :type="showPassword ? 'text' : 'password'"
+                          autocomplete="new-password"
                           required
                           class="w-full px-4 py-3 text-sm text-gray-700 transition-colors bg-white border border-gray-300 rounded-lg outline-none dark:bg-gray-800 dark:border-gray-700 dark:text-white/90 focus:border-primary-500 dark:focus:border-primary-500"
                           placeholder="Digite sua senha"
@@ -111,7 +114,8 @@
                         <button
                           type="button"
                           @click="togglePasswordVisibility"
-                          class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                          aria-label="Mostrar ou ocultar senha"
+                          class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                         >
                           <svg v-if="!showPassword" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />

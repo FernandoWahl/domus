@@ -13,8 +13,8 @@
         <div class="fixed inset-0 bg-black/70 backdrop-blur-sm" />
       </TransitionChild>
 
-      <div class="fixed inset-0 overflow-y-auto">
-        <div class="flex min-h-full items-center justify-center p-4 text-center">
+      <div class="fixed inset-0 sm:overflow-y-auto">
+        <div class="flex min-h-full items-stretch justify-center text-center sm:items-center sm:p-4">
           <TransitionChild
             as="template"
             enter="duration-300 ease-out"
@@ -24,14 +24,17 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-[960px] max-w-[90vw] max-h-[90vh] flex flex-col transform overflow-hidden rounded-2xl bg-white dark:bg-gray-900 p-6 text-left align-middle shadow-xl transition-all border border-gray-200 dark:border-gray-800">
-              
+            <DialogPanel class="w-full h-dvh rounded-none border-0 sm:w-[960px] sm:max-w-[90vw] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col transform overflow-hidden bg-white dark:bg-gray-900 p-4 sm:p-6 text-left align-middle shadow-xl transition-all border-gray-200 dark:border-gray-800">
+
               <!-- Header -->
-              <div class="flex items-center justify-between mb-4">
+              <div
+                class="flex items-center justify-between mb-4 shrink-0"
+                style="padding-top: env(safe-area-inset-top, 0px)"
+              >
                 <DialogTitle as="h3" class="text-lg font-semibold text-gray-800 dark:text-white/90">
                   {{ isEditing ? 'Editar Transação' : 'Nova Transação' }}
                 </DialogTitle>
-                <button @click="closeModal" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+                <button @click="closeModal" class="flex items-center justify-center w-11 h-11 -m-2.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
                   <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                   </svg>
@@ -506,10 +509,13 @@
                 </div>
                 </div>
                 <!-- Footer Actions -->
-                <div class="mt-1 flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">
+                <div
+                  class="mt-1 flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800 shrink-0"
+                  style="padding-bottom: env(safe-area-inset-bottom, 0px)"
+                >
                   <button
                     type="button"
-                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+                    class="flex items-center gap-2 px-3 h-11 sm:py-1.5 sm:h-auto text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
                     @click="closeModal"
                     :disabled="loading"
                   >
@@ -520,7 +526,7 @@
                   </button>
                   <button
                     type="submit"
-                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="flex items-center gap-2 px-3 h-11 sm:py-1.5 sm:h-auto text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="loading"
                   >
                     <svg v-if="!loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

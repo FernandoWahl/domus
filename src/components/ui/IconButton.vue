@@ -48,7 +48,7 @@ const iconDef = computed(() => icons[props.icon]);
 // Botão de fechar segue convenção própria (sem padding, cinza mais escuro) —
 // diferente dos botões de ação em card (editar/excluir/ver), que usam p-1.5.
 const closeClasses = computed(() =>
-  "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+  "flex items-center justify-center w-11 h-11 -m-2.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
 );
 
 const actionClasses = computed(() => {

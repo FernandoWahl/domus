@@ -47,7 +47,11 @@ export function useSidebarProvider() {
   const openSubmenu = ref<string | null>(null)
 
   const handleResize = () => {
-    const mobile = window.innerWidth < 768
+    // 1024px = mesmo breakpoint `lg:` usado no CSS (AppSidebar.vue) pra
+    // ancorar a sidebar fixa — antes esse valor era 768px, criando uma
+    // faixa de tablet (768-1023px) onde a sidebar nunca ficava persistente
+    // mesmo com espaço de tela de sobra (achado F9 da auditoria mobile).
+    const mobile = window.innerWidth < 1024
     isMobile.value = mobile
     if (!mobile) {
       isMobileOpen.value = false

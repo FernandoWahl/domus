@@ -1,9 +1,9 @@
 <template>
   <FullScreenLayout>
-    <div ref="vantaRef" class="fixed inset-0 w-screen h-screen"></div>
+    <div ref="vantaRef" class="fixed inset-0 w-screen h-dvh"></div>
     <div class="relative p-6 z-1 sm:p-0">
       <div
-        class="relative flex flex-col justify-center w-full h-screen lg:flex-row"
+        class="relative flex flex-col justify-center w-full h-dvh lg:flex-row"
       >
         <div class="relative flex flex-col flex-1 w-full lg:w-1/2">
           <div class="relative z-10 flex flex-col justify-center flex-1 w-full max-w-md p-6 mx-auto my-auto rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md dark:bg-white/5 sm:p-8">
@@ -68,13 +68,16 @@
                     <input
                       v-model="password"
                       :type="showPassword ? 'text' : 'password'"
+                      autocomplete="new-password"
                       required
                       placeholder="Digite sua senha"
                       class="h-11 w-full rounded-lg border border-gray-300 bg-transparent py-2.5 pl-4 pr-11 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
                     />
-                    <span
+                    <button
+                      type="button"
                       @click="showPassword = !showPassword"
-                      class="absolute z-30 text-gray-500 -translate-y-1/2 cursor-pointer right-4 top-1/2 dark:text-gray-400"
+                      :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
+                      class="absolute z-30 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-gray-500 cursor-pointer right-0 top-1/2 dark:text-gray-400"
                     >
                       <svg v-if="!showPassword" class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M10 12a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
@@ -84,7 +87,7 @@
                         <path fill-rule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clip-rule="evenodd" />
                         <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
                       </svg>
-                    </span>
+                    </button>
                   </div>
                 </div>
 
@@ -95,6 +98,7 @@
                   <input
                     v-model="confirmPassword"
                     type="password"
+                    autocomplete="new-password"
                     required
                     placeholder="Confirme sua senha"
                     class="h-11 w-full rounded-lg border border-gray-300 bg-transparent py-2.5 pl-4 pr-4 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
