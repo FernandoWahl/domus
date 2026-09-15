@@ -752,7 +752,7 @@ const fetchAll = async () => {
     });
     accountPrevisto.value = previsto;
 
-    // Ranking categorias: RPC devolve total por categoria-raiz, junta com nome/cor localmente.
+    // Ranking categorias: RPC devolve total só da category_id do lançamento (sem rollup pai←filho).
     const categoriesById: Record<string, any> = {};
     (categoriesRes.data || []).forEach((c: any) => { categoriesById[c.id] = c; });
     const ranking = (categorySpendingRes.data || [])
@@ -766,7 +766,7 @@ const fetchAll = async () => {
       .slice(0, 5);
     categoryRanking.value = ranking as any;
 
-    // Gasto por categoria (mesmo mapa da ranking, chave = categoria raiz) e por tag, pro mês selecionado.
+    // Gasto por categoria (mesmo mapa da ranking; chave = category_id exata) e por tag, pro mês selecionado.
     const categorySpendingById: Record<string, number> = {};
     (categorySpendingRes.data || []).forEach((item: any) => { categorySpendingById[item.category_id] = Number(item.total_amount || 0); });
     const tagSpendingById: Record<string, number> = {};

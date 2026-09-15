@@ -493,15 +493,7 @@ const formatShortDate = (value: string) => {
 };
 
 // Categoria vale tanto pra despesa de conta quanto de cartão — não filtra
-// por account_id/credit_card_id, os dois entram. Inclui subcategorias
-// (mesma lógica recursiva de budget_current_spent, só que client-side já
-// que `categories` inteira já está carregada em memória).
-const categoryTreeIds = (categoryId: string): string[] => {
-  const ids = [categoryId];
-  categories.value.filter(c => c.parent_id === categoryId).forEach(child => ids.push(...categoryTreeIds(child.id)));
-  return ids;
-};
-
+// por account_id/credit_card_id. Só lançamentos com esta category_id (sem filhos).
 const transactionsModal = ref<{ show: boolean; loading: boolean; category: any; transactions: any[] }>({
   show: false,
   loading: false,
@@ -512,7 +504,6 @@ const transactionsModal = ref<{ show: boolean; loading: boolean; category: any; 
 const goToTransactions = async (category: any) => {
   transactionsModal.value = { show: true, loading: true, category, transactions: [] };
   try {
-    const ids = categoryTreeIds(category.id);
     const { data, error: err } = await supabase
       .from('transactions')
       .select(`
@@ -523,7 +514,7 @@ const goToTransactions = async (category: any) => {
         transaction_tags ( tags (id, name, color) )
       `)
       .eq('workspace_id', currentWorkspace.value?.id)
-      .in('category_id', ids)
+      .eq('category_id', category.id)
       .order('date', { ascending: false })
       .limit(200);
     if (err) throw err;
