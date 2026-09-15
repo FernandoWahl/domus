@@ -93,6 +93,78 @@ begin
   end if;
 end $$;
 
+-- Mesmo problema de ordem (migrations antes de seed.sql em reset local) pra
+-- todas as subcategorias adicionadas em
+-- 20260915010000_reorganize_default_categories.sql — em produção os pais já
+-- existiam antes dessa migration rodar, então lá o parent_id resolveu certo
+-- direto. Localmente tem 2 casos diferentes:
+--   (a) pai só existe via este seed.sql (Alimentação, Transporte, Moradia,
+--       Saúde, Lazer, Salário, Freelance, Investimentos, Vendas) — a
+--       migration nem tentou inserir o "Outros" desses (o loop da seção 3
+--       não achou o pai na hora), então não é órfão pra "consertar", nunca
+--       foi criado — precisa INSERT aqui, não update.
+--   (b) pai já existia numa migration anterior à 20260915010000 (Cartão de
+--       Crédito, Ajuste de Saldo) ou é um pai novo criado na própria
+--       migration (Educação, Vestuário etc — via Seção 4, que insere sempre,
+--       só que com parent_id nulo localmente) — aí sim já existe like órfão,
+--       só precisa fixup por UPDATE (bloco seguinte).
+do $$
+declare
+  r record;
+begin
+  for r in
+    select * from (values
+      ('Alimentação', 'expense'), ('Transporte', 'expense'), ('Moradia', 'expense'),
+      ('Saúde', 'expense'), ('Lazer', 'expense'),
+      ('Salário', 'income'), ('Freelance', 'income'), ('Investimentos', 'income'), ('Vendas', 'income')
+    ) as t(parent_name, parent_type)
+  loop
+    insert into public.categories (workspace_id, name, description, is_essential, type, parent_id, icon_slug, color)
+    select null, 'Outros', 'Demais itens de ' || p.name, false, p.type, p.id, 'md-morehoriz', p.color
+    from public.categories p
+    where p.workspace_id is null and p.parent_id is null and p.name = r.parent_name and p.type = r.parent_type
+    and not exists (select 1 from public.categories c where c.parent_id = p.id and c.name = 'Outros' and c.workspace_id is null);
+  end loop;
+end $$;
+
+do $$
+declare
+  r record;
+begin
+  for r in
+    select * from (values
+      -- Lazer só precisa mover Streaming aqui — o "Outros" dele já foi
+      -- criado corretamente pelo bloco de INSERT logo acima.
+      ('Lazer', 'expense', array['Streaming']),
+      ('Cartão de Crédito', 'expense', array['Outros']),
+      ('Ajuste de Saldo', 'expense', array['Outros']),
+      ('Cartão de Crédito', 'income', array['Outros']),
+      ('Ajuste de Saldo', 'income', array['Outros']),
+      ('Educação', 'expense', array['Mensalidade/Escola', 'Cursos', 'Material Didático', 'Outros']),
+      ('Vestuário', 'expense', array['Roupas', 'Calçados', 'Acessórios', 'Outros']),
+      ('Tecnologia', 'expense', array['Eletrônicos', 'Software/Apps', 'Outros']),
+      ('Serviços', 'expense', array['Limpeza', 'Manutenção/Reparos', 'Outros']),
+      ('Impostos', 'expense', array['IPVA', 'IRPF', 'Outros']),
+      ('Contas Fixas', 'expense', array['Telefone/Celular', 'Seguros', 'Outros'])
+    ) as t(parent_name, parent_type, child_names)
+  loop
+    -- "Outros" se repete em quase todo grupo (mesmo nome) — órfão por nome
+    -- sozinho é ambíguo (não dá pra saber qual "Outros" é de qual pai depois
+    -- que todos perderam o parent_id). A migration grava uma descrição
+    -- específica por grupo pra esse caso ('Demais itens de <Pai>') — usa ela
+    -- pra desambiguar; os demais nomes (Cursos, Roupas etc) já são únicos.
+    update public.categories c
+    set parent_id = p.id
+    from public.categories p
+    where p.name = r.parent_name and p.type = r.parent_type and p.workspace_id is null and p.parent_id is null
+      and c.workspace_id is null and c.parent_id is null and c.type = r.parent_type
+      and (
+        (c.name = any(r.child_names) and c.name <> 'Outros')
+        or (c.name = 'Outros' and c.description = 'Demais itens de ' || r.parent_name)
+      );
+  end loop;
+end $$;
+
 -- ============================================================================
 -- INSTITUIÇÕES FINANCEIRAS PADRÃO (catálogo global de bancos/ícones)
 -- ============================================================================
