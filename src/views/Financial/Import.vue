@@ -162,6 +162,17 @@
             />
           </label>
 
+          <div v-if="hasOpenRouterKey !== false" class="mt-3">
+            <label class="flex items-center gap-2 cursor-pointer w-fit" title="Manda as linhas sem categoria pra IA sugerir automaticamente — pode demorar em arquivos grandes">
+              <input type="checkbox" v-model="useAiCategorization" class="sr-only peer" />
+              <span
+                class="w-9 h-5 rounded-full transition-colors duration-200 relative after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600"
+                :class="useAiCategorization ? 'bg-brand-500 after:translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
+              ></span>
+              <span class="text-sm text-gray-600 dark:text-gray-300">Sugerir categorias por IA</span>
+            </label>
+          </div>
+
           <div class="mt-3">
             <Button variant="primary" size="sm" :disabled="!canValidate" :on-click="handleValidate">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -181,14 +192,27 @@
 
         <div v-if="validating" class="flex flex-col items-center gap-3 py-4">
           <LoadingSpinner />
-          <p class="text-sm text-gray-600 dark:text-gray-300">Validando arquivo...</p>
+          <div class="text-center">
+            <p class="text-sm text-gray-600 dark:text-gray-300">{{ validationProgress?.message || 'Validando arquivo...' }}</p>
+            <template v-if="validationProgress?.total">
+              <div class="mt-2 h-1.5 w-56 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                <div
+                  class="h-full bg-brand-500 transition-all"
+                  :style="{ width: `${Math.round(((validationProgress.current ?? 0) / validationProgress.total) * 100)}%` }"
+                ></div>
+              </div>
+              <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">{{ validationProgress.current ?? 0 }} / {{ validationProgress.total }}</p>
+            </template>
+          </div>
         </div>
 
         <!-- Preview -->
         <div v-if="previewRows.length > 0" class="space-y-4">
-          <p v-if="uncategorizedCount > 0" class="text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-white/[0.03] border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2">
-            {{ uncategorizedCount }} linha{{ uncategorizedCount > 1 ? 's' : '' }} sem categoria. Use o botão de IA em cada linha pra sugerir uma, ou categorize depois de importar em
-            <router-link to="/transactions/statement" class="font-medium text-brand-600 hover:underline dark:text-brand-400">Extrato → Categorizar pendentes</router-link>.
+          <p v-if="categorizationSkippedCount > 0" class="text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-white/[0.03] border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2">
+            Arquivo grande — pulamos a sugestão automática de categoria pra {{ categorizationSkippedCount }} linhas sem categoria (evita travar a importação).
+            Depois de importar, use
+            <router-link to="/transactions/statement" class="font-medium text-brand-600 hover:underline dark:text-brand-400">Extrato → Categorizar pendentes</router-link>
+            pra categorizar em lote.
           </p>
 
           <div class="flex flex-wrap gap-2">
@@ -447,8 +471,9 @@ const downloadingTemplate = ref(false)
 
 const previewRows = ref<ValidatedRow[]>([])
 const selectedRows = ref<Record<number, boolean>>({})
-
-const uncategorizedCount = computed(() => previewRows.value.filter((r) => r.status !== 'error' && !r.categoryId).length)
+const categorizationSkippedCount = ref(0)
+const validationProgress = ref<{ message: string; current?: number; total?: number } | null>(null)
+const useAiCategorization = ref(true)
 
 const filteredAccounts = computed(() => {
   if (!targetSearch.value) return accounts.value
@@ -707,31 +732,79 @@ const invokeImportFunction = async (formData: FormData) => {
   return data
 }
 
-// Sem IA no import (14/09/2026) — categorização automática em lote foi
-// removida daqui (modelo de IA é lento demais pra caber numa resposta HTTP
-// síncrona em arquivos grandes; ver commit da época). Validate volta a ser
-// uma chamada simples: parse + validação + detecção de duplicata, sempre
-// rápido. Sugestão de categoria continua disponível linha a linha (botão de
-// IA na tabela abaixo, handleSuggestCategoryForRow) ou em lote depois de
-// importar, em Extrato → Categorizar pendentes.
-interface ImportValidateResult {
+// A validação (categorização por IA) pode levar bastante tempo em arquivos
+// grandes. Progresso real via Realtime Broadcast (canal import-progress-
+// <jobId>, a function manda os eventos) em vez de ler a resposta HTTP aos
+// poucos — streaming NDJSON não atravessa de forma confiável o gateway da
+// Supabase hospedada (Kong buferiza a resposta inteira até a function
+// terminar), então a barra ficava presa em "0 / N" até tudo acabar de uma
+// vez. Com Broadcast (WebSocket, caminho separado do gateway HTTP) os
+// eventos chegam de verdade conforme cada lote é processado.
+interface ImportValidateDoneEvent {
   rows: ValidatedRow[]
-  summary: { total: number; ok: number; duplicate: number; error: number }
+  categorizationAvailable: boolean
+  categorizationSkipped: boolean
+  categorizationSkippedCount: number
 }
 
-const invokeImportValidate = async (formData: FormData): Promise<ImportValidateResult> => {
-  const { data: { session } } = await supabase.auth.getSession()
-  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/import-transactions`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${session?.access_token}` },
-    body: formData,
+const invokeImportValidate = async (
+  formData: FormData,
+  jobId: string,
+  onProgress: (p: { current: number; total: number }) => void,
+): Promise<ImportValidateDoneEvent> => {
+  console.log('[import-validate] iniciando jobId=', jobId)
+  const channel = supabase.channel(`import-progress-${jobId}`)
+  channel.on('broadcast', { event: 'progress' }, ({ payload }) => {
+    console.log('[import-validate] progresso recebido via broadcast:', payload)
+    onProgress(payload as { current: number; total: number })
   })
-  const data = await response.json().catch(() => null)
-  if (!response.ok) {
-    throw new Error(data?.error || 'Erro na comunicação com o servidor')
+
+  // Nunca travar o import esperando o canal Realtime — se ele falhar/demorar
+  // (auth do canal, rede), a barra de progresso fica sem atualizar, mas o
+  // fetch abaixo tem que rodar do mesmo jeito.
+  await new Promise<void>((resolve) => {
+    const timeout = setTimeout(() => {
+      console.warn('[import-validate] timeout (5s) esperando subscribe do canal Realtime — seguindo sem barra de progresso')
+      resolve()
+    }, 5000)
+    channel.subscribe((status, err) => {
+      console.log('[import-validate] status do canal Realtime:', status, err ?? '')
+      if (status === 'SUBSCRIBED') {
+        clearTimeout(timeout)
+        resolve()
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        clearTimeout(timeout)
+        console.warn('[import-validate] canal Realtime falhou (', status, ') — seguindo sem barra de progresso')
+        resolve()
+      }
+    })
+  })
+
+  try {
+    console.log('[import-validate] chamando edge function import-transactions (action=validate)')
+    const { data: { session } } = await supabase.auth.getSession()
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/import-transactions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session?.access_token}` },
+      body: formData,
+    })
+    console.log('[import-validate] resposta recebida — status:', response.status, 'ok:', response.ok)
+
+    const data = await response.json().catch((e) => {
+      console.error('[import-validate] falha ao parsear JSON da resposta:', e)
+      return null
+    })
+    if (!response.ok) {
+      console.error('[import-validate] resposta com erro:', data)
+      throw new Error(data?.error || 'Erro na comunicação com o servidor')
+    }
+    if (!data) throw new Error('Resposta inválida do servidor')
+    console.log('[import-validate] sucesso — linhas:', data.rows?.length, 'categorizationAvailable:', data.categorizationAvailable)
+    return data as ImportValidateDoneEvent
+  } finally {
+    console.log('[import-validate] removendo canal Realtime')
+    await supabase.removeChannel(channel)
   }
-  if (!data) throw new Error('Resposta inválida do servidor')
-  return data as ImportValidateResult
 }
 
 const handleValidate = async () => {
@@ -739,17 +812,23 @@ const handleValidate = async () => {
   validating.value = true
   previewRows.value = []
   selectedRows.value = {}
+  categorizationSkippedCount.value = 0
+  validationProgress.value = null
   try {
+    const jobId = crypto.randomUUID()
     const formData = new FormData()
     formData.append('action', 'validate')
     formData.append('type', importType.value)
     formData.append('targetId', targetId.value)
     formData.append('file', selectedFile.value)
+    formData.append('jobId', jobId)
+    formData.append('useAiCategorization', String(useAiCategorization.value))
 
-    const data = await invokeImportValidate(formData)
+    const data = await invokeImportValidate(formData, jobId, (p) => { validationProgress.value = { message: 'Sugerindo categorias por IA...', ...p } })
     previewRows.value = data.rows
+    categorizationSkippedCount.value = data.categorizationSkipped ? data.categorizationSkippedCount : 0
     const initialSelection: Record<number, boolean> = {}
-    for (const row of data.rows) {
+    for (const row of data.rows as ValidatedRow[]) {
       initialSelection[row.rowNumber] = row.status === 'ok'
     }
     selectedRows.value = initialSelection
@@ -757,6 +836,7 @@ const handleValidate = async () => {
     showError(err instanceof Error ? err.message : 'Erro ao validar arquivo')
   } finally {
     validating.value = false
+    validationProgress.value = null
   }
 }
 

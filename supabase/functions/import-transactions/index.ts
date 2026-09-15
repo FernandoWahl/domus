@@ -1,7 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as XLSX from 'npm:xlsx@0.18.5'
-import { normalize, resolveCategory, type Category } from '../_shared/ai-categorize.ts'
+import { getWorkspaceOpenRouterKey } from '../_shared/openrouter.ts'
+import { normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
 import { sanitizeImportRow } from '../_shared/import-row-guard.ts'
 
 // Importação em massa de transações (conta ou cartão de crédito) via XLSX.
@@ -266,7 +267,8 @@ serve(async (req) => {
     const action = formData.get('action')?.toString()
     const type = formData.get('type')?.toString() as ImportType
     const targetId = formData.get('targetId')?.toString()
-    log('formData parseado — action:', action, 'type:', type, 'targetId:', targetId)
+    const jobIdLog = formData.get('jobId')?.toString()
+    log('formData parseado — action:', action, 'type:', type, 'targetId:', targetId, 'jobId:', jobIdLog)
 
     if (!type || (type !== 'account' && type !== 'credit_card')) {
       return jsonResponse({ error: 'type deve ser "account" ou "credit_card"' }, 400)
@@ -366,19 +368,37 @@ serve(async (req) => {
         return validated
       })
 
-      // Sem categorização por IA no import (14/09/2026) — cada lote de IA
-      // podia levar 20-40s+ pro modelo terminar de gerar (modelo genuinamente
-      // lento, não bug), o que em arquivos de centenas de linhas passava
-      // fácil de 150s — bem além do timeout do gateway da Supabase hospedada
-      // (confirmado: POST 504/546 nos logs de produção). Import fica só
-      // parse + validação + detecção de duplicata + commit — categorização
-      // por IA continua disponível depois, sob demanda, em "Categorizar
-      // pendentes" no Extrato (categorize-pending-transactions), que roda
-      // fora do fluxo de import e não tem esse problema de tempo.
-      log('linhas totais:', results.length)
+      // Categorização por IA — só pras linhas que chegaram com "Categoria"
+      // em branco (categoryId null e nenhum erro, já que categoria inválida
+      // preenchida vira erro em validateRow, não fica null em silêncio).
+      const categoryHints = Array.from(
+        new Map((categories ?? []).map((c) => [c.name, { name: c.name, aiInstructions: c.ai_instructions }])).values(),
+      )
+      const rowsNeedingCategory = results
+        .filter((r) => r.status !== 'error' && r.categoryId === null)
+        .map((r) => ({ rowNumber: r.rowNumber, description: r.description, amount: r.amount ?? 0, type: r.type, notes: r.notes }))
 
-      return jsonResponse({
+      const openRouterKey = await getWorkspaceOpenRouterKey(
+        Deno.env.get('SUPABASE_URL') ?? '',
+        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+        workspaceId,
+      )
+
+      // Limite contra o teto de execução da própria plataforma (edge
+      // function): em ~2000 linhas / batch 40 / concorrência 6 são ~9 rounds
+      // sequenciais de chamada à OpenRouter, ainda dentro de uma margem
+      // segura. Acima disso, pula a IA aqui (commit segue normal, categoria
+      // em branco) — usuário categoriza depois em lotes controlados com
+      // "Categorizar pendentes" no Extrato.
+      const AI_CATEGORIZE_IMPORT_ROW_LIMIT = 2000
+      const categorizationSkipped = rowsNeedingCategory.length > AI_CATEGORIZE_IMPORT_ROW_LIMIT
+
+      const buildDoneEvent = () => ({
+        type: 'done',
         rows: results,
+        categorizationAvailable: !!openRouterKey,
+        categorizationSkipped,
+        categorizationSkippedCount: categorizationSkipped ? rowsNeedingCategory.length : 0,
         summary: {
           total: results.length,
           ok: results.filter((r) => r.status === 'ok').length,
@@ -386,6 +406,89 @@ serve(async (req) => {
           error: results.filter((r) => r.status === 'error').length,
         },
       })
+
+      // Usuário pode desmarcar "Sugerir categorias por IA" na tela de import
+      // (default ligado, pra manter compatibilidade com chamadas antigas sem
+      // esse campo) — evita a etapa mais lenta/instável do fluxo quando ele
+      // já sabe que vai categorizar na mão ou em lote depois.
+      const useAiCategorization = formData.get('useAiCategorization')?.toString() !== 'false'
+
+      log('linhas totais:', results.length, '— precisam de categoria:', rowsNeedingCategory.length, '— openRouterKey configurada:', !!openRouterKey, '— categorizationSkipped:', categorizationSkipped, '— useAiCategorization:', useAiCategorization)
+
+      // Nada pra rodar de IA (sem chave, sem categoria faltando, pulado por
+      // volume, ou o usuário desligou) — devolve reto, sem precisar de stream.
+      if (rowsNeedingCategory.length === 0 || categorizationSkipped || !useAiCategorization) {
+        log('sem IA a rodar — devolvendo direto')
+        return jsonResponse(buildDoneEvent())
+      }
+
+      // Categorização por IA é a única etapa realmente lenta/variável daqui
+      // (dezenas de chamadas sequenciais em grupo pra OpenRouter). Progresso
+      // real pro frontend via Realtime Broadcast (canal import-progress-
+      // <jobId>) em vez de resposta em stream HTTP: streaming NDJSON não
+      // atravessa de forma confiável o gateway da Supabase hospedada (Kong
+      // buferiza a resposta inteira até a function terminar), então o
+      // browser só recebia todos os eventos de uma vez no final — a barra
+      // ficava presa em "0 / N" o tempo todo. Broadcast é WebSocket, caminho
+      // separado do gateway HTTP, e a function só manda a mensagem — não
+      // precisa se inscrever/manter conexão aberta.
+      const jobId = formData.get('jobId')?.toString()
+      const progressChannel = jobId ? supabaseClient.channel(`import-progress-${jobId}`) : null
+      log('canal de progresso criado?', !!progressChannel, 'jobId:', jobId)
+      const sendProgress = async (current: number, total: number) => {
+        log('enviando progresso via httpSend:', current, '/', total)
+        try {
+          const result = await progressChannel?.httpSend('progress', { current, total })
+          log('httpSend retornou:', JSON.stringify(result))
+        } catch (sendErr) {
+          // Progresso é só UX — nunca pode derrubar a categorização real.
+          log('httpSend falhou (ignorando, categorização continua):', sendErr instanceof Error ? sendErr.message : sendErr)
+        }
+      }
+
+      try {
+        await sendProgress(0, rowsNeedingCategory.length)
+
+        log('chamando suggestCategoriesForRows — batches de', rowsNeedingCategory.length, 'linhas')
+        const suggestions = await suggestCategoriesForRows(
+          rowsNeedingCategory,
+          categoryHints,
+          openRouterKey,
+          workspaceId,
+          'import-transactions',
+          (processed, total) => sendProgress(processed, total),
+        )
+        log('suggestCategoriesForRows terminou — sugestões recebidas:', suggestions.size)
+
+        const byRowNumber = new Map(results.map((r) => [r.rowNumber, r]))
+        for (const [rowNumber, suggestedName] of suggestions) {
+          const row = byRowNumber.get(rowNumber)
+          if (!row || row.categoryId) continue
+          const resolved = resolveCategory(suggestedName, row.type, categories ?? [])
+          if (resolved.category) {
+            row.categoryId = resolved.category.id
+            row.categoryName = resolved.category.name
+            row.categorySource = 'ai'
+          }
+        }
+        log('sugestões aplicadas — devolvendo resultado final')
+
+        return jsonResponse(buildDoneEvent())
+      } catch (err) {
+        // Best-effort: qualquer erro aqui não deveria acontecer (a IA já é
+        // tolerante a falha por dentro), mas se acontecer devolve o
+        // resultado da validação mesmo assim — categoria em branco é
+        // recuperável (usuário categoriza depois), perder a validação
+        // inteira por um erro na sugestão não é.
+        log('ERRO na categorização:', err instanceof Error ? err.stack ?? err.message : err)
+        return jsonResponse(buildDoneEvent())
+      } finally {
+        if (progressChannel) {
+          log('removendo canal de progresso')
+          await supabaseClient.removeChannel(progressChannel)
+        }
+        log('validate finalizado, total:', Date.now() - t0, 'ms')
+      }
     }
 
     if (action === 'commit') {
