@@ -253,7 +253,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
-                <template v-for="(row, idx) in previewRows" :key="row.rowNumber">
+                <template v-for="(row, idx) in sortedPreviewRows" :key="row.rowNumber">
                   <tr class="transition-colors hover:bg-gray-100/70 dark:hover:bg-white/[0.05]" :class="rowBgClass(row, idx)">
                     <td class="px-3 py-3">
                       <input
@@ -324,6 +324,13 @@
                           title="Sugerida por IA"
                         >
                           IA
+                        </span>
+                        <span
+                          v-else-if="isUncategorized(row)"
+                          class="inline-flex items-center rounded-full bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"
+                          title="Sem categoria"
+                        >
+                          Sem categoria
                         </span>
                       </div>
                     </td>
@@ -492,6 +499,14 @@ const summary = computed(() => ({
   duplicate: previewRows.value.filter((r) => r.status === 'duplicate').length,
   error: previewRows.value.filter((r) => r.status === 'error').length,
 }))
+
+const isUncategorized = (row: ValidatedRow) => row.status !== 'error' && !row.categoryId
+
+// Linha sem categoria primeiro, pra ficar fácil de achar o que falta revisar
+// — sort é estável (ES2019+), preserva a ordem original dentro de cada grupo.
+const sortedPreviewRows = computed(() =>
+  [...previewRows.value].sort((a, b) => Number(isUncategorized(b)) - Number(isUncategorized(a))),
+)
 
 const selectedCount = computed(() => Object.values(selectedRows.value).filter(Boolean).length)
 const canCommit = computed(() => selectedCount.value > 0 && !committing.value)
@@ -884,6 +899,7 @@ const formatCurrency = (value: number | null) => {
 const rowBgClass = (row: ValidatedRow, idx: number) => {
   if (row.status === 'error') return 'bg-error-50/50 dark:bg-error-500/[0.06]'
   if (row.status === 'duplicate') return 'bg-warning-50/50 dark:bg-warning-500/[0.06]'
+  if (isUncategorized(row)) return 'bg-warning-50/30 dark:bg-warning-500/[0.04]'
   return idx % 2 === 1 ? 'bg-gray-50/60 dark:bg-white/[0.02]' : ''
 }
 
