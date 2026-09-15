@@ -4,7 +4,10 @@ import { normalize } from './ai-categorize.ts'
 // Mesmo padrão de ai-categorize.ts, adaptado pra multi-label: uma transação
 // pode ganhar 0, 1 ou mais tags (categoria é sempre 0 ou 1).
 
-const AI_TAG_MODELS = ['nex-agi/nex-n2.5-mini:free', 'deepseek/deepseek-v4-flash-0731']
+// nex-agi/nex-n2.5-mini:free tirado (14/09/2026): confirmado em produção
+// devolvendo response 200 com content vazio — ver ai-categorize.ts pro
+// detalhe completo (mesmo modelo usado ali, mesmo bug).
+const AI_TAG_MODELS = ['deepseek/deepseek-v4-flash-0731']
 const AI_TAG_BATCH_SIZE = 40
 const AI_TAG_CONCURRENCY = 6
 

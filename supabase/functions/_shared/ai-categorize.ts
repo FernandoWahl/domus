@@ -40,7 +40,13 @@ export function resolveCategory(
 // Free primeiro, fallback pago só se o free falhar (rate-limit do pool
 // compartilhado, provider fora do ar etc) — mesmo modelo de fallback nativo
 // da OpenRouter (campo "models", tentado em ordem até um responder).
-const OPENROUTER_CATEGORIZE_MODELS = ['nex-agi/nex-n2.5-mini:free', 'deepseek/deepseek-v4-flash-0731']
+// nex-agi/nex-n2.5-mini:free tirado da lista (14/09/2026): confirmado em
+// produção devolvendo response 200 com content vazio (finish_reason: stop,
+// só 4 tokens de reasoning corrompido) — como não é erro HTTP, o fallback
+// automático de "models" da OpenRouter nunca disparava pro deepseek, então
+// a categorização inteira falhava silenciosamente (0 sugestões) enquanto
+// a function ficava rodando até estourar timeout/WORKER_RESOURCE_LIMIT.
+const OPENROUTER_CATEGORIZE_MODELS = ['deepseek/deepseek-v4-flash-0731']
 const AI_CATEGORIZE_BATCH_SIZE = 40
 // Reduzido de 6 pra 3: modelo padrão (nex-agi/nex-n2.5-mini:free) é free-tier
 // da OpenRouter — 6 chamadas concorrentes pro mesmo modelo grátis causavam

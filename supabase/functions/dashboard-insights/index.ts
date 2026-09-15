@@ -31,7 +31,10 @@ interface Candidate {
 // Free primeiro, fallback pago só se o free falhar (rate-limit do pool
 // compartilhado, provider fora do ar etc) — campo "models" da OpenRouter,
 // tentado em ordem até um responder.
-const OPENROUTER_MODELS = ['nex-agi/nex-n2.5-mini:free', 'deepseek/deepseek-v4-flash-0731']
+// nex-agi/nex-n2.5-mini:free tirado (14/09/2026): confirmado em produção
+// devolvendo response 200 com content vazio — ver ai-categorize.ts pro
+// detalhe completo (mesmo modelo usado ali, mesmo bug).
+const OPENROUTER_MODELS = ['deepseek/deepseek-v4-flash-0731']
 
 // Reescreve os hints (já corretos, calculados em SQL) num tom mais natural.
 // A IA NUNCA recalcula número — só reescreve o texto. Falha de rede/API key
