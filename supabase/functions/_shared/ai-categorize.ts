@@ -37,16 +37,12 @@ export function resolveCategory(
   return { category: compatible, error: null }
 }
 
-// Free primeiro, fallback pago só se o free falhar (rate-limit do pool
-// compartilhado, provider fora do ar etc) — mesmo modelo de fallback nativo
-// da OpenRouter (campo "models", tentado em ordem até um responder).
-// nex-agi/nex-n2.5-mini:free tirado da lista (14/09/2026): confirmado em
-// produção devolvendo response 200 com content vazio (finish_reason: stop,
-// só 4 tokens de reasoning corrompido) — como não é erro HTTP, o fallback
-// automático de "models" da OpenRouter nunca disparava pro deepseek, então
-// a categorização inteira falhava silenciosamente (0 sugestões) enquanto
-// a function ficava rodando até estourar timeout/WORKER_RESOURCE_LIMIT.
-const OPENROUTER_CATEGORIZE_MODELS = ['deepseek/deepseek-v4-flash-0731']
+// Trio escolhido em 14/09/2026 por preço (todos bem mais baratos que
+// deepseek-v4-flash-0731, que ficou instável — ver histórico de commits) e
+// track record de seguir response_format/json_schema direito. "models"
+// (array) é o fallback nativo da OpenRouter — troca de modelo só em erro de
+// API real (4xx/5xx), sem round-trip extra do nosso lado.
+const OPENROUTER_CATEGORIZE_MODELS = ['mistralai/mistral-small-24b-instruct-2501', 'mistralai/mistral-nemo', 'meta-llama/llama-3.1-8b-instruct']
 const AI_CATEGORIZE_BATCH_SIZE = 40
 // Reduzido de 6 pra 3: modelo padrão (nex-agi/nex-n2.5-mini:free) é free-tier
 // da OpenRouter — 6 chamadas concorrentes pro mesmo modelo grátis causavam

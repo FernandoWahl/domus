@@ -20,10 +20,8 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 
-// nex-agi/nex-n2.5-mini:free tirado (14/09/2026): confirmado em produção
-// devolvendo response 200 com content vazio — ver ai-categorize.ts pro
-// detalhe completo (mesmo modelo usado ali, mesmo bug).
-const MODELS = ['deepseek/deepseek-v4-flash-0731']
+// Trio escolhido em 14/09/2026 por preço + track record — ver ai-categorize.ts.
+const MODELS = ['mistralai/mistral-small-24b-instruct-2501', 'mistralai/mistral-nemo', 'meta-llama/llama-3.1-8b-instruct']
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
