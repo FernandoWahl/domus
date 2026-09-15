@@ -336,7 +336,7 @@
     </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Conta' : 'Nova Conta'" @close="closeModal">
+    <BaseModal :show="modal.show" size="lg" :title="modal.isEdit ? 'Editar Conta' : 'Nova Conta'" @close="closeModal">
 
         <form @submit.prevent="saveAccount" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
