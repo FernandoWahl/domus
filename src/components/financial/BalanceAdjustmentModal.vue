@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="sm" :title="title" @close="$emit('close')">
+  <BaseModal :show="show" size="sm" :title="title" @close="$emit('close')" :footer-close="false" :full-screen-on-mobile="false">
 
         <div class="flex items-center gap-3 mb-5 p-3 bg-gray-50 dark:bg-gray-800/60 rounded-lg">
           <div class="w-10 h-10 rounded-lg bg-brand-500/10 flex items-center justify-center text-brand-500 shrink-0">
@@ -48,19 +48,21 @@
           <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">{{ helpText }}</p>
         </div>
 
-        <div class="flex justify-end gap-3">
-          <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-          <Button
-            variant="primary"
-            size="sm"
-            icon="save"
-            :disabled="loading || isUnchanged"
-            :title="isUnchanged ? 'Informe um saldo diferente do atual pra habilitar' : undefined"
-            :on-click="handleSave"
-          >
-            {{ loading ? 'Salvando...' : 'Salvar' }}
-          </Button>
-        </div>
+        <template #footer>
+          <div class="flex justify-end gap-3">
+            <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
+            <Button
+              variant="primary"
+              size="sm"
+              icon="save"
+              :disabled="loading || isUnchanged"
+              :title="isUnchanged ? 'Informe um saldo diferente do atual pra habilitar' : undefined"
+              :on-click="handleSave"
+            >
+              {{ loading ? 'Salvando...' : 'Salvar' }}
+            </Button>
+          </div>
+        </template>
   </BaseModal>
 </template>
 
@@ -113,7 +115,10 @@ const option = ref<BalanceAdjustmentOption>('auto');
 // anterior quando o modal é reaberto pra outro item.
 watch(() => props.show, (isShown) => {
   if (isShown) {
-    newBalance.value = props.currentBalance;
+    // Arredonda pra 2 casas (o valor vindo do banco às vezes chega com ruído
+    // de ponto flutuante, tipo 1234.560000000001) — Math.round arredonda pra
+    // cima a partir de 0.5.
+    newBalance.value = Math.round((props.currentBalance || 0) * 100) / 100;
     option.value = 'auto';
   }
 });

@@ -2,8 +2,8 @@
   <AdminLayout>
     <PageBreadcrumb pageTitle="Gráficos" />
     <PageCard bare>
-      <div class="overflow-x-auto pb-1 mb-6">
-        <PillTabs v-model="activeSection" :options="sectionOptions" />
+      <div class="mb-6">
+        <PillTabs v-model="activeSection" :options="sectionOptions" wrap />
       </div>
 
       <MonthCarousel v-model="selectedMonth" full-width bordered class="mb-6" />
@@ -319,7 +319,7 @@ const overviewCashFlowOptions = computed(() => ({
 const overviewRecurrenceTotal = computed(() => overviewRecurrence.value.fixa + overviewRecurrence.value.parcelada + overviewRecurrence.value.variavel);
 const overviewRecurrenceSeries = computed(() => [overviewRecurrence.value.fixa, overviewRecurrence.value.parcelada, overviewRecurrence.value.variavel]);
 const overviewRecurrenceOptions = computed(() => ({
-  chart: { fontFamily: "inherit" },
+  chart: { fontFamily: "inherit", toolbar: { show: false } },
   labels: ["Fixas", "Parceladas", "Variáveis"],
   colors: ["#3b82f6", "#f59e0b", "#ef4444"],
   legend: { position: "bottom" },
@@ -510,7 +510,7 @@ const accountsBalanceTrendOptions = computed(() => ({
 
 const accountsBalanceDistSeries = computed(() => accountsBalanceDist.value.map((a) => a.value));
 const accountsBalanceDistOptions = computed(() => ({
-  chart: { fontFamily: "inherit" },
+  chart: { fontFamily: "inherit", toolbar: { show: false } },
   labels: accountsBalanceDist.value.map((a) => a.name),
   legend: { position: "bottom" },
   dataLabels: { enabled: false },
@@ -603,7 +603,7 @@ const subsByCategory = computed(() => {
 
 const subsByCategorySeries = computed(() => subsByCategory.value.map((c) => c.value));
 const subsByCategoryOptions = computed(() => ({
-  chart: { fontFamily: "inherit" },
+  chart: { fontFamily: "inherit", toolbar: { show: false } },
   labels: subsByCategory.value.map((c) => c.name),
   colors: subsByCategory.value.map((c) => c.color),
   legend: { position: "bottom" },
@@ -672,7 +672,7 @@ const budgetsSnapshotOptions = computed(() => ({
 
 const budgetsByCategorySeries = computed(() => budgetsSnapshot.value.map((b) => Number(b.amount_limit) || 0));
 const budgetsByCategoryOptions = computed(() => ({
-  chart: { fontFamily: "inherit" },
+  chart: { fontFamily: "inherit", toolbar: { show: false } },
   labels: budgetsSnapshot.value.map((b) => b.name),
   colors: budgetsSnapshot.value.map((b) => b.color || "#94a3b8"),
   legend: { position: "bottom" },
@@ -771,7 +771,7 @@ const categoriesCurrentMonth = computed(() => {
 
 const categoriesCurrentMonthSeries = computed(() => categoriesCurrentMonth.value.map((c) => c.value));
 const categoriesCurrentMonthOptions = computed(() => ({
-  chart: { fontFamily: "inherit" },
+  chart: { fontFamily: "inherit", toolbar: { show: false } },
   labels: categoriesCurrentMonth.value.map((c) => c.name),
   colors: categoriesCurrentMonth.value.map((c) => c.color),
   legend: { position: "bottom" },

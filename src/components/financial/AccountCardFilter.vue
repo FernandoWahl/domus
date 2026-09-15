@@ -3,7 +3,7 @@
     <button
       @click="isOpen = !isOpen"
       title="Filtrar por conta ou cartão"
-      class="h-11 flex items-center gap-2 px-3 whitespace-nowrap bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+      class="h-11 w-full flex items-center justify-center gap-2 px-3 whitespace-nowrap bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
       :class="{ 'border-brand-500 ring-1 ring-brand-500': isOpen || modelValue.scope !== 'all' }"
     >
       <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 3h18" /></svg>

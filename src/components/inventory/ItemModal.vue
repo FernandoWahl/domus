@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="lg" :title="itemToEdit ? 'Editar Item' : 'Novo Item'" @close="$emit('close')">
+  <BaseModal :show="show" size="lg" :title="itemToEdit ? 'Editar Item' : 'Novo Item'" @close="$emit('close')" :footer-close="false">
     <div class="space-y-5">
       <!-- EAN -->
       <div>
@@ -197,12 +197,14 @@
       </div>
     </div>
 
-    <div class="flex justify-end gap-3 mt-6">
-      <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-      <Button variant="primary" size="sm" icon="save" :disabled="saving || !form.name" :on-click="handleSave">
-        {{ saving ? 'Salvando...' : 'Salvar' }}
-      </Button>
-    </div>
+    <template #footer>
+      <div class="flex justify-end gap-3">
+        <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
+        <Button variant="primary" size="sm" icon="save" :disabled="saving || !form.name" :on-click="handleSave">
+          {{ saving ? 'Salvando...' : 'Salvar' }}
+        </Button>
+      </div>
+    </template>
   </BaseModal>
 </template>
 

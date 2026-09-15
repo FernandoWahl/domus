@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="sm" :title="step === 1 ? 'Parcelar Fatura' : 'Revisar Parcelamento'" @close="$emit('close')">
+  <BaseModal :show="show" size="sm" :title="step === 1 ? 'Parcelar Fatura' : 'Revisar Parcelamento'" @close="$emit('close')" :footer-close="false" :full-screen-on-mobile="false">
 
         <!-- Passo 1: Configurar parcelamento -->
         <div v-if="step === 1">
@@ -41,10 +41,6 @@
             </div>
           </div>
 
-          <div class="flex justify-end gap-2">
-            <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-            <Button variant="primary" size="sm" :disabled="!canReview" :on-click="() => (step = 2)">Continuar</Button>
-          </div>
         </div>
 
         <!-- Passo 2: Revisar -->
@@ -67,13 +63,20 @@
             </p>
           </div>
 
-          <div class="flex justify-end gap-2">
+        </div>
+
+        <template #footer>
+          <div v-if="step === 1" class="flex justify-end gap-2">
+            <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
+            <Button variant="primary" size="sm" :disabled="!canReview" :on-click="() => (step = 2)">Continuar</Button>
+          </div>
+          <div v-else class="flex justify-end gap-2">
             <Button variant="outline" size="sm" :disabled="loading" :on-click="() => (step = 1)">Voltar</Button>
             <Button variant="primary" size="sm" :disabled="loading" :on-click="handleConfirm">
               {{ loading ? 'Registrando...' : 'Registrar pagamento' }}
             </Button>
           </div>
-        </div>
+        </template>
   </BaseModal>
 </template>
 

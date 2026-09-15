@@ -166,6 +166,12 @@ layer(base);
   }
 }
 
+/* Altura do app bar no mobile: safe-area + linha (py-3 + botão h-11 + border).
+   Usado pelo AppSidebar, drawers e overlays pra não ficarem sob o header. */
+:root {
+  --app-header-offset: calc(env(safe-area-inset-top, 0px) + 4.375rem);
+}
+
 /* Abaixo de sm (640px): força 16px em campos de formulário. iOS Safari
    dispara zoom automático de página quando o font-size de um <input>/
    <select>/<textarea> focado é menor que 16px — como o design system usa
@@ -523,10 +529,11 @@ span.flatpickr-weekday,
   border: transparent !important;
 }
 .fc .fc-view-harness {
-  @apply max-w-full overflow-x-auto custom-scrollbar;
+  @apply max-w-full overflow-x-hidden;
 }
+/* Sem min-width fixa — no mobile forçava scroll horizontal (~718px). */
 .fc-dayGridMonth-view.fc-view.fc-daygrid {
-  @apply min-w-[718px];
+  @apply min-w-0 w-full;
 }
 .fc .fc-scrollgrid-section > * {
   border-right-width: 0;
@@ -534,6 +541,7 @@ span.flatpickr-weekday,
 }
 .fc .fc-scrollgrid {
   border-left-width: 0;
+  width: 100% !important;
 }
 .fc .fc-toolbar.fc-header-toolbar {
   @apply flex-col gap-4 px-6 pt-6 sm:flex-row;

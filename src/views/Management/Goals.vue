@@ -70,7 +70,7 @@
 
     <!-- FAB Novo Objetivo -->
     <button
-      @click="openCreateModal"
+      @click="router.push('/goals/new')"
       class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 group"
       title="Novo Objetivo"
     >
@@ -82,6 +82,7 @@
     <!-- Modal de Detalhes (Detalhes / Depósitos ou Transações, conforme o modo) -->
     <EntityDetailModal
       :show="goalDetailModal.show"
+      size="lg"
       :title="goalDetailModal.goal?.name || ''"
       :subtitle="goalDetailModal.goal?.mode === 'account' ? `Conta: ${accountName(goalDetailModal.goal.account_id)}` : 'Depósitos manuais'"
       :icon-slug="goalDetailModal.goal?.icon_slug || 'md-flag'"
@@ -161,8 +162,8 @@
     </EntityDetailModal>
 
     <!-- Modal Criar/Editar Objetivo -->
-    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Objetivo' : 'Novo Objetivo'" @close="closeModal">
-        <form @submit.prevent="saveGoal" class="space-y-4">
+    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Objetivo' : 'Novo Objetivo'" @close="closeModal" :footer-close="false">
+        <form id="goal-form" @submit.prevent="saveGoal" class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 md:items-start">
             <div class="md:col-span-2">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
@@ -233,17 +234,19 @@
             </div>
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+            <Button type="submit" form="goal-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Objetivo') }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal Depositar -->
-    <BaseModal :show="depositModal.show" size="sm" @close="closeDepositModal">
+    <BaseModal :show="depositModal.show" size="sm" @close="closeDepositModal" :footer-close="false">
       <template #header>
         <div class="min-w-0">
           <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ depositModal.isEdit ? 'Editar depósito' : 'Novo depósito' }}</h3>
@@ -251,7 +254,7 @@
         </div>
       </template>
 
-      <form @submit.prevent="saveDeposit" class="space-y-4">
+      <form id="deposit-form" @submit.prevent="saveDeposit" class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
           <PillTabs
@@ -283,13 +286,15 @@
           ></textarea>
         </div>
 
-        <div class="flex justify-end gap-3 pt-4">
+      </form>
+      <template #footer>
+        <div class="flex justify-end gap-3">
           <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeDepositModal">Cancelar</Button>
-          <Button type="submit" variant="primary" size="sm" icon="save" :disabled="depositModal.loading">
+          <Button type="submit" form="deposit-form" variant="primary" size="sm" icon="save" :disabled="depositModal.loading">
             {{ depositModal.loading ? 'Salvando...' : 'Salvar' }}
           </Button>
         </div>
-      </form>
+      </template>
     </BaseModal>
 
     <!-- Modal Confirmação de Exclusão de Depósito -->
@@ -517,7 +522,7 @@ const openEditModal = (g: Goal) => {
 };
 
 const closeModal = () => {
-  if (route.path.includes('/edit')) router.push('/goals');
+  if (route.path.includes('/edit') || route.path === '/goals/new') router.push('/goals');
   modal.value.show = false;
 };
 
@@ -829,7 +834,8 @@ const goalDetailIdFromPath = (path: string): string | null => {
 watch(() => route.path, (newPath) => {
   goalDetailModal.value.show = false;
   if (newPath === "/goals/new") {
-    return; // criação continua via FAB direto, sem rota própria
+    openCreateModal();
+    return;
   }
   const editMatch = newPath.match(/^\/goals\/([^/]+)\/edit$/);
   if (editMatch) {

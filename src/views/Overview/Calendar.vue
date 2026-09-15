@@ -2,7 +2,7 @@
   <AdminLayout>
     <PageBreadcrumb pageTitle="Calendário" />
 
-    <div class="flex flex-col lg:flex-row gap-4 items-start">
+    <div class="flex flex-col lg:flex-row gap-3 lg:gap-4 items-start">
       <div class="calendar-compact flex-1 min-w-0 w-full rounded-2xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-white/[0.03]">
         <!-- Toggle de "Visão" (mesmo layout do toggle Despesas/Receitas de
              Categories.vue) — hoje só existe a financeira, mas o calendário
@@ -69,7 +69,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick } from "vue";
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from "vue";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import DayDetailPanel from "@/components/calendar/DayDetailPanel.vue";
@@ -83,6 +83,23 @@ import { supabase } from "@/lib/supabase";
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
+
+// height:auto — a altura vem do min-height das células (aspectRatio sozinho
+// não sobe as linhas quando height é auto).
+const isNarrow = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches);
+let narrowMq: MediaQueryList | null = null;
+const syncNarrow = () => {
+  isNarrow.value = !!narrowMq?.matches;
+  nextTick(() => calendarRef.value?.getApi()?.updateSize());
+};
+onMounted(() => {
+  narrowMq = window.matchMedia("(max-width: 1023px)");
+  syncNarrow();
+  narrowMq.addEventListener("change", syncNarrow);
+});
+onUnmounted(() => {
+  narrowMq?.removeEventListener("change", syncNarrow);
+});
 
 // Visões do calendário — só "financeiro" existe por enquanto. Uma futura
 // visão de "Eventos" (ou outra) entra aqui como mais um item da lista; o
@@ -323,11 +340,12 @@ const calendarOptions = computed(() => ({
   initialView: "dayGridMonth",
   locale: ptBrLocale,
   headerToolbar: {
-    left: "prev,next today",
+    left: "prev,next",
     center: "title",
-    right: "",
+    right: isNarrow.value ? "" : "today",
   },
   height: "auto",
+  handleWindowResize: true,
   events: [],
   dayCellClassNames: (arg: any) => (isoDate(arg.date) === isoDate(selectedDate.value) ? ["cato-selected-day"] : []),
   dateClick: (info: any) => {
@@ -354,10 +372,23 @@ watch(
 </script>
 
 <style scoped>
-/* Reduz o tamanho padrão bem espaçoso do FullCalendar (linhas/células
-   grandes, botões grandes) pra caber mais compacto na tela. */
+/* Desktop: tamanhos originais (células 60px). Mobile: compacta largura/altura
+   pra caber sem scroll-x (min-w 718px foi removido no main.css). */
+.calendar-compact {
+  overflow-x: hidden;
+  max-width: 100%;
+}
 .calendar-compact :deep(.fc) {
   font-size: 0.8125rem;
+  width: 100% !important;
+  max-width: 100%;
+}
+.calendar-compact :deep(.fc .fc-view-harness),
+.calendar-compact :deep(.fc .fc-scrollgrid),
+.calendar-compact :deep(.fc-dayGridMonth-view) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100%;
 }
 .calendar-compact :deep(.fc .fc-toolbar) {
   margin-bottom: 0.75rem;
@@ -379,13 +410,44 @@ watch(
 .calendar-compact :deep(.fc .fc-daygrid-day-frame) {
   min-height: 60px;
   border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background-color 0.1s ease-in-out;
 }
 .calendar-compact :deep(.fc .fc-daygrid-body-natural .fc-daygrid-day-events) {
   margin-bottom: 0;
 }
-.calendar-compact :deep(.fc .fc-daygrid-day-frame) {
-  cursor: pointer;
-  transition: background-color 0.1s ease-in-out;
+@media (max-width: 1023px) {
+  .calendar-compact :deep(.fc .fc-toolbar) {
+    margin-bottom: 0.35rem;
+    gap: 0.35rem !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 0 !important;
+  }
+  .calendar-compact :deep(.fc .fc-toolbar-title) {
+    font-size: 0.875rem !important;
+  }
+  .calendar-compact :deep(.fc .fc-button-group .fc-button) {
+    height: 2rem !important;
+    width: 2rem !important;
+  }
+  .calendar-compact :deep(.fc .fc-col-header-cell-cushion) {
+    padding: 0.25rem 0.1rem !important;
+    font-size: 0.65rem !important;
+  }
+  .calendar-compact :deep(.fc .fc-daygrid-day) {
+    padding: 0.15rem !important;
+  }
+  .calendar-compact :deep(.fc .fc-daygrid-day-frame) {
+    min-height: 48px;
+  }
+  .calendar-compact :deep(.fc .fc-daygrid-day-number) {
+    padding: 0.15rem !important;
+    font-size: 0.75rem !important;
+  }
+  .calendar-compact :deep(.fc .fc-daygrid-body-natural .fc-daygrid-day-events) {
+    min-height: 0 !important;
+  }
 }
 /* box-shadow em vez de background-color — um bg sólido some por trás da
    cor inline do mapa de calor (que cobre quase todo dia com gasto); um

@@ -154,51 +154,57 @@
         </div>
 
         <!-- Tabela Contas -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-5">
             <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M4 18h16M6 18v-7m4 7v-7m4 7v-7m4 7v-7M4 11l8-6 8 6" /></svg>
             Contas
           </h3>
-          <div v-if="accounts.length > 0" class="overflow-x-auto">
-            <table class="w-full text-sm">
+          <div v-if="accounts.length > 0" class="overflow-x-auto -mx-1 px-1">
+            <table class="w-full min-w-[36rem] text-sm">
               <thead>
                 <tr class="text-left text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
-                  <th class="pb-2 font-medium">Descrição</th>
-                  <th class="pb-2 font-medium text-right">Receitas</th>
-                  <th class="pb-2 font-medium text-right">Despesas</th>
-                  <th class="pb-2 font-medium text-right">Saldo</th>
-                  <th class="pb-2 font-medium text-right">Previsto</th>
+                  <th class="pb-3 pr-6 font-medium whitespace-nowrap">Descrição</th>
+                  <th class="pb-3 px-3 font-medium text-right whitespace-nowrap">Receitas</th>
+                  <th class="pb-3 px-3 font-medium text-right whitespace-nowrap">Despesas</th>
+                  <th class="pb-3 px-3 font-medium text-right whitespace-nowrap">Saldo</th>
+                  <th class="pb-3 pl-3 font-medium text-right whitespace-nowrap">Previsto</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="account in accounts" :key="account.id" class="border-b border-gray-50 dark:border-gray-700/50">
-                  <td class="py-2.5 flex items-center gap-2">
-                    <div class="w-7 h-7 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0">
-                      <img
-                        v-if="account.institutions?.logo_base64"
-                        :src="account.institutions.logo_base64"
-                        alt=""
-                        class="w-5 h-5 rounded object-cover"
-                      />
-                      <svg v-else class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                      </svg>
+                <tr
+                  v-for="account in accounts"
+                  :key="account.id"
+                  class="border-b border-gray-100 dark:border-gray-700/60"
+                >
+                  <td class="py-3.5 pr-6">
+                    <div class="flex items-center gap-3 min-w-[10rem]">
+                      <div class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0">
+                        <img
+                          v-if="account.institutions?.logo_base64"
+                          :src="account.institutions.logo_base64"
+                          alt=""
+                          class="w-5 h-5 rounded object-cover"
+                        />
+                        <svg v-else class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                      </div>
+                      <span class="text-gray-800 dark:text-white font-medium">{{ account.name }}</span>
                     </div>
-                    <span class="text-gray-800 dark:text-white">{{ account.name }}</span>
                   </td>
-                  <td class="py-2.5 text-right text-emerald-600 dark:text-emerald-400">{{ formatCurrency(accountBalances[account.id]?.receitas || 0) }}</td>
-                  <td class="py-2.5 text-right text-red-600 dark:text-red-400">{{ formatCurrency(accountBalances[account.id]?.despesas || 0) }}</td>
-                  <td class="py-2.5 text-right font-medium" :class="balanceColorClass(accountBalances[account.id]?.saldo_atual || 0)">{{ formatCurrency(accountBalances[account.id]?.saldo_atual || 0) }}</td>
-                  <td class="py-2.5 text-right text-gray-500 dark:text-gray-400">{{ formatCurrency(accountPrevisto[account.id] || 0) }}</td>
+                  <td class="py-3.5 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ formatCurrency(accountBalances[account.id]?.receitas || 0) }}</td>
+                  <td class="py-3.5 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ formatCurrency(accountBalances[account.id]?.despesas || 0) }}</td>
+                  <td class="py-3.5 px-3 text-right tabular-nums font-medium whitespace-nowrap" :class="balanceColorClass(accountBalances[account.id]?.saldo_atual || 0)">{{ formatCurrency(accountBalances[account.id]?.saldo_atual || 0) }}</td>
+                  <td class="py-3.5 pl-3 text-right tabular-nums text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ formatCurrency(accountPrevisto[account.id] || 0) }}</td>
                 </tr>
               </tbody>
               <tfoot>
                 <tr class="font-semibold text-gray-800 dark:text-white border-t border-gray-200 dark:border-gray-600">
-                  <td class="pt-2.5">Total</td>
-                  <td class="pt-2.5 text-right text-emerald-600 dark:text-emerald-400">{{ formatCurrency(totalReceitasContas) }}</td>
-                  <td class="pt-2.5 text-right text-red-600 dark:text-red-400">{{ formatCurrency(totalDespesasContas) }}</td>
-                  <td class="pt-2.5 text-right" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</td>
-                  <td class="pt-2.5 text-right" :class="balanceColorClass(saldoPrevisto)">{{ formatCurrency(saldoPrevisto) }}</td>
+                  <td class="pt-4 pr-6">Total</td>
+                  <td class="pt-4 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ formatCurrency(totalReceitasContas) }}</td>
+                  <td class="pt-4 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ formatCurrency(totalDespesasContas) }}</td>
+                  <td class="pt-4 px-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</td>
+                  <td class="pt-4 pl-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoPrevisto)">{{ formatCurrency(saldoPrevisto) }}</td>
                 </tr>
               </tfoot>
             </table>

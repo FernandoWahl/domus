@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="sm" title="Registrar Pagamento" @close="$emit('close')">
+  <BaseModal :show="show" size="sm" title="Registrar Pagamento" @close="$emit('close')" :footer-close="false" :full-screen-on-mobile="false">
 
         <!-- Passo 1: Quanto pagar -->
         <div v-if="step === 1">
@@ -35,13 +35,6 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-3">
-            <button type="button" @click="goToInstallmentPlan" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">Parcelar fatura</button>
-            <div class="flex gap-2">
-              <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-              <Button variant="primary" size="sm" :disabled="!amount || amount <= 0" :on-click="() => (step = 2)">Continuar</Button>
-            </div>
-          </div>
         </div>
 
         <!-- Passo 2: Detalhes do pagamento -->
@@ -86,16 +79,23 @@
             <label for="keep-account" class="text-sm text-gray-700 dark:text-gray-300">Manter essa conta pra essa fatura</label>
           </div>
 
+        </div>
+
+        <template #footer>
           <div class="flex items-center justify-between gap-3">
             <button type="button" @click="goToInstallmentPlan" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">Parcelar fatura</button>
-            <div class="flex gap-2">
+            <div v-if="step === 1" class="flex gap-2">
+              <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
+              <Button variant="primary" size="sm" :disabled="!amount || amount <= 0" :on-click="() => (step = 2)">Continuar</Button>
+            </div>
+            <div v-else class="flex gap-2">
               <Button variant="outline" size="sm" :disabled="loading" :on-click="() => (step = 1)">Voltar</Button>
               <Button variant="primary" size="sm" :disabled="loading || !accountId" :on-click="handlePay">
                 {{ loading ? 'Pagando...' : 'Pagar' }}
               </Button>
             </div>
           </div>
-        </div>
+        </template>
   </BaseModal>
 </template>
 

@@ -86,8 +86,8 @@
     </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Tag' : 'Nova Tag'" @close="closeModal">
-        <form @submit.prevent="saveTag" class="space-y-4">
+    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Tag' : 'Nova Tag'" @close="closeModal" :footer-close="false">
+        <form id="tag-form" @submit.prevent="saveTag" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome da Tag
@@ -154,13 +154,15 @@
             </p>
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+            <Button type="submit" form="tag-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Tag') }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
@@ -195,6 +197,7 @@
   <!-- Modal de Detalhes (Detalhes / Transações) -->
   <EntityDetailModal
     :show="transactionsModal.show"
+    size="lg"
     :title="`#${transactionsModal.tag?.name || ''}`"
     :subtitle="transactionsModal.tag ? `Criada em ${formatDate(transactionsModal.tag.created_at)}` : ''"
     :avatar-color="transactionsModal.tag?.color"

@@ -41,10 +41,10 @@
         <div
           v-for="invoice in filteredInvoices"
           :key="invoice.id || `${invoice.year}-${invoice.month}`"
-          class="flex items-center justify-between gap-4 p-4 border-b last:border-0 border-gray-100 dark:border-gray-800"
+          class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 p-4 border-b last:border-0 border-gray-100 dark:border-gray-800"
         >
-          <div class="flex items-center gap-4 min-w-0">
-            <div class="w-36 shrink-0 whitespace-nowrap font-medium text-gray-900 dark:text-white">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-4 min-w-0">
+            <div class="shrink-0 whitespace-nowrap font-medium text-gray-900 dark:text-white">
               {{ getInvoiceTitle(invoice) }}
             </div>
             <span
@@ -59,7 +59,7 @@
             </span>
           </div>
 
-          <div class="flex items-center gap-4 shrink-0">
+          <div class="flex items-center justify-between sm:justify-end gap-4 shrink-0">
             <div class="flex flex-col items-end gap-0.5">
               <span class="font-semibold text-gray-900 dark:text-white">
                 {{ formatCurrency(invoice.total_amount) }}
@@ -74,7 +74,7 @@
             <button
               @click="viewTransactions(invoice)"
               :disabled="!invoice.id"
-              class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 dark:text-brand-400 dark:bg-brand-900/20 dark:hover:bg-brand-900/30 transition-colors whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none"
+              class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 dark:text-brand-400 dark:bg-brand-900/20 dark:hover:bg-brand-900/30 transition-colors whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none shrink-0"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />

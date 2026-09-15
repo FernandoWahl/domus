@@ -26,39 +26,64 @@
       </router-link>
     </div>
 
-    <div v-else class="flex -m-4 md:-m-6 h-[calc(100vh-77px)] border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03] overflow-hidden">
-      <!-- Overlay mobile (sidebar de conversas) -->
+    <div v-else class="flex -m-4 md:-m-6 h-[calc(100dvh-77px)] border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03] overflow-hidden">
+      <!-- Overlay mobile (sidebar de conversas) — abaixo do app bar
+           (--app-header-offset inclui safe-area). -->
       <div
         v-if="showSidebar"
-        class="fixed inset-0 bg-black/50 z-40 md:hidden"
+        class="fixed inset-x-0 bottom-0 top-[var(--app-header-offset)] bg-black/50 z-99998 md:hidden"
         @click="showSidebar = false"
       ></div>
 
       <!-- Sidebar de conversas -->
-      <!-- No mobile é sempre w-72 (drawer por cima, controlado por showSidebar);
-           o colapso em barra fina só existe a partir de md (sidebarCollapsed),
-           por isso as classes w-0/border ficam sob o prefixo md: -->
+      <!-- No mobile é drawer fixo abaixo do app bar; no desktop flui no layout
+           (md:static) e o colapso usa sidebarCollapsed. -->
       <div
-        class="shrink-0 w-72 border-r border-gray-200 dark:border-gray-800 flex flex-col fixed md:static inset-y-0 left-0 z-50 bg-white dark:bg-gray-900 transition-all md:translate-x-0 overflow-hidden"
+        class="shrink-0 w-72 border-r border-gray-200 dark:border-gray-800 flex flex-col fixed md:static top-[var(--app-header-offset)] bottom-0 md:top-auto md:bottom-auto left-0 z-99999 bg-white dark:bg-gray-900 transition-transform md:transition-all md:translate-x-0 overflow-hidden"
         :class="[
           showSidebar ? 'translate-x-0' : '-translate-x-full',
           sidebarCollapsed ? 'md:w-0 md:border-transparent' : 'md:w-72',
         ]"
       >
-        <div class="min-h-[73px] px-4 border-b border-gray-200 dark:border-gray-700 flex items-center" :class="sidebarCollapsed ? 'justify-center' : 'justify-between'">
-          <span v-if="!sidebarCollapsed" class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Histórico</span>
-          <button
-            @click="sidebarCollapsed = !sidebarCollapsed"
-            class="hidden md:flex p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0"
-            :title="sidebarCollapsed ? 'Expandir histórico' : 'Colapsar histórico'"
-          >
-            <svg class="w-4 h-4 transition-transform" :class="sidebarCollapsed ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-            </svg>
-          </button>
+        <div class="min-h-[73px] px-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Histórico</span>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              @click="startNewConversation"
+              class="md:hidden p-2 text-gray-500 hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400"
+              title="Nova conversa"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              @click="showSidebar = false"
+              class="md:hidden p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+              title="Fechar"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+            <button
+              @click="sidebarCollapsed = !sidebarCollapsed"
+              class="hidden md:flex p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0"
+              :title="sidebarCollapsed ? 'Expandir histórico' : 'Colapsar histórico'"
+            >
+              <svg class="w-4 h-4 transition-transform" :class="sidebarCollapsed ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+              </svg>
+            </button>
+          </div>
         </div>
 
-        <div v-if="!sidebarCollapsed" class="flex-1 overflow-y-auto p-2 space-y-1">
+        <!-- No mobile o drawer (showSidebar) sempre mostra a lista; sidebarCollapsed
+             só controla o colapso no desktop. Antes a lista usava só !sidebarCollapsed
+             e no mobile o default é collapsed=true → drawer vazio. -->
+        <div v-if="showSidebar || !sidebarCollapsed" class="flex-1 overflow-y-auto p-2 space-y-1">
           <p v-if="!loadingConversations && conversations.length === 0" class="text-xs text-gray-400 text-center py-6 px-3">
             Suas conversas com o Cato aparecem aqui.
           </p>
@@ -91,7 +116,7 @@
             </button>
             <button
               @click.stop="confirmDeleteConversation(conv)"
-              class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-red-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
               title="Apagar conversa"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -107,13 +132,21 @@
         <!-- Header -->
         <div class="flex items-center justify-between gap-3 border-b border-gray-200 p-4 dark:border-gray-700">
           <div class="flex items-center gap-3 min-w-0">
-            <button @click="showSidebar = true" class="md:hidden p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0">
+            <button
+              type="button"
+              @click="showSidebar = true"
+              class="md:hidden p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0"
+              title="Abrir histórico"
+            >
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                <rect x="3" y="4" width="18" height="16" rx="2" stroke-width="2" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 4v16" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 9.5L16 12l-2.5 2.5" />
               </svg>
             </button>
             <button
               v-if="sidebarCollapsed"
+              type="button"
               @click="sidebarCollapsed = false"
               class="hidden md:flex p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0"
               title="Expandir histórico"
@@ -247,7 +280,7 @@
         </div>
 
         <!-- Input Area -->
-        <div class="border-t border-gray-200 p-4 dark:border-gray-700">
+        <div class="border-t border-gray-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-700 shrink-0">
           <!-- ANEXO: desativado por enquanto, não tava confiável (ver histórico
                do Cato). Pra reativar, descomentar este preview + o botão/input
                de arquivo abaixo e o @paste="handlePaste" na textarea. -->
@@ -284,9 +317,9 @@
             <textarea
               ref="textareaRef"
               v-model="newMessage"
-              rows="1"
-              placeholder="Como posso ajudar você hoje? (Enter envia, Shift+Enter quebra linha)"
-              class="flex-1 px-4 py-2.5 max-h-40 overflow-y-auto resize-none leading-relaxed border border-gray-300 rounded-2xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+              rows="2"
+              placeholder="Como posso ajudar?"
+              class="flex-1 min-h-[3.5rem] md:min-h-[2.75rem] px-4 py-3.5 md:py-2.5 max-h-48 overflow-hidden resize-none text-[16px] leading-normal border border-gray-300 rounded-2xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
               :disabled="isTyping"
               @keydown="handleTextareaKeydown"
               @input="autoResizeTextarea"
@@ -294,7 +327,7 @@
             <button
               type="submit"
               :disabled="(!newMessage.trim() && !pendingAttachment) || isTyping"
-              class="w-10 h-10 flex items-center justify-center bg-brand-500 text-white rounded-full hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0"
+              class="w-12 h-12 md:w-10 md:h-10 flex items-center justify-center bg-brand-500 text-white rounded-full hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
@@ -551,12 +584,19 @@ const handlePaste = (e: ClipboardEvent) => {
 };
 */
 
-// Textarea de altura automática (até max-h-40 no template, depois rola).
+// Textarea de altura automática. Overflow só depois do max — evita scrollbar
+// interna na altura mínima (comum no mobile com 1 linha + padding).
+const TEXTAREA_MAX_PX = 192; // ~max-h-48
 const autoResizeTextarea = () => {
   const el = textareaRef.value;
   if (!el) return;
+  const isMobile = window.matchMedia('(max-width: 767px)').matches;
+  const minHeight = isMobile ? 56 : 44;
+  el.style.overflowY = 'hidden';
   el.style.height = 'auto';
-  el.style.height = `${el.scrollHeight}px`;
+  const next = Math.min(Math.max(el.scrollHeight, minHeight), TEXTAREA_MAX_PX);
+  el.style.height = `${next}px`;
+  el.style.overflowY = el.scrollHeight > TEXTAREA_MAX_PX ? 'auto' : 'hidden';
 };
 
 // Enter envia, Shift+Enter quebra linha; ignora Enter durante composição de IME.

@@ -120,6 +120,12 @@ const router = createRouter({
       meta: { title: 'Assinaturas', requiresAuth: true }
     },
     {
+      path: '/subscriptions/new',
+      name: 'SubscriptionsNew',
+      component: () => import('../views/Financial/Subscriptions.vue'),
+      meta: { title: 'Nova Assinatura', requiresAuth: true }
+    },
+    {
       path: '/subscriptions/:id',
       name: 'SubscriptionsDetail',
       component: () => import('../views/Financial/Subscriptions.vue'),
@@ -138,6 +144,12 @@ const router = createRouter({
       meta: { title: 'Estoque', requiresAuth: true }
     },
     {
+      path: '/inventory/items/new',
+      name: 'InventoryNew',
+      component: () => import('../views/Inventory/Items.vue'),
+      meta: { title: 'Novo Item', requiresAuth: true }
+    },
+    {
       path: '/inventory/items/:id',
       name: 'InventoryDetail',
       component: () => import('../views/Inventory/Items.vue'),
@@ -154,6 +166,18 @@ const router = createRouter({
       name: 'InventoryCatalogs',
       component: () => import('../views/Inventory/Catalogs.vue'),
       meta: { title: 'Cadastros de Estoque', requiresAuth: true }
+    },
+    {
+      path: '/inventory/catalogs/new',
+      name: 'InventoryCatalogsNew',
+      component: () => import('../views/Inventory/Catalogs.vue'),
+      meta: { title: 'Novo Cadastro', requiresAuth: true }
+    },
+    {
+      path: '/inventory/catalogs/:id/edit',
+      name: 'InventoryCatalogsEdit',
+      component: () => import('../views/Inventory/Catalogs.vue'),
+      meta: { title: 'Editar Cadastro', requiresAuth: true }
     },
     {
       path: '/accounts',
@@ -314,6 +338,12 @@ const router = createRouter({
       meta: { title: 'Objetivos', requiresAuth: true }
     },
     {
+      path: '/goals/new',
+      name: 'GoalsNew',
+      component: () => import('../views/Management/Goals.vue'),
+      meta: { title: 'Novo Objetivo', requiresAuth: true }
+    },
+    {
       path: '/goals/:id',
       name: 'GoalsDetail',
       component: () => import('../views/Management/Goals.vue'),
@@ -361,6 +391,18 @@ const router = createRouter({
       meta: { title: 'Meus Espaços', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/my-spaces/new',
+      name: 'MySpacesNew',
+      component: () => import('../views/Management/Settings/MySpaces.vue'),
+      meta: { title: 'Novo Espaço', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/my-spaces/:id/edit',
+      name: 'MySpacesEdit',
+      component: () => import('../views/Management/Settings/MySpaces.vue'),
+      meta: { title: 'Editar Espaço', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/settings/preferences',
       name: 'Preferences',
       component: () => import('../views/Management/Settings/Preferences.vue'),
@@ -373,10 +415,40 @@ const router = createRouter({
       meta: { title: 'Membros', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/members/invite',
+      name: 'MembersInvite',
+      component: () => import('../views/Management/Settings/Members.vue'),
+      meta: { title: 'Convidar Membro', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/members/:id/role',
+      name: 'MembersRole',
+      component: () => import('../views/Management/Settings/Members.vue'),
+      meta: { title: 'Alterar Função', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/members/:id/ban',
+      name: 'MembersBan',
+      component: () => import('../views/Management/Settings/Members.vue'),
+      meta: { title: 'Banir Usuário', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/settings/institutions',
       name: 'Institutions',
       component: () => import('../views/Management/Settings/Institutions.vue'),
       meta: { title: 'Instituições', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/institutions/new',
+      name: 'InstitutionsNew',
+      component: () => import('../views/Management/Settings/Institutions.vue'),
+      meta: { title: 'Nova Instituição', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
+      path: '/settings/institutions/:id/edit',
+      name: 'InstitutionsEdit',
+      component: () => import('../views/Management/Settings/Institutions.vue'),
+      meta: { title: 'Editar Instituição', requiresAuth: true, parent: 'Configurações' }
     },
     {
       path: '/settings/pluggy',

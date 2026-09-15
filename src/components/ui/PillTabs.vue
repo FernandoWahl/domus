@@ -1,13 +1,18 @@
 <template>
-  <div :class="['flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl', fullWidth ? 'w-full' : 'w-fit']">
+  <div
+    :class="[
+      'flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl',
+      fullWidth ? 'w-full' : wrap ? 'w-full flex-wrap gap-1 sm:w-fit sm:flex-nowrap' : 'w-fit',
+    ]"
+  >
     <button
       v-for="option in options"
       :key="option.value"
       type="button"
       @click="$emit('update:modelValue', option.value)"
       :class="[
-        'px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200',
-        fullWidth ? 'flex-1' : '',
+        'px-2.5 py-1.5 text-xs whitespace-nowrap font-medium rounded-lg transition-all duration-200 sm:px-4 sm:py-2 sm:text-sm',
+        fullWidth ? 'flex-1' : wrap ? 'flex-1 min-w-[30%] flex items-center justify-center sm:flex-initial sm:min-w-0 sm:shrink-0' : 'shrink-0',
         modelValue === option.value
           ? `bg-white dark:bg-gray-700 shadow-sm ${option.activeColor || 'text-brand-600 dark:text-brand-400'}`
           : 'text-gray-500 hover:text-gray-700 dark:text-gray-400',
@@ -34,9 +39,14 @@ withDefaults(
     modelValue: string;
     options: PillOption[];
     fullWidth?: boolean;
+    // Quebra os pills em várias linhas em vez de estourar largura/rolar —
+    // pra listas de opções longas (ex. seletor de seção do /graphs) onde
+    // scroll horizontal escondido não é óbvio pro usuário.
+    wrap?: boolean;
   }>(),
   {
     fullWidth: false,
+    wrap: false,
   }
 );
 

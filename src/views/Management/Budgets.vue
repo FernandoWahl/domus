@@ -117,8 +117,8 @@
     </div>
 
     <!-- Modal Criar/Editar -->
-    <BaseModal :show="modal.show" size="md" :title="modal.isEdit ? 'Editar Orçamento' : 'Novo Orçamento'" @close="closeModal">
-        <form @submit.prevent="saveBudget" class="space-y-4">
+    <BaseModal :show="modal.show" size="md" :title="modal.isEdit ? 'Editar Orçamento' : 'Novo Orçamento'" @close="closeModal" :footer-close="false">
+        <form id="budget-form" @submit.prevent="saveBudget" class="space-y-4">
           <PillTabs
             full-width
             :model-value="modal.form.type"
@@ -291,13 +291,15 @@
             </div>
           </div>
 
-          <div class="flex justify-end gap-3 pt-2">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+            <Button type="submit" form="budget-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Orçamento') }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal Exclusão -->
@@ -320,6 +322,7 @@
     <!-- Modal de Detalhes (Detalhes / Transações) -->
     <EntityDetailModal
       :show="transactionsModal.show"
+      size="lg"
       :title="transactionsModal.budget?.name || ''"
       :subtitle="periodLabels[transactionsModal.budget?.period] || ''"
       :icon-slug="transactionsModal.budget ? budgetIconSlug(transactionsModal.budget) : undefined"

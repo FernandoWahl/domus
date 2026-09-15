@@ -75,11 +75,11 @@
     </div>
 
     <!-- Modal de Edição de Perfil -->
-    <BaseModal :show="isProfileInfoModal" size="md" title="Editar Informações Pessoais" @close="isProfileInfoModal = false">
+    <BaseModal :show="isProfileInfoModal" size="md" title="Editar Informações Pessoais" @close="isProfileInfoModal = false" :footer-close="false">
       <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">
         Atualize seus dados para manter seu perfil atualizado.
       </p>
-      <form class="flex flex-col" @submit.prevent="saveProfile">
+      <form id="profile-info-form" class="flex flex-col" @submit.prevent="saveProfile">
         <div class="grid grid-cols-1 gap-x-6 gap-y-5">
           <div>
             <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
@@ -104,19 +104,21 @@
             />
           </div>
         </div>
-        <div class="flex justify-end gap-3 pt-6">
-          <Button type="button" variant="outline" size="sm" :on-click="() => (isProfileInfoModal = false)">Fechar</Button>
-          <Button type="submit" variant="primary" size="sm" icon="save">Salvar Alterações</Button>
-        </div>
       </form>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <Button type="button" variant="outline" size="sm" :on-click="() => (isProfileInfoModal = false)">Fechar</Button>
+          <Button type="submit" form="profile-info-form" variant="primary" size="sm" icon="save">Salvar Alterações</Button>
+        </div>
+      </template>
     </BaseModal>
 
     <!-- Modal de Alteração de Senha -->
-    <BaseModal :show="showPasswordModal" size="md" title="Alterar Senha" @close="closePasswordModal">
+    <BaseModal :show="showPasswordModal" size="md" title="Alterar Senha" @close="closePasswordModal" :footer-close="false">
       <p class="mb-6 text-sm text-gray-500 dark:text-gray-400">
         Digite sua senha atual e a nova senha para alterar.
       </p>
-      <form @submit.prevent="changePassword" class="space-y-5">
+      <form id="change-password-form" @submit.prevent="changePassword" class="space-y-5">
         <div>
           <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
             Senha Atual
@@ -156,13 +158,15 @@
           />
         </div>
 
-        <div class="flex justify-end gap-3 pt-4">
+      </form>
+      <template #footer>
+        <div class="flex justify-end gap-3">
           <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closePasswordModal">Cancelar</Button>
-          <Button type="submit" variant="primary" size="sm" :disabled="passwordLoading">
+          <Button type="submit" form="change-password-form" variant="primary" size="sm" :disabled="passwordLoading">
             {{ passwordLoading ? 'Alterando...' : 'Alterar Senha' }}
           </Button>
         </div>
-      </form>
+      </template>
     </BaseModal>
   </div>
 </template>

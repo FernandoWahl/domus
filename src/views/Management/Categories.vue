@@ -80,8 +80,8 @@
     </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Categoria' : 'Nova Categoria'" @close="closeModal">
-        <form @submit.prevent="saveCategory" class="space-y-4">
+    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Categoria' : 'Nova Categoria'" @close="closeModal" :footer-close="false">
+        <form id="category-form" @submit.prevent="saveCategory" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome da Categoria
@@ -201,13 +201,15 @@
             </p>
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+            <Button type="submit" form="category-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar Categoria') }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
@@ -240,6 +242,7 @@
   <!-- Modal de Detalhes (Detalhes / Transações) -->
   <EntityDetailModal
     :show="transactionsModal.show"
+    size="lg"
     :title="transactionsModal.category?.name || ''"
     :subtitle="transactionsModal.category?.type === 'income' ? 'Receita' : 'Despesa'"
     :icon-slug="transactionsModal.category?.icon_slug || 'md-category'"

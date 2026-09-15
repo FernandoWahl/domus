@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isMobileOpen"
-    class="fixed inset-0 bg-gray-900/50 z-9999 lg:hidden"
+    class="fixed inset-x-0 bottom-0 top-[var(--app-header-offset)] bg-gray-900/50 z-99998 lg:hidden"
     @click="toggleMobileSidebar"
   ></div>
 </template>

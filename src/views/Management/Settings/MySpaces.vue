@@ -37,7 +37,7 @@
                 v-if="workspace.user_role === 'owner'"
                 icon="edit"
                 title="Editar espaço"
-                @click="openEditModal(workspace)"
+                @click="router.push(`/settings/my-spaces/${workspace.id}/edit`)"
               />
               <IconButton
                 v-if="workspaces.length > 1 && workspace.user_role === 'owner'"
@@ -81,7 +81,7 @@
         <div
           v-if="ownedWorkspaces < 3"
           class="relative p-6 bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl hover:border-gray-400 transition-colors dark:bg-gray-800/50 dark:border-gray-600 dark:hover:border-gray-500 cursor-pointer"
-          @click="openCreateModal"
+          @click="router.push('/settings/my-spaces/new')"
         >
           <div class="flex flex-col items-center justify-center text-center py-8">
             <svg class="w-12 h-12 text-gray-400 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -99,8 +99,8 @@
     </PageCard>
 
     <!-- Modal de Edição -->
-    <BaseModal :show="editModal.show" size="sm" title="Editar Workspace" @close="closeEditModal">
-        <form @submit.prevent="saveWorkspace" class="space-y-4">
+    <BaseModal :show="editModal.show" size="sm" title="Editar Workspace" @close="closeEditModal" :footer-close="false">
+        <form id="workspace-edit-form" @submit.prevent="saveWorkspace" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome do Workspace
@@ -141,18 +141,20 @@
             ></textarea>
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeEditModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="editModal.loading">
+            <Button type="submit" form="workspace-edit-form" variant="primary" size="sm" icon="save" :disabled="editModal.loading">
               {{ editModal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal de Criação -->
-    <BaseModal :show="createModal.show" size="sm" title="Novo Workspace" @close="closeCreateModal">
-        <form @submit.prevent="createWorkspace" class="space-y-4">
+    <BaseModal :show="createModal.show" size="sm" title="Novo Workspace" @close="closeCreateModal" :footer-close="false">
+        <form id="workspace-create-form" @submit.prevent="createWorkspace" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome do Workspace
@@ -194,13 +196,15 @@
             ></textarea>
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeCreateModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" :disabled="createModal.loading">
+            <Button type="submit" form="workspace-create-form" variant="primary" size="sm" :disabled="createModal.loading">
               {{ createModal.loading ? 'Criando...' : 'Criar Workspace' }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
@@ -220,8 +224,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { useRouter } from 'vue-router';
+import { ref, onMounted, watch } from "vue";
+import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import PageCard from "@/components/ui/PageCard.vue";
@@ -253,6 +257,7 @@ interface Workspace {
 const currentPageTitle = ref("Meus Espaços");
 const { user } = useAuth();
 const router = useRouter();
+const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { warning: showWarning, error: showError, success: showSuccess } = useToast();
@@ -384,6 +389,7 @@ const closeEditModal = () => {
     cato_mode: 'standard',
     financial_goals: ''
   };
+  if (route.name === 'MySpacesEdit') router.push('/settings/my-spaces');
 };
 
 const saveWorkspace = async () => {
@@ -436,6 +442,7 @@ const saveWorkspace = async () => {
 const openCreateModal = () => {
   if (workspaces.value.length >= 3) {
     showWarning('Você já atingiu o limite de 3 workspaces.');
+    if (route.name === 'MySpacesNew') router.push('/settings/my-spaces');
     return;
   }
   createModal.value.show = true;
@@ -448,7 +455,23 @@ const closeCreateModal = () => {
     cato_mode: 'standard',
     financial_goals: ''
   };
+  if (route.name === 'MySpacesNew') router.push('/settings/my-spaces');
 };
+
+// Abre o modal certo com base na rota — cobre link direto (a lista já
+// carregada ou ainda carregando, por isso reage a `workspaces` também).
+watch(
+  [() => route.name, () => route.params.id, workspaces],
+  () => {
+    if (route.name === 'MySpacesNew') {
+      openCreateModal();
+    } else if (route.name === 'MySpacesEdit' && route.params.id) {
+      const workspace = workspaces.value.find((w) => w.id === route.params.id);
+      if (workspace) openEditModal(workspace);
+    }
+  },
+  { immediate: true }
+);
 
 const createWorkspace = async () => {
   if (!user.value) return;

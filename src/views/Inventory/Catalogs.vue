@@ -47,7 +47,7 @@
       />
 
       <CardGrid v-else>
-        <ListCard v-for="row in filteredList" :key="row.id" class="cursor-pointer" @click="openEditModal(row)">
+        <ListCard v-for="row in filteredList" :key="row.id" class="cursor-pointer" @click="router.push(`/inventory/catalogs/${row.id}/edit`)">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2 min-w-0">
               <div class="w-3 h-3 rounded-full shrink-0" :style="{ backgroundColor: row.color || '#6366f1' }"></div>
@@ -55,7 +55,7 @@
             </div>
 
             <div class="flex items-center gap-1 shrink-0" @click.stop>
-              <IconButton icon="edit" title="Editar" @click="openEditModal(row)" />
+              <IconButton icon="edit" title="Editar" @click="router.push(`/inventory/catalogs/${row.id}/edit`)" />
               <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(row)" />
             </div>
           </div>
@@ -71,8 +71,8 @@
     </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="sm" :title="modalTitle" @close="closeModal">
-      <form @submit.prevent="handleSave" class="space-y-4">
+    <BaseModal :show="modal.show" size="sm" :title="modalTitle" @close="closeModal" :footer-close="false">
+      <form id="catalog-form" @submit.prevent="handleSave" class="space-y-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
           <input
@@ -101,13 +101,15 @@
           </div>
         </div>
 
-        <div class="flex justify-end gap-3 pt-4">
+      </form>
+      <template #footer>
+        <div class="flex justify-end gap-3">
           <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-          <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+          <Button type="submit" form="catalog-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
             {{ modal.loading ? 'Salvando...' : (modal.isEdit ? 'Salvar' : 'Criar') }}
           </Button>
         </div>
-      </form>
+      </template>
     </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
@@ -130,7 +132,7 @@
 
   <!-- Floating Action Button -->
   <button
-    @click="openCreateModal"
+    @click="router.push('/inventory/catalogs/new')"
     class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 group"
     :title="activeTab === 'locations' ? 'Nova Localização' : 'Nova Marca'"
   >
@@ -142,6 +144,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
@@ -161,6 +164,8 @@ import { useWorkspaceStore } from '@/stores/workspace';
 
 const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 const { success: toastSuccess, error: toastError } = useToast();
+const route = useRoute();
+const router = useRouter();
 
 interface Row { id: string; name: string; color: string | null; created_at: string; usage_count: number }
 
@@ -232,7 +237,25 @@ const openEditModal = (row: Row) => {
 
 const closeModal = () => {
   modal.value.show = false;
+  if (route.name === 'InventoryCatalogsNew' || route.name === 'InventoryCatalogsEdit') {
+    router.push('/inventory/catalogs');
+  }
 };
+
+// Abre o modal certo com base na rota — cobre link direto (a lista já
+// carregada ou ainda carregando, por isso reage a `locations`/`brands`).
+watch(
+  [() => route.name, () => route.params.id, locations, brands],
+  () => {
+    if (route.name === 'InventoryCatalogsNew') {
+      openCreateModal();
+    } else if (route.name === 'InventoryCatalogsEdit' && route.params.id) {
+      const row = [...locations.value, ...brands.value].find((r) => r.id === route.params.id);
+      if (row) openEditModal(row);
+    }
+  },
+  { immediate: true }
+);
 
 const handleSave = async () => {
   if (!currentWorkspace.value || !modal.value.form.name.trim()) return;

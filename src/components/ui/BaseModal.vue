@@ -1,44 +1,81 @@
 <template>
   <Teleport to="body">
-    <div v-if="show" :class="['fixed inset-0 flex items-center justify-center sm:overflow-y-auto modal', zIndexClass]">
-      <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" aria-hidden="true" @click="onBackdropClick"></div>
+    <div
+      v-if="show"
+      :class="[
+        'fixed inset-0 flex justify-center sm:overflow-y-auto modal',
+        fullScreenOnMobile ? 'items-start sm:items-center' : 'items-center',
+        zIndexClass,
+      ]"
+      style="--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)"
+    >
+      <!-- Backdrop — no mobile fullScreenOnMobile começa abaixo do appbar
+           (que já é opaco e sticky), pra não escurecer/cobrir ele. -->
       <div
         :class="[
-          // Mobile (<sm): ocupa a tela inteira, sem cantos/borda — mais fácil
-          // de tocar e ler que um cartão flutuante pequeno em formulários de
-          // edição. Diálogos curtos de confirmação (fullScreenOnMobile=false,
-          // ex. ConfirmModal) ficam de fora e continuam como cartão compacto
-          // em qualquer largura. Desktop (sm+): sempre cartão centralizado.
+          'fixed inset-x-0 bottom-0 bg-black/70 backdrop-blur-sm',
+          fullScreenOnMobile ? 'top-[var(--mobile-modal-top)] sm:top-0' : 'top-0',
+        ]"
+        aria-hidden="true"
+        @click="onBackdropClick"
+      ></div>
+      <!-- Faixa do appbar — fica visível (sem escurecer), mas precisa
+           bloquear clique: sem isso, o appbar por trás continua interativo
+           (ex. abre o menu lateral) enquanto o modal está aberto. -->
+      <div
+        v-if="fullScreenOnMobile"
+        class="fixed inset-x-0 top-0 h-[var(--mobile-modal-top)] sm:hidden"
+        aria-hidden="true"
+        @click="onBackdropClick"
+      ></div>
+      <div
+        :class="[
+          // Mobile (<sm): ocupa a tela inteira abaixo do appbar, sem
+          // cantos/borda — mais fácil de tocar e ler que um cartão flutuante
+          // pequeno em formulários de edição. Diálogos curtos de confirmação
+          // (fullScreenOnMobile=false, ex. ConfirmModal) ficam de fora e
+          // continuam como cartão compacto em qualquer largura. Desktop
+          // (sm+): sempre cartão centralizado.
           'bg-white dark:bg-gray-900 relative z-10 flex flex-col',
           fullScreenOnMobile
-            ? 'h-dvh w-full rounded-none border-0 sm:h-auto sm:max-h-[85vh] sm:rounded-2xl sm:border sm:border-gray-200 sm:dark:border-gray-800'
+            ? 'w-full rounded-none border-0 mt-[var(--mobile-modal-top)] h-[calc(100dvh-var(--mobile-modal-top))] sm:mt-0 sm:h-auto sm:max-h-[85vh] sm:rounded-2xl sm:border sm:border-gray-200 sm:dark:border-gray-800'
             : 'max-h-[85vh] rounded-2xl border border-gray-200 dark:border-gray-800',
           sizeClasses,
         ]"
       >
-        <div
-          :class="[
-            'flex items-center justify-between px-4 pb-4 shrink-0 sm:px-6 sm:pt-6',
-            fullScreenOnMobile ? 'border-b border-gray-100 dark:border-gray-800 sm:border-b-0' : 'pt-6',
-          ]"
-          :style="fullScreenOnMobile ? 'padding-top: max(env(safe-area-inset-top, 0px), 1rem)' : ''"
-        >
+        <div class="flex items-center justify-between px-4 pt-4 pb-4 shrink-0 sm:px-6 sm:pt-6">
           <slot name="header">
             <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ title }}</h3>
           </slot>
           <div class="flex items-center gap-1 shrink-0">
             <slot name="headerActions"></slot>
-            <IconButton icon="close" title="Fechar" @click="emit('close')" />
           </div>
         </div>
         <div v-if="$slots.subheader" class="px-4 sm:px-6 shrink-0">
           <slot name="subheader"></slot>
         </div>
         <div
-          class="px-4 overflow-y-auto flex-1 min-h-0 sm:px-6 sm:pb-6"
-          style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)"
+          class="px-4 overflow-y-auto flex-1 min-h-0 sm:px-6"
+          :style="!footerClose && !$slots.footer ? 'padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)' : ''"
         >
           <slot></slot>
+        </div>
+        <!-- Rodapé — fica sempre visível, sem precisar rolar. Slot #footer
+             pra botões próprios do consumidor (Salvar/Cancelar/etc); sem ele,
+             o "Fechar" padrão substitui o X do header. -->
+        <div
+          v-if="$slots.footer"
+          class="px-4 pt-3 pb-4 shrink-0 border-t border-gray-100 dark:border-gray-800 sm:px-6 sm:pb-6"
+          style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
+        >
+          <slot name="footer"></slot>
+        </div>
+        <div
+          v-else-if="footerClose"
+          class="px-4 pt-3 pb-4 shrink-0 border-t border-gray-100 dark:border-gray-800 sm:px-6 sm:pb-6"
+          style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
+        >
+          <Button variant="outline" icon="cancel" class="w-full" @click="emit('close')">Fechar</Button>
         </div>
       </div>
     </div>
@@ -46,8 +83,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-import IconButton from "./IconButton.vue";
+import { computed, toRef } from "vue";
+import Button from "./Button.vue";
+import { useScrollLock } from "@/composables/useScrollLock";
 
 const props = withDefaults(
   defineProps<{
@@ -60,12 +98,16 @@ const props = withDefaults(
     // como cartão compacto em qualquer largura, em vez de virar tela cheia
     // no mobile como os modais de edição/criação de registro.
     fullScreenOnMobile?: boolean;
+    // false pra modais que já têm seus próprios botões de rodapé
+    // (Salvar/Cancelar) — evita duplicar um "Fechar" ali.
+    footerClose?: boolean;
   }>(),
   {
     size: "md",
     closeOnBackdrop: true,
     zIndexClass: "z-99999",
     fullScreenOnMobile: true,
+    footerClose: true,
   }
 );
 
@@ -89,4 +131,6 @@ const sizeClasses = computed(() => {
 const onBackdropClick = () => {
   if (props.closeOnBackdrop) emit("close");
 };
+
+useScrollLock(toRef(props, "show"));
 </script>

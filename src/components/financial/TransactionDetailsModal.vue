@@ -1,19 +1,27 @@
 <template>
-  <div v-if="show" class="fixed inset-0 flex items-stretch justify-center sm:items-center sm:overflow-y-auto z-[100010]">
-    <!-- Backdrop -->
-    <div class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm" @click="$emit('close')"></div>
-
-    <!-- Modal Content — full page abaixo de sm, cartão centralizado a partir dali -->
+  <div
+    v-if="show"
+    class="fixed inset-0 flex items-stretch justify-center sm:items-center sm:overflow-y-auto z-[100010]"
+    style="--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)"
+  >
+    <!-- Backdrop — no mobile começa abaixo do appbar, pra não cobri-lo -->
     <div
-      class="relative w-full h-dvh rounded-none border-0 sm:w-full sm:max-w-xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col overflow-y-auto bg-white p-4 sm:p-6 shadow-xl dark:bg-gray-900 border-gray-200 dark:border-gray-800 z-10"
-      style="padding-top: max(env(safe-area-inset-top, 0px), 1rem); padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
+      class="fixed inset-x-0 bottom-0 top-[var(--mobile-modal-top)] sm:top-0 bg-black/70 backdrop-blur-sm"
+      @click="$emit('close')"
+    ></div>
+    <!-- Faixa do appbar — fica visível, mas precisa bloquear clique (sem
+         isso o appbar por trás continua interativo com o modal aberto). -->
+    <div
+      class="fixed inset-x-0 top-0 h-[var(--mobile-modal-top)] sm:hidden"
+      @click="$emit('close')"
+    ></div>
+
+    <!-- Modal Content — full page abaixo de sm (começando após o appbar), cartão centralizado a partir dali -->
+    <div
+      class="relative w-full rounded-none border-0 mt-[var(--mobile-modal-top)] h-[calc(100dvh-var(--mobile-modal-top))] sm:mt-0 sm:w-full sm:max-w-xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col overflow-y-auto bg-white p-4 sm:p-6 shadow-xl dark:bg-gray-900 border-gray-200 dark:border-gray-800 z-10"
+      style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
       @click.stop
     >
-      <!-- Close Button -->
-      <button class="absolute top-4 right-4 flex items-center justify-center w-11 h-11 -m-2.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="$emit('close')">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-      </button>
-
       <!-- Header -->
       <div class="flex flex-col items-center mb-6 pt-2">
         <div class="w-16 h-16 rounded-full flex items-center justify-center shadow-sm mb-4" :style="iconStyle">
@@ -220,15 +228,19 @@
           Excluir
         </Button>
       </div>
+
+      <!-- Fechar — nem "Ir pra transação" nem "Editar/Excluir" fecham o modal -->
+      <Button variant="outline" icon="cancel" class="w-full justify-center mt-3" @click="$emit('close')">Fechar</Button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, toRef } from 'vue';
 import { useRouter } from 'vue-router';
 import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
+import { useScrollLock } from '@/composables/useScrollLock';
 import { useToast } from '@/composables/useToast';
 
 const router = useRouter();
@@ -242,6 +254,8 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{ close: []; edit: [tx: any]; delete: [tx: any]; 'toggle-done': [tx: any]; 'switch-transaction': [tx: any] }>();
+
+useScrollLock(toRef(props, 'show'));
 
 const { success: toastSuccess, error: toastError } = useToast();
 

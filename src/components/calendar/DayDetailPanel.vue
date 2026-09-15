@@ -1,5 +1,5 @@
 <template>
-  <div class="w-full lg:w-80 shrink-0 bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col gap-4">
+  <div class="w-full lg:w-80 shrink-0 bg-white dark:bg-gray-800 rounded-2xl p-3 sm:p-4 shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col gap-3 sm:gap-4">
     <div class="flex items-center justify-between gap-2">
       <h3 class="text-sm font-semibold text-gray-800 dark:text-white/90">
         Transações do dia {{ formattedDate }}
@@ -18,9 +18,9 @@
       </button>
     </div>
 
-    <div v-if="loading" class="py-6 text-center text-xs text-gray-400">Carregando...</div>
+    <div v-if="loading" class="py-4 sm:py-6 text-center text-xs text-gray-400">Carregando...</div>
 
-    <div v-else class="space-y-2.5">
+    <div v-else class="space-y-2 sm:space-y-2.5">
       <div v-for="row in rows" :key="row.label" class="flex items-center gap-2">
         <div class="w-7 h-7 rounded-full flex items-center justify-center shrink-0" :class="row.iconBg">
           <svg class="w-4 h-4" :class="row.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24">

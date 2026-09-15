@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="sm" :title="loteToEdit ? 'Editar Lote' : 'Novo Lote'" @close="$emit('close')">
+  <BaseModal :show="show" size="sm" :title="loteToEdit ? 'Editar Lote' : 'Novo Lote'" @close="$emit('close')" :footer-close="false">
     <div class="space-y-4">
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Quantidade</label>
@@ -21,18 +21,20 @@
       </div>
     </div>
 
-    <div class="flex justify-between gap-3 mt-6">
-      <Button v-if="loteToEdit" variant="danger" size="sm" icon="delete" :disabled="saving" :on-click="handleDelete">
-        Excluir
-      </Button>
-      <div v-else></div>
-      <div class="flex gap-3">
-        <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-        <Button variant="primary" size="sm" icon="save" :disabled="saving || !form.quantity" :on-click="handleSave">
-          {{ saving ? 'Salvando...' : 'Salvar' }}
+    <template #footer>
+      <div class="flex justify-between gap-3">
+        <Button v-if="loteToEdit" variant="danger" size="sm" icon="delete" :disabled="saving" :on-click="handleDelete">
+          Excluir
         </Button>
+        <div v-else></div>
+        <div class="flex gap-3">
+          <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
+          <Button variant="primary" size="sm" icon="save" :disabled="saving || !form.quantity" :on-click="handleSave">
+            {{ saving ? 'Salvando...' : 'Salvar' }}
+          </Button>
+        </div>
       </div>
-    </div>
+    </template>
   </BaseModal>
 </template>
 

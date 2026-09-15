@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="xl" @close="$emit('close')">
+  <BaseModal :show="show" :size="size" @close="$emit('close')">
     <template #header>
       <div class="flex items-center gap-3 min-w-0">
         <div
@@ -38,7 +38,18 @@
       <div v-if="$slots.chart">
         <slot name="chart" />
       </div>
-      <div class="flex items-center gap-2 pt-4 border-t border-gray-100 dark:border-gray-800">
+    </div>
+
+    <div v-show="activeTab === 'transactions'" class="pt-4">
+      <slot name="transactions" />
+    </div>
+
+    <div v-for="tab in extraTabs" :key="tab.key" v-show="activeTab === tab.key" class="pt-4">
+      <slot :name="tab.key" />
+    </div>
+
+    <template #footer>
+      <div class="flex items-center gap-2">
         <button
           @click="$emit('edit')"
           class="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
@@ -58,15 +69,7 @@
           Excluir
         </button>
       </div>
-    </div>
-
-    <div v-show="activeTab === 'transactions'" class="pt-4">
-      <slot name="transactions" />
-    </div>
-
-    <div v-for="tab in extraTabs" :key="tab.key" v-show="activeTab === tab.key" class="pt-4">
-      <slot :name="tab.key" />
-    </div>
+    </template>
   </BaseModal>
 </template>
 
@@ -74,15 +77,21 @@
 import { ref, computed, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 
-const props = defineProps<{
-  show: boolean;
-  title: string;
-  subtitle?: string;
-  iconSlug?: string | null;
-  avatarColor?: string | null;
-  // Abas além de "details"/"transactions" — ex: [{ key: 'deposits', label: 'Depósitos', count: 3 }]
-  tabs?: { key: string; label: string; count?: number }[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    show: boolean;
+    title: string;
+    subtitle?: string;
+    iconSlug?: string | null;
+    avatarColor?: string | null;
+    // Abas além de "details"/"transactions" — ex: [{ key: 'deposits', label: 'Depósitos', count: 3 }]
+    tabs?: { key: string; label: string; count?: number }[];
+    // xl (padrão) pra conteúdo mais denso (ex: item com foto); lg/md pra
+    // grids curtos de estatística que sobram espaço vazio em xl.
+    size?: 'md' | 'lg' | 'xl';
+  }>(),
+  { size: 'xl' }
+);
 
 defineEmits<{ close: []; edit: []; delete: [] }>();
 

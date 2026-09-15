@@ -75,7 +75,7 @@
                 v-if="member.role !== 'owner' && currentUserRole === 'owner'"
                 icon="edit"
                 title="Alterar função"
-                @click="openRoleModal(member)"
+                @click="router.push(`/settings/members/${member.id}/role`)"
               />
               <IconButton
                 v-if="member.role !== 'owner' && member.user_id !== user?.id && (currentUserRole === 'owner' || currentUserRole === 'admin')"
@@ -91,12 +91,12 @@
     </PageCard>
 
     <!-- Modal de Convite -->
-    <BaseModal :show="isInviteModalOpen" size="sm" title="Convidar Membro" @close="closeInviteModal">
+    <BaseModal :show="isInviteModalOpen" size="sm" title="Convidar Membro" @close="closeInviteModal" :footer-close="false">
         <div class="overflow-y-auto">
           <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Convide uma pessoa para colaborar neste espaço
           </p>
-          <form @submit.prevent="inviteMember" class="space-y-4">
+          <form id="invite-member-form" @submit.prevent="inviteMember" class="space-y-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Email *
@@ -128,23 +128,25 @@
               </p>
             </div>
 
-            <div class="flex gap-3 pt-4">
-              <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeInviteModal">Cancelar</Button>
-              <Button type="submit" variant="primary" class="flex-1 justify-center" :disabled="inviteLoading">
-                {{ inviteLoading ? 'Convidando...' : 'Enviar Convite' }}
-              </Button>
-            </div>
           </form>
         </div>
+        <template #footer>
+          <div class="flex gap-3">
+            <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeInviteModal">Cancelar</Button>
+            <Button type="submit" form="invite-member-form" variant="primary" class="flex-1 justify-center" :disabled="inviteLoading">
+              {{ inviteLoading ? 'Convidando...' : 'Enviar Convite' }}
+            </Button>
+          </div>
+        </template>
     </BaseModal>
 
     <!-- Modal de Alteração de Função -->
-    <BaseModal :show="isRoleModalOpen" size="sm" title="Alterar Função" @close="closeRoleModal">
+    <BaseModal :show="isRoleModalOpen" size="sm" title="Alterar Função" @close="closeRoleModal" :footer-close="false">
         <div>
           <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Altere a função de {{ editingMember?.profile?.full_name || editingMember?.profile?.email }}
           </p>
-          <form @submit.prevent="updateMemberRole" class="space-y-4">
+          <form id="update-role-form" @submit.prevent="updateMemberRole" class="space-y-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Nova Função
@@ -163,14 +165,16 @@
               </p>
             </div>
 
-            <div class="flex gap-3 pt-4">
-              <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeRoleModal">Cancelar</Button>
-              <Button type="submit" variant="primary" class="flex-1 justify-center" icon="save" :disabled="roleLoading">
-                {{ roleLoading ? 'Salvando...' : 'Salvar' }}
-              </Button>
-            </div>
           </form>
         </div>
+        <template #footer>
+          <div class="flex gap-3">
+            <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeRoleModal">Cancelar</Button>
+            <Button type="submit" form="update-role-form" variant="primary" class="flex-1 justify-center" icon="save" :disabled="roleLoading">
+              {{ roleLoading ? 'Salvando...' : 'Salvar' }}
+            </Button>
+          </div>
+        </template>
     </BaseModal>
 
     <!-- Modal de Confirmação de Remoção -->
@@ -186,12 +190,12 @@
     />
 
     <!-- Modal de Banimento -->
-    <BaseModal :show="isBanModalOpen" size="sm" title="Banir Usuário" @close="closeBanModal">
+    <BaseModal :show="isBanModalOpen" size="sm" title="Banir Usuário" @close="closeBanModal" :footer-close="false">
         <div>
           <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Banir temporariamente {{ memberToBan?.profile?.full_name || memberToBan?.profile?.email }}
           </p>
-          <form @submit.prevent="banMember" class="space-y-4">
+          <form id="ban-member-form" @submit.prevent="banMember" class="space-y-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Duração (horas)
@@ -210,19 +214,22 @@
               </p>
             </div>
 
-            <div class="flex gap-3 pt-4">
-              <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeBanModal">Cancelar</Button>
-              <button
-                type="submit"
-                :disabled="banLoading"
-                class="flex-1 px-4 py-2 text-sm font-medium text-white bg-orange-600 rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                <div v-if="banLoading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                {{ banLoading ? 'Banindo...' : 'Banir' }}
-              </button>
-            </div>
           </form>
         </div>
+        <template #footer>
+          <div class="flex gap-3">
+            <Button type="button" variant="outline" class="flex-1 justify-center" icon="cancel" :on-click="closeBanModal">Cancelar</Button>
+            <button
+              type="submit"
+              form="ban-member-form"
+              :disabled="banLoading"
+              class="flex-1 px-4 py-2 text-sm font-medium text-white bg-orange-600 rounded-lg hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              <div v-if="banLoading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+              {{ banLoading ? 'Banindo...' : 'Banir' }}
+            </button>
+          </div>
+        </template>
     </BaseModal>
 
     <!-- Modal de Confirmação para Sair do Workspace -->
@@ -243,7 +250,7 @@
     <!-- Botão Convidar (para owners/admins) -->
     <button
       v-if="currentUserRole === 'owner' || currentUserRole === 'admin'"
-      @click="openInviteModal"
+      @click="router.push('/settings/members/invite')"
       class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
       title="Convidar Membro"
     >
@@ -267,8 +274,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
-import { useRouter } from 'vue-router';
+import { ref, onMounted, computed, watch } from "vue";
+import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import { supabase } from "@/lib/supabase";
@@ -290,6 +297,7 @@ const currentPageTitle = ref("Membros");
 const { user } = useAuth();
 const { success, error, warning } = useToast();
 const router = useRouter();
+const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
@@ -446,6 +454,7 @@ const closeInviteModal = () => {
     email: '',
     role: 'viewer'
   };
+  if (route.name === 'MembersInvite') router.push('/settings/members');
 };
 
 const openRoleModal = (member: any) => {
@@ -458,6 +467,7 @@ const closeRoleModal = () => {
   isRoleModalOpen.value = false;
   editingMember.value = null;
   roleForm.value.role = 'viewer';
+  if (route.name === 'MembersRole') router.push('/settings/members');
 };
 
 const confirmRemove = (member: any) => {
@@ -488,7 +498,26 @@ const closeBanModal = () => {
   isBanModalOpen.value = false;
   memberToBan.value = null;
   banHours.value = '24';
+  if (route.name === 'MembersBan') router.push('/settings/members');
 };
+
+// Abre o modal certo com base na rota — cobre link direto (a lista já
+// carregada ou ainda carregando, por isso reage a `members` também).
+watch(
+  [() => route.name, () => route.params.id, members],
+  () => {
+    if (route.name === 'MembersInvite') {
+      openInviteModal();
+    } else if (route.name === 'MembersRole' && route.params.id) {
+      const member = members.value.find((m: any) => m.id === route.params.id);
+      if (member) openRoleModal(member);
+    } else if (route.name === 'MembersBan' && route.params.id) {
+      const member = members.value.find((m: any) => m.id === route.params.id);
+      if (member) openBanModal(member);
+    }
+  },
+  { immediate: true }
+);
 
 // Funções de ação
 const inviteMember = async () => {

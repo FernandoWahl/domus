@@ -24,10 +24,10 @@
           </div>
 
           <!-- Filtro por Status -->
-          <div class="relative">
+          <div class="relative w-full sm:w-auto">
             <button
               @click="isStatusFilterOpen = !isStatusFilterOpen"
-              class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              class="h-11 w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
               :class="{ 'border-brand-500 ring-1 ring-brand-500': isStatusFilterOpen || statusFilter }"
             >
               <span>{{ statusFilterLabel }}</span>
@@ -48,10 +48,10 @@
           </div>
 
           <!-- Filtro por Frequência -->
-          <div class="relative">
+          <div class="relative w-full sm:w-auto">
             <button
               @click="isFrequencyFilterOpen = !isFrequencyFilterOpen"
-              class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              class="h-11 w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
               :class="{ 'border-brand-500 ring-1 ring-brand-500': isFrequencyFilterOpen || frequencyFilter }"
             >
               <span>{{ frequencyFilterLabel }}</span>
@@ -145,7 +145,7 @@
 
     <!-- FAB -->
     <button
-      @click="openCreateModal"
+      @click="router.push('/subscriptions/new')"
       class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-[99999]"
       title="Nova assinatura"
     >
@@ -155,6 +155,7 @@
     <!-- Modal de Detalhes (Detalhes / Transações) -->
     <EntityDetailModal
       :show="transactionsModal.show"
+      size="lg"
       :title="transactionsModal.subscription?.name || ''"
       :subtitle="transactionsModal.subscription ? getFrequencyLabel(transactionsModal.subscription.frequency) : ''"
       :icon-slug="transactionsModal.subscription?.categories?.icon_slug || 'fa-credit-card'"
@@ -216,8 +217,8 @@
     </EntityDetailModal>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Assinatura' : 'Nova Assinatura'" @close="closeModal">
-        <form @submit.prevent="saveSubscription" class="space-y-4">
+    <BaseModal :show="modal.show" size="xl" :title="modal.isEdit ? 'Editar Assinatura' : 'Nova Assinatura'" @close="closeModal" :footer-close="false">
+        <form id="subscription-form" @submit.prevent="saveSubscription" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
@@ -453,13 +454,15 @@
             />
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+            <Button type="submit" form="subscription-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
@@ -863,15 +866,18 @@ const openEditModal = (subscription: any) => {
 };
 
 const closeModal = () => {
-  if (route.path.includes('/edit')) router.push('/subscriptions');
+  if (route.path.includes('/edit') || route.path === '/subscriptions/new') router.push('/subscriptions');
   resetModal();
 };
 
-// Sincroniza detalhe (/subscriptions/:id) e edição (/subscriptions/:id/edit)
-// com a URL — "Nova Assinatura" (FAB) continua sem rota própria, só abre o
-// modal direto.
+// Sincroniza criação (/subscriptions/new), detalhe (/subscriptions/:id) e
+// edição (/subscriptions/:id/edit) com a URL.
 watch(() => route.path, (newPath) => {
   transactionsModal.value.show = false;
+  if (newPath === '/subscriptions/new') {
+    openCreateModal();
+    return;
+  }
   const editMatch = newPath.match(/^\/subscriptions\/([^/]+)\/edit$/);
   const detailMatch = newPath.match(/^\/subscriptions\/([^/]+)$/);
   if (editMatch) {

@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="sm" :full-screen-on-mobile="false" z-index-class="z-[100000]" :close-on-backdrop="!loading" @close="emit('cancel')">
+  <BaseModal :show="show" size="sm" :full-screen-on-mobile="false" z-index-class="z-[100000]" :close-on-backdrop="!loading" @close="emit('cancel')" :footer-close="false">
     <template #header>
       <h3 :class="['text-lg font-semibold', variant === 'danger' ? 'text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-white/90']">
         {{ title }}
@@ -11,18 +11,20 @@
       <slot name="extra"></slot>
     </div>
 
-    <div class="flex justify-end gap-3">
-      <Button variant="outline" size="sm" icon="cancel" :on-click="() => emit('cancel')">Cancelar</Button>
-      <Button
-        :variant="variant === 'danger' ? 'danger' : 'primary'"
-        :icon="variant === 'danger' ? 'delete' : 'save'"
-        size="sm"
-        :disabled="loading"
-        :on-click="() => emit('confirm')"
-      >
-        {{ loading ? confirmingLabel : confirmLabel }}
-      </Button>
-    </div>
+    <template #footer>
+      <div class="flex justify-end gap-3">
+        <Button variant="outline" size="sm" icon="cancel" :on-click="() => emit('cancel')">Cancelar</Button>
+        <Button
+          :variant="variant === 'danger' ? 'danger' : 'primary'"
+          :icon="variant === 'danger' ? 'delete' : 'save'"
+          size="sm"
+          :disabled="loading"
+          :on-click="() => emit('confirm')"
+        >
+          {{ loading ? confirmingLabel : confirmLabel }}
+        </Button>
+      </div>
+    </template>
   </BaseModal>
 </template>
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="relative" v-click-outside="closeDropdown" ref="dropdown">
+  <div :class="rootClass" v-click-outside="closeDropdown" ref="dropdown">
     <!-- Dropdown Trigger Button -->
     <button @click="toggleDropdown" :class="buttonClass">
       <slot name="icon">
@@ -64,6 +64,14 @@ const props = defineProps({
   buttonClass: {
     type: String,
     default: 'text-gray-500 dark:text-gray-400',
+  },
+  // 'relative' por padrão (comportamento de sempre). Consumidores que
+  // precisam do menu escapando pro container pai em telas estreitas (ex.
+  // Transactions.vue — menu largo, botão compacto, sem posição própria
+  // fixa numa linha que quebra) passam algo como 'shrink-0 sm:relative'.
+  rootClass: {
+    type: String,
+    default: 'relative',
   },
   menuClass: {
     type: String,

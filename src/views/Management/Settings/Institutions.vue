@@ -7,7 +7,7 @@
           Gerencie as instituições bancárias disponíveis no sistema.
         </p>
         <button
-          @click="openCreateModal"
+          @click="router.push('/settings/institutions/new')"
           class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600"
         >
           Nova Instituição
@@ -38,7 +38,7 @@
                   </div>
                 </div>
                 <div v-if="institution.created_by === user?.id" class="flex items-center gap-1">
-                  <IconButton icon="edit" title="Editar instituição" @click="openEditModal(institution)" />
+                  <IconButton icon="edit" title="Editar instituição" @click="router.push(`/settings/institutions/${institution.id}/edit`)" />
                   <IconButton icon="delete" variant="danger" title="Excluir instituição" @click="confirmDelete(institution)" />
                 </div>
               </div>
@@ -78,8 +78,8 @@
     </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Instituição' : 'Nova Instituição'" @close="closeModal">
-        <form @submit.prevent="saveInstitution" class="space-y-4">
+    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Instituição' : 'Nova Instituição'" @close="closeModal" :footer-close="false">
+        <form id="institution-form" @submit.prevent="saveInstitution" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
             <input
@@ -108,13 +108,15 @@
             </div>
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+            <Button type="submit" form="institution-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
@@ -130,7 +132,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import DOMPurify from 'dompurify';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
@@ -151,6 +154,8 @@ import { useWorkspaceStore } from '@/stores/workspace';
 const { user } = useAuth();
 const { error: showError } = useToast();
 const workspaceStore = useWorkspaceStore();
+const route = useRoute();
+const router = useRouter();
 const currentPageTitle = ref('Instituições');
 const loading = ref(false);
 const institutions = ref<any[]>([]);
@@ -251,7 +256,25 @@ const openEditModal = (institution: any) => {
 
 const closeModal = () => {
   modal.value.show = false;
+  if (route.name === 'InstitutionsNew' || route.name === 'InstitutionsEdit') {
+    router.push('/settings/institutions');
+  }
 };
+
+// Abre o modal certo com base na rota — cobre link direto (a lista já
+// carregada ou ainda carregando, por isso reage a `institutions` também).
+watch(
+  [() => route.name, () => route.params.id, institutions],
+  () => {
+    if (route.name === 'InstitutionsNew') {
+      openCreateModal();
+    } else if (route.name === 'InstitutionsEdit' && route.params.id) {
+      const institution = institutions.value.find((i: any) => i.id === route.params.id);
+      if (institution) openEditModal(institution);
+    }
+  },
+  { immediate: true }
+);
 
 const saveInstitution = async () => {
   modal.value.loading = true;

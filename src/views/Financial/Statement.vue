@@ -36,83 +36,33 @@
             </button>
             </div>
 
-            <!-- Tag Filter -->
-            <div class="relative">
-                <button
-                    @click="isTagFilterOpen = !isTagFilterOpen"
-                    class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                    :class="{ 'border-brand-500 ring-1 ring-brand-500': isTagFilterOpen || selectedTags.length > 0 }"
-                >
-                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
-                    <span>Tags</span>
-                    <span v-if="selectedTags.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
-                        {{ selectedTags.length }}
-                    </span>
-                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                </button>
+            <!-- Abre modal com Categorias/Tags/Conta-Cartão/IA -->
+            <button
+                type="button"
+                @click="isFiltersModalOpen = true"
+                class="h-11 shrink-0 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                :class="{ 'border-brand-500 ring-1 ring-brand-500': activeFiltersCount > 0 }"
+            >
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 01.8 1.6l-6.3 8.4v5.5a1 1 0 01-1.45.9l-4-2A1 1 0 018 16.5v-3.5L1.7 4.6A1 1 0 013 4z"></path></svg>
+                <span class="hidden sm:inline">Filtros</span>
+                <span v-if="activeFiltersCount" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                    {{ activeFiltersCount }}
+                </span>
+            </button>
+        </div>
+      </div>
 
-                <!-- Dropdown -->
-                <div 
-                    v-if="isTagFilterOpen" 
-                    class="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2"
-                >
-                    <!-- Search inside Dropdown -->
-                    <div class="relative mb-2">
-                        <input 
-                            v-model="tagSearchQuery"
-                            type="text" 
-                            placeholder="Buscar tags..."
-                            class="w-full pl-8 pr-3 py-1.5 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 focus:outline-none focus:border-brand-500"
-                        />
-                         <svg class="absolute left-2.5 top-1.5 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    </div>
-
-                    <!-- Tag List -->
-                    <div class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
-                         <div 
-                            v-for="tag in tags.filter(t => t.name.toLowerCase().includes(tagSearchQuery.toLowerCase()))" 
-                            :key="tag.id"
-                            class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
-                            @click="toggleTag(tag.id)"
-                         >
-                            <div 
-                                class="w-4 h-4 rounded border flex items-center justify-center transition-colors"
-                                :class="selectedTags.includes(tag.id) ? 'bg-brand-500 border-brand-500' : 'border-gray-300 dark:border-gray-600'"
-                            >
-                                <svg v-if="selectedTags.includes(tag.id)" class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                            </div>
-                            <span 
-                                class="px-1.5 py-0.5 rounded text-[10px] font-medium text-white"
-                                :style="{ backgroundColor: tag.color || '#64748b' }"
-                            >
-                                #{{ tag.name }}
-                            </span>
-                         </div>
-                         <div v-if="tags.length === 0" class="text-xs text-gray-400 text-center py-2">
-                            Nenhuma tag encontrada
-                         </div>
-                    </div>
-
-                    <!-- Clear Button -->
-                    <div v-if="selectedTags.length > 0" class="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
-                        <button 
-                            @click="selectedTags = []"
-                            class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"
-                        >
-                            Limpar Filtros
-                        </button>
-                    </div>
-                </div>
-                
-                <!-- Overlay to close -->
-                <div v-if="isTagFilterOpen" class="fixed inset-0 z-40" @click="isTagFilterOpen = false"></div>
-            </div>
-
+      <!-- Modal de Filtros — Categorias/Tags/Conta-Cartão/IA empilhados
+           (largura cheia cada um), sem dropdown "escapando" de container
+           estreito — o modal já é a largura toda, então nunca estoura tela. -->
+      <BaseModal :show="isFiltersModalOpen" title="Filtros" size="sm" @close="isFiltersModalOpen = false">
+        <div class="space-y-4 pb-2">
+            <div class="grid grid-cols-1 gap-3">
             <!-- Category Filter -->
-            <div class="relative">
+            <div>
                 <button
                     @click="isCategoryFilterOpen = !isCategoryFilterOpen"
-                    class="h-11 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    class="h-11 w-full flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                     :class="{ 'border-brand-500 ring-1 ring-brand-500': isCategoryFilterOpen || selectedCategories.length > 0 }"
                 >
                     <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
@@ -120,13 +70,12 @@
                     <span v-if="selectedCategories.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
                         {{ selectedCategories.length }}
                     </span>
-                    <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                    <svg class="w-3 h-3 text-gray-400 ml-auto transition-transform" :class="{ 'rotate-180': isCategoryFilterOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </button>
 
-                <!-- Dropdown -->
                 <div
                     v-if="isCategoryFilterOpen"
-                    class="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2"
+                    class="mt-2 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-100 dark:border-gray-700 p-2"
                 >
                     <!-- Search inside Dropdown -->
                     <div class="relative mb-2">
@@ -144,7 +93,7 @@
                          <div
                             v-for="category in categoriesInView.filter(c => c.name.toLowerCase().includes(categorySearchQuery.toLowerCase()))"
                             :key="category.id"
-                            class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-700 rounded cursor-pointer"
+                            class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer"
                             @click="toggleCategory(category.id)"
                          >
                             <div
@@ -166,7 +115,7 @@
                     </div>
 
                     <!-- Clear Button -->
-                    <div v-if="selectedCategories.length > 0" class="mt-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                    <div v-if="selectedCategories.length > 0" class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
                         <button
                             @click="selectedCategories = []"
                             class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"
@@ -175,19 +124,87 @@
                         </button>
                     </div>
                 </div>
-
-                <!-- Overlay to close -->
-                <div v-if="isCategoryFilterOpen" class="fixed inset-0 z-40" @click="isCategoryFilterOpen = false"></div>
             </div>
 
+            <!-- Tag Filter -->
+            <div>
+                <button
+                    @click="isTagFilterOpen = !isTagFilterOpen"
+                    class="h-11 w-full flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    :class="{ 'border-brand-500 ring-1 ring-brand-500': isTagFilterOpen || selectedTags.length > 0 }"
+                >
+                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
+                    <span>Tags</span>
+                    <span v-if="selectedTags.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+                        {{ selectedTags.length }}
+                    </span>
+                    <svg class="w-3 h-3 text-gray-400 ml-auto transition-transform" :class="{ 'rotate-180': isTagFilterOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+
+                <div
+                    v-if="isTagFilterOpen"
+                    class="mt-2 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-100 dark:border-gray-700 p-2"
+                >
+                    <!-- Search inside Dropdown -->
+                    <div class="relative mb-2">
+                        <input
+                            v-model="tagSearchQuery"
+                            type="text"
+                            placeholder="Buscar tags..."
+                            class="w-full pl-8 pr-3 py-1.5 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 focus:outline-none focus:border-brand-500"
+                        />
+                         <svg class="absolute left-2.5 top-1.5 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+
+                    <!-- Tag List -->
+                    <div class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
+                         <div
+                            v-for="tag in tags.filter(t => t.name.toLowerCase().includes(tagSearchQuery.toLowerCase()))"
+                            :key="tag.id"
+                            class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer"
+                            @click="toggleTag(tag.id)"
+                         >
+                            <div
+                                class="w-4 h-4 rounded border flex items-center justify-center transition-colors"
+                                :class="selectedTags.includes(tag.id) ? 'bg-brand-500 border-brand-500' : 'border-gray-300 dark:border-gray-600'"
+                            >
+                                <svg v-if="selectedTags.includes(tag.id)" class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </div>
+                            <span
+                                class="px-1.5 py-0.5 rounded text-[10px] font-medium text-white"
+                                :style="{ backgroundColor: tag.color || '#64748b' }"
+                            >
+                                #{{ tag.name }}
+                            </span>
+                         </div>
+                         <div v-if="tags.length === 0" class="text-xs text-gray-400 text-center py-2">
+                            Nenhuma tag encontrada
+                         </div>
+                    </div>
+
+                    <!-- Clear Button -->
+                    <div v-if="selectedTags.length > 0" class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
+                        <button
+                            @click="selectedTags = []"
+                            class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"
+                        >
+                            Limpar Filtros
+                        </button>
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3">
             <!-- Account/Credit Card Filter (não aparece no Extrato de um cartão específico) -->
-            <AccountCardFilter v-if="!isCardStatement" v-model="accountCardFilter" />
+            <AccountCardFilter v-if="!isCardStatement" v-model="accountCardFilter" class="w-full" />
 
             <!-- IA — menu único agrupando as ações de IA (categorizar/tag pendentes em lote), separado dos filtros acima -->
             <DropdownMenu
               v-if="hasOpenRouterKey !== false"
-              buttonClass="h-11 flex items-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
-              menuClass="absolute right-0 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 top-full mt-2 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
+              root-class="relative w-full"
+              buttonClass="h-11 w-full flex items-center justify-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              menuClass="absolute right-0 top-full mt-2 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
             >
               <template #icon>
                 <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -215,18 +232,18 @@
                 </button>
               </template>
             </DropdownMenu>
+            </div>
 
             <!-- Clear All Filters (só aparece com algum filtro ativo) -->
             <button
-              v-if="selectedTags.length > 0 || selectedCategories.length > 0 || accountCardFilter.scope !== 'all' || searchQuery"
+              v-if="activeFiltersCount > 0"
               @click="clearAllFilters"
-              class="h-11 flex items-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors whitespace-nowrap"
+              class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
             >
               Limpar Filtros
             </button>
-
         </div>
-      </div>
+      </BaseModal>
 
       <!-- Card do cartão de crédito — sem isso não dava pra saber qual cartão
            era essa fatura só olhando mês/ano. -->
@@ -277,21 +294,21 @@
         <div v-if="cardInvoice" class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
           <button
             @click="openRegisterPaymentModal"
-            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+            class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors whitespace-nowrap"
           >
             <VIcon name="fa-hand-holding-usd" class="w-3.5 h-3.5" />
             Realizar Pagamento
           </button>
           <button
             @click="openAdjustInvoiceModal"
-            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+            class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors whitespace-nowrap"
           >
             <VIcon name="fa-sync-alt" class="w-3.5 h-3.5" />
             Reajustar Fatura
           </button>
           <button
             @click="openParcelarFaturaModal"
-            class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+            class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors whitespace-nowrap"
           >
             <VIcon name="fa-calculator" class="w-3.5 h-3.5" />
             Parcelar Fatura
@@ -327,6 +344,9 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
         </button>
       </div>
+      <div v-else class="mb-6">
+        <MonthCarousel v-model="selectedMonth" full-width bordered />
+      </div>
 
       <!-- Content -->
       <LoadingSpinner v-if="loading" />
@@ -356,100 +376,41 @@
 
         <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
           <!-- Date Header -->
-          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1">
-            {{ formatDateHeader(group.date) }}
+          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1 flex items-center gap-2">
+            <span>{{ formatDateHeader(group.date) }}</span>
+            <span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>
+            <span class="text-gray-400 dark:text-gray-500 normal-case tracking-normal">{{ formatCurrency(group.dailyTotal) }}</span>
           </h3>
 
           <!-- List -->
           <div class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
-            <div
+            <TransactionRow
               v-for="tx in group.items"
               :key="tx.id"
-              class="flex items-center justify-between p-4 hover:bg-white dark:hover:bg-white/[0.05] transition-colors border-b last:border-0 border-gray-100 dark:border-gray-800 cursor-pointer"
+              class="border-b last:border-0 border-gray-100 dark:border-gray-800"
+              :day="getDay(tx.date)"
+              :weekday="getWeekday(tx.date)"
+              :icon-style="getIconStyle(tx)"
+              :name="tx.merchant_name || tx.description || 'Sem descrição'"
+              :category-name="tx.categories?.name"
+              :type-label="tx.type === 'transfer' ? `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}` : displayLabel(tx)"
+              :account-name="tx.accounts?.name || tx.credit_cards?.name || 'Conta'"
+              :installments-text="tx.installments ? `(${tx.installment_number}/${tx.installment_total})` : null"
+              :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
+              :amount-text="formatAmount(tx)"
+              :amount-color-class="getAmountColor(tx)"
+              :pending-text="tx.status === 'pending' ? 'Pendente' : null"
+              :menu-items="GetTransactionActions(tx)"
               @click="openDetails(tx)"
             >
-              <!-- Left: Icon + Info -->
-              <div class="flex items-center gap-4">
-                <!-- Date Column -->
-                <div class="flex flex-col items-center justify-center w-8 shrink-0">
-                  <span class="text-sm font-bold text-gray-900 dark:text-gray-100 leading-none">
-                    {{ getDay(tx.date) }}
-                  </span>
-                  <span class="text-[10px] uppercase font-medium text-gray-400 leading-none mt-0.5">
-                    {{ getWeekday(tx.date) }}
-                  </span>
-                </div>
-
-                <!-- Icon -->
-                <div
-                  class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-                  :style="getIconStyle(tx)"
-                >
-                   <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5 text-white" />
-                   <svg v-else-if="tx.type === 'transfer'" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                   </svg>
-                   <span v-else class="text-white text-xs font-bold">{{ tx.merchant_name?.[0] || '?' }}</span>
-                </div>
-
-                <div class="flex flex-col">
-                  <div class="flex items-center gap-2">
-                       <span class="font-medium text-gray-900 dark:text-white line-clamp-1">
-                        {{ tx.merchant_name || tx.description || 'Sem descrição' }}
-                      </span>
-                      <span 
-                        v-if="tx.categories" 
-                        class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-                      >
-                        {{ tx.categories.name }}
-                      </span>
-                      <!-- Tags List -->
-                        <span
-                        v-for="tagRel in tx.transaction_tags"
-                        :key="tagRel.tags.id"
-                        class="px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 text-white"
-                        :style="{ backgroundColor: tagRel.tags.color || '#64748b' }"
-                        >
-                        #{{ tagRel.tags.name }}
-                        </span>
-                  </div>
-                  <div class="flex items-center gap-2 text-xs text-gray-500">
-                    <span>{{ tx.accounts?.name || tx.credit_cards?.name || 'Conta' }}</span>
-                    <span v-if="tx.installments" class="text-xs text-gray-400 ml-1">
-                         ({{ tx.installment_number }}/{{ tx.installment_total }})
-                    </span>
-                    <span class="w-1 h-1 bg-gray-300 rounded-full"></span>
-                    <span class="text-[10px] uppercase font-bold tracking-wider" :class="{
-                        'text-emerald-600 dark:text-emerald-400': tx.type === 'income',
-                        'text-red-600 dark:text-red-400': tx.type === 'expense',
-                        'text-blue-600 dark:text-blue-400': tx.type === 'transfer'
-                    }">
-                        {{ tx.type === 'transfer' ? `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}` : displayLabel(tx) }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Right: Amount + Actions -->
-              <div class="flex items-center gap-4 ml-auto">
-                <div class="text-right">
-                    <span :class="['font-semibold whitespace-nowrap', getAmountColor(tx)]">
-                    {{ formatAmount(tx) }}
-                    </span>
-                    <div v-if="tx.status === 'pending'" class="text-[10px] text-amber-500 font-medium">
-                        Pendente
-                    </div>
-                </div>
-
-                  <div @click.stop>
-                    <DropdownMenu
-                      :menuItems="GetTransactionActions(tx)"
-                      buttonClass="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none"
-                      menuClass="absolute right-0 z-40 w-44 p-2 space-y-1 bg-white border border-gray-200 top-full rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
-                    />
-                  </div>
-              </div>
-              </div>
+              <template #icon>
+                <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5 text-white" />
+                <svg v-else-if="tx.type === 'transfer'" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+                <span v-else class="text-white text-xs font-bold">{{ tx.merchant_name?.[0] || '?' }}</span>
+              </template>
+            </TransactionRow>
              <!-- Daily Balance Row (só extrato de conta) -->
              <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
                 <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider pl-2">Saldo</span>
@@ -480,21 +441,27 @@
       <Teleport to="body">
         <div
             v-if="isDetailsModalOpen"
-            class="fixed inset-0 flex items-center justify-center overflow-y-auto z-[99999]"
+            class="fixed inset-0 flex items-stretch justify-center sm:items-center sm:overflow-y-auto z-[99999]"
+            style="--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)"
         >
-            <!-- Backdrop -->
+            <!-- Backdrop — no mobile começa abaixo do appbar, pra não cobri-lo -->
             <div
-            class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
+            class="fixed inset-x-0 bottom-0 top-[var(--mobile-modal-top)] sm:top-0 bg-black/70 backdrop-blur-sm"
             @click="closeToList"
             ></div>
+            <!-- Faixa do appbar — fica visível, mas precisa bloquear clique
+                 (sem isso o appbar por trás continua interativo). -->
+            <div
+              class="fixed inset-x-0 top-0 h-[var(--mobile-modal-top)] sm:hidden"
+              @click="closeToList"
+            ></div>
 
-            <!-- Modal Content -->
-            <div class="relative w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl bg-white p-6 shadow-xl dark:bg-gray-900 border border-gray-200 dark:border-gray-800 z-10" @click.stop>
-                <!-- Close Button -->
-                <button class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" @click="closeToList">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-
+            <!-- Modal Content — full page abaixo de sm (começando após o appbar), cartão centralizado a partir dali -->
+            <div
+                class="relative w-full rounded-none border-0 mt-[var(--mobile-modal-top)] h-[calc(100dvh-var(--mobile-modal-top))] sm:mt-0 sm:w-full sm:max-w-md sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col overflow-y-auto bg-white p-4 sm:p-6 shadow-xl dark:bg-gray-900 border-gray-200 dark:border-gray-800 z-10"
+                style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
+                @click.stop
+            >
                 <!-- Header -->
                 <div class="flex flex-col items-center mb-6 pt-2">
                     <div 
@@ -683,6 +650,9 @@
                         Excluir
                     </Button>
                 </div>
+
+                <!-- Fechar — nem Editar nem Excluir fecham o modal -->
+                <Button variant="outline" icon="cancel" class="w-full justify-center mt-3" @click="closeToList">Fechar</Button>
             </div>
         </div>
       </Teleport>
@@ -796,92 +766,37 @@
         />
 
         <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
-             <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1">
-                {{ formatDateHeader(group.date) }}
+             <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1 flex items-center gap-2">
+                <span>{{ formatDateHeader(group.date) }}</span>
+                <span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>
+                <span class="text-gray-400 dark:text-gray-500 normal-case tracking-normal">{{ formatCurrency(group.dailyTotal) }}</span>
              </h3>
              <div class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
-                <div
-                v-for="tx in group.items"
-                :key="tx.id"
-                class="flex items-center justify-between p-4 hover:bg-white dark:hover:bg-white/[0.05] transition-colors border-b last:border-0 border-gray-100 dark:border-gray-800 cursor-pointer"
-                @click="openDetails(tx)"
+                <TransactionRow
+                  v-for="tx in group.items"
+                  :key="tx.id"
+                  class="border-b last:border-0 border-gray-100 dark:border-gray-800"
+                  :day="getDay(tx.date)"
+                  :weekday="getWeekday(tx.date)"
+                  :icon-style="getIconStyle(tx)"
+                  :name="tx.merchant_name || tx.description || 'Sem descrição'"
+                  :category-name="tx.categories?.name"
+                  :type-label="displayLabel(tx)"
+                  :account-name="tx.accounts?.name || tx.credit_cards?.name || 'Conta'"
+                  :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
+                  :amount-text="formatAmount(tx)"
+                  :amount-color-class="getAmountColor(tx)"
+                  :menu-items="GetTransactionActions(tx)"
+                  @click="openDetails(tx)"
                 >
-                <!-- Simplified Item for embedded view (or same?) -->
-                 <!-- Left: Icon + Info -->
-              <div class="flex items-center gap-4">
-                <!-- Date Column -->
-                <div class="flex flex-col items-center justify-center w-8 shrink-0">
-                  <span class="text-sm font-bold text-gray-900 dark:text-gray-100 leading-none">
-                    {{ getDay(tx.date) }}
-                  </span>
-                  <span class="text-[10px] uppercase font-medium text-gray-400 leading-none mt-0.5">
-                    {{ getWeekday(tx.date) }}
-                  </span>
-                </div>
-
-                <div
-                  class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-                  :style="getIconStyle(tx)"
-                >
-                   <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5 text-white" />
-                   <svg v-else-if="tx.type === 'transfer'" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <template #icon>
+                    <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5 text-white" />
+                    <svg v-else-if="tx.type === 'transfer'" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                   </svg>
-                   <span v-else class="text-white text-xs font-bold">{{ tx.merchant_name?.[0] || '?' }}</span>
-                </div>
-
-                <div class="flex flex-col">
-                  <div class="flex items-center gap-2">
-                       <span class="font-medium text-gray-900 dark:text-white line-clamp-1">
-                        {{ tx.merchant_name || tx.description || 'Sem descrição' }}
-                      </span>
-                      <span 
-                        v-if="tx.categories" 
-                        class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-                      >
-                        {{ tx.categories.name }}
-                      </span>
-                      <!-- Tags -->
-                       <span
-                        v-for="tagRel in tx.transaction_tags"
-                        :key="tagRel.tags.id"
-                        class="px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 text-white"
-                        :style="{ backgroundColor: tagRel.tags.color || '#64748b' }"
-                        >
-                        #{{ tagRel.tags.name }}
-                        </span>
-                  </div>
-                  <div class="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
-                    <span>{{ tx.accounts?.name || tx.credit_cards?.name || 'Conta' }}</span>
-                    <span class="w-1 h-1 bg-gray-300 rounded-full"></span>
-                    <span class="text-[10px] uppercase font-bold tracking-wider" :class="{
-                        'text-emerald-600 dark:text-emerald-400': tx.type === 'income',
-                        'text-red-600 dark:text-red-400': tx.type === 'expense',
-                        'text-blue-600 dark:text-blue-400': tx.type === 'transfer'
-                    }">
-                        {{ displayLabel(tx) }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-                <div class="flex items-center gap-4 ml-auto">
-                  <div class="text-right">
-                      <span :class="['font-semibold whitespace-nowrap', getAmountColor(tx)]">
-                      {{ formatAmount(tx) }}
-                      </span>
-                  </div>
-                  
-                  <div @click.stop>
-                    <DropdownMenu
-                      :menuItems="GetTransactionActions(tx)"
-                      buttonClass="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-                      menuClass="absolute right-0 z-40 w-44 p-2 space-y-1 bg-white border border-gray-200 top-full rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
-                    />
-                  </div>
-                </div>
-
-                </div>
+                    </svg>
+                    <span v-else class="text-white text-xs font-bold">{{ tx.merchant_name?.[0] || '?' }}</span>
+                  </template>
+                </TransactionRow>
                  <!-- Daily Balance Row (só extrato de conta) -->
                  <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-700 flex justify-between items-center">
                     <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Saldo</span>
@@ -983,7 +898,7 @@
   />
 
   <!-- Despesa Cartão (converter transação de conta em despesa de cartão) -->
-  <BaseModal :show="showCardExpenseModal" size="sm" title="Despesa Cartão" @close="closeCardExpenseModal">
+  <BaseModal :show="showCardExpenseModal" size="sm" title="Despesa Cartão" @close="closeCardExpenseModal" :footer-close="false">
       <div class="mb-6">
         <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">Escolha o cartão que vai receber esta despesa. A transação sai da conta bancária e entra na fatura do cartão escolhido.</p>
         <select
@@ -997,12 +912,14 @@
         </select>
         <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
       </div>
-      <div class="flex justify-end gap-3">
-        <Button variant="outline" size="sm" icon="cancel" :on-click="closeCardExpenseModal">Cancelar</Button>
-        <Button variant="primary" size="sm" :disabled="cardExpenseLoading || !cardExpenseSelectedCardId" :on-click="confirmCardExpense">
-          {{ cardExpenseLoading ? 'Convertendo...' : 'Converter' }}
-        </Button>
-      </div>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <Button variant="outline" size="sm" icon="cancel" :on-click="closeCardExpenseModal">Cancelar</Button>
+          <Button variant="primary" size="sm" :disabled="cardExpenseLoading || !cardExpenseSelectedCardId" :on-click="confirmCardExpense">
+            {{ cardExpenseLoading ? 'Convertendo...' : 'Converter' }}
+          </Button>
+        </div>
+      </template>
   </BaseModal>
 </template>
 
@@ -1031,11 +948,13 @@ import ParcelarFaturaModal from '@/components/financial/ParcelarFaturaModal.vue'
 import CardBrandIcon from '@/components/financial/CardBrandIcon.vue';
 import Calculator from '@/components/common/Calculator.vue';
 import AccountCardFilter, { type AccountCardFilterValue } from '@/components/financial/AccountCardFilter.vue';
+import TransactionRow from '@/components/financial/TransactionRow.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
+import { useScrollLock } from '@/composables/useScrollLock';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 
 const props = defineProps<{
@@ -1204,6 +1123,7 @@ const selectedMonth = ref(dayFilter ? new Date(dayFilter + 'T00:00:00') : new Da
 
 const isDetailsModalOpen = ref(false);
 const selectedTransaction = ref<any>(null);
+useScrollLock(isDetailsModalOpen);
 
 // Edição / criação
 const showTransactionModal = ref(false);
@@ -1419,7 +1339,7 @@ const groupedTransactions = computed(() => {
           dailyTotal,
           runningBalance: runningTotal
       };
-  });
+  }).reverse(); // saldo acumula em ordem cronológica, mas exibe mais recente primeiro
 });
 
 const totalBalance = computed(() => {
@@ -1585,6 +1505,13 @@ const clearAllFilters = () => {
     accountCardFilter.value = { scope: 'all', id: null };
     searchQuery.value = '';
 };
+
+const isFiltersModalOpen = ref(false);
+const activeFiltersCount = computed(() => {
+    let count = selectedCategories.value.length + selectedTags.value.length;
+    if (accountCardFilter.value.scope !== 'all') count += 1;
+    return count;
+});
 
 const handleCategorizePending = async () => {
   if (!currentWorkspace.value) return;
@@ -2182,6 +2109,7 @@ watch([() => route.query.tag, tags], ([newTagQuery, currentTags]) => {
 
         if (newSelectedIds.length > 0 && JSON.stringify(newSelectedIds.sort()) !== JSON.stringify(selectedTags.value.sort())) {
             selectedTags.value = newSelectedIds;
+            isFiltersModalOpen.value = true;
             isTagFilterOpen.value = true;
         }
         

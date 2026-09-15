@@ -17,13 +17,13 @@
         <!-- Filtros e Busca -->
         <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
           <!-- Filtros (Tipos de Conta) -->
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap gap-2 w-full sm:w-auto">
             <button
               v-for="type in accountTypes"
               :key="type.value"
               @click="toggleFilter(type.value)"
               :class="[
-                'flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-colors border',
+                'flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-colors border flex-1 sm:flex-initial whitespace-nowrap',
                 activeFilters.includes(type.value)
                   ? 'bg-brand-50, border-brand-200 text-brand-700 dark:bg-brand-900/20 dark:border-brand-800 dark:text-brand-300'
                   : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-700'
@@ -336,9 +336,9 @@
     </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="lg" :title="modal.isEdit ? 'Editar Conta' : 'Nova Conta'" @close="closeModal">
+    <BaseModal :show="modal.show" size="lg" :title="modal.isEdit ? 'Editar Conta' : 'Nova Conta'" @close="closeModal" :footer-close="false">
 
-        <form @submit.prevent="saveAccount" class="space-y-4">
+        <form id="account-form" @submit.prevent="saveAccount" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
@@ -453,13 +453,15 @@
             />
           </div>
 
-          <div class="flex justify-end gap-3 pt-4">
+        </form>
+        <template #footer>
+          <div class="flex justify-end gap-3">
             <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="closeModal">Cancelar</Button>
-            <Button type="submit" variant="primary" size="sm" icon="save" :disabled="modal.loading">
+            <Button type="submit" form="account-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
           </div>
-        </form>
+        </template>
     </BaseModal>
 
     <!-- Modal de Exclusão -->
@@ -489,83 +491,83 @@
       </template>
     </ConfirmModal>
       <!-- Modal de Visualização de Conta -->
-    <BaseModal :show="viewModal.show" size="lg" title="Detalhes da Conta" @close="closeViewModal">
-        <div v-if="viewModal.account" class="space-y-6">
+    <BaseModal :show="viewModal.show" size="lg" title="Detalhes da Conta" @close="closeViewModal" :footer-close="false">
+        <div v-if="viewModal.account" class="space-y-4">
           <!-- Header com Icone e Nome -->
-          <div class="flex items-center gap-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
-            <div class="w-16 h-16 rounded-xl bg-white dark:bg-gray-700 flex items-center justify-center shadow-sm shrink-0">
-               <img 
-                  v-if="viewModal.account.institutions?.logo_base64" 
-                  :src="viewModal.account.institutions.logo_base64" 
-                  alt="" 
-                  class="w-10 h-10 object-contain" 
+          <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
+            <div class="w-12 h-12 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shadow-sm shrink-0">
+               <img
+                  v-if="viewModal.account.institutions?.logo_base64"
+                  :src="viewModal.account.institutions.logo_base64"
+                  alt=""
+                  class="w-8 h-8 object-contain"
                 />
-                <svg v-else class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg v-else class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                 </svg>
             </div>
             <div>
-              <h2 class="text-2xl font-bold text-gray-900 dark:text-white">{{ viewModal.account.name }}</h2>
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300 mt-1">
+              <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ viewModal.account.name }}</h2>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300 mt-0.5">
                 {{ getTypeLabel(viewModal.account.type) }}
               </span>
             </div>
           </div>
 
-          <!-- Grid de Informações Financeiras -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Saldo Atual</p>
-              <div class="flex items-center gap-2 min-h-7">
-                <p class="text-xl font-bold" :class="accountBalanceColorClassModal(viewModal.account.id)">
+          <!-- Grid de Informações Financeiras — um card só, com divisores internos -->
+          <div class="grid grid-cols-2 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
+            <div class="border-b border-r border-gray-100 dark:border-gray-800 p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Saldo Atual</p>
+              <div class="flex items-center gap-1.5">
+                <p class="text-base font-bold" :class="accountBalanceColorClassModal(viewModal.account.id)">
                   {{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(getMonthlyBalance(viewModal.account.id)) : '••••••' }}
                 </p>
                 <button
                   v-if="!showBalances"
                   @click.stop="toggleBalanceReveal(viewModal.account.id)"
-                  class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+                  class="p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded transition-colors"
                   :title="isBalanceRevealed(viewModal.account.id) ? 'Ocultar saldo' : 'Exibir saldo'"
                 >
-                  <VIcon :name="isBalanceRevealed(viewModal.account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
+                  <VIcon :name="isBalanceRevealed(viewModal.account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3" />
                 </button>
               </div>
             </div>
-             <div class="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Saldo Inicial</p>
-              <p class="text-xl font-bold text-gray-900 dark:text-white">
+            <div class="border-b border-gray-100 dark:border-gray-800 p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Saldo Inicial</p>
+              <p class="text-base font-bold text-gray-900 dark:text-white">
                  {{ formatCurrency(
                     getMonthlyData(viewModal.account.id).saldo_atual - (
-                      getMonthlyData(viewModal.account.id).receitas + 
-                      getMonthlyData(viewModal.account.id).transf_creditadas - 
-                      getMonthlyData(viewModal.account.id).despesas - 
+                      getMonthlyData(viewModal.account.id).receitas +
+                      getMonthlyData(viewModal.account.id).transf_creditadas -
+                      getMonthlyData(viewModal.account.id).despesas -
                       getMonthlyData(viewModal.account.id).transf_debitadas
                     )
                   ) }}
               </p>
             </div>
-            <div class="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Receitas (Mês)</p>
-              <p class="text-lg font-semibold text-green-500">
+            <div class="border-r border-gray-100 dark:border-gray-800 p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Receitas (Mês)</p>
+              <p class="text-sm font-semibold text-green-500">
                 {{ formatCurrency(getMonthlyData(viewModal.account.id).receitas) }}
               </p>
             </div>
-            <div class="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
-              <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Despesas (Mês)</p>
-              <p class="text-lg font-semibold text-red-500">
+            <div class="p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Despesas (Mês)</p>
+              <p class="text-sm font-semibold text-red-500">
                 {{ formatCurrency(getMonthlyData(viewModal.account.id).despesas) }}
               </p>
             </div>
           </div>
 
           <!-- Detalhes Adicionais -->
-          <div class="space-y-4">
-            <div v-if="viewModal.account.type === 'checking' && viewModal.account.id" class="flex justify-between py-2 border-b border-gray-100 dark:border-gray-800">
-              <span class="text-gray-500 dark:text-gray-400">Limite Cheque Especial</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatCurrency(viewModal.account.overdraft_limit) }}</span>
+          <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+            <div v-if="viewModal.account.type === 'checking' && viewModal.account.id" class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Limite Cheque Especial</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ formatCurrency(viewModal.account.overdraft_limit) }}</span>
             </div>
-            
-             <div class="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-800">
-              <span class="text-gray-500 dark:text-gray-400">Conta Padrão</span>
+
+             <div class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Conta Padrão</span>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
@@ -580,8 +582,8 @@
               </label>
             </div>
 
-            <div class="flex justify-between items-center py-2 border-b border-gray-100 dark:border-gray-800">
-              <span class="text-gray-500 dark:text-gray-400">Excluir dos Totais</span>
+            <div class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Excluir dos Totais</span>
               <label class="relative inline-flex items-center cursor-pointer">
                 <input
                   type="checkbox"
@@ -595,28 +597,29 @@
                 ></div>
               </label>
             </div>
+          </div>
 
-            <div v-if="viewModal.account.additional_info" class="pt-2">
-               <p class="text-sm text-gray-500 dark:text-gray-400 mb-2">Informações Adicionais</p>
-               <div class="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg text-sm text-gray-700 dark:text-gray-300">
-                 {{ viewModal.account.additional_info }}
-               </div>
+          <div v-if="viewModal.account.additional_info">
+             <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Informações Adicionais</p>
+             <div class="p-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg text-sm text-gray-700 dark:text-gray-300">
+               {{ viewModal.account.additional_info }}
+             </div>
+          </div>
+        </div>
+
+        <template #footer>
+          <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+            <div class="grid grid-cols-2 sm:flex gap-3">
+              <Button variant="outline" size="sm" icon="cancel" :on-click="closeViewModal">Fechar</Button>
+              <Button variant="danger" size="sm" icon="delete" :on-click="deleteFromViewModal">Excluir</Button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:flex gap-3">
+              <Button variant="outline" size="sm" icon="view" :on-click="() => openStatementModal(viewModal.account)">Ver Extrato</Button>
+              <Button variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Conta</Button>
             </div>
           </div>
-        </div>
-
-        <!-- Footer -->
-        <div class="flex justify-between items-center mt-8 pt-4 border-t border-gray-100 dark:border-gray-800">
-          <div class="flex gap-3">
-            <Button variant="outline" size="sm" :on-click="closeViewModal">Fechar</Button>
-            <Button variant="danger" size="sm" icon="delete" :on-click="deleteFromViewModal">Excluir</Button>
-          </div>
-
-          <div class="flex gap-3">
-            <Button variant="outline" size="sm" :on-click="() => openStatementModal(viewModal.account)">Ver Extrato</Button>
-            <Button variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Conta</Button>
-          </div>
-        </div>
+        </template>
     </BaseModal>
 
     <!-- Transaction Modal -->
