@@ -212,7 +212,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { DecodeHintType, BarcodeFormat } from '@zxing/library';
@@ -275,9 +275,17 @@ const stopCamera = () => {
 const startCamera = async () => {
   stopCamera();
   permissionErrorMessage.value = '';
+  // Garante que o <video> já existe no DOM antes de anexar o stream — o
+  // watch de "show" roda antes do Vue montar o template (timing "pre" do
+  // watch), então sem isso o decodeFromVideoDevice recebia videoRef.value
+  // nulo, a câmera ligava (permissão concedida) mas nunca aparecia (fica
+  // só o fundo escuro, sem vídeo nenhum anexado).
+  state.value = 'scanning';
+  await nextTick();
   try {
+    if (!videoRef.value) throw new Error('Elemento de vídeo não encontrado.');
     codeReader = new BrowserMultiFormatReader(SCAN_HINTS);
-    controls = await codeReader.decodeFromVideoDevice(undefined, videoRef.value!, (result) => {
+    controls = await codeReader.decodeFromVideoDevice(undefined, videoRef.value, (result) => {
       if (result && state.value === 'scanning') handleCode(result.getText());
     });
     state.value = 'scanning';

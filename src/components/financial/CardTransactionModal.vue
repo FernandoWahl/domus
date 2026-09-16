@@ -260,13 +260,16 @@
 
                 <!-- Data Efetivação / Data de Lançamento / Status -->
                 <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <!-- Effective Date — sempre editável, mesmo pendente.
-                         Data hoje ou passada efetiva automaticamente no
-                         salvar (ver handleSubmit); cron cobre o resto quando
-                         o dia chega sem edição manual. -->
+                    <!-- Effective Date — só editável quando Efetivada. Quem
+                         dispara a efetivação é o Vencimento (due_date), não
+                         esse campo: ao ligar o toggle na mão, o valor
+                         default é o Vencimento (onDoneToggle); no save
+                         automático e no cron (effectuate_due_transactions),
+                         quando o Vencimento chega, esse campo também é
+                         setado igual ao Vencimento. -->
                     <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
-                        <DateInput v-model="form.date" />
+                        <DateInput v-model="form.date" :disabled="!form.done" />
                     </div>
 
                      <!-- Launch Date (created_at) -->
@@ -298,7 +301,7 @@
                                 {{ form.done ? 'Efetivada' : 'Pendente' }}
                             </span>
                             <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" v-model="form.done" class="sr-only peer">
+                                <input type="checkbox" v-model="form.done" @change="onDoneToggle" class="sr-only peer">
                                 <div
                                     class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
                                     :class="form.done ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
@@ -911,14 +914,25 @@ const adjustInvoiceTotal = async (invoiceId: string | null, delta: number) => {
 // Estorno reduz o que se deve na fatura — despesa soma.
 const signedAmount = (type: 'income' | 'expense', amount: number) => (type === 'expense' ? amount : -amount);
 
+// Só dispara no toque do usuário no toggle (@change), nunca num
+// form.value = {...} de carregamento de edição — senão sobrescreveria a
+// Data Efetivação real de uma transação já efetivada ao abrir pra editar.
+const onDoneToggle = () => {
+    if (form.value.done) {
+        form.value.date = form.value.due_date || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
+    }
+};
+
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
 
-    // Data Efetivação hoje ou no passado = efetiva na hora (não espera o
-    // cron de meia-noite pra marcar transação lançada retroativa).
+    // Vencimento hoje ou no passado = efetiva na hora (não espera o cron
+    // de 3h05 pra marcar transação lançada retroativa). Data Efetivação
+    // acompanha o Vencimento nesse caso — mesma regra do cron.
     const todayStr = new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
-    if (form.value.date && form.value.date <= todayStr) {
+    if (form.value.due_date && form.value.due_date <= todayStr) {
         form.value.done = true;
+        form.value.date = form.value.due_date;
     }
 
     if (!form.value.amount) {

@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="sm" :title="loteToEdit ? 'Editar Lote' : 'Novo Lote'" @close="$emit('close')" :footer-close="false">
+  <BaseModal :show="show" size="sm" :full-screen-on-mobile="false" :title="loteToEdit ? 'Editar Lote' : 'Novo Lote'" @close="$emit('close')" :footer-close="false">
     <div class="space-y-4">
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Quantidade</label>
