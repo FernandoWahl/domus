@@ -44,15 +44,17 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       injectManifest: {
-        // PNGs de conteúdo (ex. images/cato.png, ~5MB) ficam de fora do
-        // precache — pesado demais pra baixar no primeiro load só pra
-        // habilitar offline; usam CacheFirst em runtimeCaching (src/sw.ts),
-        // populada sob demanda conforme o usuário navega.
-        globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
-        // O bundle principal do app passa de 2MB (limite default do
-        // Workbox) — sem esse teto maior ele fica de fora do precache e o
-        // shell não carregaria offline. Code-splitting do bundle é uma
-        // melhoria separada, fora do escopo desta auditoria PWA/mobile.
+        // Só o app shell (HTML + chunk de entrada, que já inclui router/
+        // pinia/ícones) entra no precache — os 140+ chunks de view/rota
+        // (code-split por rota, ver src/router/index.ts) ficam de fora.
+        // Eles são cacheados sob demanda pelo runtime caching
+        // (StaleWhileRevalidate, src/sw.ts) conforme o usuário navega —
+        // igual já acontecia pra tudo que não estava no precache.
+        // Precache com os 149 chunks levava vários segundos pra instalar
+        // (tinha que baixar tudo antes do SW conseguir ativar), o que
+        // atrapalhava inclusive ferramentas de auditoria (PWABuilder) que
+        // fazem só uma visita rápida e não esperam a instalação terminar.
+        globPatterns: ['index.html', 'assets/index-*.{js,css}'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
       },
       devOptions: {
