@@ -132,6 +132,25 @@ serve(async (req) => {
       }
       try {
         const resultText = await handler(resolved.payload || {});
+
+        // Comprovante mandado por foto no chat: anexa a mesma imagem na
+        // transação recém-criada. O id vem raspado do link que o próprio
+        // resultText carrega (.../<uuid> ou .../<uuid>?invoice=...) — mesmo
+        // truque do telegram-webhook, evita mudar o retorno dos outros 13
+        // commit handlers só por causa desse único caso.
+        let finalResultText = resultText;
+        if (resolved.action === 'create_transaction' && lastAiMessage!.pending_action?.chatAttachmentUrl) {
+          const txIdMatch = resultText.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\?|$)/i);
+          if (txIdMatch) {
+            try {
+              await attachChatReceiptToTransaction(supabase, workspaceId, txIdMatch[1], lastAiMessage!.pending_action.chatAttachmentUrl);
+            } catch (attachErr: any) {
+              console.error('Erro ao anexar comprovante do chat na transação:', attachErr);
+              finalResultText += `\n\n⚠️ Transação criada, mas não consegui anexar o comprovante: ${attachErr.message || 'erro desconhecido'}`;
+            }
+          }
+        }
+
         // Reaproveita o card que veio da proposta (propose_*) pra também
         // persistir/mostrar o resultado como cartão, só marcando concluído.
         const resultUiBlocks = card ? [{ type: 'card', ...card, footer: card.footer || 'Registrado com sucesso.' }] : null;
@@ -141,11 +160,11 @@ serve(async (req) => {
         await supabase.from('chat_messages').insert({
           conversation_id: conversationId,
           workspace_id: workspaceId,
-          content: resultText,
+          content: finalResultText,
           is_user: false,
           ui_blocks: resultUiBlocks
         });
-        return new Response(JSON.stringify({ response: resultText, uiBlocks: resultUiBlocks }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ response: finalResultText, uiBlocks: resultUiBlocks }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       } catch (commitError: any) {
         return new Response(JSON.stringify({ error: commitError.message || 'Erro ao executar ação.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
@@ -263,9 +282,13 @@ serve(async (req) => {
     // local onde SUPABASE_URL é 127.0.0.1 — o servidor do OpenRouter não
     // resolve isso) — os dois formatos vão em base64 (data: URL), recomendado
     // pelo próprio OpenRouter pra documento/imagem privados.
+    // Calculado fora do "if" pra ficar disponível também na hora de gravar
+    // o pending_action (mais abaixo) — precisa saber se o anexo era imagem
+    // pra decidir se ele vira comprovante anexável na transação.
+    const attachmentKind = attachmentUrl ? getAttachmentKind(attachmentName || attachmentUrl) : null;
     let userContent: any = promptText;
     if (attachmentUrl) {
-      const kind = getAttachmentKind(attachmentName || attachmentUrl);
+      const kind = attachmentKind;
       try {
         if (kind === 'image' || kind === 'pdf') {
           const { data: fileBlob, error: dlErr } = await supabase.storage.from('chat-attachments').download(attachmentUrl);
@@ -304,6 +327,14 @@ serve(async (req) => {
     const toolExecutors = buildToolExecutors(supabase, workspaceId, openRouterKey);
     const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, openRouterKey, workspaceId);
 
+    // Carrega o anexo (se imagem) até a etapa de confirmação — mesmo padrão
+    // do telegramPhotoFileId em channel_links.pending_action (telegram-webhook).
+    // Só pra create_transaction: é o único commit handler que tem pra onde
+    // anexar um comprovante (transactions.receipt_url).
+    const pendingActionToStore = pendingAction && attachmentKind === 'image' && pendingAction.action === 'create_transaction'
+      ? { ...pendingAction, chatAttachmentUrl: attachmentUrl }
+      : pendingAction;
+
     // Salvar resposta da IA
     await supabase
       .from('chat_messages')
@@ -313,7 +344,7 @@ serve(async (req) => {
         content: catoResponse,
         is_user: false,
         ui_blocks: uiBlocks.length ? uiBlocks : null,
-        pending_action: pendingAction || null,
+        pending_action: pendingActionToStore || null,
         pending_action_expires_at: pendingAction ? new Date(Date.now() + PENDING_TTL_MS).toISOString() : null
       });
 
@@ -346,4 +377,21 @@ function getAttachmentKind(nameOrPath: string): 'image' | 'pdf' | null {
   if (/\.(jpe?g|png|webp)$/.test(lower)) return 'image';
   if (/\.pdf$/.test(lower)) return 'pdf';
   return null;
+}
+
+// Anexa a mesma imagem que o usuário mandou pro Cato como comprovante da
+// transação recém-criada — equivalente web do attachReceiptToTransaction
+// do telegram-webhook, só que a fonte já está no nosso storage
+// (chat-attachments), não precisa rebaixar de serviço externo nem
+// converter formato (upload manual de comprovante em TransactionModal.vue
+// também não converte, mantém o arquivo como veio).
+async function attachChatReceiptToTransaction(supabase: any, workspaceId: string, transactionId: string, chatAttachmentUrl: string): Promise<void> {
+  const { data: fileBlob, error: dlErr } = await supabase.storage.from('chat-attachments').download(chatAttachmentUrl);
+  if (dlErr || !fileBlob) throw new Error('Não consegui reabrir o anexo do chat pra anexar na transação.');
+  const ext = chatAttachmentUrl.match(/\.[a-zA-Z0-9]+$/)?.[0] || '.jpg';
+  const path = `${workspaceId}/${transactionId}/${crypto.randomUUID()}${ext}`;
+  const { error: uploadError } = await supabase.storage.from('receipts').upload(path, fileBlob, { contentType: fileBlob.type || 'application/octet-stream' });
+  if (uploadError) throw new Error(uploadError.message);
+  const { error: updateError } = await supabase.from('transactions').update({ receipt_url: path }).eq('id', transactionId);
+  if (updateError) throw new Error(updateError.message);
 }

@@ -281,10 +281,6 @@
 
         <!-- Input Area -->
         <div class="border-t border-gray-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-700 shrink-0">
-          <!-- ANEXO: desativado por enquanto, não tava confiável (ver histórico
-               do Cato). Pra reativar, descomentar este preview + o botão/input
-               de arquivo abaixo e o @paste="handlePaste" na textarea. -->
-          <!--
           <div v-if="pendingAttachment" class="flex items-center gap-2 mb-2.5 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg w-fit max-w-full">
             <img v-if="pendingAttachment.previewUrl" :src="pendingAttachment.previewUrl" class="w-8 h-8 rounded object-cover shrink-0" />
             <svg v-else class="w-5 h-5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -297,10 +293,8 @@
               </svg>
             </button>
           </div>
-          -->
 
           <form @submit.prevent="sendMessage" class="flex items-end gap-2">
-            <!--
             <input ref="fileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileSelected" />
             <button
               type="button"
@@ -313,7 +307,6 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
               </svg>
             </button>
-            -->
             <textarea
               ref="textareaRef"
               v-model="newMessage"
@@ -323,6 +316,7 @@
               :disabled="isTyping"
               @keydown="handleTextareaKeydown"
               @input="autoResizeTextarea"
+              @paste="handlePaste"
             />
             <button
               type="submit"
@@ -474,7 +468,7 @@ const showSidebar = ref(false);
 const sidebarCollapsed = ref(true);
 const deleteModal = ref<{ show: boolean; loading: boolean; conversation: ConversationSummary | null }>({ show: false, loading: false, conversation: null });
 const clearAllModal = ref<{ show: boolean; loading: boolean }>({ show: false, loading: false });
-// const fileInput = ref<HTMLInputElement>(); // ANEXO desativado — ver nota no template (Input Area)
+const fileInput = ref<HTMLInputElement>();
 const textareaRef = ref<HTMLTextAreaElement>();
 const pendingAttachment = ref<{ file: File; previewUrl: string | null } | null>(null);
 
@@ -544,10 +538,6 @@ const AttachmentPreview = defineComponent({
   },
 });
 
-// ANEXO desativado por enquanto (não tava confiável — ver histórico do Cato).
-// Pra reativar: descomentar isso + os blocos correspondentes no template
-// (Input Area) + o `fileInput` ref acima.
-/*
 const setPendingFile = (file: File) => {
   if (file.size > 10 * 1024 * 1024) {
     showError('Arquivo muito grande (máx. 10MB).');
@@ -582,7 +572,6 @@ const handlePaste = (e: ClipboardEvent) => {
     }
   }
 };
-*/
 
 // Textarea de altura automática. Overflow só depois do max — evita scrollbar
 // interna na altura mínima (comum no mobile com 1 linha + padding).
