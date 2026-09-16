@@ -398,13 +398,13 @@
                         </div>
                     </div>
 
-                    <!-- Effective Date — sempre visível, só bloqueada quando
-                         pendente (some some era confuso: parecia que a data
-                         de efetivação tinha sumido, não que só tava travada
-                         até marcar como efetivada). -->
+                    <!-- Effective Date — sempre editável, mesmo pendente.
+                         Data hoje ou passada efetiva automaticamente no
+                         salvar (ver handleSubmit); cron cobre o resto quando
+                         o dia chega sem edição manual. -->
                     <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
-                        <DateInput v-model="form.date" :disabled="!form.done" />
+                        <DateInput v-model="form.date" />
                     </div>
 
                      <!-- Launch Date (created_at) -->
@@ -1003,7 +1003,14 @@ watch(() => form.value.receipt_url, fetchReceiptSignedUrl, { immediate: true });
 
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
-    
+
+    // Data Efetivação hoje ou no passado = efetiva na hora (não espera o
+    // cron de meia-noite pra marcar transação lançada retroativa).
+    const todayStr = new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
+    if (form.value.date && form.value.date <= todayStr) {
+        form.value.done = true;
+    }
+
     // Basic validations
     if (!form.value.amount) {
          showError('Por favor, informe o valor.');

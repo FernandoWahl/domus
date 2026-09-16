@@ -266,8 +266,16 @@
           :class="cardBorderClass(item)"
           @click="openDetailItem(item)"
         >
-          <!-- Foto (estilo PDP) — imagem estática de placeholder quando não tem foto -->
-          <div class="relative aspect-square overflow-hidden bg-gray-50 dark:bg-gray-900 shrink-0 min-h-0">
+          <!-- Foto (estilo PDP) — imagem estática de placeholder quando não tem foto.
+               Fundo branco fixo (não dark:bg-gray-900) + padding: fotos de produto vêm
+               de fontes bem diferentes (câmera do usuário, thumbnail do OFF) com
+               proporção/resolução variadas — object-contain sobre fundo neutro deixa
+               o "molde" vazio ao redor consistente em vez de a foto branca destacar
+               feio contra fundo escuro no dark mode. -->
+          <div
+            class="relative aspect-square overflow-hidden shrink-0 min-h-0"
+            :class="photoUrls[item.id] ? 'bg-white p-3' : 'bg-gray-50 dark:bg-gray-900'"
+          >
             <img v-if="photoUrls[item.id]" :src="photoUrls[item.id]" :alt="item.name" class="w-full h-full object-contain" />
             <div v-else class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-gray-300 dark:text-gray-600">
               <VIcon name="fa-image" class="w-10 h-10" />
@@ -388,18 +396,27 @@
     <!-- Detalhe do item — abre ao clicar no card, mostra a lista de lotes -->
     <EntityDetailModal
       :show="showDetailModal"
+      size="lg"
       :title="detailItem?.name || ''"
       :subtitle="(detailItem?.brand_id && brandById[detailItem.brand_id]?.name) || undefined"
       :icon-slug="(detailItem?.category_id && categoryById[detailItem.category_id]?.icon_slug) || 'fa-box'"
       :avatar-color="(detailItem?.category_id && categoryById[detailItem.category_id]?.color) || undefined"
-      :tabs="[
-        { key: 'details', label: 'Detalhes' },
-        { key: 'lotes', label: 'Lotes', count: detailLotes.length },
-      ]"
+      :tabs="detailTabs"
       @close="closeDetail"
       @edit="detailItem && openEditItem(detailItem)"
       @delete="detailItem && confirmDelete(detailItem)"
     >
+      <template v-if="detailItem?.ean" #footer-left>
+        <Button variant="outline" size="sm" :disabled="offLoading" :on-click="fetchOffNutrition">
+          <VIcon :name="offLoading ? 'fa-spinner' : 'fa-search'" :class="['w-3.5 h-3.5', { 'animate-spin': offLoading }]" />
+          {{ offLoading ? 'Buscando...' : 'Buscar' }}
+        </Button>
+        <Button variant="outline" size="sm" :on-click="() => openOffProductPage(detailItem!.ean!)">
+          <VIcon name="fa-external-link-alt" class="w-3.5 h-3.5" />
+          Ver no OFF
+        </Button>
+      </template>
+
       <template #details>
         <div v-if="detailItem" class="flex flex-col-reverse sm:flex-row gap-5">
           <div class="flex-1 min-w-0 space-y-4">
@@ -444,7 +461,10 @@
             </div>
           </div>
 
-          <div class="w-full sm:w-44 h-44 rounded-lg bg-gray-100 dark:bg-gray-900 overflow-hidden flex items-center justify-center shrink-0">
+          <div
+            class="w-full sm:w-44 h-44 rounded-lg overflow-hidden flex items-center justify-center shrink-0"
+            :class="photoUrls[detailItem.id] ? 'bg-white p-3' : 'bg-gray-100 dark:bg-gray-900'"
+          >
             <img v-if="photoUrls[detailItem.id]" :src="photoUrls[detailItem.id]" class="w-full h-full object-contain" />
             <div v-else class="flex flex-col items-center gap-1.5 text-gray-300 dark:text-gray-600">
               <VIcon name="fa-image" class="w-10 h-10" />
@@ -475,6 +495,90 @@
             </div>
             <VIcon name="md-edit" class="w-3.5 h-3.5 text-gray-400" />
           </div>
+        </div>
+      </template>
+
+      <template #off>
+        <div class="space-y-5">
+          <p v-if="detailItem?.off_nutrition_fetched_at" class="text-xs text-gray-400">
+            Buscado em {{ formatOffFetchedAt(detailItem.off_nutrition_fetched_at) }}
+          </p>
+
+          <template v-if="detailItem?.off_nutrition">
+            <p v-if="!detailItem.off_nutrition.found" class="text-sm text-gray-500 dark:text-gray-400">
+              Produto não encontrado no Open Food Facts pelo EAN {{ detailItem.ean }}.
+            </p>
+            <template v-else>
+              <div class="flex items-center gap-6">
+                <div v-if="detailItem.off_nutrition.nutriscore_grade" class="flex flex-col items-center gap-1">
+                  <span
+                    class="w-10 h-10 rounded-full flex items-center justify-center font-bold uppercase"
+                    :class="detailItem.off_nutrition.nutriscore_grade?.toLowerCase() === 'c' ? 'text-gray-900' : 'text-white'"
+                    :style="{ backgroundColor: nutriscoreColor(detailItem.off_nutrition.nutriscore_grade) }"
+                  >
+                    {{ detailItem.off_nutrition.nutriscore_grade }}
+                  </span>
+                  <span class="text-[10px] text-gray-400 uppercase tracking-wider">Nutri-Score</span>
+                </div>
+                <div v-if="detailItem.off_nutrition.nova_group" class="flex flex-col items-center gap-1">
+                  <span class="w-10 h-10 rounded-full flex items-center justify-center bg-gray-100 dark:bg-gray-800 font-bold text-gray-700 dark:text-gray-200">
+                    {{ Math.round(detailItem.off_nutrition.nova_group) }}
+                  </span>
+                  <span class="text-[10px] text-gray-400 uppercase tracking-wider text-center">{{ novaLabel(detailItem.off_nutrition.nova_group) }}</span>
+                </div>
+              </div>
+
+              <div v-if="nutrimentRows(detailItem.off_nutrition.nutriments).length > 0">
+                <p class="text-xs text-gray-400 uppercase tracking-wider mb-2">Informação nutricional</p>
+                <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800 text-sm">
+                  <div class="grid grid-cols-3 px-3 py-1.5 text-[10px] text-gray-400 uppercase tracking-wider">
+                    <span></span><span class="text-right">100g</span><span class="text-right">Porção</span>
+                  </div>
+                  <div v-for="row in nutrimentRows(detailItem.off_nutrition.nutriments)" :key="row.label" class="grid grid-cols-3 px-3 py-2">
+                    <span class="text-gray-600 dark:text-gray-300">{{ row.label }}</span>
+                    <span class="text-right font-medium text-gray-900 dark:text-white">{{ row.per100g }}</span>
+                    <span class="text-right text-gray-500 dark:text-gray-400">{{ row.perServing }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="detailItem.off_nutrition.ingredients_text">
+                <p class="text-xs text-gray-400 uppercase tracking-wider mb-1">Ingredientes</p>
+                <p class="text-sm text-gray-700 dark:text-gray-300">{{ detailItem.off_nutrition.ingredients_text }}</p>
+              </div>
+
+              <div v-if="(detailItem.off_nutrition.allergens_hierarchy || []).length > 0">
+                <p class="text-xs text-gray-400 uppercase tracking-wider mb-1.5">Alérgenos</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span
+                    v-for="tag in detailItem.off_nutrition.allergens_hierarchy" :key="tag"
+                    class="px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300"
+                  >
+                    {{ offTagLabel(tag) }}
+                  </span>
+                </div>
+              </div>
+
+              <div v-if="(detailItem.off_nutrition.labels_tags || []).length > 0">
+                <p class="text-xs text-gray-400 uppercase tracking-wider mb-1.5">Selos</p>
+                <div class="flex flex-wrap gap-1.5">
+                  <span
+                    v-for="tag in detailItem.off_nutrition.labels_tags" :key="tag"
+                    class="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                  >
+                    {{ offTagLabel(tag) }}
+                  </span>
+                </div>
+              </div>
+            </template>
+          </template>
+
+          <EmptyState
+            v-else
+            icon="fa-leaf"
+            title="Sem dados do Open Food Facts"
+            description='Busque o EAN no botão "Buscar" da edição do item pra trazer Nutri-Score, tabela nutricional, ingredientes e mais.'
+          />
         </div>
       </template>
     </EntityDetailModal>
@@ -529,6 +633,7 @@ import LoteModal from '@/components/inventory/LoteModal.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import { supabase } from '@/lib/supabase';
+import { trimAndCenter } from '@/utils/imageTrim';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
@@ -542,7 +647,7 @@ interface EstoqueItem {
   id: string; workspace_id: string; name: string; brand_id: string | null; ean: string | null;
   unit: string; category_id: string | null; product_catalog_id: string | null; source: string;
   image_path: string | null; min_quantity: number; notes: string | null; location_id: string | null;
-  tag_ids: string[];
+  tag_ids: string[]; off_nutrition: Record<string, any> | null; off_nutrition_fetched_at: string | null;
 }
 interface EstoqueCategory { id: string; name: string; icon_slug: string | null; color: string | null; parent_id: string | null }
 interface Lote { id: string; item_id: string; workspace_id: string; quantity: number; expiration_date: string | null; purchased_at: string | null }
@@ -595,7 +700,7 @@ const handleIncrement = async (item: EstoqueItem) => {
   try {
     const { error } = await supabase.rpc('increment_estoque_stock', { p_item_id: item.id, p_quantity: 1, p_source: 'manual' });
     if (error) throw error;
-    await fetchItems();
+    await fetchItems({ silent: true });
   } catch (err: any) {
     toastError(err?.message || 'Não foi possível aumentar o estoque.');
   } finally {
@@ -608,7 +713,7 @@ const handleDecrement = async (item: EstoqueItem) => {
   try {
     const { error } = await supabase.rpc('register_estoque_consumption', { p_item_id: item.id, p_quantity: 1, p_source: 'manual', p_notes: null });
     if (error) throw error;
-    await fetchItems();
+    await fetchItems({ silent: true });
   } catch (err: any) {
     toastError(err?.message || 'Não foi possível diminuir o estoque.');
   } finally {
@@ -742,9 +847,13 @@ const fetchTags = async () => {
   tags.value = data || [];
 };
 
-const fetchItems = async () => {
+// silent=true pula o loading.value (usado pelo +/- rápido do card): sem
+// isso, o CardGrid inteiro some pra dar lugar ao spinner por um instante,
+// a página encolhe e o navegador reajusta o scroll pro topo — parecia bug
+// de "scroll subindo sozinho" a cada clique.
+const fetchItems = async (opts: { silent?: boolean } = {}) => {
   if (!currentWorkspace.value) return;
-  loading.value = true;
+  if (!opts.silent) loading.value = true;
   try {
     const { data, error } = await supabase
       .from('estoque_items')
@@ -795,7 +904,7 @@ const fetchItems = async () => {
   } catch (err: any) {
     toastError(err?.message || 'Erro ao carregar itens.');
   } finally {
-    loading.value = false;
+    if (!opts.silent) loading.value = false;
   }
 };
 
@@ -827,6 +936,123 @@ const fetchDetailLotes = async (itemId: string) => {
   const { data } = await supabase.from('estoque_lotes').select('*').eq('item_id', itemId).order('expiration_date', { ascending: true, nullsFirst: false });
   detailLotes.value = data || [];
 };
+
+const detailTabs = computed(() => {
+  const tabs = [
+    { key: 'details', label: 'Detalhes' },
+    { key: 'lotes', label: 'Lotes', count: detailLotes.value.length },
+  ];
+  if (detailItem.value?.ean) tabs.push({ key: 'off', label: 'Open Food Facts' });
+  return tabs;
+});
+
+// Nutri-Score/NOVA/tabela nutricional/ingredientes/alérgenos/selos — busca
+// pelo botão "Buscar" no footer (rodapé) dos detalhes, sobrescreve o que
+// tiver salvo. Mesma busca acontece também no ItemModal (busca por EAN na
+// edição); aqui é um atalho pra atualizar sem precisar abrir o form de edição.
+// Também traz a foto do OFF (mesma regra do ItemModal: só se o item ainda
+// não tiver foto própria — nunca substitui foto já cadastrada).
+const OFF_NUTRITION_FIELDS = 'nutriscore_grade,nova_group,nutriments,ingredients_text,allergens_hierarchy,labels_tags,image_url';
+const PHOTO_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PHOTO_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+const offLoading = ref(false);
+
+const applyRemotePhotoToItem = async (itemId: string, remoteUrl: string) => {
+  if (!currentWorkspace.value) return null;
+  try {
+    const res = await fetch(remoteUrl);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!PHOTO_ACCEPTED_TYPES.includes(blob.type) || blob.size > PHOTO_MAX_SIZE_BYTES) return null;
+    const processed = await trimAndCenter(blob).catch(() => blob);
+    const path = `${currentWorkspace.value.id}/${itemId}/${Date.now()}-openfoodfacts.jpg`;
+    const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, processed, { upsert: true, contentType: 'image/jpeg' });
+    if (upErr) return null;
+    await supabase.from('estoque_items').update({ image_path: path }).eq('id', itemId);
+    const { data: signed } = await supabase.storage.from('estoque-items').createSignedUrl(path, 300);
+    if (signed?.signedUrl) photoUrls.value[itemId] = signed.signedUrl;
+    return path;
+  } catch {
+    return null; // foto é um bônus da busca, não deve gerar erro pro usuário
+  }
+};
+
+const fetchOffNutrition = async () => {
+  if (!detailItem.value?.ean) return;
+  const item = detailItem.value;
+  offLoading.value = true;
+  try {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${item.ean}.json?fields=${OFF_NUTRITION_FIELDS}`);
+    const json = await res.json();
+    const found = json.status === 1 && json.product;
+    const offNutrition = found ? { found: true, ...json.product } : { found: false };
+    const fetchedAt = new Date().toISOString();
+
+    let imagePath = item.image_path;
+    if (found && json.product.image_url && !item.image_path) {
+      imagePath = await applyRemotePhotoToItem(item.id, json.product.image_url);
+    }
+
+    const { error } = await supabase
+      .from('estoque_items')
+      .update({ off_nutrition: offNutrition, off_nutrition_fetched_at: fetchedAt })
+      .eq('id', item.id);
+    if (error) throw error;
+
+    detailItem.value = { ...item, off_nutrition: offNutrition, off_nutrition_fetched_at: fetchedAt, image_path: imagePath };
+    const idx = items.value.findIndex((i) => i.id === item.id);
+    if (idx !== -1) items.value[idx] = { ...items.value[idx], off_nutrition: offNutrition, off_nutrition_fetched_at: fetchedAt, image_path: imagePath };
+  } catch (err) {
+    console.error('Erro ao buscar dados no Open Food Facts:', err);
+    toastError('Erro ao buscar dados no Open Food Facts.');
+  } finally {
+    offLoading.value = false;
+  }
+};
+
+const formatOffFetchedAt = (iso: string) => new Date(iso).toLocaleString('pt-BR');
+
+const nutriscoreColor = (grade: string) => {
+  const colors: Record<string, string> = { a: '#038141', b: '#85bb2f', c: '#fecb02', d: '#ee8100', e: '#e63e11' };
+  return colors[grade?.toLowerCase()] || '#9ca3af';
+};
+
+const novaLabel = (group: number) => {
+  const labels: Record<number, string> = {
+    1: 'Não/minimamente processado',
+    2: 'Ingrediente culinário processado',
+    3: 'Processado',
+    4: 'Ultraprocessado',
+  };
+  return labels[Math.round(group)] || 'NOVA';
+};
+
+const NUTRIMENT_DEFS = [
+  { key: 'energy-kcal', label: 'Energia', unit: 'kcal' },
+  { key: 'sugars', label: 'Açúcares', unit: 'g' },
+  { key: 'fat', label: 'Gorduras', unit: 'g' },
+  { key: 'saturated-fat', label: 'Gordura saturada', unit: 'g' },
+  { key: 'salt', label: 'Sal', unit: 'g' },
+  { key: 'proteins', label: 'Proteínas', unit: 'g' },
+];
+
+const nutrimentRows = (nutriments: Record<string, any> | undefined) => {
+  if (!nutriments) return [];
+  return NUTRIMENT_DEFS
+    .filter((d) => nutriments[`${d.key}_100g`] !== undefined || nutriments[`${d.key}_serving`] !== undefined)
+    .map((d) => ({
+      label: d.label,
+      per100g: nutriments[`${d.key}_100g`] !== undefined ? `${nutriments[`${d.key}_100g`]} ${d.unit}` : '—',
+      perServing: nutriments[`${d.key}_serving`] !== undefined ? `${nutriments[`${d.key}_serving`]} ${d.unit}` : '—',
+    }));
+};
+
+const offTagLabel = (tag: string) => {
+  const clean = tag.replace(/^[a-z]{2,3}:/, '').replace(/-/g, ' ');
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+};
+
+const openOffProductPage = (ean: string) => window.open(`https://world.openfoodfacts.org/product/${ean}`, '_blank');
 
 const openNewLote = () => { editingLote.value = null; loteModalOpen.value = true; };
 const openEditLote = (lote: Lote) => { editingLote.value = lote; loteModalOpen.value = true; };

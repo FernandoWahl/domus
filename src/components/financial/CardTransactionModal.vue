@@ -260,8 +260,11 @@
 
                 <!-- Data Efetivação / Data de Lançamento / Status -->
                 <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <!-- Effective Date (Conditional) -->
-                    <div class="col-span-1" v-if="form.done">
+                    <!-- Effective Date — sempre editável, mesmo pendente.
+                         Data hoje ou passada efetiva automaticamente no
+                         salvar (ver handleSubmit); cron cobre o resto quando
+                         o dia chega sem edição manual. -->
+                    <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
                         <DateInput v-model="form.date" />
                     </div>
@@ -910,6 +913,13 @@ const signedAmount = (type: 'income' | 'expense', amount: number) => (type === '
 
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
+
+    // Data Efetivação hoje ou no passado = efetiva na hora (não espera o
+    // cron de meia-noite pra marcar transação lançada retroativa).
+    const todayStr = new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
+    if (form.value.date && form.value.date <= todayStr) {
+        form.value.done = true;
+    }
 
     if (!form.value.amount) {
          showError('Por favor, informe o valor.');

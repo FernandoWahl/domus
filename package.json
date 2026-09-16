@@ -1,10 +1,10 @@
 {
   "name": "domus",
-  "version": "2.0.61",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "portless domus vite",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
@@ -67,6 +67,7 @@
     "eslint-plugin-vue": "^9.32.0",
     "jiti": "^2.4.2",
     "npm-run-all2": "^7.0.2",
+    "portless": "^0.15.6",
     "postcss": "^8.5.1",
     "prettier": "^3.4.2",
     "sass-embedded": "^1.83.4",

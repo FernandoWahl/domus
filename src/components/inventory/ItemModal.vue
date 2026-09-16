@@ -143,7 +143,7 @@
             v-if="photoUrl"
             class="flex items-center gap-3 px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
           >
-            <img :src="photoUrl" class="w-12 h-12 rounded-lg object-contain bg-gray-100 dark:bg-gray-900 shrink-0" />
+            <img :src="photoUrl" class="w-12 h-12 rounded-lg object-contain bg-white p-1 shrink-0" />
             <span class="text-sm text-gray-600 dark:text-gray-300 flex-1 truncate">Foto atual</span>
             <div class="flex gap-3 shrink-0">
               <label for="item-photo-input" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline cursor-pointer">Trocar</label>
@@ -221,6 +221,7 @@ import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
+import { trimAndCenter } from '@/utils/imageTrim';
 
 interface EstoqueItem {
   id: string;
@@ -272,6 +273,11 @@ const locations = ref<{ id: string; name: string; color: string | null }[]>([]);
 const photoUrl = ref<string | null>(null);
 const imagePath = ref<string | null>(null);
 const pendingPhotoUrl = ref<string | null>(null);
+// Dados de nutrição do OFF (nutriscore/nova/tabela/ingredientes/alérgenos/
+// selos), achados junto com a busca por EAN — item novo ainda não tem id
+// pra gravar direto, então fica pendente até o handleSave criar a linha
+// (mesmo padrão do pendingPhotoUrl acima).
+const pendingOffNutrition = ref<{ off_nutrition: Record<string, any>; off_nutrition_fetched_at: string } | null>(null);
 const uploadingPhoto = ref(false);
 const isDraggingPhoto = ref(false);
 const photoFileInputRef = ref<HTMLInputElement | null>(null);
@@ -288,6 +294,7 @@ const resetForm = () => {
   photoUrl.value = null;
   imagePath.value = null;
   pendingPhotoUrl.value = null;
+  pendingOffNutrition.value = null;
 };
 
 const fetchCategories = async () => {
@@ -398,6 +405,20 @@ watch(
   { immediate: true },
 );
 
+// Grava nutriscore/nova/tabela nutricional/ingredientes/alérgenos/selos no
+// próprio item (não em product_catalog — ver comentário na migration
+// 20260916024334, cache global não tem policy de UPDATE pro client).
+// Editando: grava direto. Criando: item ainda não tem id, fica pendente até
+// handleSave criar a linha (mesmo padrão do pendingPhotoUrl).
+const persistOffNutrition = async (offNutrition: Record<string, any>) => {
+  const fetchedAt = new Date().toISOString();
+  if (props.itemToEdit) {
+    await supabase.from('estoque_items').update({ off_nutrition: offNutrition, off_nutrition_fetched_at: fetchedAt }).eq('id', props.itemToEdit.id);
+  } else {
+    pendingOffNutrition.value = { off_nutrition: offNutrition, off_nutrition_fetched_at: fetchedAt };
+  }
+};
+
 // Busca por EAN no OpenFoodFacts — chamada direta do browser (API pública
 // libera CORS, projeto não tem service layer/proxy hoje). Se achar, faz
 // upsert no cache global (product_catalog); se não achar, deixa tudo
@@ -414,6 +435,7 @@ const searchByEan = async () => {
       eanLookupMessage.value = 'Produto não encontrado — preencha os campos manualmente.';
       form.value.source = 'manual';
       form.value.product_catalog_id = null;
+      await persistOffNutrition({ found: false });
       return;
     }
 
@@ -458,6 +480,16 @@ const searchByEan = async () => {
         .single();
       if (!error && created) form.value.product_catalog_id = created.id;
     }
+
+    await persistOffNutrition({
+      found: true,
+      nutriscore_grade: p.nutriscore_grade,
+      nova_group: p.nova_group,
+      nutriments: p.nutriments,
+      ingredients_text: p.ingredients_text,
+      allergens_hierarchy: p.allergens_hierarchy,
+      labels_tags: p.labels_tags,
+    });
 
     eanFound.value = true;
     eanLookupMessage.value = `Encontrado: ${p.product_name || 'produto sem nome'}.`;
@@ -537,8 +569,12 @@ const uploadPhoto = async (file: File) => {
   if (!props.itemToEdit || !currentWorkspace.value || !validatePhotoFile(file)) return;
   uploadingPhoto.value = true;
   try {
+    // Recorta a margem vazia e recentraliza num quadrado branco fixo — foto
+    // do celular vem com proporção/enquadramento variados, isso padroniza
+    // sem precisar de IA/serviço externo (ver src/utils/imageTrim.ts).
+    const processed = await trimAndCenter(file).catch(() => file);
     const path = `${currentWorkspace.value.id}/${props.itemToEdit.id}/${Date.now()}-${file.name}`;
-    const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, file, { upsert: true });
+    const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, processed, { upsert: true, contentType: 'image/jpeg' });
     if (upErr) throw upErr;
     const { error: updErr } = await supabase.from('estoque_items').update({ image_path: path }).eq('id', props.itemToEdit.id);
     if (updErr) throw updErr;
@@ -562,9 +598,9 @@ const applyRemotePhoto = async (itemId: string, remoteUrl: string) => {
     if (!res.ok) return;
     const blob = await res.blob();
     if (!PHOTO_ACCEPTED_TYPES.includes(blob.type) || blob.size > PHOTO_MAX_SIZE_BYTES) return;
-    const ext = blob.type.split('/')[1] || 'jpg';
-    const path = `${currentWorkspace.value.id}/${itemId}/${Date.now()}-openfoodfacts.${ext}`;
-    const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, blob, { upsert: true, contentType: blob.type });
+    const processed = await trimAndCenter(blob).catch(() => blob);
+    const path = `${currentWorkspace.value.id}/${itemId}/${Date.now()}-openfoodfacts.jpg`;
+    const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, processed, { upsert: true, contentType: 'image/jpeg' });
     if (upErr) return;
     await supabase.from('estoque_items').update({ image_path: path }).eq('id', itemId);
     imagePath.value = path;
@@ -636,6 +672,11 @@ const handleSave = async () => {
     if (!props.itemToEdit && pendingPhotoUrl.value) {
       await applyRemotePhoto(itemId, pendingPhotoUrl.value);
       pendingPhotoUrl.value = null;
+    }
+
+    if (!props.itemToEdit && pendingOffNutrition.value) {
+      await supabase.from('estoque_items').update(pendingOffNutrition.value).eq('id', itemId);
+      pendingOffNutrition.value = null;
     }
 
     toastSuccess(props.itemToEdit ? 'Item atualizado.' : 'Item criado.');

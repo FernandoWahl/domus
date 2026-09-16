@@ -5,6 +5,21 @@
     <LoadingSpinner v-if="loading" />
 
     <div v-else class="space-y-4">
+      <PageCard v-if="pushSupported" title="Notificações push" desc="Receba avisos mesmo com o app fechado (precisa instalar o Domus na tela inicial)">
+        <div class="flex items-center justify-between">
+          <span class="text-sm text-gray-600 dark:text-gray-400">
+            {{ pushSubscribed ? 'Ativadas neste dispositivo' : 'Desativadas neste dispositivo' }}
+          </span>
+          <Button
+            :variant="pushSubscribed ? 'outline' : 'primary'"
+            :disabled="pushSubscribing"
+            :on-click="togglePush"
+          >
+            {{ pushSubscribing ? 'Aguarde...' : (pushSubscribed ? 'Desativar' : 'Ativar') }}
+          </Button>
+        </div>
+      </PageCard>
+
       <PageCard v-for="type in NOTIFICATION_TYPES" :key="type.value" :title="type.label" :desc="type.description">
         <div class="flex flex-col gap-4">
           <div class="flex items-center justify-between">
@@ -103,11 +118,32 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { useNotification } from '@/composables/useNotification';
 import { NOTIFICATION_TYPES, type NotificationType } from '@/composables/useUserNotifications';
+import { usePushNotifications } from '@/composables/usePushNotifications';
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { user } = useAuth();
 const { success, error } = useNotification();
+
+const {
+  supported: pushSupported,
+  subscribing: pushSubscribing,
+  subscribed: pushSubscribed,
+  checkSubscription: checkPushSubscription,
+  subscribe: subscribePush,
+  unsubscribe: unsubscribePush,
+} = usePushNotifications();
+
+const togglePush = async () => {
+  if (pushSubscribed.value) {
+    await unsubscribePush();
+    success('Sucesso', 'Notificações push desativadas neste dispositivo.');
+    return;
+  }
+  const ok = await subscribePush();
+  if (ok) success('Sucesso', 'Notificações push ativadas neste dispositivo.');
+  else error('Erro', 'Não deu pra ativar — verifique a permissão de notificação do navegador.');
+};
 
 const loading = ref(false);
 const saving = ref(false);
@@ -183,4 +219,5 @@ const save = async () => {
 };
 
 watch(currentWorkspace, () => fetchSettings(), { immediate: true });
+checkPushSubscription();
 </script>

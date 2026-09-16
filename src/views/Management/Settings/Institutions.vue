@@ -2,30 +2,59 @@
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
     <PageCard bare>
-      <div class="mb-6 flex items-center justify-between">
+      <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p class="text-sm text-gray-500 dark:text-gray-400">
           Gerencie as instituições bancárias disponíveis no sistema.
         </p>
         <button
           @click="router.push('/settings/institutions/new')"
-          class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600"
+          class="px-4 py-2 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 shrink-0"
         >
           Nova Instituição
         </button>
       </div>
 
+      <div class="mb-6 max-w-md">
+        <div class="relative">
+          <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Buscar instituição..."
+            class="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+          />
+          <button
+            v-if="searchQuery"
+            @click="searchQuery = ''"
+            class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            title="Limpar busca"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
       <LoadingSpinner v-if="loading" />
 
-      <template v-else-if="institutions.length > 0">
+      <template v-else-if="filteredInstitutions.length > 0">
         <div v-if="customInstitutions.length > 0" class="mb-8">
           <h3 class="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-3">
             Criadas por você
           </h3>
           <CardGrid>
-            <ListCard v-for="institution in customInstitutions" :key="institution.id">
+            <ListCard
+              v-for="institution in customInstitutions"
+              :key="institution.id"
+              class="cursor-pointer hover:ring-2 hover:ring-brand-500/30 transition-shadow"
+              @click="openViewModal(institution)"
+            >
               <div class="flex items-start justify-between">
                 <div class="flex items-center gap-3 flex-1">
-                  <div class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center p-2">
+                  <div class="w-12 h-12 rounded-lg bg-white flex items-center justify-center p-2">
                     <img :src="institution.logo_base64" :alt="institution.name" class="w-full h-full object-contain" />
                   </div>
                   <div class="flex-1">
@@ -35,9 +64,12 @@
                     <p class="text-sm text-gray-500 dark:text-gray-400">
                       {{ institution.slug }}
                     </p>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                      {{ getUsage(institution.id).accounts }} conta(s) · {{ getUsage(institution.id).cards }} cartão(ões)
+                    </p>
                   </div>
                 </div>
-                <div v-if="institution.created_by === user?.id" class="flex items-center gap-1">
+                <div v-if="institution.created_by === user?.id" class="flex items-center gap-1" @click.stop>
                   <IconButton icon="edit" title="Editar instituição" @click="router.push(`/settings/institutions/${institution.id}/edit`)" />
                   <IconButton icon="delete" variant="danger" title="Excluir instituição" @click="confirmDelete(institution)" />
                 </div>
@@ -51,9 +83,14 @@
             Globais
           </h3>
           <CardGrid>
-            <ListCard v-for="institution in globalInstitutions" :key="institution.id">
+            <ListCard
+              v-for="institution in globalInstitutions"
+              :key="institution.id"
+              class="cursor-pointer hover:ring-2 hover:ring-brand-500/30 transition-shadow"
+              @click="openViewModal(institution)"
+            >
               <div class="flex items-center gap-3 flex-1">
-                <div class="w-12 h-12 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center p-2">
+                <div class="w-12 h-12 rounded-lg bg-white flex items-center justify-center p-2">
                   <img :src="institution.logo_base64" :alt="institution.name" class="w-full h-full object-contain" />
                 </div>
                 <div class="flex-1">
@@ -62,6 +99,9 @@
                   </h4>
                   <p class="text-sm text-gray-500 dark:text-gray-400">
                     {{ institution.slug }}
+                  </p>
+                  <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                    {{ getUsage(institution.id).accounts }} conta(s) · {{ getUsage(institution.id).cards }} cartão(ões)
                   </p>
                 </div>
               </div>
@@ -72,13 +112,13 @@
 
       <EmptyState
         v-else
-        title="Nenhuma instituição cadastrada"
-        description="Crie a primeira instituição bancária"
+        :title="searchQuery ? 'Nenhuma instituição encontrada' : 'Nenhuma instituição cadastrada'"
+        :description="searchQuery ? 'Tente buscar por outro nome.' : 'Crie a primeira instituição bancária'"
       />
     </PageCard>
 
     <!-- Modal de Criação/Edição -->
-    <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Instituição' : 'Nova Instituição'" @close="closeModal" :footer-close="false">
+    <BaseModal :show="modal.show" size="lg" :title="modal.isEdit ? 'Editar Instituição' : 'Nova Instituição'" @close="closeModal" :footer-close="false">
         <form id="institution-form" @submit.prevent="saveInstitution" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
@@ -103,8 +143,8 @@
 
           <div v-if="modal.form.svg" class="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg">
             <p class="text-sm text-gray-600 dark:text-gray-400 mb-2">Preview:</p>
-            <div class="w-16 h-16 bg-white dark:bg-gray-700 rounded-lg flex items-center justify-center p-2">
-              <div v-html="sanitizedSvgPreview" class="w-full h-full"></div>
+            <div class="w-16 h-16 bg-white rounded-lg flex items-center justify-center p-2 overflow-hidden">
+              <div v-html="sanitizedSvgPreview" class="svg-preview w-full h-full"></div>
             </div>
           </div>
 
@@ -115,6 +155,73 @@
             <Button type="submit" form="institution-form" variant="primary" size="sm" icon="save" :disabled="modal.loading">
               {{ modal.loading ? 'Salvando...' : 'Salvar' }}
             </Button>
+          </div>
+        </template>
+    </BaseModal>
+
+    <!-- Modal de Detalhes -->
+    <BaseModal :show="viewModal.show" size="lg" title="Detalhes da Instituição" @close="closeViewModal" :footer-close="false">
+        <div v-if="viewModal.institution" class="space-y-4">
+          <!-- Header com Logo e Nome -->
+          <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
+            <div class="w-14 h-14 rounded-lg bg-white flex items-center justify-center p-2 shadow-sm shrink-0">
+              <img :src="viewModal.institution.logo_base64" :alt="viewModal.institution.name" class="w-full h-full object-contain" />
+            </div>
+            <div class="flex-1 min-w-0">
+              <h2 class="text-lg font-bold text-gray-900 dark:text-white truncate">{{ viewModal.institution.name }}</h2>
+              <span
+                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mt-0.5"
+                :class="viewModal.institution.workspace_id
+                  ? 'bg-brand-100 text-brand-800 dark:bg-brand-900/30 dark:text-brand-300'
+                  : 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300'"
+              >
+                {{ viewModal.institution.workspace_id ? 'Personalizada' : 'Global' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Detalhes -->
+          <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+            <div class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Slug</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">{{ viewModal.institution.slug }}</span>
+            </div>
+            <div v-if="viewModal.institution.created_at" class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Criada em</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ formatDate(viewModal.institution.created_at) }}</span>
+            </div>
+            <div class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Contas vinculadas</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ getUsage(viewModal.institution.id).accounts }}</span>
+            </div>
+            <div class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Cartões vinculados</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ getUsage(viewModal.institution.id).cards }}</span>
+            </div>
+          </div>
+        </div>
+
+        <template #footer>
+          <div class="flex justify-end gap-3">
+            <template v-if="viewModal.institution?.created_by === user?.id">
+              <Button
+                variant="danger"
+                size="sm"
+                icon="delete"
+                :on-click="() => { confirmDelete(viewModal.institution); closeViewModal(); }"
+              >
+                Excluir
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon="edit"
+                :on-click="() => { const inst = viewModal.institution; closeViewModal(); router.push(`/settings/institutions/${inst.id}/edit`); }"
+              >
+                Editar
+              </Button>
+            </template>
+            <Button variant="outline" size="sm" icon="cancel" :on-click="closeViewModal">Fechar</Button>
           </div>
         </template>
     </BaseModal>
@@ -177,6 +284,19 @@ const deleteModal = ref({
   institution: null as any
 });
 
+const viewModal = ref({
+  show: false,
+  institution: null as any
+});
+
+// institution_id -> { accounts, cards }. Carregado 1x pra toda a lista
+// (mostrado nos cards e reaproveitado no modal de detalhes) em vez de uma
+// consulta por instituição.
+const institutionUsage = ref<Record<string, { accounts: number; cards: number }>>({});
+
+const getUsage = (institutionId: string) =>
+  institutionUsage.value[institutionId] || { accounts: 0, cards: 0 };
+
 const generateSlug = (name: string): string => {
   return name
     .toLowerCase()
@@ -188,12 +308,20 @@ const generateSlug = (name: string): string => {
     .trim();
 };
 
+const searchQuery = ref('');
+
+const filteredInstitutions = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase();
+  if (!query) return institutions.value;
+  return institutions.value.filter((institution: any) => institution.name.toLowerCase().includes(query));
+});
+
 const customInstitutions = computed(() =>
-  institutions.value.filter((institution: any) => institution.workspace_id)
+  filteredInstitutions.value.filter((institution: any) => institution.workspace_id)
 );
 
 const globalInstitutions = computed(() =>
-  institutions.value.filter((institution: any) => !institution.workspace_id)
+  filteredInstitutions.value.filter((institution: any) => !institution.workspace_id)
 );
 
 const sanitizedSvgPreview = computed(() =>
@@ -215,11 +343,38 @@ const fetchInstitutions = async () => {
 
     if (error) throw error;
     institutions.value = data || [];
+    await fetchInstitutionUsage();
   } catch (err) {
     console.error('Erro ao buscar instituições:', err);
   } finally {
     loading.value = false;
   }
+};
+
+const fetchInstitutionUsage = async () => {
+  const ids = institutions.value.map((institution: any) => institution.id);
+  if (ids.length === 0) {
+    institutionUsage.value = {};
+    return;
+  }
+
+  const [accountsResult, cardsResult] = await Promise.all([
+    supabase.from('accounts').select('institution_id').in('institution_id', ids),
+    supabase.from('credit_cards').select('institution_id').in('institution_id', ids)
+  ]);
+
+  const usage: Record<string, { accounts: number; cards: number }> = {};
+  for (const row of accountsResult.data || []) {
+    const id = row.institution_id;
+    usage[id] = usage[id] || { accounts: 0, cards: 0 };
+    usage[id].accounts++;
+  }
+  for (const row of cardsResult.data || []) {
+    const id = row.institution_id;
+    usage[id] = usage[id] || { accounts: 0, cards: 0 };
+    usage[id].cards++;
+  }
+  institutionUsage.value = usage;
 };
 
 const openCreateModal = () => {
@@ -321,6 +476,19 @@ const saveInstitution = async () => {
   }
 };
 
+const formatDate = (isoDate: string): string => {
+  return new Date(isoDate).toLocaleDateString('pt-BR');
+};
+
+const openViewModal = (institution: any) => {
+  viewModal.value = { show: true, institution };
+};
+
+const closeViewModal = () => {
+  viewModal.value.show = false;
+  viewModal.value.institution = null;
+};
+
 const confirmDelete = (institution: any) => {
   deleteModal.value = {
     show: true,
@@ -364,3 +532,13 @@ onMounted(() => {
   fetchInstitutions();
 });
 </script>
+
+<style scoped>
+/* SVG colado pelo usuário costuma trazer width/height próprios no atributo,
+   que sobrepõem o w-full/h-full do wrapper — força o <svg> real a respeitar
+   a caixa de preview em vez de estourar. */
+.svg-preview :deep(svg) {
+  width: 100%;
+  height: 100%;
+}
+</style>

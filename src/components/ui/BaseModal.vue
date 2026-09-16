@@ -55,7 +55,7 @@
           <slot name="subheader"></slot>
         </div>
         <div
-          class="px-4 overflow-y-auto flex-1 min-h-0 sm:px-6"
+          class="px-4 pb-4 overflow-y-auto flex-1 min-h-0 sm:px-6 sm:pb-6"
           :style="!footerClose && !$slots.footer ? 'padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)' : ''"
         >
           <slot></slot>

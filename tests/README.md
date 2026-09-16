@@ -59,6 +59,7 @@ export MAILPIT_URL=http://127.0.0.1:54324
 | `api/auth_security.robot` | Acesso sem token, JWT adulterado, enumeração de e-mail no reset de senha, política de senha mínima, signup sem sessão automática |
 | `api/rls_isolation.robot` | Isolamento multi-tenant: usuário não lê/escreve dado de workspace alheio — **inclui teste marcado `[VULNERABILIDADE CONHECIDA]`** documentando um vazamento real achado neste audit (ver abaixo) |
 | `api/storage_security.robot` | Bucket privado `receipts`: upload anônimo bloqueado, isolamento por dono |
+| `api/push_subscriptions_api.robot` | Web Push: `push_subscriptions` é user-scoped (não workspace) — B não lê/edita/apaga subscription de A, e A não cria subscription forjando `user_id` de B (bypass do WITH CHECK) |
 
 ### Vulnerabilidade conhecida (achada escrevendo estes testes)
 

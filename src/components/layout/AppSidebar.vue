@@ -179,7 +179,14 @@
                     "
                   >
                     <ul class="mt-2 space-y-1 ml-9">
-                      <li v-for="subItem in item.subItems" :key="subItem.name">
+                      <template v-for="subItem in item.subItems" :key="subItem.name">
+                        <li
+                          v-if="subItem.group"
+                          class="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 first:pt-0"
+                        >
+                          {{ subItem.group }}
+                        </li>
+                        <li>
                         <router-link
                           :to="subItem.path"
                           @click="closeMobileMenu"
@@ -235,7 +242,8 @@
                             </span>
                           </span>
                         </router-link>
-                      </li>
+                        </li>
+                      </template>
                     </ul>
                   </div>
                 </transition>
@@ -412,6 +420,11 @@ const menuGroups = [
         path: "/tags",
       },
       {
+        icon: BoxCubeIcon,
+        name: "Instituições",
+        path: "/settings/institutions",
+      },
+      {
         icon: "fa-file-upload",
         name: "Importar Transações",
         path: "/transactions/import",
@@ -421,13 +434,12 @@ const menuGroups = [
         name: "Configurações",
         path: "/settings",
         subItems: [
-          { name: "Perfil do Usuário", path: "/settings/user-profile", icon: UserCircleIcon },
-          { name: "Membros", path: "/settings/members", icon: UserGroupIcon },
-          { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
-          { name: "Instituições", path: "/settings/institutions", icon: BoxCubeIcon },
-          { name: "Chave de IA", path: "/settings/openrouter", icon: PlugInIcon },
-          { name: "Telegram", path: "/settings/telegram", icon: PlugInIcon },
+          { name: "Perfil do Usuário", path: "/settings/user-profile", icon: UserCircleIcon, group: "Conta" },
           { name: "Notificações", path: "/settings/notifications", icon: BellIcon },
+          { name: "Membros", path: "/settings/members", icon: UserGroupIcon, group: "Workspace" },
+          { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
+          { name: "Chave de IA", path: "/settings/openrouter", icon: PlugInIcon, group: "Integrações" },
+          { name: "Telegram", path: "/settings/telegram", icon: PlugInIcon },
           // { name: "Open Finance", path: "/settings/pluggy", icon: PlugInIcon },
           // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },
         ],

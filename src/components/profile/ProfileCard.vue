@@ -107,7 +107,7 @@
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
-          <Button type="button" variant="outline" size="sm" :on-click="() => (isProfileInfoModal = false)">Fechar</Button>
+          <Button type="button" variant="outline" size="sm" icon="cancel" :on-click="() => (isProfileInfoModal = false)">Fechar</Button>
           <Button type="submit" form="profile-info-form" variant="primary" size="sm" icon="save">Salvar Alterações</Button>
         </div>
       </template>
