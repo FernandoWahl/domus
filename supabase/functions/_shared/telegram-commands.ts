@@ -1,4 +1,5 @@
 import { buildToolExecutors } from './cato-core.ts'
+import { unitLabel } from './units.ts'
 
 // Comandos fixos do Telegram — respondem na hora, sem passar pelo Cato/IA
 // (nenhuma chamada à OpenRouter, funciona mesmo sem chave configurada).
@@ -160,8 +161,8 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
       const low = item.min_quantity > 0 && saldo < item.min_quantity
       const brand = item.estoque_brands?.name ? ` (${escapeHtml(item.estoque_brands.name)})` : ''
       const validade = nextExpirationById[item.id] ? `, validade ${dateBR(nextExpirationById[item.id])}` : ''
-      const minInfo = item.min_quantity > 0 ? `, mínimo ${item.min_quantity} ${escapeHtml(item.unit)}` : ''
-      return `${low ? '🔻' : '📦'} <b>${escapeHtml(item.name)}</b>${brand}: ${saldo} ${escapeHtml(item.unit)}${minInfo}${validade}`
+      const minInfo = item.min_quantity > 0 ? `, mínimo ${item.min_quantity} ${escapeHtml(unitLabel(item.unit))}` : ''
+      return `${low ? '🔻' : '📦'} <b>${escapeHtml(item.name)}</b>${brand}: ${saldo} ${escapeHtml(unitLabel(item.unit))}${minInfo}${validade}`
     })
     return card('📦', 'Estoque', lines)
   },

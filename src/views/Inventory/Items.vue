@@ -356,10 +356,10 @@
               <div>
                 <p class="text-[10px] text-gray-400 uppercase tracking-wider">Saldo</p>
                 <p class="text-2xl font-bold leading-none" :class="isEmpty(item) ? 'text-red-500' : isLow(item) ? 'text-amber-500' : 'text-gray-900 dark:text-white'">
-                  {{ balanceFor(item.id) }}<span class="text-xs font-medium text-gray-400 ml-1">{{ item.unit }}</span>
+                  {{ balanceFor(item.id) }}<span class="text-xs font-medium text-gray-400 ml-1">{{ unitLabel(item.unit) }}</span>
                 </p>
               </div>
-              <p v-if="item.min_quantity > 0" class="text-[10px] text-gray-400 text-right">mín. {{ item.min_quantity }} {{ item.unit }}</p>
+              <p v-if="item.min_quantity > 0" class="text-[10px] text-gray-400 text-right">mín. {{ item.min_quantity }} {{ unitLabel(item.unit) }}</p>
             </div>
 
             <!-- Acesso rápido pra ajustar saldo sem abrir o item — desconta/soma
@@ -423,7 +423,7 @@
             <div>
               <p class="text-xs text-gray-400 uppercase tracking-wider">Saldo total</p>
               <p class="text-3xl font-bold leading-none" :class="isEmpty(detailItem) ? 'text-red-500' : isLow(detailItem) ? 'text-amber-500' : 'text-gray-900 dark:text-white'">
-                {{ balanceFor(detailItem.id) }}<span class="text-sm font-medium text-gray-400 ml-1">{{ detailItem.unit }}</span>
+                {{ balanceFor(detailItem.id) }}<span class="text-sm font-medium text-gray-400 ml-1">{{ unitLabel(detailItem.unit) }}</span>
               </p>
             </div>
 
@@ -442,7 +442,7 @@
               </div>
               <div>
                 <span class="block text-xs text-gray-400 uppercase tracking-wider">Estoque mínimo</span>
-                <span class="font-medium text-gray-800 dark:text-white">{{ detailItem.min_quantity > 0 ? `${detailItem.min_quantity} ${detailItem.unit}` : 'Não definido' }}</span>
+                <span class="font-medium text-gray-800 dark:text-white">{{ detailItem.min_quantity > 0 ? `${detailItem.min_quantity} ${unitLabel(detailItem.unit)}` : 'Não definido' }}</span>
               </div>
               <div v-if="detailItem.ean">
                 <span class="block text-xs text-gray-400 uppercase tracking-wider">EAN</span>
@@ -487,7 +487,7 @@
             @click="openEditLote(lote)"
           >
             <div>
-              <span class="font-medium text-gray-800 dark:text-white">{{ lote.quantity }} {{ detailItem?.unit }}</span>
+              <span class="font-medium text-gray-800 dark:text-white">{{ lote.quantity }} {{ unitLabel(detailItem?.unit) }}</span>
               <span v-if="lote.expiration_date" class="ml-2 text-xs text-gray-500 dark:text-gray-400">
                 Vence {{ new Date(lote.expiration_date + 'T12:00:00').toLocaleDateString('pt-BR') }}
               </span>
@@ -588,7 +588,7 @@
       :item-id="detailItem?.id || null"
       :workspace-id="currentWorkspace?.id || null"
       :lote-to-edit="editingLote"
-      :unit="detailItem?.unit"
+      :unit="unitLabel(detailItem?.unit)"
       @close="loteModalOpen = false"
       @saved="handleLoteSaved"
       @deleted="handleLoteSaved"
@@ -631,12 +631,6 @@
       leave-to-class="opacity-0 translate-y-4 scale-95"
     >
       <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-        <button @click="openManualScanFromFab" class="flex items-center gap-3 group">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Digitar código</span>
-          <div class="w-11 h-11 bg-gray-600 hover:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <VIcon name="fa-keyboard" class="w-4 h-4" />
-          </div>
-        </button>
         <button @click="router.push('/inventory/items/new')" class="flex items-center gap-3 group">
           <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Criar item manual</span>
           <div class="w-11 h-11 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
@@ -668,7 +662,6 @@
 
   <BarcodeScannerModal
     :show="showScanner"
-    :manual-entry="scannerManualEntry"
     @close="closeScanner"
     @item-saved="() => fetchItems({ silent: true })"
   />
@@ -698,6 +691,7 @@ import { trimAndCenter } from '@/utils/imageTrim';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
+import { unitLabel } from '@/utils/units';
 
 const route = useRoute();
 const router = useRouter();
@@ -980,14 +974,13 @@ const closeModal = () => {
 };
 const handleItemSaved = () => { closeModal(); fetchItems(); };
 
-// Scanner de código de barras — FAB mobile (Escanear/Criar manual/Digitar
-// código), mesmo padrão de submenu do FAB de ação rápida da Home.
+// Scanner de código de barras — FAB mobile (Escanear/Criar manual), mesmo
+// padrão de submenu do FAB de ação rápida da Home. "Escanear" cobre câmera
+// e digitação manual — o campo de código já vive dentro do próprio scanner.
 const showFabMenu = ref(false);
 const showScanner = ref(false);
-const scannerManualEntry = ref(false);
 const toggleFabMenu = () => { showFabMenu.value = !showFabMenu.value; };
 const openScanFromFab = () => { showFabMenu.value = false; router.push('/inventory/scan'); };
-const openManualScanFromFab = () => { showFabMenu.value = false; router.push({ path: '/inventory/scan', query: { manual: '1' } }); };
 const closeScanner = () => { router.push('/inventory/items'); };
 
 // Detalhe do item (clique no card) — mostra visão geral + lista de lotes.
@@ -1142,7 +1135,6 @@ watch(
   async () => {
     showScanner.value = route.path === '/inventory/scan';
     if (showScanner.value) {
-      scannerManualEntry.value = route.query.manual === '1';
       showDetailModal.value = false;
       showItemModal.value = false;
       return;

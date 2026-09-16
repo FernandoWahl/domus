@@ -20,6 +20,10 @@ export interface EstoqueTagHint {
   aiInstructions?: string | null
 }
 
+export interface EstoqueLocationHint {
+  name: string
+}
+
 export interface EstoqueItemRow {
   rowNumber: number
   id: string
@@ -142,6 +146,93 @@ export async function suggestEstoqueCategoriesForRows(
     for (const result of results) for (const [rowNumber, category] of result) merged.set(rowNumber, category)
   }
   return merged
+}
+
+export async function suggestEstoqueLocationForBatch(
+  batch: EstoqueItemRow[],
+  locations: EstoqueLocationHint[],
+  apiKey: string,
+  workspaceId: string,
+  source: string,
+): Promise<Map<number, string>> {
+  const suggestions = new Map<number, string>()
+  const prompt = [
+    'Você escolhe onde guardar itens de estoque doméstico (despensa, produtos de limpeza, higiene etc) dentro',
+    'de casa. Para cada item numerado abaixo, escolha o local mais adequado usando o nome EXATAMENTE como',
+    'aparece na lista de locais disponíveis. Se nenhum local da lista fizer sentido pro item, ou não houver',
+    'informação suficiente pra decidir, use uma string vazia "". Nunca invente um nome de local que não esteja',
+    'na lista.',
+    '',
+    'Locais disponíveis:',
+    ...locations.map((l) => `- ${l.name}`),
+    '',
+    'Itens:',
+    ...batch.map(itemLine),
+  ].join('\n')
+
+  try {
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://domus.fwahl.me',
+        'X-Title': 'Domus Estoque',
+      },
+      body: JSON.stringify({
+        models: OPENROUTER_MODELS,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0,
+        response_format: {
+          type: 'json_schema',
+          json_schema: {
+            name: 'location_suggestions',
+            strict: true,
+            schema: {
+              type: 'object',
+              properties: {
+                suggestions: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: { rowNumber: { type: 'integer' }, location: { type: 'string' } },
+                    required: ['rowNumber', 'location'],
+                    additionalProperties: false,
+                  },
+                },
+              },
+              required: ['suggestions'],
+              additionalProperties: false,
+            },
+          },
+        },
+        usage: { include: true },
+      }),
+    })
+
+    if (!response.ok) {
+      console.error(`Erro OpenRouter localização estoque (${response.status}):`, await response.text())
+      return suggestions
+    }
+
+    const data = await response.json()
+    const usage = extractUsage(data)
+    if (usage) {
+      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { workspaceId, source, ...usage })
+    }
+
+    const content = data.choices?.[0]?.message?.content
+    if (!content) return suggestions
+
+    const parsed = JSON.parse(content) as { suggestions?: { rowNumber: number; location: string }[] }
+    for (const s of parsed.suggestions ?? []) {
+      if (s.location) suggestions.set(s.rowNumber, s.location)
+    }
+  } catch (err) {
+    console.error('Erro ao chamar sugestão de localização de estoque por IA:', err)
+  }
+
+  return suggestions
 }
 
 export async function suggestEstoqueTagsForBatch(

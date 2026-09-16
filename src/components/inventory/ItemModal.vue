@@ -10,7 +10,7 @@
         :class="searchingEan
           ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
           : eanFound
-            ? 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300'
+            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300'
             : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'"
       >
         <template v-if="searchingEan">Buscando produto no Open Food Facts…</template>
@@ -82,14 +82,28 @@
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Localização</label>
-          <ColorEntityPicker
-            v-model="form.location_id"
-            :options="locations"
-            placeholder="Buscar localização..."
-            empty-label="Sem localização definida"
-            icon="fa-map-marker-alt"
-            @create="handleCreateLocation"
-          />
+          <div class="flex items-center gap-1.5">
+            <div class="flex-1 min-w-0">
+              <ColorEntityPicker
+                v-model="form.location_id"
+                :options="locations"
+                placeholder="Buscar localização..."
+                empty-label="Sem localização definida"
+                icon="fa-map-marker-alt"
+                @create="handleCreateLocation"
+              />
+            </div>
+            <button
+              v-if="hasOpenRouterKey !== false"
+              type="button"
+              :disabled="aiSuggestingLocation || !form.name || locations.length === 0"
+              @click="handleSuggestLocation"
+              title="Sugerir localização com IA"
+              class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
+            >
+              <VIcon :name="aiSuggestingLocation ? 'fa-spinner' : 'fa-magic'" :class="['w-4 h-4', { 'animate-spin': aiSuggestingLocation }]" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -97,25 +111,22 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Unidade</label>
-          <select
-            v-model="unitSelect"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option v-for="u in commonUnits" :key="u" :value="u">{{ u }}</option>
-            <option value="__custom__">Outro...</option>
-          </select>
-          <input
-            v-if="unitSelect === '__custom__'"
-            v-model="form.unit" type="text" placeholder="Digite a unidade"
-            class="w-full mt-2 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          />
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              v-for="opt in UNIT_OPTIONS" :key="opt.value" type="button"
+              @click="form.unit = opt.value"
+              class="px-3 py-2 rounded-lg border text-sm font-medium transition-colors"
+              :class="form.unit === opt.value
+                ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400'
+                : 'border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Estoque mínimo (avisa quando ficar abaixo)</label>
-          <input
-            v-model.number="form.min_quantity" type="number" min="0" step="0.01"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          />
+          <QuantityStepper v-model="form.min_quantity" :unit="unitLabel(form.unit)" />
         </div>
       </div>
 
@@ -148,53 +159,54 @@
         ></textarea>
       </div>
 
-      <!-- Foto — mesmo padrão de dropzone do Recibo/Comprovante em
-           TransactionModal.vue, com upload imediato (não dá pra adiar até o
-           Salvar: precisa do item já existir pra ter um path no bucket). -->
+      <!-- Foto — na criação fica pendente (arquivo local ou URL do Open Food
+           Facts) até o item existir de verdade; handleSave sobe pro bucket
+           logo depois do insert. Na edição, upload é imediato. -->
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Foto</label>
-        <div v-if="!itemToEdit" class="text-xs text-gray-400">Salve o item primeiro pra poder anexar uma foto.</div>
-        <template v-else>
-          <!-- Foto já existente -->
-          <div
-            v-if="photoUrl"
-            class="flex items-center gap-3 px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
-          >
-            <img :src="photoUrl" class="w-12 h-12 rounded-lg object-contain bg-white p-1 shrink-0" />
-            <span class="text-sm text-gray-600 dark:text-gray-300 flex-1 truncate">Foto atual</span>
-            <div class="flex gap-3 shrink-0">
-              <label for="item-photo-input" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline cursor-pointer">Trocar</label>
-              <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="handleRemovePhoto">Remover</button>
-            </div>
+        <!-- Preview: já salva (edição), arquivo escolhido (pendente) ou achada no OFF (pendente) -->
+        <div
+          v-if="photoUrl || pendingPhotoPreviewUrl || pendingPhotoUrl"
+          class="flex items-center gap-3 px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
+        >
+          <img :src="photoUrl || pendingPhotoPreviewUrl || pendingPhotoUrl || undefined" class="w-12 h-12 rounded-lg object-contain bg-white p-1 shrink-0" />
+          <span class="text-sm text-gray-600 dark:text-gray-300 flex-1 truncate">
+            <template v-if="photoUrl">Foto atual</template>
+            <template v-else-if="pendingPhotoPreviewUrl">Foto selecionada — salva o item pra confirmar.</template>
+            <template v-else>Foto do Open Food Facts — salva o item pra confirmar.</template>
+          </span>
+          <div class="flex gap-3 shrink-0">
+            <label for="item-photo-input" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline cursor-pointer">Trocar</label>
+            <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="handleRemovePhoto">Remover</button>
           </div>
+        </div>
 
-          <!-- Dropzone (arrastar e soltar ou clicar) -->
-          <label
-            v-else
-            for="item-photo-input"
-            class="flex flex-col items-center justify-center gap-1 px-4 py-3 border-2 border-dashed rounded-xl cursor-pointer transition-colors"
-            :class="isDraggingPhoto ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-brand-400 dark:hover:border-brand-500'"
-            @dragover.prevent="isDraggingPhoto = true"
-            @dragleave.prevent="isDraggingPhoto = false"
-            @drop.prevent="onPhotoDrop"
-          >
-            <VIcon :name="uploadingPhoto ? 'fa-spinner' : 'fa-image'" :class="['w-5 h-5 text-gray-400', { 'animate-spin': uploadingPhoto }]" />
-            <span class="text-sm text-gray-600 dark:text-gray-300 text-center">
-              <template v-if="uploadingPhoto">Enviando...</template>
-              <template v-else>Arraste uma imagem aqui ou <span class="text-brand-600 dark:text-brand-400 font-medium">clique para selecionar</span></template>
-            </span>
-          </label>
-          <input
-            id="item-photo-input"
-            ref="photoFileInputRef"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            class="hidden"
-            :disabled="uploadingPhoto"
-            @change="onPhotoFileSelected"
-          />
-          <p class="text-xs text-gray-500 mt-1">Imagem (JPG, PNG, WEBP), até 5MB.</p>
-        </template>
+        <!-- Dropzone (arrastar e soltar ou clicar) -->
+        <label
+          v-else
+          for="item-photo-input"
+          class="flex flex-col items-center justify-center gap-1 px-4 py-3 border-2 border-dashed rounded-xl cursor-pointer transition-colors"
+          :class="isDraggingPhoto ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-brand-400 dark:hover:border-brand-500'"
+          @dragover.prevent="isDraggingPhoto = true"
+          @dragleave.prevent="isDraggingPhoto = false"
+          @drop.prevent="onPhotoDrop"
+        >
+          <VIcon :name="uploadingPhoto ? 'fa-spinner' : 'fa-image'" :class="['w-5 h-5 text-gray-400', { 'animate-spin': uploadingPhoto }]" />
+          <span class="text-sm text-gray-600 dark:text-gray-300 text-center">
+            <template v-if="uploadingPhoto">Enviando...</template>
+            <template v-else>Arraste uma imagem aqui ou <span class="text-brand-600 dark:text-brand-400 font-medium">clique para selecionar</span></template>
+          </span>
+        </label>
+        <input
+          id="item-photo-input"
+          ref="photoFileInputRef"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          class="hidden"
+          :disabled="uploadingPhoto"
+          @change="onPhotoFileSelected"
+        />
+        <p class="text-xs text-gray-500 mt-1">Imagem (JPG, PNG, WEBP), até 5MB.</p>
       </div>
 
       <!-- Lote inicial (só na criação — depois disso, lotes se gerenciam na
@@ -237,11 +249,13 @@ import DateInput from '@/components/ui/DateInput.vue';
 import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import ColorEntityPicker from '@/components/inventory/ColorEntityPicker.vue';
+import QuantityStepper from '@/components/inventory/QuantityStepper.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
 import { trimAndCenter } from '@/utils/imageTrim';
+import { UNIT_OPTIONS, unitLabel } from '@/utils/units';
 
 interface EstoqueItem {
   id: string;
@@ -271,15 +285,11 @@ const emit = defineEmits<{ close: []; saved: []; 'saved-continue': [summary: { n
 const { currentWorkspace, hasOpenRouterKey } = storeToRefs(useWorkspaceStore());
 const { success: toastSuccess, error: toastError } = useToast();
 
-const commonUnits = ['kg', 'g', 'l', 'ml', 'un', 'pacote', 'dúzia', 'caixa'];
-
 const form = ref({
   name: '', brand_id: null as string | null, ean: '', unit: 'un' as string, category_id: null as string | null,
   product_catalog_id: null as string | null, source: 'manual' as string,
   min_quantity: 0, notes: '', tag_ids: [] as string[], location_id: null as string | null,
 });
-const unitSelect = ref('un');
-watch(unitSelect, (v) => { if (v !== '__custom__') form.value.unit = v; });
 
 const initialQuantity = ref<number | null>(null);
 const initialExpiration = ref('');
@@ -289,6 +299,7 @@ const searchingEan = ref(false);
 const eanLookupMessage = ref('');
 const eanFound = ref(false);
 const aiSuggestingCategory = ref(false);
+const aiSuggestingLocation = ref(false);
 const aiSuggestingTags = ref(false);
 
 const categories = ref<{ id: string; name: string; parent_id: string | null; type: 'estoque'; color: string | null; icon_slug: string | null }[]>([]);
@@ -299,6 +310,10 @@ const locations = ref<{ id: string; name: string; color: string | null }[]>([]);
 const photoUrl = ref<string | null>(null);
 const imagePath = ref<string | null>(null);
 const pendingPhotoUrl = ref<string | null>(null);
+// Arquivo escolhido/arrastado na criação (item ainda sem id) — preview via
+// object URL local, upload de verdade só depois do insert em handleSave.
+const pendingPhotoFile = ref<File | null>(null);
+const pendingPhotoPreviewUrl = ref<string | null>(null);
 // Dados de nutrição do OFF (nutriscore/nova/tabela/ingredientes/alérgenos/
 // selos), achados junto com a busca por EAN — item novo ainda não tem id
 // pra gravar direto, então fica pendente até o handleSave criar a linha
@@ -312,7 +327,6 @@ const PHOTO_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const resetForm = () => {
   form.value = { name: '', brand_id: null, ean: '', unit: 'un', category_id: null, product_catalog_id: null, source: 'manual', min_quantity: 0, notes: '', tag_ids: [], location_id: null };
-  unitSelect.value = 'un';
   initialQuantity.value = null;
   initialExpiration.value = '';
   eanLookupMessage.value = '';
@@ -320,6 +334,9 @@ const resetForm = () => {
   photoUrl.value = null;
   imagePath.value = null;
   pendingPhotoUrl.value = null;
+  if (pendingPhotoPreviewUrl.value) URL.revokeObjectURL(pendingPhotoPreviewUrl.value);
+  pendingPhotoFile.value = null;
+  pendingPhotoPreviewUrl.value = null;
   pendingOffNutrition.value = null;
 };
 
@@ -421,7 +438,6 @@ watch(
         min_quantity: Number(item.min_quantity) || 0, notes: item.notes || '', tag_ids: [],
         location_id: item.location_id,
       };
-      unitSelect.value = commonUnits.includes(item.unit) ? item.unit : '__custom__';
       const { data: tagRows } = await supabase.from('estoque_item_tags').select('tag_id').eq('item_id', item.id);
       form.value.tag_ids = (tagRows || []).map((r: any) => r.tag_id);
       imagePath.value = item.image_path;
@@ -429,6 +445,13 @@ watch(
     } else if (props.initialEan) {
       form.value.ean = props.initialEan;
       await searchByEan();
+      // Achou no OFF (scanner) — usa os mesmos assistentes de IA dos botões
+      // de categoria/localização/tags pra tentar preencher o resto sozinho,
+      // em vez de esperar o usuário clicar em cada um. Falha de um não
+      // trava o outro.
+      if (eanFound.value && hasOpenRouterKey.value !== false) {
+        await Promise.allSettled([handleSuggestCategory(), handleSuggestLocation(), handleSuggestTags()]);
+      }
     }
   },
   { immediate: true },
@@ -473,13 +496,11 @@ const searchByEan = async () => {
     const quantityUnit = p.product_quantity_unit === 'g' || p.product_quantity_unit === 'ml' ? p.product_quantity_unit : null;
 
     // Só preenche o que o usuário ainda não preencheu — busca não pode
-    // sobrescrever nome/marca/unidade/foto já definidos manualmente.
+    // sobrescrever nome/marca/foto já definidos manualmente. Unidade não
+    // vem mais do OFF: app só trabalha com unidades de contagem (ver
+    // src/utils/units.ts), peso/volume do produto não se aplica aqui.
     if (!form.value.name.trim() && p.product_name) form.value.name = p.product_name;
     if (!form.value.brand_id && brandName) form.value.brand_id = await resolveBrandByName(brandName);
-    if (form.value.unit === 'un' && quantityUnit) {
-      form.value.unit = quantityUnit;
-      unitSelect.value = commonUnits.includes(quantityUnit) ? quantityUnit : '__custom__';
-    }
     if (p.image_url && !imagePath.value) {
       if (props.itemToEdit) {
         await applyRemotePhoto(props.itemToEdit.id, p.image_url);
@@ -555,6 +576,27 @@ const handleSuggestCategory = async () => {
   }
 };
 
+const handleSuggestLocation = async () => {
+  if (!currentWorkspace.value || !form.value.name || locations.value.length === 0) return;
+  aiSuggestingLocation.value = true;
+  try {
+    const brandName = brands.value.find((b) => b.id === form.value.brand_id)?.name || '';
+    const result = await callEdgeFunction<{ locationId: string | null; locationName: string | null }>(
+      'suggest-estoque-item-location',
+      { workspaceId: currentWorkspace.value.id, name: form.value.name, brand: brandName, notes: form.value.notes },
+    );
+    if (result.locationId) {
+      form.value.location_id = result.locationId;
+    } else {
+      toastError('IA não encontrou uma localização adequada pra esse item.');
+    }
+  } catch (err: any) {
+    toastError(err?.message || 'Erro ao sugerir localização por IA.');
+  } finally {
+    aiSuggestingLocation.value = false;
+  }
+};
+
 const handleSuggestTags = async () => {
   if (!currentWorkspace.value || !form.value.name) return;
   aiSuggestingTags.value = true;
@@ -594,19 +636,25 @@ const validatePhotoFile = (file: File): boolean => {
   return true;
 };
 
+// Recorta a margem vazia e recentraliza num quadrado branco fixo — foto do
+// celular vem com proporção/enquadramento variados, isso padroniza sem
+// precisar de IA/serviço externo (ver src/utils/imageTrim.ts). Compartilhado
+// pelo upload imediato (edição) e pelo upload adiado (criação, handleSave).
+const uploadPhotoToItem = async (itemId: string, file: File | Blob, name = 'foto'): Promise<string> => {
+  const processed = await trimAndCenter(file).catch(() => file);
+  const path = `${currentWorkspace.value!.id}/${itemId}/${Date.now()}-${name}`;
+  const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, processed, { upsert: true, contentType: 'image/jpeg' });
+  if (upErr) throw upErr;
+  const { error: updErr } = await supabase.from('estoque_items').update({ image_path: path }).eq('id', itemId);
+  if (updErr) throw updErr;
+  return path;
+};
+
 const uploadPhoto = async (file: File) => {
   if (!props.itemToEdit || !currentWorkspace.value || !validatePhotoFile(file)) return;
   uploadingPhoto.value = true;
   try {
-    // Recorta a margem vazia e recentraliza num quadrado branco fixo — foto
-    // do celular vem com proporção/enquadramento variados, isso padroniza
-    // sem precisar de IA/serviço externo (ver src/utils/imageTrim.ts).
-    const processed = await trimAndCenter(file).catch(() => file);
-    const path = `${currentWorkspace.value.id}/${props.itemToEdit.id}/${Date.now()}-${file.name}`;
-    const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, processed, { upsert: true, contentType: 'image/jpeg' });
-    if (upErr) throw upErr;
-    const { error: updErr } = await supabase.from('estoque_items').update({ image_path: path }).eq('id', props.itemToEdit.id);
-    if (updErr) throw updErr;
+    const path = await uploadPhotoToItem(props.itemToEdit.id, file, file.name);
     imagePath.value = path;
     await fetchPhotoUrl(path);
     toastSuccess('Foto atualizada.');
@@ -615,6 +663,16 @@ const uploadPhoto = async (file: File) => {
   } finally {
     uploadingPhoto.value = false;
   }
+};
+
+// Item ainda não existe (criação) — só guarda o arquivo pra preview local,
+// upload de verdade acontece em handleSave depois do insert.
+const setPendingPhotoFile = (file: File): void => {
+  if (!validatePhotoFile(file)) return;
+  if (pendingPhotoPreviewUrl.value) URL.revokeObjectURL(pendingPhotoPreviewUrl.value);
+  pendingPhotoFile.value = file;
+  pendingPhotoPreviewUrl.value = URL.createObjectURL(file);
+  pendingPhotoUrl.value = null; // escolha manual substitui a sugestão do OFF
 };
 
 // Baixa a foto do OpenFoodFacts e sobe pro bucket do item — usado pela busca
@@ -643,17 +701,28 @@ const onPhotoFileSelected = (event: Event) => {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
-  if (file) uploadPhoto(file);
+  if (!file) return;
+  if (props.itemToEdit) uploadPhoto(file);
+  else setPendingPhotoFile(file);
 };
 
 const onPhotoDrop = (event: DragEvent) => {
   isDraggingPhoto.value = false;
   const file = event.dataTransfer?.files?.[0];
-  if (file) uploadPhoto(file);
+  if (!file) return;
+  if (props.itemToEdit) uploadPhoto(file);
+  else setPendingPhotoFile(file);
 };
 
 const handleRemovePhoto = async () => {
-  if (!props.itemToEdit) return;
+  if (!props.itemToEdit) {
+    // Criação: nada foi upado ainda, só limpa o que tava pendente.
+    if (pendingPhotoPreviewUrl.value) URL.revokeObjectURL(pendingPhotoPreviewUrl.value);
+    pendingPhotoFile.value = null;
+    pendingPhotoPreviewUrl.value = null;
+    pendingPhotoUrl.value = null;
+    return;
+  }
   try {
     if (imagePath.value) await supabase.storage.from('estoque-items').remove([imagePath.value]);
     const { error } = await supabase.from('estoque_items').update({ image_path: null }).eq('id', props.itemToEdit.id);
@@ -696,9 +765,15 @@ const handleSave = async (continueScanning: boolean) => {
       await supabase.from('estoque_item_tags').insert(form.value.tag_ids.map((tag_id) => ({ item_id: itemId, tag_id })));
     }
 
-    // Item novo com foto do OpenFoodFacts pendente (busca por EAN antes de o
-    // item existir — só dá pra subir no bucket depois que o id existe).
-    if (!props.itemToEdit && pendingPhotoUrl.value) {
+    // Item novo com foto pendente — arquivo escolhido na hora tem
+    // prioridade sobre a sugestão do OFF (setPendingPhotoFile já zera
+    // pendingPhotoUrl ao escolher manual, mas cobre os dois por segurança).
+    if (!props.itemToEdit && pendingPhotoFile.value) {
+      await uploadPhotoToItem(itemId, pendingPhotoFile.value, pendingPhotoFile.value.name).catch(() => null);
+      if (pendingPhotoPreviewUrl.value) URL.revokeObjectURL(pendingPhotoPreviewUrl.value);
+      pendingPhotoFile.value = null;
+      pendingPhotoPreviewUrl.value = null;
+    } else if (!props.itemToEdit && pendingPhotoUrl.value) {
       await applyRemotePhoto(itemId, pendingPhotoUrl.value);
       pendingPhotoUrl.value = null;
     }

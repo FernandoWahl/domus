@@ -1,5 +1,6 @@
 import { logAIUsage, extractUsage } from './openrouter.ts'
 import { normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
+import { unitLabel } from './units.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // extraído de supabase/functions/chat/index.ts — reusado tanto pelo endpoint
@@ -642,7 +643,7 @@ export function buildToolDefinitions() {
             quantity: { type: 'number', description: 'Quantidade que está entrando, sempre positiva' },
             ean: { type: 'string', description: 'Código de barras, se o usuário informou' },
             brand_name: { type: 'string', description: 'Marca, se o usuário informou' },
-            unit: { type: 'string', description: 'Unidade (un, kg, l, etc) — só relevante se for criar item novo' },
+            unit: { type: 'string', description: 'Unidade de contagem (un, pacote, garrafa, caixa) — só relevante se for criar item novo. Default: un' },
             expiration_date: { type: 'string', description: 'Data de validade no formato YYYY-MM-DD, se informada' },
             notes: { type: 'string' }
           },
@@ -1261,9 +1262,9 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
 
       const { data: balance, error: balanceErr } = await supabase.rpc('get_estoque_item_balance', { p_item_id: item.id });
       if (balanceErr) return { error: balanceErr.message };
-      if (Number(balance) < args.quantity) return { error: `Estoque insuficiente: "${item.name}" só tem ${balance} ${item.unit}, pediu ${args.quantity}.` };
+      if (Number(balance) < args.quantity) return { error: `Estoque insuficiente: "${item.name}" só tem ${balance} ${unitLabel(item.unit)}, pediu ${args.quantity}.` };
 
-      const summary = `Dar baixa de ${args.quantity} ${item.unit} em "${item.name}" (saldo atual: ${balance} ${item.unit}).`;
+      const summary = `Dar baixa de ${args.quantity} ${unitLabel(item.unit)} em "${item.name}" (saldo atual: ${balance} ${unitLabel(item.unit)}).`;
       return {
         requires_confirmation: true,
         action: 'estoque_consumption',
@@ -1273,8 +1274,8 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
           title: 'Baixa de estoque',
           items: [
             { label: 'Item', value: item.name },
-            { label: 'Quantidade', value: `${args.quantity} ${item.unit}` },
-            { label: 'Saldo após a baixa', value: `${Number(balance) - args.quantity} ${item.unit}` },
+            { label: 'Quantidade', value: `${args.quantity} ${unitLabel(item.unit)}` },
+            { label: 'Saldo após a baixa', value: `${Number(balance) - args.quantity} ${unitLabel(item.unit)}` },
           ]
         }
       };
@@ -1307,8 +1308,8 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
         const unit = item.unit || args.unit || 'un';
 
         const summary = existingLote
-          ? `Somar ${args.quantity} ${unit} ao lote existente de "${item.name}"${expirationDate ? ` (validade ${expirationDate})` : ' (sem validade)'} — saldo desse lote vai de ${existingLote.quantity} para ${Number(existingLote.quantity) + Number(args.quantity)}.`
-          : `Criar novo lote de ${args.quantity} ${unit} pra "${item.name}"${expirationDate ? ` com validade ${expirationDate}` : ' sem validade'}.`;
+          ? `Somar ${args.quantity} ${unitLabel(unit)} ao lote existente de "${item.name}"${expirationDate ? ` (validade ${expirationDate})` : ' (sem validade)'} — saldo desse lote vai de ${existingLote.quantity} para ${Number(existingLote.quantity) + Number(args.quantity)}.`
+          : `Criar novo lote de ${args.quantity} ${unitLabel(unit)} pra "${item.name}"${expirationDate ? ` com validade ${expirationDate}` : ' sem validade'}.`;
 
         return {
           requires_confirmation: true,
@@ -1319,7 +1320,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
             title: 'Entrada de estoque',
             items: [
               { label: 'Item', value: item.name },
-              { label: 'Quantidade', value: `${args.quantity} ${unit}` },
+              { label: 'Quantidade', value: `${args.quantity} ${unitLabel(unit)}` },
               { label: 'Validade', value: expirationDate || 'Sem validade' },
               { label: 'Lote', value: existingLote ? 'Já existe — vai somar' : 'Será criado' },
             ],
@@ -1385,7 +1386,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
       }
 
       const unit = args.unit || 'un';
-      const summary = `Criar item "${name}"${ean ? ` (EAN ${ean})` : ''} com ${args.quantity} ${unit}${expirationDate ? `, validade ${expirationDate}` : ''}.`;
+      const summary = `Criar item "${name}"${ean ? ` (EAN ${ean})` : ''} com ${args.quantity} ${unitLabel(unit)}${expirationDate ? `, validade ${expirationDate}` : ''}.`;
 
       return {
         requires_confirmation: true,
@@ -1400,7 +1401,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
           title: 'Novo item de estoque',
           items: [
             { label: 'Nome', value: name },
-            { label: 'Quantidade', value: `${args.quantity} ${unit}` },
+            { label: 'Quantidade', value: `${args.quantity} ${unitLabel(unit)}` },
             { label: 'Validade', value: expirationDate || 'Sem validade' },
             ...(ean ? [{ label: 'EAN', value: ean }] : []),
           ],
@@ -1602,7 +1603,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
           p_initial_quantity: payload.quantity, p_expiration_date: payload.expiration_date, p_location_id: null,
         });
         if (error) throw new Error(error.message);
-        return `Item "${ni.name}" criado com ${payload.quantity} ${ni.unit || 'un'}${payload.expiration_date ? ` (validade ${payload.expiration_date})` : ''}.`;
+        return `Item "${ni.name}" criado com ${payload.quantity} ${unitLabel(ni.unit || 'un')}${payload.expiration_date ? ` (validade ${payload.expiration_date})` : ''}.`;
       }
 
       if (payload.lote_id) {

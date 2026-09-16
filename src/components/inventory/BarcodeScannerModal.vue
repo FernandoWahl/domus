@@ -1,8 +1,8 @@
 <template>
   <Teleport to="body">
     <div v-if="show" class="fixed inset-0 z-[99999] flex flex-col bg-white dark:bg-gray-900">
-      <!-- ESCANEAR / manual-entry / permission-denied — fundo escuro, câmera -->
-      <template v-if="state === 'scanning' || state === 'looking-up' || state === 'manual-entry' || state === 'permission-denied'">
+      <!-- ESCANEAR / permission-denied — fundo escuro, câmera -->
+      <template v-if="state === 'scanning' || state === 'looking-up' || state === 'permission-denied'">
         <div class="flex-1 relative bg-[#201e1d] flex flex-col overflow-hidden">
           <!-- Header -->
           <div class="flex items-center justify-between p-4 shrink-0 relative z-10">
@@ -22,7 +22,6 @@
 
             <!-- Moldura de mira -->
             <div
-              v-if="state !== 'manual-entry'"
               class="relative w-[290px] h-[170px] transition-colors"
               :class="state === 'looking-up' ? 'border-2 border-red-500' : ''"
             >
@@ -45,7 +44,14 @@
             <h3 class="text-white text-lg font-bold">Sem acesso à câmera</h3>
             <p class="text-white/60 text-sm">{{ permissionErrorMessage || 'Pra ler o código de barras o app precisa da câmera. Você pode liberar agora ou digitar o código na mão.' }}</p>
             <Button variant="primary" size="sm" class="w-full" :on-click="startCamera">Permitir acesso à câmera</Button>
-            <Button variant="outline" size="sm" class="w-full !text-white !border-white/30" :on-click="() => (state = 'manual-entry')">Digitar código manualmente</Button>
+            <form @submit.prevent="submitManualCode" class="w-full flex gap-2">
+              <input
+                v-model="manualCode"
+                type="text" inputmode="numeric" placeholder="Ou digite o código"
+                class="flex-1 px-3 py-2 rounded-lg border border-white/30 bg-white/10 text-white placeholder-white/40 focus:ring-2 focus:ring-red-500 focus:border-red-500"
+              />
+              <Button type="submit" variant="outline" size="sm" class="!text-white !border-white/30" :disabled="!manualCode.trim()">Buscar</Button>
+            </form>
             <p class="text-white/40 text-xs">Se já tiver negado antes, o navegador não pergunta de novo: libere em Ajustes → Safari/Chrome → Câmera.</p>
           </div>
 
@@ -58,19 +64,7 @@
 
         <!-- Painel inferior -->
         <div class="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 shrink-0 p-4 space-y-3">
-          <template v-if="state === 'manual-entry'">
-            <p class="text-xs text-gray-400 uppercase tracking-wider">Digitar código</p>
-            <form @submit.prevent="submitManualCode" class="flex gap-2">
-              <input
-                v-model="manualCode"
-                type="text" inputmode="numeric" autofocus placeholder="Ex: 7891000100103"
-                class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-              <Button type="submit" variant="primary" size="sm" :disabled="!manualCode.trim()">Buscar</Button>
-            </form>
-            <button v-if="!props.manualEntry" @click="resumeScanning" class="text-xs text-brand-600 dark:text-brand-400 hover:underline">Usar a câmera</button>
-          </template>
-          <template v-else-if="state === 'looking-up'">
+          <template v-if="state === 'looking-up'">
             <div class="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
               <div class="h-full bg-red-500 rounded-full transition-all" style="width: 62%"></div>
             </div>
@@ -84,18 +78,24 @@
           <template v-else-if="state === 'scanning'">
             <p class="text-xs text-gray-400 uppercase tracking-wider">Aguardando código</p>
             <h3 class="text-base font-bold text-gray-900 dark:text-white">Aponte a câmera pro código de barras</h3>
-            <div class="flex items-center gap-2">
-              <Button variant="outline" size="sm" class="flex-1" :on-click="() => (state = 'manual-entry')">Digitar código</Button>
+            <form @submit.prevent="submitManualCode" class="flex items-center gap-2">
+              <input
+                v-model="manualCode"
+                type="text" inputmode="numeric" placeholder="Ou digite o código"
+                class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+              />
+              <Button type="submit" variant="outline" size="sm" :disabled="!manualCode.trim()">Buscar</Button>
               <button
                 @click="toggleTorch"
                 v-if="torchAvailable"
+                type="button"
                 class="w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
                 :class="{ 'bg-amber-50 text-amber-600 border-amber-300 dark:bg-amber-500/10': torchOn }"
                 title="Lanterna"
               >
                 <VIcon name="fa-bolt" class="w-4 h-4" />
               </button>
-            </div>
+            </form>
 
             <!-- Nesta sessão — some até o primeiro save, some com o modal (watch reseta sessionItems) -->
             <div v-if="sessionItems.length > 0" class="pt-3 mt-1 border-t border-gray-100 dark:border-gray-800 space-y-2">
@@ -105,7 +105,7 @@
               </div>
               <ul class="space-y-1 max-h-24 overflow-y-auto">
                 <li v-for="(entry, idx) in sessionItems" :key="idx" class="text-sm text-gray-700 dark:text-gray-300">
-                  {{ entry.name }} <span class="text-emerald-600 dark:text-emerald-400 font-medium">+{{ entry.quantity }} {{ entry.unit }}</span>
+                  {{ entry.name }} <span class="text-emerald-600 dark:text-emerald-400 font-medium">+{{ entry.quantity }} {{ unitLabel(entry.unit) }}</span>
                 </li>
               </ul>
               <Button variant="outline" size="sm" class="w-full" :on-click="handleClose">Concluir e voltar pra Itens</Button>
@@ -157,11 +157,11 @@
           <div class="grid grid-cols-2 rounded-xl border border-gray-100 dark:border-gray-800">
             <div class="p-3 border-r border-gray-100 dark:border-gray-800">
               <p class="text-xs text-gray-400 uppercase tracking-wider mb-0.5">Saldo atual</p>
-              <p class="text-xl font-bold text-gray-900 dark:text-white">{{ foundBalance }} <span class="text-xs font-medium text-gray-400">{{ foundItem?.unit }}</span></p>
+              <p class="text-xl font-bold text-gray-900 dark:text-white">{{ foundBalance }} <span class="text-xs font-medium text-gray-400">{{ unitLabel(foundItem?.unit) }}</span></p>
             </div>
             <div class="p-3">
               <p class="text-xs text-gray-400 uppercase tracking-wider mb-0.5">Mín. / Lotes</p>
-              <p class="text-sm text-gray-600 dark:text-gray-300">mín. {{ foundItem?.min_quantity || 0 }} {{ foundItem?.unit }} · {{ foundLotes.length }} lotes abertos</p>
+              <p class="text-sm text-gray-600 dark:text-gray-300">mín. {{ foundItem?.min_quantity || 0 }} {{ unitLabel(foundItem?.unit) }} · {{ foundLotes.length }} lotes abertos</p>
             </div>
           </div>
 
@@ -175,7 +175,7 @@
                 @click="openEditLoteForFound(lote)"
               >
                 <div>
-                  <span class="font-medium text-gray-800 dark:text-white">{{ lote.quantity }} {{ foundItem?.unit }}</span>
+                  <span class="font-medium text-gray-800 dark:text-white">{{ lote.quantity }} {{ unitLabel(foundItem?.unit) }}</span>
                   <span v-if="lote.expiration_date" class="ml-2 text-xs text-gray-500 dark:text-gray-400">
                     Vence {{ new Date(lote.expiration_date + 'T12:00:00').toLocaleDateString('pt-BR') }}
                   </span>
@@ -199,7 +199,7 @@
           :item-id="foundItem?.id || null"
           :workspace-id="currentWorkspace?.id || null"
           :lote-to-edit="editingLote"
-          :unit="foundItem?.unit"
+          :unit="unitLabel(foundItem?.unit)"
           from-scanner
           @close="showLoteModal = false"
           @saved="onLoteSaved"
@@ -224,14 +224,15 @@ import LoteModal from './LoteModal.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { unitLabel } from '@/utils/units';
 
-const props = defineProps<{ show: boolean; manualEntry?: boolean }>();
+const props = defineProps<{ show: boolean }>();
 const emit = defineEmits<{ close: []; 'item-saved': [] }>();
 
 const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 const { error: toastError } = useToast();
 
-type ScanState = 'scanning' | 'looking-up' | 'permission-denied' | 'manual-entry' | 'item-new' | 'item-existing';
+type ScanState = 'scanning' | 'looking-up' | 'permission-denied' | 'item-new' | 'item-existing';
 const state = ref<ScanState>('scanning');
 
 const videoRef = ref<HTMLVideoElement | null>(null);
@@ -373,7 +374,7 @@ const resumeScanning = () => {
 
 const onItemSavedContinue = (summary: { name: string; quantity: number; unit: string }) => {
   sessionItems.value.push(summary);
-  lastSavedToast.value = `Lote salvo — ${summary.name}, ${summary.quantity} ${summary.unit}`;
+  lastSavedToast.value = `Lote salvo — ${summary.name}, ${summary.quantity} ${unitLabel(summary.unit)}`;
   emit('item-saved');
   resumeScanning();
 };
@@ -390,7 +391,7 @@ const onLoteSaved = async () => {
 const onLoteSavedContinue = (quantity: number) => {
   showLoteModal.value = false;
   sessionItems.value.push({ name: foundItem.value?.name || '', quantity, unit: foundItem.value?.unit || 'un' });
-  lastSavedToast.value = `Lote salvo — ${foundItem.value?.name}, ${quantity} ${foundItem.value?.unit}`;
+  lastSavedToast.value = `Lote salvo — ${foundItem.value?.name}, ${quantity} ${unitLabel(foundItem.value?.unit)}`;
   emit('item-saved');
   resumeScanning();
 };
@@ -406,11 +407,7 @@ watch(() => props.show, (isShown) => {
     lastSavedToast.value = null;
     foundItem.value = null;
     torchAvailable.value = true;
-    if (props.manualEntry) {
-      state.value = 'manual-entry';
-    } else {
-      startCamera();
-    }
+    startCamera();
   } else {
     stopCamera();
   }

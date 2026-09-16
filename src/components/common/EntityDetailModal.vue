@@ -49,14 +49,17 @@
     </div>
 
     <template #footer>
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <slot name="footer-left" />
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-3">
+          <div class="contents sm:flex sm:items-center sm:gap-3">
+            <slot name="footer-left" />
+          </div>
+          <div class="contents sm:flex sm:justify-end sm:gap-3">
+            <Button variant="outline" size="sm" icon="edit" :on-click="() => $emit('edit')">Editar</Button>
+            <Button variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete')">Excluir</Button>
+          </div>
         </div>
-        <div class="flex justify-end gap-3">
-          <Button variant="outline" size="sm" icon="edit" :on-click="() => $emit('edit')">Editar</Button>
-          <Button variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete')">Excluir</Button>
-        </div>
+        <Button variant="outline" size="sm" icon="cancel" class="w-full sm:hidden" :on-click="() => $emit('close')">Fechar</Button>
       </div>
     </template>
   </BaseModal>
