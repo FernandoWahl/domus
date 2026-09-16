@@ -1,6 +1,7 @@
 import { logAIUsage, extractUsage } from './openrouter.ts'
 import { normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
 import { unitLabel } from './units.ts'
+import { lookupProduct, type OffNutrition } from './productLookup.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // extraído de supabase/functions/chat/index.ts — reusado tanto pelo endpoint
@@ -1328,36 +1329,24 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
         };
       }
 
-      // ---- ITEM NÃO EXISTE: cria. Busca EAN no OpenFoodFacts se informado, sugere categoria por IA. ----
+      // ---- ITEM NÃO EXISTE: cria. Busca EAN (Kodebar + OFF em paralelo,
+      // mesmo helper do ItemModal.vue) se informado, sugere categoria por IA. ----
       let name = itemName;
       let brandId: string | null = args.brand_name ? await resolveOrCreateEstoqueBrand(supabase, workspaceId, args.brand_name) : null;
       let productCatalogId: string | null = null;
       let source = 'manual';
+      let offNutrition: OffNutrition | null = null;
       const ean = args.ean || null;
 
       if (ean) {
         try {
-          const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json`);
-          const json = await res.json();
-          if (json.status === 1 && json.product) {
-            const p = json.product;
-            name = p.product_name || name;
-            source = 'openfoodfacts';
-            const brandName = (p.brands || '').split(',')[0]?.trim();
-            if (brandName && !brandId) brandId = await resolveOrCreateEstoqueBrand(supabase, workspaceId, brandName);
-
-            const { data: existingCatalog } = await supabase.from('product_catalog').select('id').eq('ean', ean).maybeSingle();
-            if (existingCatalog) {
-              productCatalogId = existingCatalog.id;
-            } else {
-              const { data: created } = await supabase.from('product_catalog').insert({
-                ean, product_name: p.product_name || null, brand: brandName || null,
-                quantity_value: p.product_quantity ?? null,
-                quantity_unit: (p.product_quantity_unit === 'g' || p.product_quantity_unit === 'ml') ? p.product_quantity_unit : null,
-                categories_tags: p.categories_tags || null, image_url: p.image_url || null,
-              }).select('id').single();
-              productCatalogId = created?.id || null;
-            }
+          const lookup = await lookupProduct(supabase, ean);
+          if (lookup.found) {
+            name = lookup.name || name;
+            source = lookup.source || 'manual';
+            productCatalogId = lookup.product_catalog_id;
+            offNutrition = lookup.off_nutrition;
+            if (lookup.brand && !brandId) brandId = await resolveOrCreateEstoqueBrand(supabase, workspaceId, lookup.brand);
           }
         } catch {
           // best-effort — falha na busca externa não deve travar a criação do item
@@ -1394,7 +1383,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
         summary,
         payload: {
           item_id: null,
-          new_item: { name, ean, brand_id: brandId, category_id: categoryId, unit, product_catalog_id: productCatalogId, source },
+          new_item: { name, ean, brand_id: brandId, category_id: categoryId, unit, product_catalog_id: productCatalogId, source, off_nutrition: offNutrition },
           lote_id: null, quantity: args.quantity, expiration_date: expirationDate, notes: args.notes || null,
         },
         card: {
@@ -1596,13 +1585,16 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
     estoque_entry: async (payload: any) => {
       if (!payload.item_id) {
         const ni = payload.new_item;
-        const { error } = await supabase.rpc('upsert_estoque_item_with_lote', {
+        const { data: newItemId, error } = await supabase.rpc('upsert_estoque_item_with_lote', {
           p_item_id: null, p_workspace_id: workspaceId, p_name: ni.name, p_brand_id: ni.brand_id,
           p_ean: ni.ean, p_unit: ni.unit || 'un', p_category_id: ni.category_id, p_product_catalog_id: ni.product_catalog_id,
           p_source: ni.source || 'manual', p_min_quantity: 0, p_notes: payload.notes, p_image_path: null,
           p_initial_quantity: payload.quantity, p_expiration_date: payload.expiration_date, p_location_id: null,
         });
         if (error) throw new Error(error.message);
+        if (newItemId && ni.off_nutrition) {
+          await supabase.from('estoque_items').update({ off_nutrition: ni.off_nutrition, off_nutrition_fetched_at: new Date().toISOString() }).eq('id', newItemId);
+        }
         return `Item "${ni.name}" criado com ${payload.quantity} ${unitLabel(ni.unit || 'un')}${payload.expiration_date ? ` (validade ${payload.expiration_date})` : ''}.`;
       }
 

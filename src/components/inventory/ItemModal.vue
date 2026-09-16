@@ -471,18 +471,33 @@ const persistOffNutrition = async (offNutrition: Record<string, any>) => {
   }
 };
 
-// Busca por EAN no OpenFoodFacts — chamada direta do browser (API pública
-// libera CORS, projeto não tem service layer/proxy hoje). Se achar, faz
-// upsert no cache global (product_catalog); se não achar, deixa tudo
-// editável manualmente e nunca grava no catálogo global.
+interface ProductLookupResult {
+  found: boolean;
+  source: 'kodebar' | 'openfoodfacts' | null;
+  name: string | null;
+  brand: string | null;
+  image_url: string | null;
+  quantity_value: number | null;
+  quantity_unit: 'g' | 'ml' | null;
+  categories_tags: string[] | null;
+  off_nutrition: Record<string, any> | null;
+  product_catalog_id: string | null;
+}
+
+// Busca por EAN — Kodebar como fonte primária de nome/marca/foto, OFF
+// sempre em paralelo como fallback desses três campos (quando o Kodebar
+// não achar) e única fonte de nutrição. Roda tudo server-side (edge
+// function estoque-product-lookup + _shared/productLookup.ts) porque a
+// chave do Kodebar não pode ir pro bundle do client (diferente do OFF,
+// que é público/CORS-aberto e por isso não precisava de proxy antes).
 const searchByEan = async () => {
   if (!form.value.ean) return;
   searchingEan.value = true;
   eanLookupMessage.value = '';
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${form.value.ean}.json`);
-    const json = await res.json();
-    if (json.status !== 1 || !json.product) {
+    const result = await callEdgeFunction<ProductLookupResult>('estoque-product-lookup', { ean: form.value.ean });
+
+    if (!result.found) {
       eanFound.value = false;
       eanLookupMessage.value = 'Produto não encontrado — preencha os campos manualmente.';
       form.value.source = 'manual';
@@ -491,58 +506,24 @@ const searchByEan = async () => {
       return;
     }
 
-    const p = json.product;
-    const brandName = (p.brands || '').split(',')[0]?.trim() || null;
-    const quantityUnit = p.product_quantity_unit === 'g' || p.product_quantity_unit === 'ml' ? p.product_quantity_unit : null;
-
     // Só preenche o que o usuário ainda não preencheu — busca não pode
-    // sobrescrever nome/marca/foto já definidos manualmente. Unidade não
-    // vem mais do OFF: app só trabalha com unidades de contagem (ver
-    // src/utils/units.ts), peso/volume do produto não se aplica aqui.
-    if (!form.value.name.trim() && p.product_name) form.value.name = p.product_name;
-    if (!form.value.brand_id && brandName) form.value.brand_id = await resolveBrandByName(brandName);
-    if (p.image_url && !imagePath.value) {
+    // sobrescrever nome/marca/foto já definidos manualmente.
+    if (!form.value.name.trim() && result.name) form.value.name = result.name;
+    if (!form.value.brand_id && result.brand) form.value.brand_id = await resolveBrandByName(result.brand);
+    if (result.image_url && !imagePath.value) {
       if (props.itemToEdit) {
-        await applyRemotePhoto(props.itemToEdit.id, p.image_url);
+        await applyRemotePhoto(props.itemToEdit.id, result.image_url);
       } else {
-        pendingPhotoUrl.value = p.image_url;
+        pendingPhotoUrl.value = result.image_url;
       }
     }
-    form.value.source = 'openfoodfacts';
+    form.value.source = result.source || 'manual';
+    form.value.product_catalog_id = result.product_catalog_id;
 
-    const { data: existing } = await supabase.from('product_catalog').select('id').eq('ean', form.value.ean).maybeSingle();
-    if (existing) {
-      form.value.product_catalog_id = existing.id;
-    } else {
-      const { data: created, error } = await supabase
-        .from('product_catalog')
-        .insert({
-          ean: form.value.ean,
-          product_name: p.product_name || null,
-          brand: brandName,
-          quantity_value: p.product_quantity ?? null,
-          quantity_unit: quantityUnit,
-          categories_tags: p.categories_tags || null,
-          image_url: p.image_url || null,
-          created_by: (await supabase.auth.getUser()).data.user?.id,
-        })
-        .select('id')
-        .single();
-      if (!error && created) form.value.product_catalog_id = created.id;
-    }
-
-    await persistOffNutrition({
-      found: true,
-      nutriscore_grade: p.nutriscore_grade,
-      nova_group: p.nova_group,
-      nutriments: p.nutriments,
-      ingredients_text: p.ingredients_text,
-      allergens_hierarchy: p.allergens_hierarchy,
-      labels_tags: p.labels_tags,
-    });
+    await persistOffNutrition(result.off_nutrition ? { found: true, ...result.off_nutrition } : { found: false });
 
     eanFound.value = true;
-    eanLookupMessage.value = `Encontrado: ${p.product_name || 'produto sem nome'}.`;
+    eanLookupMessage.value = `Encontrado: ${result.name || 'produto sem nome'}.`;
   } catch (err: any) {
     eanFound.value = false;
     eanLookupMessage.value = 'Erro ao consultar a API — preencha manualmente.';
