@@ -79,6 +79,9 @@ const props = withDefaults(
     // xl (padrão) pra conteúdo mais denso (ex: item com foto); lg/md pra
     // grids curtos de estatística que sobram espaço vazio em xl.
     size?: 'md' | 'lg' | 'xl';
+    // Aba que abre por padrão — ex: scanner de código de barras abre
+    // achando um item já existente e quer cair direto em "Lotes".
+    initialTab?: string;
   }>(),
   { size: 'xl' }
 );
@@ -92,8 +95,8 @@ const defaultTabs = computed(() => props.tabs || [
 const extraTabs = computed(() => defaultTabs.value.filter(t => t.key !== 'details' && t.key !== 'transactions'));
 const tabs = computed(() => defaultTabs.value);
 
-const activeTab = ref('details');
-// Reabrir sempre na primeira aba (evita herdar a aba da última vez que abriu
+const activeTab = ref(props.initialTab || 'details');
+// Reabrir sempre na aba padrão (evita herdar a aba da última vez que abriu
 // um item diferente).
-watch(() => props.show, (v) => { if (v) activeTab.value = 'details'; });
+watch(() => props.show, (v) => { if (v) activeTab.value = props.initialTab || 'details'; });
 </script>

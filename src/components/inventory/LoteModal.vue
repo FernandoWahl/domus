@@ -3,11 +3,7 @@
     <div class="space-y-4">
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Quantidade</label>
-        <input
-          v-model.number="form.quantity"
-          type="number" min="0" step="0.01"
-          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-        />
+        <QuantityStepper v-model="form.quantity" :unit="unit" />
       </div>
 
       <div>
@@ -29,7 +25,16 @@
         <div v-else></div>
         <div class="flex gap-3">
           <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-          <Button variant="primary" size="sm" icon="save" :disabled="saving || !form.quantity" :on-click="handleSave">
+          <Button
+            v-if="fromScanner"
+            variant="primary"
+            size="sm"
+            :disabled="saving || !form.quantity"
+            :on-click="() => handleSave(true)"
+          >
+            {{ saving ? 'Salvando...' : 'Salvar e escanear próximo' }}
+          </Button>
+          <Button v-else variant="primary" size="sm" icon="save" :disabled="saving || !form.quantity" :on-click="() => handleSave(false)">
             {{ saving ? 'Salvando...' : 'Salvar' }}
           </Button>
         </div>
@@ -43,6 +48,7 @@ import { ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
 import DateInput from '@/components/ui/DateInput.vue';
+import QuantityStepper from '@/components/inventory/QuantityStepper.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 
@@ -60,9 +66,13 @@ const props = defineProps<{
   itemId: string | null;
   workspaceId: string | null;
   loteToEdit: Lote | null;
+  unit?: string | null;
+  // true quando aberto pelo scanner de código de barras — troca "Salvar"
+  // por "Salvar e escanear próximo" (emite saved-continue em vez de saved).
+  fromScanner?: boolean;
 }>();
 
-const emit = defineEmits<{ close: []; saved: []; deleted: [] }>();
+const emit = defineEmits<{ close: []; saved: []; 'saved-continue': [quantity: number]; deleted: [] }>();
 
 const { success: toastSuccess, error: toastError } = useToast();
 
@@ -82,7 +92,7 @@ watch(() => props.show, (isShown) => {
   }
 });
 
-const handleSave = async () => {
+const handleSave = async (continueScanning: boolean) => {
   if (!props.itemId || !props.workspaceId || !form.value.quantity) return;
   saving.value = true;
   try {
@@ -98,7 +108,8 @@ const handleSave = async () => {
       : await supabase.from('estoque_lotes').insert(payload);
     if (error) throw error;
     toastSuccess(props.loteToEdit ? 'Lote atualizado.' : 'Lote adicionado.');
-    emit('saved');
+    if (continueScanning) emit('saved-continue', form.value.quantity);
+    else emit('saved');
   } catch (err: any) {
     toastError(err?.message || 'Não foi possível salvar o lote.');
   } finally {

@@ -162,6 +162,12 @@ const router = createRouter({
       meta: { title: 'Editar Item', requiresAuth: true }
     },
     {
+      path: '/inventory/scan',
+      name: 'InventoryScan',
+      component: () => import('../views/Inventory/Items.vue'),
+      meta: { title: 'Escanear', requiresAuth: true }
+    },
+    {
       path: '/inventory/catalogs',
       name: 'InventoryCatalogs',
       component: () => import('../views/Inventory/Catalogs.vue'),

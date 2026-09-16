@@ -588,6 +588,7 @@
       :item-id="detailItem?.id || null"
       :workspace-id="currentWorkspace?.id || null"
       :lote-to-edit="editingLote"
+      :unit="detailItem?.unit"
       @close="loteModalOpen = false"
       @saved="handleLoteSaved"
       @deleted="handleLoteSaved"
@@ -603,16 +604,74 @@
     />
   </AdminLayout>
 
-  <!-- Floating Action Button -->
+  <!-- Floating Action Button — desktop mantém o "+" de sempre; mobile vira
+       scan (vermelho) com submenu, mesmo padrão do FAB de ação rápida da
+       Home (Dashboard.vue: showFabMenu/toggleFabMenu/v-click-outside). -->
   <button
     @click="router.push('/inventory/items/new')"
-    class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 group"
+    class="hidden sm:flex fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 items-center justify-center z-50 group"
     title="Novo Item"
   >
     <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
     </svg>
   </button>
+
+  <div
+    class="sm:hidden fixed right-6 flex flex-col items-end space-y-3 z-[99999]"
+    style="bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))"
+    v-click-outside="() => showFabMenu = false"
+  >
+    <Transition
+      enter-active-class="transition-all duration-200 ease-out"
+      enter-from-class="opacity-0 translate-y-4 scale-95"
+      enter-to-class="opacity-100 translate-y-0 scale-100"
+      leave-active-class="transition-all duration-150 ease-in"
+      leave-from-class="opacity-100 translate-y-0 scale-100"
+      leave-to-class="opacity-0 translate-y-4 scale-95"
+    >
+      <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
+        <button @click="openManualScanFromFab" class="flex items-center gap-3 group">
+          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Digitar código</span>
+          <div class="w-11 h-11 bg-gray-600 hover:bg-gray-700 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+            <VIcon name="fa-keyboard" class="w-4 h-4" />
+          </div>
+        </button>
+        <button @click="router.push('/inventory/items/new')" class="flex items-center gap-3 group">
+          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Criar item manual</span>
+          <div class="w-11 h-11 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
+          </div>
+        </button>
+        <button @click="openScanFromFab" class="flex items-center gap-3 group">
+          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Escanear</span>
+          <div class="w-11 h-11 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+            <VIcon name="md-qrcodescanner" class="w-4 h-4" />
+          </div>
+        </button>
+      </div>
+    </Transition>
+
+    <button
+      @click="toggleFabMenu"
+      class="w-14 h-14 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50"
+      title="Escanear / adicionar item"
+    >
+      <VIcon v-if="!showFabMenu" name="md-qrcodescanner" class="w-6 h-6" />
+      <svg v-else class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+      </svg>
+    </button>
+
+    <div v-if="showFabMenu" class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40" @click="showFabMenu = false"></div>
+  </div>
+
+  <BarcodeScannerModal
+    :show="showScanner"
+    :manual-entry="scannerManualEntry"
+    @close="closeScanner"
+    @item-saved="() => fetchItems({ silent: true })"
+  />
 </template>
 
 <script setup lang="ts">
@@ -630,8 +689,10 @@ import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import EntityDetailModal from '@/components/common/EntityDetailModal.vue';
 import ItemModal from '@/components/inventory/ItemModal.vue';
 import LoteModal from '@/components/inventory/LoteModal.vue';
+import BarcodeScannerModal from '@/components/inventory/BarcodeScannerModal.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
+import vClickOutside from '@/components/common/v-click-outside.vue';
 import { supabase } from '@/lib/supabase';
 import { trimAndCenter } from '@/utils/imageTrim';
 import { useToast } from '@/composables/useToast';
@@ -919,6 +980,16 @@ const closeModal = () => {
 };
 const handleItemSaved = () => { closeModal(); fetchItems(); };
 
+// Scanner de código de barras — FAB mobile (Escanear/Criar manual/Digitar
+// código), mesmo padrão de submenu do FAB de ação rápida da Home.
+const showFabMenu = ref(false);
+const showScanner = ref(false);
+const scannerManualEntry = ref(false);
+const toggleFabMenu = () => { showFabMenu.value = !showFabMenu.value; };
+const openScanFromFab = () => { showFabMenu.value = false; router.push('/inventory/scan'); };
+const openManualScanFromFab = () => { showFabMenu.value = false; router.push({ path: '/inventory/scan', query: { manual: '1' } }); };
+const closeScanner = () => { router.push('/inventory/items'); };
+
 // Detalhe do item (clique no card) — mostra visão geral + lista de lotes.
 const showDetailModal = ref(false);
 const detailItem = ref<EstoqueItem | null>(null);
@@ -1069,6 +1140,13 @@ const handleLoteSaved = async () => {
 watch(
   () => [route.params.id, route.path, items.value] as const,
   async () => {
+    showScanner.value = route.path === '/inventory/scan';
+    if (showScanner.value) {
+      scannerManualEntry.value = route.query.manual === '1';
+      showDetailModal.value = false;
+      showItemModal.value = false;
+      return;
+    }
     if (route.path === '/inventory/items/new') {
       showDetailModal.value = false;
       openNewItem();

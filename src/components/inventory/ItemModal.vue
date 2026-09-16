@@ -1,6 +1,23 @@
 <template>
   <BaseModal :show="show" size="lg" :title="itemToEdit ? 'Editar Item' : 'Novo Item'" @close="$emit('close')" :footer-close="false">
     <div class="space-y-5">
+      <!-- Banner do scanner — só quando veio de initialEan (fluxo manual
+           de edição de EAN continua com a mensagem de texto simples de
+           sempre, mais abaixo). -->
+      <div
+        v-if="initialEan && (searchingEan || eanLookupMessage)"
+        class="p-3 rounded-lg text-sm"
+        :class="searchingEan
+          ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
+          : eanFound
+            ? 'bg-red-50 text-red-800 dark:bg-red-500/10 dark:text-red-300'
+            : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'"
+      >
+        <template v-if="searchingEan">Buscando produto no Open Food Facts…</template>
+        <template v-else-if="eanFound">Encontrado no Open Food Facts — confira antes de salvar.</template>
+        <template v-else>Produto não encontrado — preencha na mão, o EAN já ficou salvo.</template>
+      </div>
+
       <!-- EAN -->
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Código de barras (EAN)</label>
@@ -200,7 +217,10 @@
     <template #footer>
       <div class="flex justify-end gap-3">
         <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-        <Button variant="primary" size="sm" icon="save" :disabled="saving || !form.name" :on-click="handleSave">
+        <Button v-if="initialEan" variant="primary" size="sm" :disabled="saving || !form.name" :on-click="() => handleSave(true)">
+          {{ saving ? 'Salvando...' : 'Salvar e escanear próximo' }}
+        </Button>
+        <Button v-else variant="primary" size="sm" icon="save" :disabled="saving || !form.name" :on-click="() => handleSave(false)">
           {{ saving ? 'Salvando...' : 'Salvar' }}
         </Button>
       </div>
@@ -239,8 +259,14 @@ interface EstoqueItem {
   location_id: string | null;
 }
 
-const props = defineProps<{ show: boolean; itemToEdit: EstoqueItem | null }>();
-const emit = defineEmits<{ close: []; saved: [] }>();
+const props = defineProps<{
+  show: boolean;
+  itemToEdit: EstoqueItem | null;
+  // Vindo do scanner de código de barras: preenche o EAN e já dispara a
+  // busca no Open Food Facts sozinho, sem esperar clique em "Buscar".
+  initialEan?: string | null;
+}>();
+const emit = defineEmits<{ close: []; saved: []; 'saved-continue': [summary: { name: string; quantity: number; unit: string }] }>();
 
 const { currentWorkspace, hasOpenRouterKey } = storeToRefs(useWorkspaceStore());
 const { success: toastSuccess, error: toastError } = useToast();
@@ -400,6 +426,9 @@ watch(
       form.value.tag_ids = (tagRows || []).map((r: any) => r.tag_id);
       imagePath.value = item.image_path;
       await fetchPhotoUrl(item.image_path);
+    } else if (props.initialEan) {
+      form.value.ean = props.initialEan;
+      await searchByEan();
     }
   },
   { immediate: true },
@@ -637,7 +666,7 @@ const handleRemovePhoto = async () => {
   }
 };
 
-const handleSave = async () => {
+const handleSave = async (continueScanning: boolean) => {
   if (!currentWorkspace.value || !form.value.name) return;
   saving.value = true;
   try {
@@ -680,7 +709,8 @@ const handleSave = async () => {
     }
 
     toastSuccess(props.itemToEdit ? 'Item atualizado.' : 'Item criado.');
-    emit('saved');
+    if (continueScanning) emit('saved-continue', { name: form.value.name, quantity: initialQuantity.value || 0, unit: form.value.unit || 'un' });
+    else emit('saved');
   } catch (err: any) {
     toastError(err?.message || 'Não foi possível salvar o item.');
   } finally {
