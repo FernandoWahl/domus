@@ -3,9 +3,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { lookupProduct } from '../_shared/productLookup.ts'
 
 // Lookup de produto por EAN pro ItemModal.vue (scanner/criação manual) —
-// wrapper fino em cima de _shared/productLookup.ts (Kodebar + OFF em
-// paralelo). Precisa ser edge function (não fetch direto do browser como o
-// OFF) porque a chave do Kodebar não pode ir pro bundle do client.
+// wrapper fino em cima de _shared/productLookup.ts (Open Food Facts).
+// Roda server-side (não fetch direto do browser) porque o download da
+// foto pode esbarrar em CORS dependendo do CDN — ver fetch-remote-image.
 //
 // Segurança: só exige usuário autenticado (product_catalog é cache global,
 // sem workspace_id — não há membership pra checar aqui).

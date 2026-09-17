@@ -7,7 +7,7 @@
         fullScreenOnMobile ? 'items-start sm:items-center' : 'items-center',
         zIndexClass,
       ]"
-      style="--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)"
+      :style="mobileTopInset ? '--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)' : '--mobile-modal-top: env(safe-area-inset-top, 0px)'"
     >
       <!-- Backdrop — no mobile fullScreenOnMobile começa abaixo do appbar
            (que já é opaco e sticky), pra não escurecer/cobrir ele. -->
@@ -23,7 +23,7 @@
            bloquear clique: sem isso, o appbar por trás continua interativo
            (ex. abre o menu lateral) enquanto o modal está aberto. -->
       <div
-        v-if="fullScreenOnMobile"
+        v-if="fullScreenOnMobile && mobileTopInset"
         class="fixed inset-x-0 top-0 h-[var(--mobile-modal-top)] sm:hidden"
         aria-hidden="true"
         @click="onBackdropClick"
@@ -55,6 +55,7 @@
           <slot name="subheader"></slot>
         </div>
         <div
+          ref="bodyRef"
           class="px-4 pb-4 overflow-y-auto flex-1 min-h-0 sm:px-6 sm:pb-6"
           :style="!footerClose && !$slots.footer ? 'padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)' : ''"
         >
@@ -101,6 +102,11 @@ const props = withDefaults(
     // false pra modais que já têm seus próprios botões de rodapé
     // (Salvar/Cancelar) — evita duplicar um "Fechar" ali.
     footerClose?: boolean;
+    // false quando o modal abre por cima de outra tela full-screen própria
+    // (sem o appbar normal do app atrás, ex: ItemModal dentro do scanner de
+    // código de barras) — sem isso sobrava uma faixa vazia no topo do
+    // mobile reservada pro appbar que não existe nesse contexto.
+    mobileTopInset?: boolean;
   }>(),
   {
     size: "md",
@@ -108,6 +114,7 @@ const props = withDefaults(
     zIndexClass: "z-99999",
     fullScreenOnMobile: true,
     footerClose: true,
+    mobileTopInset: true,
   }
 );
 

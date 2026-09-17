@@ -1329,8 +1329,8 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
         };
       }
 
-      // ---- ITEM NÃO EXISTE: cria. Busca EAN (Kodebar + OFF em paralelo,
-      // mesmo helper do ItemModal.vue) se informado, sugere categoria por IA. ----
+      // ---- ITEM NÃO EXISTE: cria. Busca EAN (Open Food Facts, mesmo helper
+      // do ItemModal.vue) se informado, sugere categoria por IA. ----
       let name = itemName;
       let brandId: string | null = args.brand_name ? await resolveOrCreateEstoqueBrand(supabase, workspaceId, args.brand_name) : null;
       let productCatalogId: string | null = null;

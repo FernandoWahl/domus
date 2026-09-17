@@ -1,0 +1,10 @@
+---
+description: Domus Supabase — testar migration no local antes do remoto
+alwaysApply: true
+---
+
+# Domus — banco local primeiro
+
+1. Migration nova: aplicar com `supabase db push --local` e validar (`db query --local` / app em localhost).
+2. Só depois, se o usuário autorizar, `supabase db push` no remoto.
+3. Bug “ainda errado”: checar se o local já tem a migration aplicada antes de olhar o remoto.

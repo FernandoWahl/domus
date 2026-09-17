@@ -404,7 +404,7 @@
       :tabs="detailTabs"
       @close="closeDetail"
       @edit="detailItem && openEditItem(detailItem)"
-      @delete="detailItem && confirmDelete(detailItem)"
+      @delete="deleteFromDetail"
     >
       <template v-if="detailItem?.ean" #footer-left>
         <Button variant="outline" size="sm" :disabled="offLoading" :on-click="fetchOffNutrition">
@@ -1164,6 +1164,16 @@ watch(
 
 const deleteModal = ref<{ show: boolean; loading: boolean; item: EstoqueItem | null }>({ show: false, loading: false, item: null });
 const confirmDelete = (item: EstoqueItem) => { deleteModal.value = { show: true, loading: false, item }; };
+// Fecha o modal de detalhe (via navegação de rota, mesmo padrão de
+// Categories.vue/Tags.vue/Budgets.vue/Goals.vue/Subscriptions.vue) antes de
+// abrir a confirmação — sem isso o detalhe ficava aberto por trás mesmo
+// depois do item já ter sido excluído.
+const deleteFromDetail = () => {
+  if (!detailItem.value) return;
+  const item = detailItem.value;
+  router.push('/inventory/items');
+  confirmDelete(item);
+};
 const confirmDeleteItem = async () => {
   const item = deleteModal.value.item;
   if (!item) return;

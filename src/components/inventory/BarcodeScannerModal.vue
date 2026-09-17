@@ -114,7 +114,10 @@
         </div>
       </template>
 
-      <!-- Item novo — reaproveita ItemModal com prefill automático -->
+      <!-- Item novo — reaproveita ItemModal com prefill automático. Fica
+           coberto pelo loader abaixo até o ItemModal terminar de buscar
+           nome/marca/foto/categoria/localização/tags (lookup-ready) — sem
+           isso o formulário aparecia vazio e ia preenchendo aos poucos. -->
       <ItemModal
         v-else-if="state === 'item-new'"
         :show="true"
@@ -123,7 +126,20 @@
         @close="resumeScanning"
         @saved="() => { emit('item-saved'); emit('close'); }"
         @saved-continue="onItemSavedContinue"
+        @lookup-ready="itemLookupReady = true"
       />
+      <!-- Teleport próprio: o ItemModal acima também teleporta pro <body>
+           (via BaseModal) e escapa do stacking context deste componente —
+           sem isso o loader ficava preso atrás do z-index local, mesmo
+           com z-index maior no CSS. -->
+      <Teleport to="body" v-if="state === 'item-new' && !itemLookupReady">
+        <div
+          class="fixed inset-0 z-[999999] flex flex-col items-center justify-center gap-3 bg-white dark:bg-gray-900"
+        >
+          <VIcon name="fa-spinner" class="w-8 h-8 text-brand-500 animate-spin" />
+          <p class="text-sm text-gray-500 dark:text-gray-400">Buscando dados do produto…</p>
+        </div>
+      </Teleport>
 
       <!-- Item já existe no estoque -->
       <div v-else-if="state === 'item-existing'" class="flex-1 flex flex-col bg-white dark:bg-gray-900 overflow-y-auto">
@@ -252,6 +268,7 @@ const foundLotes = ref<any[]>([]);
 const foundItemPhotoUrl = ref<string | null>(null);
 const showLoteModal = ref(false);
 const editingLote = ref<any>(null);
+const itemLookupReady = ref(false);
 
 const foundBalance = computed(() => foundLotes.value.reduce((sum, l) => sum + Number(l.quantity), 0));
 const soonestLoteId = computed(() => {
@@ -349,6 +366,7 @@ const handleCode = async (ean: string) => {
       await Promise.all([fetchFoundLotes(existing.id), fetchFoundItemPhoto(existing.image_path)]);
       state.value = 'item-existing';
     } else {
+      itemLookupReady.value = false;
       state.value = 'item-new';
     }
   } catch (err: any) {

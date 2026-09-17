@@ -1,10 +1,9 @@
-// Lookup de produto por EAN — Kodebar como fonte primária de foto/marca/
-// nome (kodebar.korvensistemas.com.br), Open Food Facts (OFF) sempre em
-// paralelo como (1) fallback de foto/marca/nome quando o Kodebar não achar
-// e (2) única fonte de nutrição (nutriscore/nova/nutrientes/ingredientes/
-// alérgenos), que o Kodebar não tem. Usado tanto pela edge function
-// estoque-product-lookup (ItemModal.vue, via callEdgeFunction) quanto
-// direto pelo cato-core.ts (chat/Telegram, mesmo runtime Deno).
+// Lookup de produto por EAN — Open Food Facts (OFF), único fornecedor
+// (Kodebar foi removido do projeto). Roda server-side (edge function
+// estoque-product-lookup + cato-core.ts) em vez de fetch() direto do
+// browser porque nem toda fonte libera CORS pra leitura da imagem (ver
+// fetch-remote-image) — mantido mesmo só com OFF porque resolve um bug
+// real (a foto do OFF às vezes falha do mesmo jeito dependendo do CDN).
 //
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SupabaseClient = any
@@ -20,7 +19,7 @@ export interface OffNutrition {
 
 export interface NormalizedProduct {
   found: boolean
-  source: 'kodebar' | 'openfoodfacts' | null
+  source: 'openfoodfacts' | null
   name: string | null
   brand: string | null
   image_url: string | null
@@ -29,56 +28,6 @@ export interface NormalizedProduct {
   categories_tags: string[] | null
   off_nutrition: OffNutrition | null
   product_catalog_id: string | null
-}
-
-interface KodebarResult {
-  found: boolean
-  name: string | null
-  brand: string | null
-  image_url: string | null
-}
-
-// Tenta as chaves em ordem — só pula pra próxima em 429 (cota estourada).
-// 200/404/erro de rede encerram a tentativa (não é problema de cota, não
-// faz sentido trocar de chave). Sem estado persistido entre chamadas: cada
-// request tenta do zero pela ordem da lista em KODEBAR_API_KEYS.
-async function lookupKodebar(ean: string): Promise<KodebarResult> {
-  const keys = (Deno.env.get('KODEBAR_API_KEYS') ?? '')
-    .split(',')
-    .map((k) => k.trim())
-    .filter(Boolean)
-
-  for (const key of keys) {
-    try {
-      const res = await fetch(`https://kodebar.korvensistemas.com.br/gtin/lookup?gtin=${ean}`, {
-        headers: { 'X-API-Key': key },
-      })
-
-      if (res.status === 429) continue // cota dessa chave estourada, tenta a próxima
-
-      if (res.status === 404) return { found: false, name: null, brand: null, image_url: null }
-
-      if (!res.ok) {
-        console.error(`Erro Kodebar (${res.status}):`, await res.text())
-        return { found: false, name: null, brand: null, image_url: null }
-      }
-
-      const data = await res.json()
-      return {
-        found: true,
-        name: data.nome || null,
-        brand: data.marca || null,
-        image_url: data.thumbnail || null,
-      }
-    } catch (err) {
-      console.error('Erro ao chamar Kodebar:', err)
-      return { found: false, name: null, brand: null, image_url: null }
-    }
-  }
-
-  // Todas as chaves bateram 429 (ou não há nenhuma configurada) — conta
-  // como miss silencioso, quem chama cai pro fallback do OFF.
-  return { found: false, name: null, brand: null, image_url: null }
 }
 
 interface OffResult {
@@ -168,10 +117,9 @@ export async function lookupProduct(
   ean: string,
   createdBy: string | null = null,
 ): Promise<NormalizedProduct> {
-  const [kodebar, off] = await Promise.all([lookupKodebar(ean), lookupOff(ean)])
+  const off = await lookupOff(ean)
 
-  const found = kodebar.found || off.found
-  if (!found) {
+  if (!off.found) {
     return {
       found: false, source: null, name: null, brand: null, image_url: null,
       quantity_value: null, quantity_unit: null, categories_tags: null,
@@ -179,31 +127,23 @@ export async function lookupProduct(
     }
   }
 
-  // Kodebar ganha nome/marca/foto quando achou; OFF só cobre esses três
-  // campos no miss do Kodebar. quantity_value/quantity_unit/categories_tags
-  // e nutrição vêm sempre do OFF (Kodebar não tem equivalente).
-  const name = kodebar.found ? kodebar.name : off.name
-  const brand = kodebar.found ? kodebar.brand : off.brand
-  const image_url = kodebar.found ? kodebar.image_url : off.image_url
-  const source: 'kodebar' | 'openfoodfacts' = kodebar.found ? 'kodebar' : 'openfoodfacts'
-
   const product_catalog_id = await upsertProductCatalog(
     supabase,
     ean,
-    { name, brand, image_url, quantity_value: off.quantity_value, quantity_unit: off.quantity_unit, categories_tags: off.categories_tags },
+    { name: off.name, brand: off.brand, image_url: off.image_url, quantity_value: off.quantity_value, quantity_unit: off.quantity_unit, categories_tags: off.categories_tags },
     createdBy,
   )
 
   return {
     found: true,
-    source,
-    name,
-    brand,
-    image_url,
+    source: 'openfoodfacts',
+    name: off.name,
+    brand: off.brand,
+    image_url: off.image_url,
     quantity_value: off.quantity_value,
     quantity_unit: off.quantity_unit,
     categories_tags: off.categories_tags,
-    off_nutrition: off.found ? off.off_nutrition : null,
+    off_nutrition: off.off_nutrition,
     product_catalog_id,
   }
 }

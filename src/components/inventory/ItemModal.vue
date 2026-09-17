@@ -1,23 +1,6 @@
 <template>
-  <BaseModal :show="show" size="lg" :title="itemToEdit ? 'Editar Item' : 'Novo Item'" @close="$emit('close')" :footer-close="false">
-    <div class="space-y-5">
-      <!-- Banner do scanner — só quando veio de initialEan (fluxo manual
-           de edição de EAN continua com a mensagem de texto simples de
-           sempre, mais abaixo). -->
-      <div
-        v-if="initialEan && (searchingEan || eanLookupMessage)"
-        class="p-3 rounded-lg text-sm"
-        :class="searchingEan
-          ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'
-          : eanFound
-            ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300'
-            : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'"
-      >
-        <template v-if="searchingEan">Buscando produto no Open Food Facts…</template>
-        <template v-else-if="eanFound">Encontrado no Open Food Facts — confira antes de salvar.</template>
-        <template v-else>Produto não encontrado — preencha na mão, o EAN já ficou salvo.</template>
-      </div>
-
+  <BaseModal :show="show" size="lg" :title="itemToEdit ? 'Editar Item' : 'Novo Item'" @close="$emit('close')" :footer-close="false" :mobile-top-inset="!initialEan">
+    <div ref="formTopRef" class="space-y-5">
       <!-- EAN -->
       <div>
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Código de barras (EAN)</label>
@@ -62,6 +45,22 @@
             >
               <VIcon :name="aiSuggestingCategory ? 'fa-spinner' : 'fa-magic'" :class="['w-4 h-4', { 'animate-spin': aiSuggestingCategory }]" />
             </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lote inicial (só na criação — depois disso, lotes se gerenciam na
+           tela de detalhe do item, aba "Lotes"). -->
+      <div v-if="!itemToEdit" class="border-t border-gray-100 dark:border-gray-700 pt-4">
+        <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Lote inicial (opcional)</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Quantidade</label>
+            <QuantityStepper v-model="initialQuantity" :unit="unitLabel(form.unit)" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Validade</label>
+            <DateInput v-model="initialExpiration" />
           </div>
         </div>
       </div>
@@ -111,18 +110,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Unidade</label>
-          <div class="grid grid-cols-2 gap-2">
-            <button
-              v-for="opt in UNIT_OPTIONS" :key="opt.value" type="button"
-              @click="form.unit = opt.value"
-              class="px-3 py-2 rounded-lg border text-sm font-medium transition-colors"
-              :class="form.unit === opt.value
-                ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400'
-                : 'border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
+          <UnitSelect v-model="form.unit" :options="UNIT_OPTIONS" />
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Estoque mínimo (avisa quando ficar abaixo)</label>
@@ -150,21 +138,40 @@
         </div>
       </div>
 
-      <!-- Notas -->
-      <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
-        <textarea
-          v-model="form.notes" rows="2"
-          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-        ></textarea>
-      </div>
-
       <!-- Foto — na criação fica pendente (arquivo local ou URL do Open Food
            Facts) até o item existir de verdade; handleSave sobe pro bucket
            logo depois do insert. Na edição, upload é imediato. -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Foto</label>
-        <!-- Preview: já salva (edição), arquivo escolhido (pendente) ou achada no OFF (pendente) -->
+        <div class="flex items-center justify-between mb-2">
+          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Foto</label>
+          <button
+            type="button"
+            :disabled="searchingImageSuggestions || !form.name"
+            @click="handleSearchImageSuggestions"
+            class="flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-brand-400 dark:hover:text-brand-300"
+          >
+            <VIcon :name="searchingImageSuggestions ? 'fa-spinner' : 'fa-search'" :class="['w-3 h-3', { 'animate-spin': searchingImageSuggestions }]" />
+            Buscar sugestões de foto
+          </button>
+        </div>
+
+        <!-- Sugestões (Google Custom Search por nome/marca) — escolhe uma
+             pra substituir a foto do OFF, geralmente de baixa qualidade
+             (foto de usuário) por uma de loja/e-commerce. -->
+        <div v-if="imageSuggestions.length > 0" class="grid grid-cols-4 gap-2 mb-3">
+          <button
+            v-for="(suggestion, idx) in imageSuggestions" :key="idx"
+            type="button"
+            @click="selectImageSuggestion(suggestion.url)"
+            class="aspect-square rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-white hover:border-brand-500 transition-colors"
+            :title="suggestion.title"
+          >
+            <img :src="suggestion.thumbnailUrl" class="w-full h-full object-contain" />
+          </button>
+        </div>
+        <p v-if="imageSuggestionsMessage" class="text-xs text-amber-600 dark:text-amber-400 mb-3">{{ imageSuggestionsMessage }}</p>
+
+        <!-- Preview: já salva (edição), arquivo escolhido (pendente) ou achada no lookup por EAN (pendente) -->
         <div
           v-if="photoUrl || pendingPhotoPreviewUrl || pendingPhotoUrl"
           class="flex items-center gap-3 px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
@@ -173,7 +180,7 @@
           <span class="text-sm text-gray-600 dark:text-gray-300 flex-1 truncate">
             <template v-if="photoUrl">Foto atual</template>
             <template v-else-if="pendingPhotoPreviewUrl">Foto selecionada — salva o item pra confirmar.</template>
-            <template v-else>Foto do Open Food Facts — salva o item pra confirmar.</template>
+            <template v-else>Foto encontrada — salva o item pra confirmar.</template>
           </span>
           <div class="flex gap-3 shrink-0">
             <label for="item-photo-input" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline cursor-pointer">Trocar</label>
@@ -209,30 +216,26 @@
         <p class="text-xs text-gray-500 mt-1">Imagem (JPG, PNG, WEBP), até 5MB.</p>
       </div>
 
-      <!-- Lote inicial (só na criação — depois disso, lotes se gerenciam na
-           tela de detalhe do item, aba "Lotes"). -->
-      <div v-if="!itemToEdit" class="border-t border-gray-100 dark:border-gray-700 pt-4">
-        <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Lote inicial (opcional)</p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Quantidade</label>
-            <input v-model.number="initialQuantity" type="number" min="0" step="0.01" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white" />
-          </div>
-          <div>
-            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Validade</label>
-            <DateInput v-model="initialExpiration" />
-          </div>
-        </div>
+      <!-- Notas -->
+      <div>
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
+        <textarea
+          v-model="form.notes" rows="2"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+        ></textarea>
       </div>
     </div>
 
     <template #footer>
       <div class="flex justify-end gap-3">
         <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-        <Button v-if="initialEan" variant="primary" size="sm" :disabled="saving || !form.name" :on-click="() => handleSave(true)">
-          {{ saving ? 'Salvando...' : 'Salvar e escanear próximo' }}
+        <Button v-if="initialEan" variant="outline" size="sm" icon="save" :disabled="saving || !form.name" :on-click="() => handleSave(false)">
+          {{ saving ? 'Salvando...' : 'Salvar' }}
         </Button>
-        <Button v-else variant="primary" size="sm" icon="save" :disabled="saving || !form.name" :on-click="() => handleSave(false)">
+        <Button v-if="initialEan" variant="primary" size="sm" icon="save" :disabled="saving || !form.name" :on-click="() => handleSave(true)">
+          {{ saving ? 'Salvando...' : 'Salvar e escanear' }}
+        </Button>
+        <Button v-if="!initialEan" variant="primary" size="sm" icon="save" :disabled="saving || !form.name" :on-click="() => handleSave(false)">
           {{ saving ? 'Salvando...' : 'Salvar' }}
         </Button>
       </div>
@@ -241,7 +244,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
@@ -250,6 +253,7 @@ import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import ColorEntityPicker from '@/components/inventory/ColorEntityPicker.vue';
 import QuantityStepper from '@/components/inventory/QuantityStepper.vue';
+import UnitSelect from '@/components/inventory/UnitSelect.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -280,7 +284,7 @@ const props = defineProps<{
   // busca no Open Food Facts sozinho, sem esperar clique em "Buscar".
   initialEan?: string | null;
 }>();
-const emit = defineEmits<{ close: []; saved: []; 'saved-continue': [summary: { name: string; quantity: number; unit: string }] }>();
+const emit = defineEmits<{ close: []; saved: []; 'saved-continue': [summary: { name: string; quantity: number; unit: string }]; 'lookup-ready': [] }>();
 
 const { currentWorkspace, hasOpenRouterKey } = storeToRefs(useWorkspaceStore());
 const { success: toastSuccess, error: toastError } = useToast();
@@ -291,9 +295,10 @@ const form = ref({
   min_quantity: 0, notes: '', tag_ids: [] as string[], location_id: null as string | null,
 });
 
-const initialQuantity = ref<number | null>(null);
+const initialQuantity = ref<number>(0);
 const initialExpiration = ref('');
 
+const formTopRef = ref<HTMLElement | null>(null);
 const saving = ref(false);
 const searchingEan = ref(false);
 const eanLookupMessage = ref('');
@@ -310,6 +315,9 @@ const locations = ref<{ id: string; name: string; color: string | null }[]>([]);
 const photoUrl = ref<string | null>(null);
 const imagePath = ref<string | null>(null);
 const pendingPhotoUrl = ref<string | null>(null);
+const searchingImageSuggestions = ref(false);
+const imageSuggestions = ref<{ url: string; thumbnailUrl: string; title: string }[]>([]);
+const imageSuggestionsMessage = ref('');
 // Arquivo escolhido/arrastado na criação (item ainda sem id) — preview via
 // object URL local, upload de verdade só depois do insert em handleSave.
 const pendingPhotoFile = ref<File | null>(null);
@@ -327,7 +335,7 @@ const PHOTO_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const resetForm = () => {
   form.value = { name: '', brand_id: null, ean: '', unit: 'un', category_id: null, product_catalog_id: null, source: 'manual', min_quantity: 0, notes: '', tag_ids: [], location_id: null };
-  initialQuantity.value = null;
+  initialQuantity.value = 0;
   initialExpiration.value = '';
   eanLookupMessage.value = '';
   eanFound.value = false;
@@ -338,6 +346,8 @@ const resetForm = () => {
   pendingPhotoFile.value = null;
   pendingPhotoPreviewUrl.value = null;
   pendingOffNutrition.value = null;
+  imageSuggestions.value = [];
+  imageSuggestionsMessage.value = '';
 };
 
 const fetchCategories = async () => {
@@ -429,6 +439,12 @@ watch(
   async (isShown) => {
     if (!isShown) return;
     resetForm();
+    // Reabrir (ex: editar item comprido, fechar, abrir "Novo item") herda o
+    // scroll de onde a modal ficou da última vez — sem isso o formulário de
+    // item novo já aparecia no meio/fim da tela. Sobe pro <div> scrollável
+    // do BaseModal (pai direto do conteúdo) sem precisar mexer nele.
+    await nextTick();
+    formTopRef.value?.parentElement?.scrollTo({ top: 0 });
     await Promise.all([fetchCategories(), fetchTags(), fetchBrands(), fetchLocations()]);
     if (props.itemToEdit) {
       const item = props.itemToEdit;
@@ -444,6 +460,10 @@ watch(
       await fetchPhotoUrl(item.image_path);
     } else if (props.initialEan) {
       form.value.ean = props.initialEan;
+      // Veio do scanner/EAN digitado — quem escaneou tem o item em mãos,
+      // então o lote inicial já começa em 1 em vez de 0 (usuário ainda pode
+      // ajustar/zerar pelo stepper antes de salvar).
+      initialQuantity.value = 1;
       await searchByEan();
       // Achou no OFF (scanner) — usa os mesmos assistentes de IA dos botões
       // de categoria/localização/tags pra tentar preencher o resto sozinho,
@@ -453,6 +473,10 @@ watch(
         await Promise.allSettled([handleSuggestCategory(), handleSuggestLocation(), handleSuggestTags()]);
       }
     }
+    // Sinaliza fim do carregamento inicial (busca por EAN + IA) — o
+    // scanner usa isso pra manter um loader em cima do modal até os dados
+    // chegarem, em vez de mostrar o formulário vazio enquanto carrega.
+    emit('lookup-ready');
   },
   { immediate: true },
 );
@@ -473,7 +497,7 @@ const persistOffNutrition = async (offNutrition: Record<string, any>) => {
 
 interface ProductLookupResult {
   found: boolean;
-  source: 'kodebar' | 'openfoodfacts' | null;
+  source: 'openfoodfacts' | null;
   name: string | null;
   brand: string | null;
   image_url: string | null;
@@ -484,12 +508,10 @@ interface ProductLookupResult {
   product_catalog_id: string | null;
 }
 
-// Busca por EAN — Kodebar como fonte primária de nome/marca/foto, OFF
-// sempre em paralelo como fallback desses três campos (quando o Kodebar
-// não achar) e única fonte de nutrição. Roda tudo server-side (edge
-// function estoque-product-lookup + _shared/productLookup.ts) porque a
-// chave do Kodebar não pode ir pro bundle do client (diferente do OFF,
-// que é público/CORS-aberto e por isso não precisava de proxy antes).
+// Busca por EAN — Open Food Facts. Roda server-side (edge function
+// estoque-product-lookup + _shared/productLookup.ts) em vez de fetch()
+// direto do browser porque o download da foto pode esbarrar em CORS
+// dependendo do CDN — ver applyRemotePhoto/fetch-remote-image.
 const searchByEan = async () => {
   if (!form.value.ean) return;
   searchingEan.value = true;
@@ -656,16 +678,21 @@ const setPendingPhotoFile = (file: File): void => {
   pendingPhotoUrl.value = null; // escolha manual substitui a sugestão do OFF
 };
 
-// Baixa a foto do OpenFoodFacts e sobe pro bucket do item — usado pela busca
-// por EAN quando o item ainda não tem foto. Best-effort silencioso (falha
-// aqui nunca deve travar a busca/criação do item por causa da imagem).
+// Baixa a foto (Open Food Facts) e sobe pro bucket do item — usado pela
+// busca por EAN quando o item ainda não tem foto. Best-effort silencioso
+// (falha aqui nunca deve travar a busca/criação do item por causa da
+// imagem). O download passa pela edge function fetch-remote-image em vez
+// de fetch() direto do browser: dependendo do CDN a fonte não manda header
+// CORS, e fetch() cross-origin falha (silenciosamente, sem upload nenhum)
+// — só <img> tolera isso, por isso o preview antes de salvar funcionava
+// mas o upload de verdade não acontecia.
 const applyRemotePhoto = async (itemId: string, remoteUrl: string) => {
   if (!currentWorkspace.value) return;
   try {
-    const res = await fetch(remoteUrl);
-    if (!res.ok) return;
-    const blob = await res.blob();
-    if (!PHOTO_ACCEPTED_TYPES.includes(blob.type) || blob.size > PHOTO_MAX_SIZE_BYTES) return;
+    const { base64, contentType } = await callEdgeFunction<{ base64: string; contentType: string }>('fetch-remote-image', { url: remoteUrl });
+    if (!PHOTO_ACCEPTED_TYPES.includes(contentType)) return;
+    const blob = await (await fetch(`data:${contentType};base64,${base64}`)).blob();
+    if (blob.size > PHOTO_MAX_SIZE_BYTES) return;
     const processed = await trimAndCenter(blob).catch(() => blob);
     const path = `${currentWorkspace.value.id}/${itemId}/${Date.now()}-openfoodfacts.jpg`;
     const { error: upErr } = await supabase.storage.from('estoque-items').upload(path, processed, { upsert: true, contentType: 'image/jpeg' });
@@ -675,6 +702,48 @@ const applyRemotePhoto = async (itemId: string, remoteUrl: string) => {
     await fetchPhotoUrl(path);
   } catch {
     // silencioso — foto é um bônus da busca, não deve gerar erro pro usuário
+  }
+};
+
+// Busca sugestões de foto por nome/marca (Google Custom Search) — usuário
+// pediu porque a foto do OFF costuma ser foto de usuário, baixa qualidade.
+// Mostra uma grade de miniaturas em vez de aplicar a primeira sozinho.
+const handleSearchImageSuggestions = async () => {
+  if (!form.value.name) return;
+  searchingImageSuggestions.value = true;
+  imageSuggestionsMessage.value = '';
+  imageSuggestions.value = [];
+  try {
+    const brandName = brands.value.find((b) => b.id === form.value.brand_id)?.name || '';
+    const result = await callEdgeFunction<{ items: { url: string; thumbnailUrl: string; title: string }[] }>(
+      'search-product-image',
+      { name: form.value.name, brand: brandName },
+    );
+    if (result.items?.length) {
+      imageSuggestions.value = result.items;
+    } else {
+      imageSuggestionsMessage.value = 'Nenhuma sugestão encontrada.';
+    }
+  } catch (err: any) {
+    imageSuggestionsMessage.value = err?.message === 'google_cse_not_configured'
+      ? 'Busca de imagem não configurada.'
+      : (err?.message || 'Erro ao buscar sugestões de foto.');
+  } finally {
+    searchingImageSuggestions.value = false;
+  }
+};
+
+const selectImageSuggestion = async (url: string) => {
+  imageSuggestions.value = [];
+  imageSuggestionsMessage.value = '';
+  if (props.itemToEdit) {
+    await applyRemotePhoto(props.itemToEdit.id, url);
+    toastSuccess('Foto atualizada.');
+  } else {
+    if (pendingPhotoPreviewUrl.value) URL.revokeObjectURL(pendingPhotoPreviewUrl.value);
+    pendingPhotoFile.value = null;
+    pendingPhotoPreviewUrl.value = null;
+    pendingPhotoUrl.value = url;
   }
 };
 
