@@ -43,6 +43,16 @@ export const useAuth = () => {
     return data
   }
 
+  const signInWithGoogle = async () => {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/signin` },
+    })
+
+    if (error) throw error
+    return data
+  }
+
   const signOut = async () => {
     try {
       const { error } = await supabase.auth.signOut()
@@ -86,6 +96,7 @@ export const useAuth = () => {
     loading: computed(() => loading.value),
     signIn,
     signUp,
+    signInWithGoogle,
     signOut,
     initialize,
   }

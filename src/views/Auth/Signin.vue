@@ -19,9 +19,12 @@
                 </p>
               </div>
               <div>
-                <!-- <div class="grid grid-cols-1 gap-3">
+                <div class="grid grid-cols-1 gap-3">
                   <button
-                    class="inline-flex items-center justify-center gap-3 py-3 text-sm font-normal text-gray-700 transition-colors bg-gray-100 rounded-lg px-7 hover:bg-gray-200 hover:text-gray-800 dark:bg-white/5 dark:text-white/90 dark:hover:bg-white/10"
+                    type="button"
+                    :disabled="googleLoading"
+                    @click="handleGoogleSignIn"
+                    class="inline-flex items-center justify-center gap-3 py-3 text-sm font-normal text-gray-700 transition-colors bg-gray-100 rounded-lg px-7 hover:bg-gray-200 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-white/5 dark:text-white/90 dark:hover:bg-white/10"
                   >
                     <svg
                       width="20"
@@ -47,19 +50,14 @@
                         fill="#EB4335"
                       />
                     </svg>
-                    Entrar com Google
+                    {{ googleLoading ? 'Redirecionando...' : 'Entrar com Google' }}
                   </button>
                 </div>
-                <div class="relative py-3 sm:py-5">
-                  <div class="absolute inset-0 flex items-center">
-                    <div class="w-full border-t border-gray-200 dark:border-gray-800"></div>
-                  </div>
-                  <div class="relative flex justify-center text-sm">
-                    <span class="p-2 text-gray-400 bg-white dark:bg-gray-900 sm:px-5 sm:py-2"
-                      >Ou</span
-                    >
-                  </div>
-                </div> -->
+                <div class="flex items-center gap-3 py-3 sm:py-5">
+                  <div class="flex-1 border-t border-white/20 dark:border-white/10"></div>
+                  <span class="text-sm text-gray-500 dark:text-gray-400">Ou</span>
+                  <div class="flex-1 border-t border-white/20 dark:border-white/10"></div>
+                </div>
                 <form @submit.prevent="handleSubmit">
                   <div class="space-y-5">
                     <!-- Success Message -->
@@ -250,11 +248,13 @@ import { useRoute, useRouter } from 'vue-router'
 import FullScreenLayout from '@/components/layout/FullScreenLayout.vue'
 import { useVanta } from '@/composables/useVanta'
 import { useSupabaseErrors } from '@/composables/useSupabaseErrors'
+import { useAuth } from '@/composables/useAuth'
 import { supabase } from '@/lib/supabase'
 
 const route = useRoute()
 const router = useRouter()
 const { translateError } = useSupabaseErrors()
+const { signInWithGoogle } = useAuth()
 
 const email = ref('')
 const password = ref('')
@@ -264,6 +264,7 @@ const vantaRef = ref(null)
 const successMessage = ref('')
 const errorMessage = ref('')
 const loading = ref(false)
+const googleLoading = ref(false)
 
 useVanta(vantaRef)
 
@@ -284,6 +285,17 @@ onMounted(async () => {
 
 const togglePasswordVisibility = () => {
   showPassword.value = !showPassword.value
+}
+
+const handleGoogleSignIn = async () => {
+  try {
+    googleLoading.value = true
+    errorMessage.value = ''
+    await signInWithGoogle()
+  } catch (error: any) {
+    errorMessage.value = translateError(error)
+    googleLoading.value = false
+  }
 }
 
 const handleSubmit = async () => {

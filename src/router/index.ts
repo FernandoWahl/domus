@@ -570,7 +570,7 @@ router.beforeEach(async (to) => {
   }
 
   // Check if user has access to workspaces (except for auth pages and my-spaces)
-  if (isAuthenticated.value && to.name !== 'MySpaces' && to.name !== 'UserProfile' && to.name !== 'Signin' && to.name !== 'Signup' && to.name !== 'ResetPassword' && to.name !== 'Invite') {
+  if (isAuthenticated.value && to.name !== 'MySpaces' && to.name !== 'MySpacesNew' && to.name !== 'MySpacesEdit' && to.name !== 'UserProfile' && to.name !== 'Signin' && to.name !== 'Signup' && to.name !== 'ResetPassword' && to.name !== 'Invite') {
     const { useAuth } = await import('@/composables/useAuth')
     const { supabase } = await import('@/lib/supabase')
     const { user } = useAuth()
@@ -583,9 +583,9 @@ router.beforeEach(async (to) => {
           .eq('user_id', user.value.id)
           .limit(1)
         
-        // Se não tem nenhum workspace, redirecionar para my-spaces
+        // Se não tem nenhum workspace, redirecionar direto pro modal de criação
         if (!data || data.length === 0) {
-          return '/settings/my-spaces'
+          return '/settings/my-spaces/new'
         }
       } catch (err) {
         console.error('Erro ao verificar workspaces:', err)
