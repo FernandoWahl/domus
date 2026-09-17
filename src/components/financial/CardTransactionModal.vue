@@ -90,60 +90,8 @@
                     <!-- Category -->
                     <div class="col-span-1">
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
-                      <div class="relative">
-                        <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                          <div v-if="form.category_id" class="w-5 h-5 rounded overflow-hidden flex items-center justify-center" :style="{ backgroundColor: getSelectedCategory()?.color }">
-                            <VIcon :name="getSelectedCategory()?.icon_slug || 'fa-tag'" class="w-3 h-3 text-white" />
-                          </div>
-                          <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                          </svg>
-                        </span>
-                        <input
-                          v-model="categorySearch"
-                          @focus="showCategoryDropdown = true; filterCategories()"
-                          @blur="hideCategoryDropdown"
-                          @input="filterCategories"
-                          type="text"
-                          required
-                          placeholder="Buscar categoria..."
-                           class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                          autocomplete="off"
-                        />
-
-                        <!-- Dropdown -->
-                        <div
-                          v-if="showCategoryDropdown"
-                          class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-                        >
-                          <div
-                            @mousedown="selectCategory(null)"
-                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                          >
-                             <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                              </svg>
-                            </div>
-                            <span class="text-gray-500 dark:text-gray-400">Nenhuma categoria</span>
-                          </div>
-                          <div
-                            v-for="category in filteredCategories"
-                            :key="category.id"
-                            @mousedown="selectCategory(category)"
-                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                            :class="{ 'pl-8': category.parent_id }"
-                          >
-                            <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center" :style="{ backgroundColor: category.color }">
-                               <VIcon :name="category.icon_slug || 'fa-tag'" class="w-4 h-4 text-white" />
-                            </div>
-                            <span class="text-gray-900 dark:text-white">
-                              {{ category.name }}
-                            </span>
-                          </div>
-                      </div>
+                      <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type" />
                     </div>
-                  </div>
 
                     <!-- Fees -->
                     <div class="col-span-1">
@@ -187,52 +135,7 @@
                      </div>
 
                      <!-- Busca (aberto pelo "+" geral — usuário escolhe o cartão) -->
-                     <div v-else class="relative">
-                        <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                          <div v-if="form.credit_card_id" class="w-5 h-5 rounded overflow-hidden flex items-center justify-center">
-                            <VIcon :name="getBrandIcon(getSelectedCreditCard()?.brand || '')" class="w-5 h-5 text-gray-600 dark:text-gray-300" />
-                          </div>
-                          <VIcon v-else name="fa-credit-card" class="w-5 h-5" />
-                        </span>
-                        <input
-                          v-model="creditCardSearch"
-                          @focus="showCreditCardDropdown = true; filterCreditCards()"
-                          @blur="hideCreditCardDropdown"
-                          @input="filterCreditCards"
-                          type="text"
-                          required
-                          placeholder="Buscar cartão..."
-                          class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                          autocomplete="off"
-                        />
-
-                        <!-- Dropdown -->
-                        <div
-                          v-if="showCreditCardDropdown"
-                          class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-                        >
-                          <div
-                            @mousedown="selectCreditCard(null)"
-                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                          >
-                            <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                              <VIcon name="fa-credit-card" class="w-4 h-4 text-gray-400" />
-                            </div>
-                            <span class="text-gray-500 dark:text-gray-400">Nenhum cartão</span>
-                          </div>
-                          <div
-                            v-for="card in filteredCreditCards"
-                            :key="card.id"
-                            @mousedown="selectCreditCard(card)"
-                            class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                          >
-                            <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center">
-                              <VIcon :name="getBrandIcon(card.brand || '')" class="w-4 h-4 text-gray-600 dark:text-gray-300" />
-                            </div>
-                            <span class="text-gray-900 dark:text-white">{{ card.name }}</span>
-                          </div>
-                        </div>
-                     </div>
+                     <CreditCardPicker v-else :model-value="form.credit_card_id" @update:model-value="handleCreditCardSelect" :cards="creditCards" />
                 </div>
 
                 <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
@@ -318,7 +221,7 @@
                        <textarea
                          v-model="form.notes"
                          rows="3"
-                         class="w-full flex-1 px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:text-white resize-none"
+                         class="w-full flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white resize-none"
                          placeholder="Detalhes adicionais..."
                        ></textarea>
                     </div>
@@ -458,6 +361,8 @@ import { storeToRefs } from 'pinia';
 import { useToast } from '@/composables/useToast';
 import { useAuth } from '@/composables/useAuth';
 import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
+import CreditCardPicker from '@/components/financial/CreditCardPicker.vue';
+import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
@@ -570,8 +475,6 @@ const formatCurrencyShort = (value: number) => {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
 };
 
-const creditCardSearch = ref('');
-const showCreditCardDropdown = ref(false);
 
 interface InvoiceOption {
     key: string;
@@ -715,83 +618,14 @@ const launchDateConfig = {
     altFormat: 'd/m/Y H:i'
 };
 
-const showCategoryDropdown = ref(false);
-const categorySearch = ref('');
-const filteredCategories = ref<Category[]>([]);
-
-const availableCategories = computed(() => {
-    return categories.value.filter(cat => cat.type === form.value.type);
-});
-
-const filteredCreditCards = computed(() => {
-    let list = creditCards.value.filter(card => !card.archived || card.id === form.value.credit_card_id);
-    if (!creditCardSearch.value) return list;
-    return list.filter(card => card.name.toLowerCase().includes(creditCardSearch.value.toLowerCase()));
-});
-
-const filterCategories = () => {
-    const search = categorySearch.value.toLowerCase();
-
-    if (!search) {
-        const buildFlatTree = (parentId: string | null = null): Category[] => {
-            const result: Category[] = [];
-            const children = availableCategories.value.filter(cat => cat.parent_id === parentId);
-
-            for (const category of children) {
-                result.push(category);
-                result.push(...buildFlatTree(category.id));
-            }
-            return result;
-        };
-        filteredCategories.value = buildFlatTree();
-    } else {
-        filteredCategories.value = availableCategories.value.filter(cat =>
-            cat.name.toLowerCase().includes(search)
-        );
-    }
-};
-
-const getSelectedCategory = () => {
-    return categories.value.find(c => c.id === form.value.category_id);
-};
-
-const selectCategory = (category: Category | null) => {
-    if (category) {
-        form.value.category_id = category.id;
-        categorySearch.value = category.name;
-    } else {
-        form.value.category_id = '';
-        categorySearch.value = '';
-    }
-    showCategoryDropdown.value = false;
-};
-
-const hideCategoryDropdown = () => {
-    setTimeout(() => { showCategoryDropdown.value = false; }, 200);
-};
 
 const getSelectedCreditCard = () => {
     return creditCards.value.find(c => c.id === form.value.credit_card_id);
 };
 
-const selectCreditCard = (card: CreditCard | null) => {
-    if (card) {
-        form.value.credit_card_id = card.id;
-        creditCardSearch.value = card.name;
-    } else {
-        form.value.credit_card_id = null;
-        creditCardSearch.value = '';
-    }
-    showCreditCardDropdown.value = false;
-    loadInvoiceOptions(form.value.credit_card_id);
-};
-
-const filterCreditCards = () => {
-    // Lógica no computed
-};
-
-const hideCreditCardDropdown = () => {
-    setTimeout(() => { showCreditCardDropdown.value = false; }, 200);
+const handleCreditCardSelect = (cardId: string | null) => {
+    form.value.credit_card_id = cardId;
+    loadInvoiceOptions(cardId);
 };
 
 const getBrandIcon = (brand: string) => {
@@ -1129,9 +963,6 @@ watch(() => props.isOpen, (newVal) => {
         if (props.transactionToEdit) {
             const tx = props.transactionToEdit;
 
-            categorySearch.value = '';
-            creditCardSearch.value = '';
-
             form.value = {
                 type: tx.type,
                 amount: Math.abs(tx.amount),
@@ -1150,12 +981,6 @@ watch(() => props.isOpen, (newVal) => {
             };
             selectedReceiptFile.value = null;
             removeExistingReceipt.value = false;
-
-            const cat = categories.value.find(c => c.id === tx.category_id);
-            if (cat) categorySearch.value = cat.name;
-
-            const card = creditCards.value.find(c => c.id === form.value.credit_card_id);
-            if (card) creditCardSearch.value = card.name;
 
             loadInvoiceOptions(form.value.credit_card_id, tx.invoice_id);
 
@@ -1187,13 +1012,6 @@ watch(() => props.isOpen, (newVal) => {
             };
             selectedReceiptFile.value = null;
             removeExistingReceipt.value = false;
-            categorySearch.value = '';
-            creditCardSearch.value = '';
-
-            if (props.presetCreditCardId) {
-                const card = creditCards.value.find(c => c.id === props.presetCreditCardId);
-                if (card) creditCardSearch.value = card.name;
-            }
 
             loadInvoiceOptions(form.value.credit_card_id);
 
@@ -1206,12 +1024,10 @@ watch(() => props.isOpen, (newVal) => {
                 );
                 if (match) {
                     form.value.category_id = match.id;
-                    categorySearch.value = match.name;
                 }
             }
         }
 
-        filterCategories();
         setTimeout(() => amountInput.value?.focus(), 100);
     }
 });
@@ -1223,8 +1039,6 @@ watch(() => form.value.type, () => {
         ? categories.value.find(c => c.name === 'Estorno' && c.type === 'income')
         : null;
     form.value.category_id = estornoCategory?.id || '';
-    categorySearch.value = estornoCategory ? estornoCategory.name : '';
-    filterCategories();
 
     if (form.value.type !== 'expense') {
         form.value.installments = 1;

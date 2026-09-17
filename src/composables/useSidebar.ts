@@ -29,6 +29,12 @@ interface SidebarContextType {
   isHovered: Ref<boolean>
   activeItem: Ref<string | null>
   openSubmenu: Ref<string | null>
+  // Posição de scroll da navegação da sidebar — cada rota tem seu próprio
+  // <AdminLayout>/<AppSidebar>, então a sidebar inteira é desmontada e
+  // remontada a cada navegação. Sem guardar isso aqui, no SidebarProvider
+  // (que é montado 1x na raiz, nunca desmonta), clicar num item mais embaixo
+  // do menu sempre voltava o scroll da sidebar pro topo.
+  navScrollTop: Ref<number>
   toggleSidebar: () => void
   toggleMobileSidebar: () => void
   setIsHovered: (isHovered: boolean) => void
@@ -45,6 +51,7 @@ export function useSidebarProvider() {
   const isHovered = ref(false)
   const activeItem = ref<string | null>(null)
   const openSubmenu = ref<string | null>(null)
+  const navScrollTop = ref(0)
 
   const handleResize = () => {
     // 1024px = mesmo breakpoint `lg:` usado no CSS (AppSidebar.vue) pra
@@ -97,6 +104,7 @@ export function useSidebarProvider() {
     isHovered,
     activeItem,
     openSubmenu,
+    navScrollTop,
     toggleSidebar,
     toggleMobileSidebar,
     setIsHovered,

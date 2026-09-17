@@ -43,13 +43,14 @@
         @mousedown="selectAccount(account)"
         class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
       >
-        <div class="w-6 h-6 rounded-lg overflow-hidden mr-3">
+        <div class="w-6 h-6 rounded-lg overflow-hidden mr-3 shrink-0">
           <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
           <svg v-else class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
           </svg>
         </div>
         <span class="text-gray-900 dark:text-white truncate">{{ account.name }}</span>
+        <span class="ml-1.5 text-xs text-gray-400 dark:text-gray-500 shrink-0">({{ balanceLabel(account.id) }})</span>
       </div>
       <div v-if="filteredAccounts.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
         Nenhuma conta encontrada
@@ -59,10 +60,16 @@
 </template>
 
 <script setup lang="ts">
-// Mesmo padrão visual/UX do seletor de conta de TransactionModal.vue —
-// virou componente reusável pra usar fora do form de transação (ex: seleção
-// de conta vinculada em Objetivos).
+// Único seletor de conta do app (input com busca + logo da instituição) —
+// usado em todo formulário que escolhe conta, em vez de cada tela ter seu
+// próprio <select>. Saldo no combo respeita a preferência global de
+// exibição de saldos (useBalanceVisibility) — some mesmo com o valor
+// mascarado, não deixa passar batido pra quem escondeu saldo no resto do app.
 import { ref, computed, watch } from 'vue'
+import { supabase } from '@/lib/supabase'
+import { useWorkspaceStore } from '@/stores/workspace'
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility'
+import { storeToRefs } from 'pinia'
 
 interface Account {
   id: string
@@ -72,15 +79,35 @@ interface Account {
 }
 
 const props = defineProps<{
-  modelValue: string | null
+  modelValue: string | null | undefined
   accounts: Account[]
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 
+const workspaceStore = useWorkspaceStore()
+const { currentWorkspace } = storeToRefs(workspaceStore)
+const { showBalances } = useBalanceVisibility()
+
 const search = ref('')
 const showDropdown = ref(false)
 const filteredAccounts = ref<Account[]>([])
+const balances = ref<Record<string, number>>({})
+
+const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
+const balanceLabel = (accountId: string) => (showBalances.value ? formatCurrency(balances.value[accountId] || 0) : '••••••')
+
+const fetchBalances = async () => {
+  if (!currentWorkspace.value) return
+  const now = new Date()
+  const monthDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+  const { data } = await supabase.rpc('get_balances_for_month', { p_month: monthDate, p_workspace_id: currentWorkspace.value.id })
+  const map: Record<string, number> = {}
+  ;(data || []).forEach((r: any) => { map[r.account_id] = Number(r.saldo_atual) || 0 })
+  balances.value = map
+}
+
+watch(currentWorkspace, fetchBalances, { immediate: true })
 
 const availableAccounts = computed(() => props.accounts.filter((a) => !a.archived || a.id === props.modelValue))
 

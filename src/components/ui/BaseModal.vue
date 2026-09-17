@@ -124,16 +124,24 @@ const emit = defineEmits<{ close: [] }>();
 // w-full h-full (classes base no template); a largura por size só vale a
 // partir do breakpoint sm (≥640px), onde o modal volta a ser um cartão
 // centralizado. Sem fullScreenOnMobile: a largura vale em qualquer tamanho.
-const sizeClasses = computed(() => {
-  const prefix = props.fullScreenOnMobile ? "sm:" : "";
-  const widths: Record<typeof props.size, string> = {
-    sm: `${prefix}w-96 ${prefix}max-w-[90vw]`,
-    md: `${prefix}w-full ${prefix}max-w-lg`,
-    lg: `${prefix}w-full ${prefix}max-w-2xl`,
-    xl: `${prefix}w-full ${prefix}max-w-3xl`,
-  };
-  return widths[props.size];
-});
+// Classes escritas por extenso (não concatenadas em runtime) — o scanner
+// estático do Tailwind não enxerga classes montadas via template
+// string/prefixo e não gera o CSS delas.
+const sizeClassesWithMobile: Record<typeof props.size, string> = {
+  sm: "sm:w-96 sm:max-w-[90vw]",
+  md: "sm:w-full sm:max-w-lg",
+  lg: "sm:w-full sm:max-w-2xl",
+  xl: "sm:w-full sm:max-w-3xl",
+};
+const sizeClassesAlways: Record<typeof props.size, string> = {
+  sm: "w-96 max-w-[90vw]",
+  md: "w-full max-w-lg",
+  lg: "w-full max-w-2xl",
+  xl: "w-full max-w-3xl",
+};
+const sizeClasses = computed(() =>
+  props.fullScreenOnMobile ? sizeClassesWithMobile[props.size] : sizeClassesAlways[props.size]
+);
 
 const onBackdropClick = () => {
   if (props.closeOnBackdrop) emit("close");

@@ -66,7 +66,7 @@ import { ref, computed, watch } from 'vue'
 interface Category {
   id: string
   name: string
-  type: 'income' | 'expense' | 'both' | 'estoque'
+  type: 'income' | 'expense' | 'both' | 'estoque' | 'goal'
   color?: string | null
   icon_slug?: string | null
   parent_id?: string | null
@@ -75,7 +75,7 @@ interface Category {
 const props = defineProps<{
   modelValue: string | null
   categories: Category[]
-  type: 'income' | 'expense' | 'estoque'
+  type: 'income' | 'expense' | 'estoque' | 'goal'
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
@@ -87,8 +87,11 @@ const filteredCategories = ref<Category[]>([])
 // 'both' cobre categorias globais compartilhadas entre receita/despesa (ex:
 // "Ajuste de Saldo") — os modais originais filtram só por igualdade exata de
 // tipo; aqui optei por incluir 'both' de propósito (senão essas categorias
-// nunca apareceriam nesse picker).
-const availableCategories = computed(() => props.categories.filter((c) => c.type === props.type || c.type === 'both'))
+// nunca apareceriam nesse picker). Não se aplica a estoque/objetivo, que têm
+// tipo próprio sem equivalente "both".
+const availableCategories = computed(() =>
+  props.categories.filter((c) => c.type === props.type || (c.type === 'both' && props.type !== 'estoque' && props.type !== 'goal'))
+)
 
 // Mesma função de TransactionModal.vue (buildFlatTree): ordena categoria pai
 // seguida imediatamente de cada filha, em vez da ordem crua do array — é o

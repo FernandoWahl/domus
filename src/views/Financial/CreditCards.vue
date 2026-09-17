@@ -398,70 +398,7 @@
         <form id="credit-card-form" @submit.prevent="saveCard" class="space-y-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta para Pagamento</label>
-            <div class="relative">
-              <input
-                v-model="accountSearch"
-                @focus="showAccountDropdown = true; filterAccounts()"
-                @blur="hideAccountDropdown"
-                @input="filterAccounts"
-                type="text"
-                placeholder="Buscar conta..."
-                class="h-11 w-full appearance-none rounded-lg border border-gray-300 px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-              />
-              <span class="absolute left-0 top-1/2 flex h-11 w-[46px] -translate-y-1/2 items-center justify-center border-r border-gray-200 dark:border-gray-800">
-                <div v-if="modal.form.default_payment_account_id" class="w-5 h-5 flex items-center justify-center">
-                  <img 
-                    v-if="getSelectedAccount(modal.form.default_payment_account_id)?.institutions?.logo_base64" 
-                    :src="getSelectedAccount(modal.form.default_payment_account_id).institutions.logo_base64" 
-                    alt="" 
-                    class="w-5 h-5 rounded object-cover" 
-                  />
-                  <VIcon 
-                    v-else 
-                    :name="getAccountTypeIcon(getSelectedAccount(modal.form.default_payment_account_id)?.type || 'checking')" 
-                    class="w-5 h-5 text-gray-600 dark:text-gray-300" 
-                  />
-                </div>
-                <VIcon v-else name="fa-university" class="w-5 h-5 text-gray-400" />
-              </span>
-              
-              <!-- Dropdown -->
-              <div
-                v-if="showAccountDropdown"
-                class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-              >
-                <div
-                  @mousedown="selectAccount(null)"
-                  class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                >
-                  <div class="w-6 h-6 mr-3 flex items-center justify-center">
-                    <VIcon name="fa-ban" class="w-6 h-6 text-gray-400" />
-                  </div>
-                  <span class="text-gray-500 dark:text-gray-400">Nenhuma conta</span>
-                </div>
-                <div
-                  v-for="account in filteredAccounts"
-                  :key="account.id"
-                  @mousedown="selectAccount(account)"
-                  class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                >
-                  <div class="w-6 h-6 mr-3 flex items-center justify-center">
-                    <img 
-                      v-if="account.institutions?.logo_base64" 
-                      :src="account.institutions.logo_base64" 
-                      alt="" 
-                      class="w-6 h-6 rounded-lg object-cover" 
-                    />
-                    <VIcon 
-                      v-else 
-                      :name="getAccountTypeIcon(account.type)" 
-                      class="w-6 h-6 text-gray-600 dark:text-gray-300" 
-                    />
-                  </div>
-                  <span class="text-gray-900 dark:text-white">{{ account.name }}</span>
-                </div>
-              </div>
-            </div>
+            <AccountPicker v-model="modal.form.default_payment_account_id" :accounts="accounts" />
           </div>
 
           <div>
@@ -799,14 +736,6 @@
       leave-to-class="opacity-0 translate-y-4 scale-95"
     >
       <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-        <!-- Novo Cartão -->
-        <button @click="openCreateModal" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Novo Cartão</span>
-          <div class="w-10 h-10 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-          </div>
-        </button>
-
         <!-- Despesa de Cartão -->
         <button @click="openNewCardTransaction('expense')" class="flex items-center gap-3 group mr-2">
           <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Despesa de Cartão</span>
@@ -820,6 +749,14 @@
           <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Estorno de Cartão</span>
           <div class="w-10 h-10 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
+          </div>
+        </button>
+
+        <!-- Novo Cartão -->
+        <button @click="openCreateModal" class="flex items-center gap-3 group mr-2">
+          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Novo Cartão</span>
+          <div class="w-10 h-10 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
           </div>
         </button>
       </div>
@@ -909,6 +846,7 @@ import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import Button from '@/components/ui/Button.vue';
 import CardBrandIcon from '@/components/financial/CardBrandIcon.vue';
+import AccountPicker from '@/components/financial/AccountPicker.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -1064,20 +1002,10 @@ const modal = ref<{
   }
 });
 
-// Estados para dropdown customizado de instituições
-const showInstitutionDropdown = ref(false);
-const institutionSearch = ref('');
-const filteredInstitutions = ref<any[]>([]);
-
 // Estados para dropdown customizado de bandeiras
 const showBrandDropdown = ref(false);
 const brandSearch = ref('');
 const filteredBrands = ref<any[]>([]);
-
-// Estados para dropdown customizado de contas
-const showAccountDropdown = ref(false);
-const accountSearch = ref('');
-const filteredAccounts = ref<any[]>([]);
 
 // Estado para input de novos dígitos
 const newDigits = ref('');
@@ -1243,10 +1171,6 @@ const fetchInstitutions = async () => {
 
     if (error) throw error;
     institutions.value = data || [];
-    // Filtrar dinheiro físico da lista inicial
-    filteredInstitutions.value = (data || []).filter(inst => 
-      inst.id !== 'b3a76cf0-a62b-4ce9-8d18-7d74dd06cd2d'
-    );
   } catch (err) {
     console.error('Erro ao buscar instituições:', err);
   }
@@ -1275,39 +1199,9 @@ const fetchAccounts = async () => {
 
     if (error) throw error;
     accounts.value = data || [];
-    filterAccounts();
   } catch (err) {
     console.error('Erro ao buscar contas:', err);
   }
-};
-
-const filterInstitutions = () => {
-  const search = institutionSearch.value.toLowerCase();
-  filteredInstitutions.value = institutions.value.filter(inst => 
-    inst.name.toLowerCase().includes(search) && 
-    inst.id !== 'b3a76cf0-a62b-4ce9-8d18-7d74dd06cd2d' // Excluir dinheiro físico
-  );
-};
-
-const selectInstitution = (institution: any) => {
-  modal.value.form.institution_id = institution.id;
-  institutionSearch.value = institution.name;
-  
-  // Se o nome estiver vazio, definir como "Cartão [Nome da Instituição]"
-  if (!modal.value.form.name.trim()) {
-    modal.value.form.name = `Cartão ${institution.name}`;
-  }
-  showInstitutionDropdown.value = false;
-};
-
-const hideInstitutionDropdown = () => {
-  setTimeout(() => {
-    showInstitutionDropdown.value = false;
-  }, 200);
-};
-
-const getSelectedInstitution = () => {
-  return institutions.value.find(i => i.id === modal.value.form.institution_id);
 };
 
 const filterBrands = () => {
@@ -1334,36 +1228,16 @@ const getBrandIcon = (brandName: string) => {
   return brand?.icon || 'fa-credit-card';
 };
 
-const filterAccounts = () => {
-  const search = accountSearch.value.toLowerCase();
-  // Esconde contas arquivadas, exceto a já selecionada como conta padrão (edição).
-  const visible = accounts.value.filter(account => !account.archived || account.id === modal.value.form.default_payment_account_id);
-  filteredAccounts.value = visible.filter(account =>
-    account.name.toLowerCase().includes(search)
-  );
-};
-
-const selectAccount = (account: any) => {
-  if (account) {
-    modal.value.form.default_payment_account_id = account.id;
-    accountSearch.value = account.name;
-    
-    // Se o nome estiver vazio, definir como "Cartão [Nome da Instituição]"
-    if (!modal.value.form.name.trim() && account.institutions?.name) {
-      modal.value.form.name = `Cartão ${account.institutions.name}`;
-    }
-  } else {
-    modal.value.form.default_payment_account_id = null;
-    accountSearch.value = '';
+// AccountPicker muda default_payment_account_id direto via v-model — esse
+// watch preserva o auto-preenchimento de nome ("Cartão [Instituição]") que
+// antes rolava dentro do selectAccount manual.
+watch(() => modal.value.form.default_payment_account_id, (accountId) => {
+  if (!accountId || modal.value.form.name.trim()) return;
+  const account = accounts.value.find(a => a.id === accountId);
+  if (account?.institutions?.name) {
+    modal.value.form.name = `Cartão ${account.institutions.name}`;
   }
-  showAccountDropdown.value = false;
-};
-
-const hideAccountDropdown = () => {
-  setTimeout(() => {
-    showAccountDropdown.value = false;
-  }, 200);
-};
+});
 
 const getAccountName = (accountId: string | null) => {
   if (!accountId) return null;
@@ -1893,13 +1767,10 @@ onMounted(() => {
   
   // Inicializar lista de bandeiras
   filteredBrands.value = brands;
-  filteredAccounts.value = accounts.value;
-  
+
   // Verificar rota inicial para abrir modal se necessário
   if (route.path === '/credit-cards/new') {
-    institutionSearch.value = '';
     brandSearch.value = '';
-    accountSearch.value = '';
     newDigits.value = '';
     modal.value = {
       show: true,
@@ -1929,11 +1800,7 @@ onMounted(() => {
       setTimeout(() => {
         const card = cards.value.find(c => c.id === cardId);
         if (card) {
-          const institution = institutions.value.find(i => i.id === card.institution_id);
-          const account = accounts.value.find(a => a.id === card.default_payment_account_id);
-          institutionSearch.value = institution?.name || '';
           brandSearch.value = card.brand || '';
-          accountSearch.value = account?.name || '';
           modal.value = {
             show: true,
             loading: false,
@@ -1993,9 +1860,7 @@ watch(statusFilter, () => {
 // Watcher para controlar modal via rotas
 watch(() => route.path, (newPath) => {
   if (newPath === '/credit-cards/new') {
-    institutionSearch.value = '';
     brandSearch.value = '';
-    accountSearch.value = '';
     newDigits.value = '';
     modal.value = {
       show: true,
@@ -2021,14 +1886,10 @@ watch(() => route.path, (newPath) => {
     if (cardId && cards.value.length > 0) {
       const card = cards.value.find(c => c.id === cardId);
       if (card) {
-        const institution = institutions.value.find(i => i.id === card.institution_id);
         const brand = brands.find(b => b.name === card.brand);
-        const account = accounts.value.find(a => a.id === card.default_payment_account_id);
-        
-        institutionSearch.value = institution?.name || '';
+
         brandSearch.value = brand?.name || '';
-        accountSearch.value = account?.name || '';
-        
+
         modal.value = {
           show: true,
           loading: false,
@@ -2065,14 +1926,10 @@ watch(cards, async () => {
     if (cardId && cards.value.length > 0) {
       const card = cards.value.find(c => c.id === cardId);
       if (card) {
-        const institution = institutions.value.find(i => i.id === card.institution_id);
         const brand = brands.find(b => b.name === card.brand);
-        const account = accounts.value.find(a => a.id === card.default_payment_account_id);
-        
-        institutionSearch.value = institution?.name || '';
+
         brandSearch.value = brand?.name || '';
-        accountSearch.value = account?.name || '';
-        
+
         modal.value = {
           show: true,
           loading: false,

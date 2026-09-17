@@ -34,10 +34,7 @@
             </div>
             <div v-if="entrada > 0">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Conta</label>
-              <select v-model="accountId" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm dark:bg-gray-800 dark:border-gray-600 dark:text-white">
-                <option value="" disabled>Selecione</option>
-                <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-              </select>
+              <AccountPicker v-model="accountId" :accounts="accounts" />
             </div>
           </div>
 
@@ -87,6 +84,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';
 import { useToast } from '@/composables/useToast';
 import BaseModal from '@/components/ui/BaseModal.vue';
+import AccountPicker from '@/components/financial/AccountPicker.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import Button from '@/components/ui/Button.vue';
@@ -110,8 +108,8 @@ const entrada = ref(0);
 const quantidade = ref(2);
 const valorParcela = ref(0);
 const date = ref('');
-const accountId = ref('');
-const accounts = ref<{ id: string; name: string }[]>([]);
+const accountId = ref<string | null>('');
+const accounts = ref<{ id: string; name: string; institutions?: { logo_base64?: string | null } | null }[]>([]);
 const loading = ref(false);
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -147,11 +145,11 @@ const fetchAccounts = async () => {
   if (!currentWorkspace.value) return;
   const { data } = await supabase
     .from('accounts')
-    .select('id, name')
+    .select('id, name, institutions(logo_base64)')
     .eq('workspace_id', currentWorkspace.value.id)
     .eq('archived', false)
     .order('name');
-  accounts.value = data || [];
+  accounts.value = (data || []).map((a: any) => ({ ...a, institutions: Array.isArray(a.institutions) ? a.institutions[0] : a.institutions }));
 };
 
 watch(() => props.show, (isShown) => {

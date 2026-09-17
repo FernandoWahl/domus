@@ -26,107 +26,13 @@
         <!-- Conta -->
         <div v-if="importType === 'account'" class="max-w-md">
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</label>
-          <div class="relative">
-            <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-              <div v-if="targetId" class="w-5 h-5 rounded overflow-hidden">
-                <img v-if="getSelectedAccount()?.institutions?.logo_base64" :src="getSelectedAccount()?.institutions?.logo_base64" alt="" class="w-full h-full object-cover" />
-                <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
-              </div>
-              <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-              </svg>
-            </span>
-            <input
-              v-model="targetSearch"
-              @focus="showTargetDropdown = true"
-              @blur="hideTargetDropdown"
-              type="text"
-              required
-              placeholder="Buscar conta..."
-              class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-              autocomplete="off"
-            />
-            <div
-              v-if="showTargetDropdown"
-              class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-            >
-              <div
-                @mousedown="selectTarget(null)"
-                class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-              >
-                <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                  <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                  </svg>
-                </div>
-                <span class="text-gray-500 dark:text-gray-400">Nenhuma conta</span>
-              </div>
-              <div
-                v-for="account in filteredAccounts"
-                :key="account.id"
-                @mousedown="selectTarget(account)"
-                class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-              >
-                <div class="w-6 h-6 rounded-lg overflow-hidden mr-3">
-                  <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
-                  <svg v-else class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                  </svg>
-                </div>
-                <span class="text-gray-900 dark:text-white">{{ account.name }}</span>
-              </div>
-            </div>
-          </div>
+          <AccountPicker v-model="targetId" :accounts="accounts" />
         </div>
 
         <!-- Cartão de Crédito -->
         <div v-else class="max-w-md">
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</label>
-          <div class="relative">
-            <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-              <div v-if="targetId" class="w-5 h-5 rounded overflow-hidden flex items-center justify-center">
-                <VIcon :name="getBrandIcon(getSelectedCreditCard()?.brand || '')" class="w-5 h-5 text-gray-600 dark:text-gray-300" />
-              </div>
-              <VIcon v-else name="fa-credit-card" class="w-5 h-5" />
-            </span>
-            <input
-              v-model="targetSearch"
-              @focus="showTargetDropdown = true"
-              @blur="hideTargetDropdown"
-              type="text"
-              required
-              placeholder="Buscar cartão..."
-              class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-              autocomplete="off"
-            />
-            <div
-              v-if="showTargetDropdown"
-              class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-            >
-              <div
-                @mousedown="selectTarget(null)"
-                class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-              >
-                <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                  <VIcon name="fa-credit-card" class="w-4 h-4 text-gray-400" />
-                </div>
-                <span class="text-gray-500 dark:text-gray-400">Nenhum cartão</span>
-              </div>
-              <div
-                v-for="card in filteredCreditCards"
-                :key="card.id"
-                @mousedown="selectTarget(card)"
-                class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-              >
-                <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center">
-                  <VIcon :name="getBrandIcon(card.brand || '')" class="w-4 h-4 text-gray-600 dark:text-gray-300" />
-                </div>
-                <span class="text-gray-900 dark:text-white">{{ card.name }}</span>
-              </div>
-            </div>
-          </div>
+          <CreditCardPicker v-model="targetId" :cards="creditCards" />
         </div>
 
         <!-- Upload -->
@@ -401,6 +307,8 @@ import PillTabs from '@/components/ui/PillTabs.vue'
 import Button from '@/components/ui/Button.vue'
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue'
 import CategoryPicker from '@/components/financial/CategoryPicker.vue'
+import AccountPicker from '@/components/financial/AccountPicker.vue'
+import CreditCardPicker from '@/components/financial/CreditCardPicker.vue'
 import TagMultiSelect from '@/components/common/TagMultiSelect.vue'
 import { generateAccountImportTemplate, generateCreditCardImportTemplate, downloadWorkbookBuffer } from '@/utils/importTemplate'
 
@@ -464,9 +372,7 @@ const accounts = ref<AccountOption[]>([])
 const categories = ref<CategoryOption[]>([])
 const tags = ref<TagOption[]>([])
 const creditCards = ref<CreditCardOption[]>([])
-const targetId = ref<string>('')
-const targetSearch = ref('')
-const showTargetDropdown = ref(false)
+const targetId = ref<string | null>('')
 
 const selectedFile = ref<File | null>(null)
 const isDragging = ref(false)
@@ -481,16 +387,6 @@ const selectedRows = ref<Record<number, boolean>>({})
 const categorizationSkippedCount = ref(0)
 const validationProgress = ref<{ message: string; current?: number; total?: number } | null>(null)
 const useAiCategorization = ref(true)
-
-const filteredAccounts = computed(() => {
-  if (!targetSearch.value) return accounts.value
-  return accounts.value.filter((a) => a.name.toLowerCase().includes(targetSearch.value.toLowerCase()))
-})
-
-const filteredCreditCards = computed(() => {
-  if (!targetSearch.value) return creditCards.value
-  return creditCards.value.filter((c) => c.name.toLowerCase().includes(targetSearch.value.toLowerCase()))
-})
 
 const canValidate = computed(() => !!targetId.value && !!selectedFile.value && !validating.value)
 
@@ -511,35 +407,15 @@ const sortedPreviewRows = computed(() =>
 const selectedCount = computed(() => Object.values(selectedRows.value).filter(Boolean).length)
 const canCommit = computed(() => selectedCount.value > 0 && !committing.value)
 
-const getSelectedAccount = () => accounts.value.find((a) => a.id === targetId.value)
-const getSelectedCreditCard = () => creditCards.value.find((c) => c.id === targetId.value)
-const getBrandIcon = (brand: string) => `fa-cc-${brand?.toLowerCase() || 'visa'}`
-
 const onTypeChange = (value: ImportType) => {
   importType.value = value
   targetId.value = ''
-  targetSearch.value = ''
-  showTargetDropdown.value = false
   resetPreview()
 }
 
-const selectTarget = (option: AccountOption | CreditCardOption | null) => {
-  if (!option) {
-    targetId.value = ''
-    targetSearch.value = ''
-  } else {
-    targetId.value = option.id
-    targetSearch.value = option.name
-  }
-  showTargetDropdown.value = false
-  resetPreview()
-}
-
-const hideTargetDropdown = () => {
-  setTimeout(() => {
-    showTargetDropdown.value = false
-  }, 200)
-}
+// AccountPicker/CreditCardPicker mudam targetId direto via v-model — esse
+// watch garante que trocar de conta/cartão sempre reseta o preview.
+watch(targetId, () => resetPreview())
 
 const resetPreview = () => {
   previewRows.value = []

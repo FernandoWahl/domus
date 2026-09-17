@@ -17,6 +17,7 @@
               { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: categories.filter(c => c.type === 'expense').length },
               { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: categories.filter(c => c.type === 'income').length },
               { value: 'estoque', label: 'Estoque', activeColor: 'text-amber-600', count: categories.filter(c => c.type === 'estoque').length },
+              { value: 'goal', label: 'Objetivos', activeColor: 'text-violet-600', count: categories.filter(c => c.type === 'goal').length },
             ]"
           />
 
@@ -47,9 +48,9 @@
         </div>
       </div>
 
-      <!-- Mês Carousel — sem sentido pra categoria de estoque (não tem "gasto
-           do mês", é só um dicionário de nome/ícone/cor). -->
-      <div v-if="typeFilter !== 'estoque'" class="mb-6">
+      <!-- Mês Carousel — sem sentido pra categoria de estoque/objetivo (não
+           tem "gasto do mês", é só um dicionário de nome/ícone/cor). -->
+      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-6">
         <MonthCarousel v-model="selectedMonth" full-width bordered />
       </div>
 
@@ -73,7 +74,7 @@
             @edit="openEditModal"
             @delete="confirmDelete"
             @create-child="openCreateChildModal"
-            @view-transactions="(cat: any) => cat.type === 'estoque' ? router.push(`/categories/edit/${cat.id}`) : router.push(`/categories/${cat.id}`)"
+            @view-transactions="(cat: any) => (cat.type === 'estoque' || cat.type === 'goal') ? router.push(`/categories/edit/${cat.id}`) : router.push(`/categories/${cat.id}`)"
           />
         </div>
       </div>
@@ -106,7 +107,8 @@
               :options="[
                 { value: 'expense', label: 'Despesa' },
                 { value: 'income', label: 'Receita' },
-                { value: 'estoque', label: 'Estoque' }
+                { value: 'estoque', label: 'Estoque' },
+                { value: 'goal', label: 'Objetivos' }
               ]"
             />
           </div>
@@ -136,7 +138,7 @@
                   color: modal.parentCategory.color || '#6b7280'
                 }"
               >
-                {{ modal.parentCategory.type === 'expense' ? 'Despesa' : modal.parentCategory.type === 'income' ? 'Receita' : 'Estoque' }}
+                {{ typeLabel(modal.parentCategory.type) }}
               </span>
             </div>
           </div>
@@ -163,7 +165,7 @@
             </p>
           </div>
 
-          <div v-if="modal.form.type !== 'estoque'">
+          <div v-if="modal.form.type !== 'estoque' && modal.form.type !== 'goal'">
             <div class="flex items-center justify-between mb-2">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Instruções pra IA (opcional)
@@ -190,7 +192,7 @@
             </p>
           </div>
 
-          <div v-if="modal.form.type !== 'estoque'">
+          <div v-if="modal.form.type !== 'estoque' && modal.form.type !== 'goal'">
             <CheckboxSingle
               v-model="modal.form.is_essential"
               label="Categoria essencial"
@@ -339,10 +341,12 @@ const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { success, error } = useNotification();
 
 
+type CategoryType = 'income' | 'expense' | 'estoque' | 'goal';
+
 interface Category {
   id: string;
   name: string;
-  type: 'income' | 'expense' | 'estoque';
+  type: CategoryType;
   parent_id: string | null;
   is_essential: boolean;
   color: string | null;
@@ -351,10 +355,12 @@ interface Category {
   children?: Category[];
 }
 
+const typeLabel = (type: CategoryType) => ({ expense: 'Despesa', income: 'Receita', estoque: 'Estoque', goal: 'Objetivos' })[type];
+
 const loading = ref(false);
 const categories = ref<Category[]>([]);
 const searchQuery = ref('');
-const typeFilter = ref<'income' | 'expense' | 'estoque'>('expense');
+const typeFilter = ref<CategoryType>('expense');
 const selectedMonth = ref(new Date());
 const categorySpending = ref<Record<string, number>>({});
 
@@ -366,7 +372,7 @@ const modal = ref({
   parentCategory: null as Category | null,
   form: {
     name: '',
-    type: 'expense' as 'income' | 'expense' | 'estoque',
+    type: 'expense' as CategoryType,
     is_essential: false,
     color: '',
     icon_slug: '',

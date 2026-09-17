@@ -40,6 +40,14 @@
                 <p class="text-xs text-gray-400 truncate">
                   {{ g.mode === 'account' ? `Conta: ${accountName(g.account_id)}` : 'Depósitos manuais' }}
                 </p>
+                <span
+                  v-if="categoryOf(g.category_id)"
+                  class="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium"
+                  :style="{ backgroundColor: (categoryOf(g.category_id)!.color || '#8b5cf6') + '22', color: categoryOf(g.category_id)!.color || '#8b5cf6' }"
+                >
+                  <VIcon :name="categoryOf(g.category_id)!.icon_slug || 'fa-tag'" class="w-2.5 h-2.5" />
+                  {{ categoryOf(g.category_id)!.name }}
+                </span>
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0" @click.stop>
@@ -107,6 +115,10 @@
           <div v-if="goalDetailModal.goal?.target_date">
             <span class="block text-xs text-gray-400 uppercase tracking-wider">Até</span>
             <span class="font-medium text-gray-800 dark:text-white">{{ formatShortDate(goalDetailModal.goal.target_date) }}</span>
+          </div>
+          <div v-if="goalDetailModal.goal && categoryOf(goalDetailModal.goal.category_id)">
+            <span class="block text-xs text-gray-400 uppercase tracking-wider">Categoria</span>
+            <span class="font-medium text-gray-800 dark:text-white">{{ categoryOf(goalDetailModal.goal.category_id)!.name }}</span>
           </div>
         </div>
         <ProgressBar v-if="goalDetailModal.goal" :value="percentage(goalDetailModal.goal)" variant="binary" :complete="isDone(goalDetailModal.goal)" label="Atual" />
@@ -188,6 +200,11 @@
             </div>
 
             <IconSelector v-model="modal.form.icon_slug" />
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria (opcional)</label>
+              <CategoryPicker v-model="modal.form.category_id" :categories="categories" type="goal" />
+            </div>
 
             <div v-if="modal.form.mode === 'account'">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</label>
@@ -347,6 +364,7 @@ import AdminLayout from "@/components/layout/AdminLayout.vue";
 import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
 import EntityDetailModal from "@/components/common/EntityDetailModal.vue";
 import AccountPicker from "@/components/financial/AccountPicker.vue";
+import CategoryPicker from "@/components/financial/CategoryPicker.vue";
 import TransactionMiniList from "@/components/common/TransactionMiniList.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import IconSelector from "@/components/common/IconSelector.vue";
@@ -382,10 +400,20 @@ interface Goal {
   icon_slug: string | null;
   mode: "account" | "deposits";
   account_id: string | null;
+  category_id: string | null;
   initial_balance: number;
   target_amount: number;
   motivation: string | null;
   target_date: string | null;
+}
+
+interface CategoryOption {
+  id: string;
+  name: string;
+  type: "goal";
+  color: string | null;
+  icon_slug: string | null;
+  parent_id: string | null;
 }
 
 interface AccountOption {
@@ -406,6 +434,7 @@ interface GoalDeposit {
 const loading = ref(false);
 const goals = ref<Goal[]>([]);
 const accounts = ref<AccountOption[]>([]);
+const categories = ref<CategoryOption[]>([]);
 const accountBalances = ref<Record<string, number>>({});
 const depositTotals = ref<Record<string, number>>({});
 const statusTab = ref<"progress" | "done">("progress");
@@ -425,6 +454,7 @@ const doneGoals = computed(() => goals.value.filter(g => isDone(g)));
 const filteredGoals = computed(() => (statusTab.value === "progress" ? inProgressGoals.value : doneGoals.value));
 
 const accountName = (accountId: string | null) => accounts.value.find(a => a.id === accountId)?.name || "—";
+const categoryOf = (categoryId: string | null) => categories.value.find(c => c.id === categoryId) || null;
 
 const formatCurrency = (value: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value || 0);
 const formatShortDate = (dateStr: string) => new Date(dateStr + "T00:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -433,6 +463,17 @@ const fetchAccounts = async () => {
   if (!currentWorkspace.value) return;
   const { data } = await supabase.from("accounts").select("id, name, archived, institutions(logo_base64)").eq("workspace_id", currentWorkspace.value.id).eq("archived", false);
   accounts.value = (data || []).map((a: any) => ({ ...a, institutions: Array.isArray(a.institutions) ? a.institutions[0] : a.institutions }));
+};
+
+const fetchCategories = async () => {
+  if (!currentWorkspace.value) return;
+  const { data } = await supabase
+    .from("categories")
+    .select("id, name, type, color, icon_slug, parent_id")
+    .eq("type", "goal")
+    .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
+    .order("name", { ascending: true });
+  categories.value = data || [];
 };
 
 // Progresso do modo "conta" usa a mesma RPC do resto do app (Dashboard,
@@ -482,6 +523,7 @@ const emptyForm = () => ({
   icon_slug: "",
   mode: "deposits" as "account" | "deposits",
   account_id: "",
+  category_id: null as string | null,
   initial_balance: 0,
   target_amount: 0,
   motivation: "",
@@ -513,6 +555,7 @@ const openEditModal = (g: Goal) => {
       icon_slug: g.icon_slug || "",
       mode: g.mode,
       account_id: g.account_id || "",
+      category_id: g.category_id || null,
       initial_balance: g.initial_balance || 0,
       target_amount: g.target_amount,
       motivation: g.motivation || "",
@@ -539,6 +582,7 @@ const saveGoal = async () => {
       icon_slug: f.icon_slug || null,
       mode: f.mode,
       account_id: f.mode === "account" ? f.account_id || null : null,
+      category_id: f.category_id || null,
       initial_balance: f.mode === "deposits" ? Number(f.initial_balance) || 0 : 0,
       target_amount: Number(f.target_amount),
       motivation: f.motivation || null,
@@ -706,6 +750,7 @@ const deleteGoal = async () => {
 
 watch(currentWorkspace, () => {
   fetchAccounts();
+  fetchCategories();
   fetchGoals();
 }, { immediate: true });
 

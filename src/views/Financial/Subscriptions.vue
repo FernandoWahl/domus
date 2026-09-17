@@ -233,58 +233,7 @@
 
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
-              <div class="relative">
-                <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                  <div v-if="modal.form.category_id" class="w-5 h-5 rounded overflow-hidden flex items-center justify-center" :style="{ backgroundColor: getSelectedCategory()?.color }">
-                    <VIcon :name="getSelectedCategory()?.icon_slug || 'fa-tag'" class="w-3 h-3 text-white" />
-                  </div>
-                  <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                  </svg>
-                </span>
-                <input
-                  v-model="categorySearch"
-                  @focus="showCategoryDropdown = true; filterCategories()"
-                  @blur="hideCategoryDropdown"
-                  @input="filterCategories"
-                  type="text"
-                  required
-                  placeholder="Buscar categoria..."
-                  class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-                />
-                
-                <!-- Dropdown -->
-                <div
-                  v-if="showCategoryDropdown"
-                  class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-                >
-                  <div
-                    @mousedown="selectCategory(null)"
-                    class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                  >
-                    <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                      <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                      </svg>
-                    </div>
-                    <span class="text-gray-500 dark:text-gray-400">Nenhuma categoria</span>
-                  </div>
-                  <div
-                    v-for="category in filteredCategories"
-                    :key="category.id"
-                    @mousedown="selectCategory(category)"
-                    class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                    :class="{ 'pl-8': category.parent_id }"
-                  >
-                    <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center" :style="{ backgroundColor: category.color }">
-                      <VIcon :name="category.icon_slug || 'fa-tag'" class="w-4 h-4 text-white" />
-                    </div>
-                    <span class="text-gray-900 dark:text-white">
-                      {{ category.name }}
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <CategoryPicker v-model="modal.form.category_id" :categories="categories" type="expense" />
             </div>
 
             <div>
@@ -343,107 +292,12 @@
 
           <div v-if="paymentMethod === 'account'">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</label>
-            <div class="relative">
-              <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                <div v-if="modal.form.account_id" class="w-5 h-5 rounded overflow-hidden">
-                  <img :src="getSelectedAccount()?.institutions?.logo_base64" alt="" class="w-full h-full object-cover" />
-                </div>
-                <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
-              </span>
-              <input
-                v-model="accountSearch"
-                @focus="showAccountDropdown = true; filterAccounts()"
-                @blur="hideAccountDropdown"
-                @input="filterAccounts"
-                type="text"
-                required
-                placeholder="Buscar conta..."
-                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-              />
-              
-              <!-- Dropdown -->
-              <div
-                v-if="showAccountDropdown"
-                class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-              >
-                <div
-                  @mousedown="selectAccount(null)"
-                  class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                >
-                  <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                    </svg>
-                  </div>
-                  <span class="text-gray-500 dark:text-gray-400">Nenhuma conta</span>
-                </div>
-                <div
-                  v-for="account in filteredAccounts"
-                  :key="account.id"
-                  @mousedown="selectAccount(account)"
-                  class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                >
-                  <div class="w-6 h-6 rounded-lg overflow-hidden mr-3">
-                    <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
-                    <svg v-else class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                    </svg>
-                  </div>
-                  <span class="text-gray-900 dark:text-white">{{ account.name }}</span>
-                </div>
-              </div>
-            </div>
+            <AccountPicker v-model="modal.form.account_id" :accounts="accounts" />
           </div>
 
           <div v-if="paymentMethod === 'credit_card'">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</label>
-            <div class="relative">
-              <span class="absolute left-0 top-1/2 -translate-y-1/2 px-3.5 py-3 text-gray-500 dark:text-gray-400">
-                <div v-if="modal.form.credit_card_id" class="w-5 h-5 rounded overflow-hidden">
-                  <VIcon :name="getBrandIcon(getSelectedCreditCard()?.brand)" class="w-5 h-5 text-gray-600 dark:text-gray-300" />
-                </div>
-                <VIcon v-else name="fa-credit-card" class="w-5 h-5" />
-              </span>
-              <input
-                v-model="creditCardSearch"
-                @focus="showCreditCardDropdown = true; filterCreditCards()"
-                @blur="hideCreditCardDropdown"
-                @input="filterCreditCards"
-                type="text"
-                required
-                placeholder="Buscar cartão..."
-                class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 pl-[62px] text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
-              />
-              
-              <!-- Dropdown -->
-              <div
-                v-if="showCreditCardDropdown"
-                class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-              >
-                <div
-                  @mousedown="selectCreditCard(null)"
-                  class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                >
-                  <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-                    <VIcon name="fa-credit-card" class="w-4 h-4 text-gray-400" />
-                  </div>
-                  <span class="text-gray-500 dark:text-gray-400">Nenhum cartão</span>
-                </div>
-                <div
-                  v-for="card in filteredCreditCards"
-                  :key="card.id"
-                  @mousedown="selectCreditCard(card)"
-                  class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                >
-                  <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center">
-                    <VIcon :name="getBrandIcon(card.brand)" class="w-4 h-4 text-gray-600 dark:text-gray-300" />
-                  </div>
-                  <span class="text-gray-900 dark:text-white">{{ card.name }}</span>
-                </div>
-              </div>
-            </div>
+            <CreditCardPicker v-model="modal.form.credit_card_id" :cards="creditCards" />
           </div>
 
           <div class="col-span-2 space-y-4">
@@ -494,6 +348,9 @@ import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
 import EntityDetailModal from '@/components/common/EntityDetailModal.vue';
 import TransactionMiniList from '@/components/common/TransactionMiniList.vue';
+import AccountPicker from '@/components/financial/AccountPicker.vue';
+import CreditCardPicker from '@/components/financial/CreditCardPicker.vue';
+import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import flatPickr from 'vue-flatpickr-component'
 import 'flatpickr/dist/flatpickr.css'
@@ -759,21 +616,6 @@ const deleteModal = ref({
 
 const paymentMethod = ref('');
 
-// Estados para dropdown de categoria
-const showCategoryDropdown = ref(false);
-const categorySearch = ref('');
-const filteredCategories = ref<any[]>([]);
-
-// Estados para dropdown de conta
-const showAccountDropdown = ref(false);
-const accountSearch = ref('');
-const filteredAccounts = ref<any[]>([]);
-
-// Estados para dropdown de cartão
-const showCreditCardDropdown = ref(false);
-const creditCardSearch = ref('');
-const filteredCreditCards = ref<any[]>([]);
-
 const updatePaymentMethod = () => {
   modal.value.form.account_id = null;
   modal.value.form.credit_card_id = null;
@@ -810,12 +652,6 @@ const resetModal = () => {
     form: getDefaultForm()
   };
   paymentMethod.value = '';
-  categorySearch.value = '';
-  accountSearch.value = '';
-  creditCardSearch.value = '';
-  showCategoryDropdown.value = false;
-  showAccountDropdown.value = false;
-  showCreditCardDropdown.value = false;
 };
 
 const openCreateModal = () => {
@@ -846,22 +682,8 @@ const openEditModal = (subscription: any) => {
   // Definir método de pagamento
   if (subscription.account_id) {
     paymentMethod.value = 'account';
-    const account = accounts.value.find(a => a.id === subscription.account_id);
-    if (account) {
-      accountSearch.value = account.name;
-    }
   } else if (subscription.credit_card_id) {
     paymentMethod.value = 'credit_card';
-    const card = creditCards.value.find(c => c.id === subscription.credit_card_id);
-    if (card) {
-      creditCardSearch.value = card.name;
-    }
-  }
-  
-  // Definir categoria
-  const category = categories.value.find(c => c.id === subscription.category_id);
-  if (category) {
-    categorySearch.value = category.name;
   }
 };
 
@@ -1049,7 +871,6 @@ const fetchAccounts = async () => {
 
     if (error) throw error;
     accounts.value = data || [];
-    filterAccounts();
   } catch (err) {
     console.error('Erro ao buscar contas:', err);
   }
@@ -1067,7 +888,6 @@ const fetchCreditCards = async () => {
 
     if (error) throw error;
     creditCards.value = data || [];
-    filterCreditCards();
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
   }
@@ -1079,149 +899,15 @@ const fetchCategories = async () => {
   try {
     const { data, error } = await supabase
       .from('categories')
-      .select('id, name, icon_slug, color, parent_id')
+      .select('id, name, type, icon_slug, color, parent_id')
       .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
       .order('name');
 
     if (error) throw error;
     categories.value = data || [];
-    
-    // Organizar em árvore hierárquica como em /categories
-    const buildFlatTree = (parentId: string | null = null): any[] => {
-      const result: any[] = [];
-      const children = (data || []).filter((cat: any) => cat.parent_id === parentId);
-
-      for (const category of children) {
-        result.push(category);
-        result.push(...buildFlatTree(category.id));
-      }
-
-      return result;
-    };
-    
-    filteredCategories.value = buildFlatTree();
   } catch (err) {
     console.error('Erro ao buscar categorias:', err);
   }
-};
-
-const filterCategories = () => {
-  const search = categorySearch.value.toLowerCase();
-  if (!search) {
-    // Reorganizar em árvore quando não há busca
-    const buildFlatTree = (parentId: string | null = null): any[] => {
-      const result: any[] = [];
-      const children = categories.value.filter((cat: any) => cat.parent_id === parentId);
-
-      for (const category of children) {
-        result.push(category);
-        result.push(...buildFlatTree(category.id));
-      }
-
-      return result;
-    };
-    
-    filteredCategories.value = buildFlatTree();
-  } else {
-    filteredCategories.value = categories.value.filter(cat => 
-      cat.name.toLowerCase().includes(search)
-    );
-  }
-};
-
-const selectCategory = (category: any) => {
-  if (category) {
-    modal.value.form.category_id = category.id;
-    categorySearch.value = category.name;
-  } else {
-    modal.value.form.category_id = null;
-    categorySearch.value = '';
-  }
-  showCategoryDropdown.value = false;
-};
-
-const hideCategoryDropdown = () => {
-  setTimeout(() => {
-    showCategoryDropdown.value = false;
-  }, 200);
-};
-
-const getSelectedCategory = () => {
-  return categories.value.find(c => c.id === modal.value.form.category_id);
-};
-
-const getSelectedAccount = () => {
-  return accounts.value.find(a => a.id === modal.value.form.account_id);
-};
-
-// Array de bandeiras (copiado de CreditCards.vue)
-const brands = [
-  { name: 'Visa', icon: 'fa-cc-visa' },
-  { name: 'Mastercard', icon: 'fa-cc-mastercard' },
-  { name: 'Elo', icon: 'fa-credit-card' },
-  { name: 'American Express', icon: 'fa-cc-amex' },
-  { name: 'Hipercard', icon: 'fa-credit-card' }
-];
-
-const getBrandIcon = (brandName: string) => {
-  const brand = brands.find(b => b.name === brandName);
-  return brand?.icon || 'fa-credit-card';
-};
-
-const getSelectedCreditCard = () => {
-  return creditCards.value.find(c => c.id === modal.value.form.credit_card_id);
-};
-
-const filterAccounts = () => {
-  const search = accountSearch.value.toLowerCase();
-  // Esconde contas arquivadas, exceto a já selecionada na assinatura (edição).
-  const visible = accounts.value.filter(acc => !acc.archived || acc.id === modal.value.form.account_id);
-  filteredAccounts.value = search
-    ? visible.filter(acc => acc.name.toLowerCase().includes(search))
-    : visible;
-};
-
-const selectAccount = (account: any) => {
-  if (account) {
-    modal.value.form.account_id = account.id;
-    accountSearch.value = account.name;
-  } else {
-    modal.value.form.account_id = null;
-    accountSearch.value = '';
-  }
-  showAccountDropdown.value = false;
-};
-
-const hideAccountDropdown = () => {
-  setTimeout(() => {
-    showAccountDropdown.value = false;
-  }, 200);
-};
-
-const filterCreditCards = () => {
-  const search = creditCardSearch.value.toLowerCase();
-  // Esconde cartões arquivados, exceto o já selecionado na assinatura (edição).
-  const visible = creditCards.value.filter(card => !card.archived || card.id === modal.value.form.credit_card_id);
-  filteredCreditCards.value = search
-    ? visible.filter(card => card.name.toLowerCase().includes(search))
-    : visible;
-};
-
-const selectCreditCard = (card: any) => {
-  if (card) {
-    modal.value.form.credit_card_id = card.id;
-    creditCardSearch.value = card.name;
-  } else {
-    modal.value.form.credit_card_id = null;
-    creditCardSearch.value = '';
-  }
-  showCreditCardDropdown.value = false;
-};
-
-const hideCreditCardDropdown = () => {
-  setTimeout(() => {
-    showCreditCardDropdown.value = false;
-  }, 200);
 };
 
 onMounted(() => {

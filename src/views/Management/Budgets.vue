@@ -143,36 +143,13 @@
             />
 
             <!-- Busca de categoria -->
-            <div v-if="modal.form.linkMode === 'category'" class="relative">
-              <input
-                v-model="categorySearch"
-                @focus="handleCategoryFocus"
-                @blur="hideCategoryDropdown"
-                type="text"
-                required
-                placeholder="Buscar categoria..."
-                autocomplete="off"
-                class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-              <div v-if="modal.form.category_id" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center" :style="{ backgroundColor: selectedCategory?.color || '#6b7280' }">
-                <VIcon :name="selectedCategory?.icon_slug || 'md-category'" class="w-3.5 h-3.5 text-white" />
-              </div>
-              <div v-if="showCategoryDropdown" class="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-56 overflow-y-auto dark:bg-gray-800 dark:border-gray-600">
-                <div
-                  v-for="cat in filteredCategoriesForForm"
-                  :key="cat.id"
-                  @mousedown="selectCategory(cat)"
-                  class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-                  :class="{ 'pl-8': cat.parent_id }"
-                >
-                  <div class="w-6 h-6 rounded mr-3 flex items-center justify-center shrink-0" :style="{ backgroundColor: cat.color || '#6b7280' }">
-                    <VIcon :name="cat.icon_slug || 'md-category'" class="w-3.5 h-3.5 text-white" />
-                  </div>
-                  <span class="text-gray-900 dark:text-white">{{ cat.name }}</span>
-                </div>
-                <div v-if="filteredCategoriesForForm.length === 0" class="px-3 py-2 text-sm text-gray-400">Nenhuma categoria encontrada</div>
-              </div>
-            </div>
+            <CategoryPicker
+              v-if="modal.form.linkMode === 'category'"
+              :model-value="modal.form.category_id"
+              @update:model-value="(v) => (modal.form.category_id = v || '')"
+              :categories="categories"
+              :type="modal.form.type"
+            />
 
             <!-- Tag (mesmo padrão do filtro de tags de Receitas/Despesas, só que de seleção única) -->
             <div v-else class="relative">
@@ -399,6 +376,7 @@ import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
+import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import PillTabs from '@/components/ui/PillTabs.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
@@ -542,53 +520,6 @@ const selectTag = (tag: any) => {
   tagPickerSearch.value = '';
 };
 
-const categorySearch = ref('');
-const showCategoryDropdown = ref(false);
-// O campo de busca também exibe o nome da categoria já escolhida — sem
-// limpar ao focar, reabrir o dropdown (ex: editando um orçamento) filtrava
-// a lista pelo nome da categoria atual e escondia quase todas as outras,
-// dando a impressão de "faltando categoria". Limpa ao focar (mostra tudo
-// de novo) e restaura o nome selecionado ao fechar sem trocar.
-const handleCategoryFocus = () => {
-  showCategoryDropdown.value = true;
-  categorySearch.value = '';
-};
-const hideCategoryDropdown = () => setTimeout(() => {
-  showCategoryDropdown.value = false;
-  categorySearch.value = selectedCategory.value?.name || '';
-}, 150);
-
-const selectedCategory = computed(() => categories.value.find(c => c.id === modal.value.form.category_id));
-
-const categoriesForFormType = computed(() => {
-  return categories.value.filter(c => c.type === modal.value.form.type || c.type === 'both');
-});
-
-const filteredCategoriesForForm = computed(() => {
-  const search = categorySearch.value.toLowerCase();
-  const pool = categoriesForFormType.value;
-  if (search) return pool.filter(c => c.name.toLowerCase().includes(search));
-
-  // Sem busca: pai seguido dos próprios filhos (igual TransactionModal.vue),
-  // em vez de ordem alfabética plana — "Saúde" e "Academia" (subcategoria
-  // dela) apareciam longe uma da outra por causa da ordenação simples.
-  const buildFlatTree = (parentId: string | null = null): any[] => {
-    const children = pool.filter(c => c.parent_id === parentId);
-    const result: any[] = [];
-    for (const category of children) {
-      result.push(category);
-      result.push(...buildFlatTree(category.id));
-    }
-    return result;
-  };
-  return buildFlatTree();
-});
-
-const selectCategory = (cat: any) => {
-  modal.value.form.category_id = cat.id;
-  categorySearch.value = cat.name;
-  showCategoryDropdown.value = false;
-};
 
 const setFormType = (type: 'income' | 'expense') => {
   if (modal.value.form.type === type) return;
@@ -603,7 +534,6 @@ const setFormType = (type: 'income' | 'expense') => {
 const resetLink = () => {
   modal.value.form.category_id = '';
   modal.value.form.tag_id = '';
-  categorySearch.value = '';
   tagPickerSearch.value = '';
 };
 
@@ -681,7 +611,6 @@ const populateEditForm = async (id: string) => {
       color: budget.color || '#6366f1'
     }
   };
-  categorySearch.value = category?.name || '';
 };
 
 const budgetDetailIdFromPath = (path: string): string | null => {
@@ -744,7 +673,6 @@ watch(() => route.path, (newPath) => {
   if (newPath === '/budgets/new') {
     const type = route.query.type === 'income' ? 'income' : 'expense';
     modal.value = { show: true, loading: false, isEdit: false, budget: null, form: defaultForm(type) };
-    categorySearch.value = '';
   } else if (newPath.startsWith('/budgets/edit/')) {
     const id = newPath.split('/').pop();
     if (id) populateEditForm(id);

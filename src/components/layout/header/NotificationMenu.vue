@@ -55,7 +55,7 @@
         Nenhuma notificação por aqui.
       </div>
 
-      <ul v-else class="flex flex-col h-auto overflow-y-auto custom-scrollbar">
+      <ul v-else class="flex flex-col flex-1 min-h-0 overflow-y-auto custom-scrollbar">
         <li v-for="notification in notifications.slice(0, 8)" :key="notification.id">
           <a
             class="flex gap-3 rounded-lg border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5 cursor-pointer"
@@ -80,7 +80,7 @@
 
       <router-link
         :to="{ name: 'Notifications' }"
-        class="mt-3 flex justify-center rounded-lg border border-gray-300 bg-white p-3 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-200"
+        class="mt-3 flex justify-center rounded-lg border border-gray-300 bg-white p-3 text-theme-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-200 shrink-0"
         @click="closeDropdown"
       >
         Ver Todas as Notificações

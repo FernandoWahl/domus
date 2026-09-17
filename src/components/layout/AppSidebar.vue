@@ -73,6 +73,8 @@
     </div>
 
     <div
+      ref="navScrollRef"
+      @scroll="saveNavScroll"
       :class="[
         'flex flex-col overflow-y-auto duration-300 ease-linear no-scrollbar',
         !currentWorkspace ? 'opacity-50 pointer-events-none' : ''
@@ -268,7 +270,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from 'pinia';
@@ -303,7 +305,20 @@ const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
-const { isExpanded, isMobileOpen, isHovered, openSubmenu } = useSidebar();
+const { isExpanded, isMobileOpen, isHovered, openSubmenu, navScrollTop } = useSidebar();
+
+// Cada rota tem seu próprio <AdminLayout>/<AppSidebar>, então a sidebar
+// desmonta e remonta a cada navegação — sem isso, clicar num item mais
+// embaixo do menu sempre resetava o scroll da sidebar pro topo.
+const navScrollRef = ref<HTMLElement | null>(null);
+
+onMounted(() => {
+  if (navScrollRef.value) navScrollRef.value.scrollTop = navScrollTop.value;
+});
+
+const saveNavScroll = () => {
+  if (navScrollRef.value) navScrollTop.value = navScrollRef.value.scrollTop;
+};
 
 const appVersion = __APP_VERSION__;
 const appCommit = __APP_COMMIT__;
@@ -344,15 +359,24 @@ const menuGroups = [
     title: "FINANCEIRO",
     items: [
       {
-        icon: "fa-receipt",
-        name: "Transações",
+        icon: "fa-plus-circle",
+        name: "Receitas",
         path: "/transactions/income",
-        subItems: [
-          { name: "Receitas", path: "/transactions/income", icon: "fa-plus-circle" },
-          { name: "Despesas", path: "/transactions/expense", icon: "fa-minus-circle" },
-          { name: "Transferências", path: "/transactions/transfer", icon: "fa-exchange-alt" },
-          { name: "Extrato", path: "/transactions/statement", icon: "fa-file-alt" },
-        ],
+      },
+      {
+        icon: "fa-minus-circle",
+        name: "Despesas",
+        path: "/transactions/expense",
+      },
+      {
+        icon: "fa-exchange-alt",
+        name: "Transferências",
+        path: "/transactions/transfer",
+      },
+      {
+        icon: "fa-file-alt",
+        name: "Extrato",
+        path: "/transactions/statement",
       },
       {
         icon: UserCircleIcon,

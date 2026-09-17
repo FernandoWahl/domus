@@ -38,109 +38,10 @@
         <div class="space-y-4 pb-2">
           <div class="grid grid-cols-1 gap-3">
             <!-- Category Filter -->
-            <div>
-              <button
-                @click="isCategoryFilterOpen = !isCategoryFilterOpen"
-                class="h-11 w-full flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                :class="{ 'border-brand-500 ring-1 ring-brand-500': isCategoryFilterOpen || selectedCategories.length > 0 }"
-              >
-                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                <span>Categorias</span>
-                <span v-if="selectedCategories.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ selectedCategories.length }}</span>
-                <svg class="w-3 h-3 text-gray-400 ml-auto transition-transform" :class="{ 'rotate-180': isCategoryFilterOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-              </button>
-
-              <div
-                v-if="isCategoryFilterOpen"
-                class="mt-2 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-100 dark:border-gray-700 p-2"
-              >
-                <div class="relative mb-2">
-                  <input
-                    v-model="categorySearchQuery"
-                    type="text"
-                    placeholder="Buscar categorias..."
-                    class="w-full pl-8 pr-3 py-1.5 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 focus:outline-none focus:border-brand-500"
-                  />
-                  <svg class="absolute left-2.5 top-1.5 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                </div>
-
-                <div class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
-                  <div
-                    v-for="category in categories.filter(c => c.name.toLowerCase().includes(categorySearchQuery.toLowerCase()))"
-                    :key="category.id"
-                    class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer"
-                    @click="toggleCategory(category.id)"
-                  >
-                    <div
-                      class="w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0"
-                      :class="selectedCategories.includes(category.id) ? 'bg-brand-500 border-brand-500' : 'border-gray-300 dark:border-gray-600'"
-                    >
-                      <svg v-if="selectedCategories.includes(category.id)" class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                    </div>
-                    <div class="w-5 h-5 rounded flex items-center justify-center shrink-0" :style="{ backgroundColor: category.color || '#6b7280' }">
-                      <VIcon :name="category.icon_slug || 'md-category'" class="w-3 h-3 text-white" />
-                    </div>
-                    <span class="text-gray-700 dark:text-gray-300 truncate">{{ category.name }}</span>
-                  </div>
-                  <div v-if="categories.length === 0" class="text-xs text-gray-400 text-center py-2">Nenhuma categoria encontrada</div>
-                </div>
-
-                <div v-if="selectedCategories.length > 0" class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <button @click="selectedCategories = []" class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center">Limpar Filtros</button>
-                </div>
-              </div>
-            </div>
+            <CategoryFilter v-model="selectedCategories" :categories="categories" />
 
             <!-- Tag Filter -->
-            <div>
-              <button
-                @click="isTagFilterOpen = !isTagFilterOpen"
-                class="h-11 w-full flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                :class="{ 'border-brand-500 ring-1 ring-brand-500': isTagFilterOpen || selectedTags.length > 0 }"
-              >
-                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
-                <span>Tags</span>
-                <span v-if="selectedTags.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ selectedTags.length }}</span>
-                <svg class="w-3 h-3 text-gray-400 ml-auto transition-transform" :class="{ 'rotate-180': isTagFilterOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-              </button>
-
-              <div
-                v-if="isTagFilterOpen"
-                class="mt-2 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-100 dark:border-gray-700 p-2"
-              >
-                <div class="relative mb-2">
-                  <input
-                    v-model="tagSearchQuery"
-                    type="text"
-                    placeholder="Buscar tags..."
-                    class="w-full pl-8 pr-3 py-1.5 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 focus:outline-none focus:border-brand-500"
-                  />
-                  <svg class="absolute left-2.5 top-1.5 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                </div>
-
-                <div class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
-                  <div
-                    v-for="tag in tags.filter(t => t.name.toLowerCase().includes(tagSearchQuery.toLowerCase()))"
-                    :key="tag.id"
-                    class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer"
-                    @click="toggleTag(tag.id)"
-                  >
-                    <div
-                      class="w-4 h-4 rounded border flex items-center justify-center transition-colors"
-                      :class="selectedTags.includes(tag.id) ? 'bg-brand-500 border-brand-500' : 'border-gray-300 dark:border-gray-600'"
-                    >
-                      <svg v-if="selectedTags.includes(tag.id)" class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                    </div>
-                    <span class="px-1.5 py-0.5 rounded text-[10px] font-medium text-white" :style="{ backgroundColor: tag.color || '#64748b' }">#{{ tag.name }}</span>
-                  </div>
-                  <div v-if="tags.length === 0" class="text-xs text-gray-400 text-center py-2">Nenhuma tag encontrada</div>
-                </div>
-
-                <div v-if="selectedTags.length > 0" class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <button @click="selectedTags = []" class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center">Limpar Filtros</button>
-                </div>
-              </div>
-            </div>
+            <TagFilter v-model="selectedTags" :tags="tags" />
           </div>
 
           <div class="grid grid-cols-1 gap-3">
@@ -684,6 +585,8 @@ import ItemModal from '@/components/inventory/ItemModal.vue';
 import LoteModal from '@/components/inventory/LoteModal.vue';
 import BarcodeScannerModal from '@/components/inventory/BarcodeScannerModal.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
+import TagFilter from '@/components/common/TagFilter.vue';
+import CategoryFilter from '@/components/common/CategoryFilter.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import { supabase } from '@/lib/supabase';
@@ -719,11 +622,7 @@ const photoUrls = ref<Record<string, string>>({});
 
 const searchQuery = ref('');
 const selectedCategories = ref<string[]>([]);
-const isCategoryFilterOpen = ref(false);
-const categorySearchQuery = ref('');
 const selectedTags = ref<string[]>([]);
-const isTagFilterOpen = ref(false);
-const tagSearchQuery = ref('');
 const selectedBrands = ref<string[]>([]);
 const isBrandFilterOpen = ref(false);
 const brandSearchQuery = ref('');
@@ -794,16 +693,6 @@ const cardBorderClass = (item: EstoqueItem) => {
 };
 const expiringFor = (itemId: string) => expiringByItem.value[itemId] ?? null;
 
-const toggleTag = (tagId: string) => {
-  selectedTags.value = selectedTags.value.includes(tagId)
-    ? selectedTags.value.filter((id) => id !== tagId)
-    : [...selectedTags.value, tagId];
-};
-const toggleCategory = (categoryId: string) => {
-  selectedCategories.value = selectedCategories.value.includes(categoryId)
-    ? selectedCategories.value.filter((id) => id !== categoryId)
-    : [...selectedCategories.value, categoryId];
-};
 const toggleBrand = (brandId: string) => {
   selectedBrands.value = selectedBrands.value.includes(brandId)
     ? selectedBrands.value.filter((id) => id !== brandId)
