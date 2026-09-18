@@ -3,9 +3,10 @@
     <PageBreadcrumb pageTitle="Cadastros de Estoque" />
     <PageCard bare>
       <div class="mb-6 space-y-4">
-        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <PillTabs
+        <div class="flex flex-row gap-3 sm:gap-4 items-center justify-between">
+          <FilterPillSelector
             v-model="activeTab"
+            sheet-title="Cadastro"
             :options="[
               { value: 'locations', label: 'Localizações', count: locations.length },
               { value: 'brands', label: 'Marcas', count: brands.length },
@@ -149,7 +150,7 @@ import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import PageCard from '@/components/ui/PageCard.vue';
-import PillTabs from '@/components/ui/PillTabs.vue';
+import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
 import CardGrid from '@/components/ui/CardGrid.vue';
 import ListCard from '@/components/ui/ListCard.vue';
 import IconButton from '@/components/ui/IconButton.vue';

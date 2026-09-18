@@ -8,8 +8,9 @@
           Defina metas de valor com prazo e acompanhe o progresso — por conta vinculada ou por depósitos manuais.
         </p>
 
-        <PillTabs
+        <FilterPillSelector
           v-model="statusTab"
+          sheet-title="Status"
           :options="[
             { value: 'progress', label: 'Em andamento', count: inProgressGoals.length },
             { value: 'done', label: 'Realizados', activeColor: 'text-emerald-600 dark:text-emerald-400', count: doneGoals.length },
@@ -370,6 +371,7 @@ import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import IconSelector from "@/components/common/IconSelector.vue";
 import PageCard from "@/components/ui/PageCard.vue";
 import PillTabs from "@/components/ui/PillTabs.vue";
+import FilterPillSelector from "@/components/ui/FilterPillSelector.vue";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import CardGrid from "@/components/ui/CardGrid.vue";

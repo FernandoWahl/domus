@@ -13,31 +13,51 @@
       <div class="xl:col-span-2 space-y-6">
         <!-- Card Saldo -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-2M11 12h9m0 0l-3-3m3 3l-3 3" /></svg>
-            Saldo
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-2M11 12h9m0 0l-3-3m3 3l-3 3" /></svg>
+              Saldo
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('saldo')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('saldo') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('saldo') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Inicial</span>
-              <p class="text-xl font-bold text-gray-800 dark:text-white mt-1">{{ formatCurrency(saldoInicial) }}</p>
+              <p class="text-xl font-bold text-gray-800 dark:text-white mt-1">{{ isBalanceRevealed('saldo') ? formatCurrency(saldoInicial) : '••••••' }}</p>
             </div>
             <div>
               <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Atual</span>
-              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</p>
+              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('saldo') ? formatCurrency(saldoAtual) : '••••••' }}</p>
             </div>
             <div>
               <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Previsto</span>
-              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoPrevisto)">{{ formatCurrency(saldoPrevisto) }}</p>
+              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoPrevisto)">{{ isBalanceRevealed('saldo') ? formatCurrency(saldoPrevisto) : '••••••' }}</p>
             </div>
           </div>
         </div>
 
         <!-- Visão Geral -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
-            Visão Geral
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
+              Visão Geral
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('visao-geral')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('visao-geral') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('visao-geral') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div class="space-y-3">
             <div class="flex items-center justify-between text-sm">
@@ -47,7 +67,7 @@
                 </span>
                 Contas
               </span>
-              <span class="font-semibold" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</span>
+              <span class="font-semibold" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('visao-geral') ? formatCurrency(saldoAtual) : '••••••' }}</span>
             </div>
             <div class="flex items-center justify-between text-sm">
               <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
@@ -56,7 +76,7 @@
                 </span>
                 Receitas
               </span>
-              <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ formatCurrency(totalRecebido) }}</span>
+              <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ isBalanceRevealed('visao-geral') ? formatCurrency(totalRecebido) : '••••••' }}</span>
             </div>
             <div class="flex items-center justify-between text-sm">
               <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
@@ -65,7 +85,7 @@
                 </span>
                 Despesas
               </span>
-              <span class="font-semibold text-red-600 dark:text-red-400">{{ formatCurrency(totalGasto) }}</span>
+              <span class="font-semibold text-red-600 dark:text-red-400">{{ isBalanceRevealed('visao-geral') ? formatCurrency(totalGasto) : '••••••' }}</span>
             </div>
             <div class="flex items-center justify-between text-sm">
               <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
@@ -74,7 +94,7 @@
                 </span>
                 Balanço de Transferência
               </span>
-              <span class="font-semibold" :class="balanceColorClass(balancoTransferencia)">{{ formatCurrency(balancoTransferencia) }}</span>
+              <span class="font-semibold" :class="balanceColorClass(balancoTransferencia)">{{ isBalanceRevealed('visao-geral') ? formatCurrency(balancoTransferencia) : '••••••' }}</span>
             </div>
             <div class="flex items-center justify-between text-sm border-t border-gray-100 dark:border-gray-700 pt-3">
               <span class="flex items-center gap-2 text-gray-700 dark:text-gray-300 font-medium">
@@ -83,7 +103,7 @@
                 </span>
                 Economia mensal
               </span>
-              <span class="font-bold" :class="balanceColorClass(economiaMensal)">{{ formatCurrency(economiaMensal) }}</span>
+              <span class="font-bold" :class="balanceColorClass(economiaMensal)">{{ isBalanceRevealed('visao-geral') ? formatCurrency(economiaMensal) : '••••••' }}</span>
             </div>
             <div class="flex items-center justify-between text-sm">
               <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
@@ -92,7 +112,7 @@
                 </span>
                 Cartões de crédito
               </span>
-              <span class="font-semibold text-red-600 dark:text-red-400">{{ formatCurrency(totalFaturas) }}</span>
+              <span class="font-semibold text-red-600 dark:text-red-400">{{ isBalanceRevealed('visao-geral') ? formatCurrency(totalFaturas) : '••••••' }}</span>
             </div>
           </div>
         </div>
@@ -100,52 +120,82 @@
         <!-- Visão geral (cards) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center gap-2 mb-1">
-              <div class="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
+                </div>
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo nas contas</span>
               </div>
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo nas contas</span>
+              <button v-if="!showBalances" @click="toggleBalanceReveal('saldo-contas')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
+                <VIcon :name="isBalanceRevealed('saldo-contas') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
+              </button>
             </div>
-            <p class="text-lg font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</p>
+            <p class="text-lg font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('saldo-contas') ? formatCurrency(saldoAtual) : '••••••' }}</p>
             <p class="text-xs mt-1" :class="trendClass(saldoAtualChange, true)">{{ trendLabel(saldoAtualChange) }} vs mês anterior</p>
           </div>
           <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center gap-2 mb-1">
-              <div class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m0 0l-6-6m6 6l6-6" /></svg>
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m0 0l-6-6m6 6l6-6" /></svg>
+                </div>
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total recebido</span>
               </div>
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total recebido</span>
+              <button v-if="!showBalances" @click="toggleBalanceReveal('total-recebido')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
+                <VIcon :name="isBalanceRevealed('total-recebido') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
+              </button>
             </div>
-            <p class="text-lg font-bold mt-1 text-emerald-600 dark:text-emerald-400">{{ formatCurrency(totalRecebido) }}</p>
+            <p class="text-lg font-bold mt-1 text-emerald-600 dark:text-emerald-400">{{ isBalanceRevealed('total-recebido') ? formatCurrency(totalRecebido) : '••••••' }}</p>
             <p class="text-xs mt-1" :class="trendClass(totalRecebidoChange, true)">{{ trendLabel(totalRecebidoChange) }} vs mês anterior</p>
           </div>
           <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center gap-2 mb-1">
-              <div class="w-7 h-7 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20V4m0 0l-6 6m6-6l6 6" /></svg>
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20V4m0 0l-6 6m6-6l6 6" /></svg>
+                </div>
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total gasto</span>
               </div>
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total gasto</span>
+              <button v-if="!showBalances" @click="toggleBalanceReveal('total-gasto')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
+                <VIcon :name="isBalanceRevealed('total-gasto') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
+              </button>
             </div>
-            <p class="text-lg font-bold mt-1 text-red-600 dark:text-red-400">{{ formatCurrency(totalGasto) }}</p>
+            <p class="text-lg font-bold mt-1 text-red-600 dark:text-red-400">{{ isBalanceRevealed('total-gasto') ? formatCurrency(totalGasto) : '••••••' }}</p>
             <p class="text-xs mt-1" :class="trendClass(totalGastoChange, false)">{{ trendLabel(totalGastoChange) }} vs mês anterior</p>
           </div>
           <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center gap-2 mb-1">
-              <div class="w-7 h-7 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
+                  <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                </div>
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total faturas</span>
               </div>
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total faturas</span>
+              <button v-if="!showBalances" @click="toggleBalanceReveal('total-faturas-mini')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
+                <VIcon :name="isBalanceRevealed('total-faturas-mini') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
+              </button>
             </div>
-            <p class="text-lg font-bold mt-1 text-gray-800 dark:text-white">{{ formatCurrency(totalFaturas) }}</p>
+            <p class="text-lg font-bold mt-1 text-gray-800 dark:text-white">{{ isBalanceRevealed('total-faturas-mini') ? formatCurrency(totalFaturas) : '••••••' }}</p>
             <p class="text-xs mt-1" :class="trendClass(totalFaturasChange, false)">{{ trendLabel(totalFaturasChange) }} vs mês anterior</p>
           </div>
         </div>
 
         <!-- Ranking categorias -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-            Ranking categorias
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
+              Ranking categorias
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('ranking')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('ranking') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('ranking') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div v-if="categoryRanking.length > 0">
             <apexchart type="bar" height="220" :options="categoryChartOptions" :series="categoryChartSeries" />
@@ -155,9 +205,19 @@
 
         <!-- Tabela Contas -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-5">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M4 18h16M6 18v-7m4 7v-7m4 7v-7m4 7v-7M4 11l8-6 8 6" /></svg>
-            Contas
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-5">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M4 18h16M6 18v-7m4 7v-7m4 7v-7m4 7v-7M4 11l8-6 8 6" /></svg>
+              Contas
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('contas-tabela')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('contas-tabela') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('contas-tabela') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div v-if="accounts.length > 0" class="overflow-x-auto -mx-1 px-1">
             <table class="w-full min-w-[36rem] text-sm">
@@ -192,19 +252,19 @@
                       <span class="text-gray-800 dark:text-white font-medium">{{ account.name }}</span>
                     </div>
                   </td>
-                  <td class="py-3.5 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ formatCurrency(accountBalances[account.id]?.receitas || 0) }}</td>
-                  <td class="py-3.5 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ formatCurrency(accountBalances[account.id]?.despesas || 0) }}</td>
-                  <td class="py-3.5 px-3 text-right tabular-nums font-medium whitespace-nowrap" :class="balanceColorClass(accountBalances[account.id]?.saldo_atual || 0)">{{ formatCurrency(accountBalances[account.id]?.saldo_atual || 0) }}</td>
-                  <td class="py-3.5 pl-3 text-right tabular-nums text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ formatCurrency(accountPrevisto[account.id] || 0) }}</td>
+                  <td class="py-3.5 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountBalances[account.id]?.receitas || 0) : '••••••' }}</td>
+                  <td class="py-3.5 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountBalances[account.id]?.despesas || 0) : '••••••' }}</td>
+                  <td class="py-3.5 px-3 text-right tabular-nums font-medium whitespace-nowrap" :class="balanceColorClass(accountBalances[account.id]?.saldo_atual || 0)">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountBalances[account.id]?.saldo_atual || 0) : '••••••' }}</td>
+                  <td class="py-3.5 pl-3 text-right tabular-nums text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountPrevisto[account.id] || 0) : '••••••' }}</td>
                 </tr>
               </tbody>
               <tfoot>
                 <tr class="font-semibold text-gray-800 dark:text-white border-t border-gray-200 dark:border-gray-600">
                   <td class="pt-4 pr-6">Total</td>
-                  <td class="pt-4 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ formatCurrency(totalReceitasContas) }}</td>
-                  <td class="pt-4 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ formatCurrency(totalDespesasContas) }}</td>
-                  <td class="pt-4 px-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoAtual)">{{ formatCurrency(saldoAtual) }}</td>
-                  <td class="pt-4 pl-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoPrevisto)">{{ formatCurrency(saldoPrevisto) }}</td>
+                  <td class="pt-4 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(totalReceitasContas) : '••••••' }}</td>
+                  <td class="pt-4 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(totalDespesasContas) : '••••••' }}</td>
+                  <td class="pt-4 px-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(saldoAtual) : '••••••' }}</td>
+                  <td class="pt-4 pl-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoPrevisto)">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(saldoPrevisto) : '••••••' }}</td>
                 </tr>
               </tfoot>
             </table>
@@ -217,9 +277,19 @@
       <div class="space-y-6">
         <!-- Fluxo de caixa -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
-            Fluxo de caixa
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
+              Fluxo de caixa
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('fluxo')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('fluxo') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('fluxo') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div v-if="hasCashFlowSummary">
             <apexchart type="bar" height="220" :options="cashFlowSummaryChartOptions" :series="cashFlowSummaryChartSeries" />
@@ -229,9 +299,19 @@
 
         <!-- Orçamentos de despesas -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-            Orçamentos de despesas
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+              Orçamentos de despesas
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('orcamentos')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('orcamentos') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('orcamentos') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div v-if="budgets.length > 0" class="space-y-4">
             <div v-for="budget in budgets" :key="budget.budget_id" class="flex items-center gap-3">
@@ -244,7 +324,7 @@
               <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between mb-1.5 text-sm">
                   <span class="text-gray-700 dark:text-gray-300 truncate">{{ budget.name }}</span>
-                  <span class="text-gray-500 dark:text-gray-400 shrink-0 ml-2">{{ formatCurrency(budget.current_spent) }}</span>
+                  <span class="text-gray-500 dark:text-gray-400 shrink-0 ml-2">{{ isBalanceRevealed('orcamentos') ? formatCurrency(budget.current_spent) : '••••••' }}</span>
                 </div>
                 <ProgressBar :value="budgetUsagePercentage(budget)" :show-label="false" />
               </div>
@@ -255,9 +335,19 @@
 
         <!-- Despesas por recorrência -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-            Despesas por recorrência
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+              Despesas por recorrência
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('recorrencia')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('recorrencia') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('recorrencia') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div v-if="recurrenceTotal > 0" class="recurrence-donut">
             <apexchart type="donut" height="240" :options="recurrenceChartOptions" :series="recurrenceChartSeries" />
@@ -267,23 +357,33 @@
 
         <!-- Cartões -->
         <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center gap-2 text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-            Cartões
+          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
+            <span class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              Cartões
+            </span>
+            <button
+              v-if="!showBalances"
+              @click="toggleBalanceReveal('cartoes')"
+              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
+              :title="isBalanceRevealed('cartoes') ? 'Ocultar saldo' : 'Exibir saldo'"
+            >
+              <VIcon :name="isBalanceRevealed('cartoes') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
           </h3>
           <div v-if="creditCards.length > 0">
             <div class="space-y-3">
               <div class="flex items-center justify-between text-sm">
                 <span class="text-gray-500 dark:text-gray-400">Limite total</span>
-                <span class="font-medium text-gray-800 dark:text-white">{{ formatCurrency(cardsLimitTotal) }}</span>
+                <span class="font-medium text-gray-800 dark:text-white">{{ isBalanceRevealed('cartoes') ? formatCurrency(cardsLimitTotal) : '••••••' }}</span>
               </div>
               <div class="flex items-center justify-between text-sm">
                 <span class="text-gray-500 dark:text-gray-400">Total faturas a pagar</span>
-                <span class="font-medium text-red-600 dark:text-red-400">{{ formatCurrency(totalFaturas) }}</span>
+                <span class="font-medium text-red-600 dark:text-red-400">{{ isBalanceRevealed('cartoes') ? formatCurrency(totalFaturas) : '••••••' }}</span>
               </div>
               <div class="flex items-center justify-between text-sm">
                 <span class="text-gray-500 dark:text-gray-400">Limite total disponível</span>
-                <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ formatCurrency(cardsLimitDisponivel) }}</span>
+                <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ isBalanceRevealed('cartoes') ? formatCurrency(cardsLimitDisponivel) : '••••••' }}</span>
               </div>
             </div>
 
@@ -292,7 +392,7 @@
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura total</p>
                 <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ currentMonthLabel }}</p>
               </div>
-              <p class="text-xl font-bold text-gray-800 dark:text-white">{{ formatCurrency(totalFaturas) }}</p>
+              <p class="text-xl font-bold text-gray-800 dark:text-white">{{ isBalanceRevealed('cartoes') ? formatCurrency(totalFaturas) : '••••••' }}</p>
             </div>
           </div>
           <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhum cartão cadastrado.</p>
@@ -428,9 +528,11 @@ import CardTransactionModal from '@/components/financial/CardTransactionModal.vu
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
+const { showBalances } = useBalanceVisibility();
 
 const loading = ref(false);
 const selectedMonth = ref(new Date());
@@ -506,6 +608,15 @@ const formatCurrency = (value: number) => {
   }).format(value || 0);
 };
 
+// Revelação individual por quadro quando a preferência global está oculta —
+// não persiste, só enquanto a tela estiver aberta (mesmo padrão de
+// Accounts.vue/CreditCards.vue).
+const revealedBalances = ref<Record<string, boolean>>({});
+const isBalanceRevealed = (key: string) => showBalances.value || !!revealedBalances.value[key];
+const toggleBalanceReveal = (key: string) => {
+  revealedBalances.value[key] = !revealedBalances.value[key];
+};
+
 const balanceColorClass = (value: number) => {
   if (value > 0) return 'text-emerald-600 dark:text-emerald-400';
   if (value < 0) return 'text-red-600 dark:text-red-400';
@@ -572,22 +683,29 @@ const budgetIconSlug = (budget: any) => {
   return typeof icon === 'string' && icon.includes('-') ? icon : 'md-category';
 };
 
-const categoryChartOptions = computed(() => ({
-  chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+const categoryChartOptions = computed(() => {
+  // Lê isBalanceRevealed aqui pra virar dependência reativa do computed — os
+  // formatters abaixo só rodam quando o ApexCharts redesenha, então sem
+  // isso o gráfico não reagiria ao toggle de exibir/ocultar saldo.
+  const revealed = isBalanceRevealed('ranking');
+  const fmt = (val: number) => revealed ? formatCurrency(val) : '••••••';
+  return {
+  chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
   plotOptions: { bar: { horizontal: true, borderRadius: 4, distributed: true } },
   colors: categoryRanking.value.map(c => c.color || '#6b7280'),
   dataLabels: {
     enabled: true,
-    formatter: (val: number) => formatCurrency(val),
+    formatter: (val: number) => fmt(val),
     style: { fontSize: '11px' }
   },
   xaxis: {
     categories: categoryRanking.value.map(c => c.name),
-    labels: { formatter: (val: number) => formatCurrency(Number(val)) }
+    labels: { formatter: (val: number) => fmt(Number(val)) }
   },
   legend: { show: false },
-  tooltip: { y: { formatter: (val: number) => formatCurrency(val) } }
-}));
+  tooltip: { y: { formatter: (val: number) => fmt(val) } }
+  };
+});
 
 const categoryChartSeries = computed(() => [
   { name: 'Gasto', data: categoryRanking.value.map(c => c.total) }
@@ -595,7 +713,10 @@ const categoryChartSeries = computed(() => [
 
 const recurrenceTotal = computed(() => recurrenceTotals.value.fixa + recurrenceTotals.value.parcelada + recurrenceTotals.value.variavel);
 
-const recurrenceChartOptions = computed(() => ({
+const recurrenceChartOptions = computed(() => {
+  const revealed = isBalanceRevealed('recorrencia');
+  const fmt = (val: number) => revealed ? formatCurrency(val) : '••••••';
+  return {
   chart: { fontFamily: 'inherit', foreColor: '#9ca3af' },
   labels: ['Fixas', 'Parceladas', 'Variáveis'],
   colors: ['#3b82f6', '#f59e0b', '#ef4444'],
@@ -610,14 +731,15 @@ const recurrenceChartOptions = computed(() => ({
       donut: {
         labels: {
           show: true,
-          total: { show: true, label: 'Total', color: '#9ca3af', formatter: () => formatCurrency(recurrenceTotal.value) },
-          value: { color: '#e5e7eb', formatter: (val: string) => formatCurrency(Number(val)) }
+          total: { show: true, label: 'Total', color: '#9ca3af', formatter: () => fmt(recurrenceTotal.value) },
+          value: { color: '#e5e7eb', formatter: (val: string) => fmt(Number(val)) }
         }
       }
     }
   },
-  tooltip: { y: { formatter: (val: number) => formatCurrency(val) } }
-}));
+  tooltip: { y: { formatter: (val: number) => fmt(val) } }
+  };
+});
 
 const recurrenceChartSeries = computed(() => [
   recurrenceTotals.value.fixa,
@@ -627,13 +749,16 @@ const recurrenceChartSeries = computed(() => [
 
 const hasCashFlowSummary = computed(() => totalRecebido.value !== 0 || totalGasto.value !== 0 || saldoAtual.value !== 0);
 
-const cashFlowSummaryChartOptions = computed(() => ({
-  chart: { toolbar: { show: false }, fontFamily: 'inherit' },
+const cashFlowSummaryChartOptions = computed(() => {
+  const revealed = isBalanceRevealed('fluxo');
+  const fmt = (val: number) => revealed ? formatCurrency(val) : '••••••';
+  return {
+  chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
   plotOptions: { bar: { borderRadius: 4, distributed: true, columnWidth: '50%' } },
   colors: ['#10b981', '#ef4444', saldoAtual.value >= 0 ? '#10b981' : '#ef4444'],
   dataLabels: {
     enabled: true,
-    formatter: (val: number) => formatCurrency(val),
+    formatter: (val: number) => fmt(val),
     style: { fontSize: '12px', colors: ['#ffffff'] },
     dropShadow: { enabled: true, top: 0, left: 0, blur: 2, opacity: 0.45 }
   },
@@ -648,8 +773,9 @@ const cashFlowSummaryChartOptions = computed(() => ({
   },
   grid: { show: false, padding: { top: 20 } },
   legend: { show: false },
-  tooltip: { y: { formatter: (val: number) => formatCurrency(val) } }
-}));
+  tooltip: { y: { formatter: (val: number) => fmt(val) } }
+  };
+});
 
 const cashFlowSummaryChartSeries = computed(() => [
   { name: 'Valor', data: [totalRecebido.value, totalGasto.value, saldoAtual.value] }

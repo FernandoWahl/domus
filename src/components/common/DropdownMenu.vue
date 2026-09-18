@@ -21,8 +21,8 @@
       </slot>
     </button>
 
-    <!-- Dropdown Menu -->
-    <div v-if="open" :class="menuClass">
+    <!-- Dropdown Menu — desktop: flutuante ancorado no botão -->
+    <div v-if="open" :class="menuClass" class="hidden sm:block">
       <slot name="menu">
         <!-- Default menu items -->
         <template v-for="(item, index) in menuItems">
@@ -49,12 +49,41 @@
         </template>
       </slot>
     </div>
+
+    <!-- Dropdown Menu — mobile: bottom sheet, mesmo conteúdo do slot/menuItems -->
+    <ActionSheet :show="open" @close="closeDropdown">
+      <slot name="menu">
+        <template v-for="(item, index) in menuItems">
+          <router-link
+            v-if="item.to"
+            :key="`sheet-router-${index}`"
+            :to="item.to"
+            @click.native="handleMenuItemClick(item.onClick)"
+            :class="itemClass"
+          >
+            <VIcon v-if="item.icon" :name="item.icon" class="mr-2 w-5 h-5" />
+            {{ item.label }}
+          </router-link>
+
+          <button
+            v-else
+            :key="`sheet-button-${index}`"
+            @click="handleMenuItemClick(item.onClick)"
+            :class="[itemClass, 'flex items-center']"
+          >
+            <VIcon v-if="item.icon" :name="item.icon" class="mr-2 w-5 h-5" />
+            {{ item.label }}
+          </button>
+        </template>
+      </slot>
+    </ActionSheet>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import vClickOutside from './v-click-outside.vue'
+import ActionSheet from './ActionSheet.vue'
 
 const props = defineProps({
   menuItems: {

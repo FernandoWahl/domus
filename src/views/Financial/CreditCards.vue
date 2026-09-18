@@ -79,7 +79,7 @@
                 <h3 class="text-base font-bold text-white truncate">{{ card.name }}</h3>
                 <div class="flex items-center gap-2 mt-0.5">
                   <CardBrandIcon :brand="card.brand" class="w-5 h-5 shrink-0 text-white/70" />
-                  <p class="text-sm text-white/70 truncate">{{ brandLabel(card.brand) }}</p>
+                  <p class="text-sm text-white/70 truncate min-w-0">{{ brandLabel(card.brand) }}</p>
                   <div
                     v-if="card.is_main"
                     class="px-2 py-0.5 bg-green-500/20 text-green-300 text-[10px] font-bold uppercase tracking-wider rounded-md border border-green-500/30 shrink-0"

@@ -10,19 +10,11 @@
         </div>
 
         <!-- Filtros em Tabs -->
-        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <PillTabs
-            v-model="typeFilter"
-            :options="[
-              { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: categories.filter(c => c.type === 'expense').length },
-              { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: categories.filter(c => c.type === 'income').length },
-              { value: 'estoque', label: 'Estoque', activeColor: 'text-amber-600', count: categories.filter(c => c.type === 'estoque').length },
-              { value: 'goal', label: 'Objetivos', activeColor: 'text-violet-600', count: categories.filter(c => c.type === 'goal').length },
-            ]"
-          />
+        <div class="flex flex-row gap-3 sm:gap-4 items-center justify-between">
+          <FilterPillSelector v-model="typeFilter" :options="typeOptions" sheet-title="Tipo de categoria" />
 
           <!-- Busca -->
-          <div class="flex-1 max-w-md">
+          <div class="flex-1 max-w-md w-full">
             <div class="relative">
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -50,8 +42,13 @@
 
       <!-- Mês Carousel — sem sentido pra categoria de estoque/objetivo (não
            tem "gasto do mês", é só um dicionário de nome/ícone/cor). -->
-      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-6">
+      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-4">
         <MonthCarousel v-model="selectedMonth" full-width bordered />
+      </div>
+
+      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="flex items-baseline justify-between mb-3">
+        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Total do mês</span>
+        <span class="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{{ formatCurrency(typeTotal) }}</span>
       </div>
 
       <LoadingSpinner v-if="loading" />
@@ -62,21 +59,33 @@
         :description="searchQuery ? 'Tente buscar por outro termo.' : 'Crie categorias para organizar suas transações.'"
       />
 
-      <div v-else class="space-y-2">
-        <div
+      <!-- Cabeçalho de colunas — desktop only, larguras batem com CategoryItem.vue -->
+      <div
+        v-else-if="typeFilter !== 'estoque' && typeFilter !== 'goal'"
+        class="hidden items-center gap-3 pb-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 sm:flex"
+      >
+        <div class="w-5 shrink-0"></div>
+        <div class="w-5 shrink-0"></div>
+        <div class="flex-1">Categoria</div>
+        <div class="w-[240px] shrink-0">Participação</div>
+        <div class="w-28 shrink-0 text-right">{{ monthHeaderLabel }}</div>
+        <div class="w-20 shrink-0"></div>
+      </div>
+
+      <!-- Margin negativo compensa o padding do PageCard (bare = p-5 lg:p-6)
+           pra linha "colar" na borda do card (border-to-border, como no
+           mock) — o padding volta por dentro de cada linha, no CategoryItem. -->
+      <div v-if="!loading && categoriesTree.length" class="-mx-5 lg:-mx-6">
+        <CategoryItem
           v-for="category in categoriesTree"
           :key="category.id"
-          class="category-item"
-        >
-          <CategoryItem
-            :category="category"
-            :level="0"
-            @edit="openEditModal"
-            @delete="confirmDelete"
-            @create-child="openCreateChildModal"
-            @view-transactions="(cat: any) => (cat.type === 'estoque' || cat.type === 'goal') ? router.push(`/categories/edit/${cat.id}`) : router.push(`/categories/${cat.id}`)"
-          />
-        </div>
+          :category="category"
+          :level="0"
+          @edit="openEditModal"
+          @delete="confirmDelete"
+          @create-child="openCreateChildModal"
+          @view-transactions="(cat: any) => (cat.type === 'estoque' || cat.type === 'goal') ? router.push(`/categories/edit/${cat.id}`) : router.push(`/categories/${cat.id}`)"
+        />
       </div>
     </PageCard>
 
@@ -321,6 +330,7 @@ import TransactionMiniList from "@/components/common/TransactionMiniList.vue";
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue'
 import PageCard from "@/components/ui/PageCard.vue";
 import PillTabs from "@/components/ui/PillTabs.vue";
+import FilterPillSelector from "@/components/ui/FilterPillSelector.vue";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import BaseModal from "@/components/ui/BaseModal.vue";
@@ -357,12 +367,24 @@ interface Category {
 
 const typeLabel = (type: CategoryType) => ({ expense: 'Despesa', income: 'Receita', estoque: 'Estoque', goal: 'Objetivos' })[type];
 
+const monthHeaderLabel = computed(() => {
+  const label = selectedMonth.value.toLocaleDateString('pt-BR', { month: 'long' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+});
+
 const loading = ref(false);
 const categories = ref<Category[]>([]);
 const searchQuery = ref('');
 const typeFilter = ref<CategoryType>('expense');
 const selectedMonth = ref(new Date());
 const categorySpending = ref<Record<string, number>>({});
+
+const typeOptions = computed(() => [
+  { value: 'expense' as CategoryType, label: 'Despesas', activeColor: 'text-red-500', count: categories.value.filter(c => c.type === 'expense').length },
+  { value: 'income' as CategoryType, label: 'Receitas', activeColor: 'text-green-600', count: categories.value.filter(c => c.type === 'income').length },
+  { value: 'estoque' as CategoryType, label: 'Estoque', activeColor: 'text-amber-600', count: categories.value.filter(c => c.type === 'estoque').length },
+  { value: 'goal' as CategoryType, label: 'Objetivos', activeColor: 'text-violet-600', count: categories.value.filter(c => c.type === 'goal').length },
+]);
 
 const modal = ref({
   show: false,
@@ -387,30 +409,45 @@ const deleteModal = ref({
   category: null as Category | null
 });
 
+// Total do mês do tipo selecionado — soma o gasto/recebido próprio de TODA
+// categoria (raiz + subcategoria) desse tipo, ignorando a busca (senão o
+// total mudaria ao digitar, o que não faz sentido pro cabeçalho "Total do
+// mês"). Cada categoria (raiz ou sub) já tem seu próprio total independente
+// vindo da RPC — não soma filho dentro do pai, evita duplicar.
+const typeTotal = computed(() => {
+  return categories.value
+    .filter(cat => cat.type === typeFilter.value)
+    .reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
+});
+
 // Computed para organizar categorias em árvore
 const categoriesTree = computed(() => {
   let filteredCategories = categories.value;
 
   // Filtro por busca
   if (searchQuery.value) {
-    filteredCategories = filteredCategories.filter(cat => 
+    filteredCategories = filteredCategories.filter(cat =>
       cat.name.toLowerCase().includes(searchQuery.value.toLowerCase())
     );
   }
 
   // Filtro por tipo (sempre aplicado)
-  filteredCategories = filteredCategories.filter(cat => 
+  filteredCategories = filteredCategories.filter(cat =>
     cat.type === typeFilter.value
   );
 
   const buildTree = (parentId: string | null = null): Category[] => {
     return filteredCategories
       .filter(cat => cat.parent_id === parentId)
-      .map(cat => ({
-        ...cat,
-        current_spending: categorySpending.value[cat.id] || 0,
-        children: buildTree(cat.id)
-      }));
+      .map(cat => {
+        const spending = categorySpending.value[cat.id] || 0;
+        return {
+          ...cat,
+          current_spending: spending,
+          share: typeTotal.value > 0 ? (spending / typeTotal.value) * 100 : 0,
+          children: buildTree(cat.id)
+        };
+      });
   };
   return buildTree();
 });

@@ -12,8 +12,9 @@
 
       <!-- Filtros -->
       <div class="mb-6">
-        <PillTabs
+        <FilterPillSelector
           v-model="roleFilter"
+          sheet-title="Papel"
           :options="[
             { value: 'all', label: 'Todos', count: members.length },
             { value: 'admin', label: 'Admins', count: filteredMembers.filter(m => m.role === 'admin' || m.role === 'owner').length },
@@ -34,21 +35,22 @@
         <div
           v-for="member in filteredMembers"
           :key="member.id"
-          class="flex items-center justify-between p-4 bg-gray-50 rounded-lg dark:bg-gray-800/50"
+          class="flex flex-col gap-3 p-4 bg-gray-50 rounded-lg dark:bg-gray-800/50 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors sm:flex-row sm:items-center sm:justify-between"
+          @click="openDetailModal(member)"
         >
-          <div class="flex items-center gap-4">
+          <div class="flex items-center gap-4 min-w-0 flex-1">
             <UserAvatar
               :email="member.profile?.email"
               :name="member.profile?.full_name"
               :size="40"
             />
-            <div>
+            <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2">
-                <h4 class="font-medium text-gray-900 dark:text-white">
+                <h4 class="font-medium text-gray-900 dark:text-white truncate min-w-0">
                   {{ member.profile?.full_name || 'Nome não informado' }}
                 </h4>
                 <span
-                  class="px-2 py-1 text-xs font-medium rounded-full"
+                  class="px-2 py-1 text-xs font-medium rounded-full shrink-0"
                   :class="{
                     'text-purple-700 bg-purple-100 dark:text-purple-400 dark:bg-purple-900/20': member.role === 'owner',
                     'text-blue-700 bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20': member.role === 'admin',
@@ -59,18 +61,18 @@
                   {{ translateRole(member.role) }}
                 </span>
               </div>
-              <p class="text-sm text-gray-500 dark:text-gray-400">
+              <p class="text-sm text-gray-500 dark:text-gray-400 truncate min-w-0">
                 {{ member.profile?.email }}
               </p>
             </div>
           </div>
-          
-          <div class="flex items-center gap-3">
+
+          <div class="flex items-center justify-between gap-3 sm:justify-end sm:shrink-0">
             <div class="text-xs text-gray-500 dark:text-gray-400">
               <p>Membro desde {{ formatDate(member.joined_at) }}</p>
             </div>
-            
-            <div class="flex items-center gap-1 min-w-[120px] justify-end">
+
+            <div class="flex items-center gap-1 sm:min-w-[120px] justify-end" @click.stop>
               <IconButton
                 v-if="member.role !== 'owner' && currentUserRole === 'owner'"
                 icon="edit"
@@ -89,6 +91,70 @@
         </div>
       </div>
     </PageCard>
+
+    <!-- Modal de Detalhes do Membro -->
+    <BaseModal :show="detailModal.show" size="sm" title="Detalhes do Membro" @close="closeDetailModal" :footer-close="false">
+      <div v-if="detailModal.member" class="space-y-4">
+        <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
+          <UserAvatar
+            :email="detailModal.member.profile?.email"
+            :name="detailModal.member.profile?.full_name"
+            :size="48"
+          />
+          <div class="flex-1 min-w-0">
+            <h3 class="font-semibold text-gray-900 dark:text-white truncate">
+              {{ detailModal.member.profile?.full_name || 'Nome não informado' }}
+            </h3>
+            <span
+              class="inline-block mt-0.5 px-2 py-0.5 text-xs font-medium rounded-full"
+              :class="{
+                'text-purple-700 bg-purple-100 dark:text-purple-400 dark:bg-purple-900/20': detailModal.member.role === 'owner',
+                'text-blue-700 bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20': detailModal.member.role === 'admin',
+                'text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-900/20': detailModal.member.role === 'member',
+                'text-gray-700 bg-gray-100 dark:text-gray-400 dark:bg-gray-900/20': detailModal.member.role === 'viewer'
+              }"
+            >
+              {{ translateRole(detailModal.member.role) }}
+            </span>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+          <div class="flex justify-between items-center px-3 py-2.5">
+            <span class="text-sm text-gray-500 dark:text-gray-400">Email</span>
+            <span class="text-sm font-medium text-gray-900 dark:text-white truncate ml-4">{{ detailModal.member.profile?.email }}</span>
+          </div>
+          <div class="flex justify-between items-center px-3 py-2.5">
+            <span class="text-sm text-gray-500 dark:text-gray-400">Membro desde</span>
+            <span class="text-sm font-medium text-gray-900 dark:text-white">{{ formatDate(detailModal.member.joined_at) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <Button
+            v-if="detailModal.member?.role !== 'owner' && detailModal.member?.user_id !== user?.id && (currentUserRole === 'owner' || currentUserRole === 'admin')"
+            variant="danger"
+            size="sm"
+            icon="delete"
+            :on-click="() => { const m = detailModal.member; closeDetailModal(); confirmRemove(m); }"
+          >
+            Remover
+          </Button>
+          <Button
+            v-if="detailModal.member?.role !== 'owner' && currentUserRole === 'owner'"
+            variant="primary"
+            size="sm"
+            icon="edit"
+            :on-click="() => { const id = detailModal.member.id; closeDetailModal(); router.push(`/settings/members/${id}/role`); }"
+          >
+            Alterar função
+          </Button>
+          <Button variant="outline" size="sm" icon="cancel" :on-click="closeDetailModal">Fechar</Button>
+        </div>
+      </template>
+    </BaseModal>
 
     <!-- Modal de Convite -->
     <BaseModal :show="isInviteModalOpen" size="sm" title="Convidar Membro" @close="closeInviteModal" :footer-close="false">
@@ -285,7 +351,7 @@ import { useToast } from "@/composables/useToast";
 import { storeToRefs } from 'pinia';
 import UserAvatar from '@/components/common/UserAvatar.vue';
 import PageCard from '@/components/ui/PageCard.vue';
-import PillTabs from '@/components/ui/PillTabs.vue';
+import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import IconButton from '@/components/ui/IconButton.vue';
@@ -306,6 +372,10 @@ const members = ref<any[]>([]);
 const currentUserRole = ref('');
 
 // Estados dos modais
+const detailModal = ref<{ show: boolean; member: any }>({ show: false, member: null });
+const openDetailModal = (member: any) => { detailModal.value = { show: true, member }; };
+const closeDetailModal = () => { detailModal.value.show = false; };
+
 const isInviteModalOpen = ref(false);
 const isRoleModalOpen = ref(false);
 const isRemoveModalOpen = ref(false);
@@ -767,12 +837,21 @@ onMounted(() => {
   if (currentWorkspace.value) {
     fetchMembers();
   }
-  
+
   // Verificar se veio de um convite
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('invite') === 'true') {
     // Mostrar mensagem de boas-vindas ou configuração obrigatória
     success('Bem-vindo! Configure os membros do workspace para começar.');
+  }
+});
+
+// currentWorkspace pode ainda não estar hidratado no mount (ex: localStorage
+// vazio na primeira abertura do PWA) — WorkspaceSelector popula a store depois,
+// então precisa reagir a essa mudança em vez de só checar uma vez no onMounted.
+watch(currentWorkspace, (newWorkspace) => {
+  if (newWorkspace) {
+    fetchMembers();
   }
 });
 </script>

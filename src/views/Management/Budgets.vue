@@ -8,8 +8,9 @@
           Defina metas de gasto ou de recebimento e acompanhe o quanto já foi usado em cada período.
         </p>
 
-        <PillTabs
+        <FilterPillSelector
           v-model="typeTab"
+          sheet-title="Tipo de orçamento"
           :options="[
             { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: expenseBudgets.length },
             { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: incomeBudgets.length },
@@ -379,6 +380,7 @@ import TransactionDetailsModal from '@/components/financial/TransactionDetailsMo
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import PillTabs from '@/components/ui/PillTabs.vue';
+import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import CardGrid from '@/components/ui/CardGrid.vue';

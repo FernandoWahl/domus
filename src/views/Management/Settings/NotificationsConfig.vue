@@ -84,7 +84,7 @@
               />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Mínimo de lançamentos na categoria</label>
+              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Mínimo de lançamentos</label>
               <input
                 v-model.number="rows[type.value].config.min_samples"
                 type="number" min="1"
@@ -95,17 +95,13 @@
         </div>
       </PageCard>
 
-      <div class="flex justify-end">
-        <Button variant="primary" icon="save" :on-click="save" :disabled="saving">
-          {{ saving ? 'Salvando...' : 'Salvar' }}
-        </Button>
-      </div>
+      <p v-if="saving" class="text-xs text-gray-400 dark:text-gray-500 text-right">Salvando...</p>
     </div>
   </AdminLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue';
+import { ref, reactive, watch, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
@@ -173,9 +169,15 @@ const toggleLeadDay = (type: NotificationType, day: number) => {
   rows[type].config.lead_days = current.includes(day) ? current.filter(d => d !== day) : [...current, day].sort((a, b) => b - a);
 };
 
+// Evita autosave disparar com as próprias mutações do fetch inicial —
+// só liga depois que o valor carregado do banco "assentou" (nextTick),
+// senão o watcher dispara um upsert redundante logo após abrir a tela.
+let initialized = false;
+
 const fetchSettings = async () => {
   if (!currentWorkspace.value || !user.value) return;
   loading.value = true;
+  initialized = false;
   try {
     const { data, error: err } = await supabase
       .from('notification_settings')
@@ -193,6 +195,8 @@ const fetchSettings = async () => {
     error('Erro', err?.message || 'Não deu pra carregar as configurações de notificação.');
   } finally {
     loading.value = false;
+    await nextTick();
+    initialized = true;
   }
 };
 
@@ -210,13 +214,22 @@ const save = async () => {
     }));
     const { error: err } = await supabase.from('notification_settings').upsert(payload, { onConflict: 'user_id,workspace_id,type' });
     if (err) throw err;
-    success('Sucesso', 'Configurações de notificação salvas.');
   } catch (err: any) {
     error('Erro', err?.message || 'Não deu pra salvar as configurações.');
   } finally {
     saving.value = false;
   }
 };
+
+// Autosave — sem botão "Salvar": qualquer mudança (toggle, dias de
+// antecedência, limites) já persiste sozinha, com debounce pra não disparar
+// um upsert por tecla digitada nos campos numéricos.
+let saveTimeout: ReturnType<typeof setTimeout> | null = null;
+watch(rows, () => {
+  if (!initialized) return;
+  if (saveTimeout) clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => { save(); }, 600);
+}, { deep: true });
 
 watch(currentWorkspace, () => fetchSettings(), { immediate: true });
 checkPushSubscription();

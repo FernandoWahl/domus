@@ -3,7 +3,7 @@
     <PageBreadcrumb pageTitle="Gráficos" />
     <PageCard bare>
       <div class="mb-6">
-        <PillTabs v-model="activeSection" :options="sectionOptions" wrap />
+        <FilterPillSelector v-model="activeSection" :options="sectionOptions" sheet-title="Gráfico" wrap />
       </div>
 
       <MonthCarousel v-model="selectedMonth" full-width bordered class="mb-6" />
@@ -165,7 +165,7 @@ import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import ChartCard from "@/components/common/ChartCard.vue";
 import MonthCarousel from "@/components/common/MonthCarousel.vue";
 import PageCard from "@/components/ui/PageCard.vue";
-import PillTabs from "@/components/ui/PillTabs.vue";
+import FilterPillSelector from "@/components/ui/FilterPillSelector.vue";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
@@ -178,7 +178,7 @@ const { error } = useNotification();
 type Section = "overview" | "cards" | "accounts" | "subscriptions" | "budgets" | "tags" | "categories";
 
 const activeSection = ref<Section>("overview");
-const sectionOptions = [
+const sectionOptions: { value: Section; label: string; icon: string }[] = [
   { value: "overview", label: "Resumo", icon: "md-dashboard" },
   { value: "cards", label: "Cartão", icon: "fa-credit-card" },
   { value: "accounts", label: "Contas", icon: "fa-university" },
@@ -208,7 +208,12 @@ const monthBuckets = computed(() => {
 });
 
 const baseChartOptions = {
-  chart: { toolbar: { show: false }, fontFamily: "inherit" },
+  chart: {
+    toolbar: { show: false },
+    zoom: { enabled: false },
+    selection: { enabled: false },
+    fontFamily: "inherit",
+  },
   grid: { strokeDashArray: 4 },
 };
 

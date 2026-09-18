@@ -49,6 +49,10 @@
           </svg>
         </button>
         <HeaderLogo />
+        <div class="flex-1"></div>
+        <div v-if="currentWorkspace" class="lg:hidden">
+          <BalanceVisibilityToggle />
+        </div>
         <button
           @click="toggleApplicationMenu"
           class="flex items-center justify-center w-11 h-11 text-gray-700 rounded-lg z-99999 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 lg:hidden"

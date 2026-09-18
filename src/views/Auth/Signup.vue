@@ -1,8 +1,7 @@
 <template>
   <FullScreenLayout>
     <div ref="vantaRef" class="fixed inset-0 w-screen h-dvh"></div>
-    <div class="relative p-6 z-1 sm:p-0">
-      <div class="relative flex flex-col justify-center w-full h-dvh lg:flex-row">
+    <div class="relative flex flex-col justify-center w-full h-dvh overflow-y-auto p-6 z-1 sm:p-0 lg:flex-row">
         <div class="relative flex flex-col flex-1 w-full lg:w-1/2">
           <div class="relative z-10 flex flex-col w-full max-w-md p-6 mx-auto my-auto rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md dark:bg-white/5 sm:p-8">
           <div class="w-full mx-auto mb-4">
@@ -229,7 +228,6 @@
           </div>
         </div>
       </div>
-    </div>
 
     <!-- Modals -->
     <TermsModal v-if="showTermsModal" type="terms" @close="showTermsModal = false" />

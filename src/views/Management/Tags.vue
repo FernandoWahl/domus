@@ -11,9 +11,10 @@
         </div>
 
         <!-- Filtros em Tabs -->
-        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <PillTabs
+        <div class="flex flex-row gap-3 sm:gap-4 items-center justify-between">
+          <FilterPillSelector
             v-model="statusFilter"
+            sheet-title="Status"
             :options="[
               { value: 'all', label: 'Todas', count: tags.length },
               { value: 'used', label: 'Em uso', count: tags.filter(t => (t.usage_count || 0) > 0).length },
@@ -22,7 +23,7 @@
           />
 
           <!-- Busca -->
-          <div class="flex-1 max-w-md">
+          <div class="flex-1 max-w-md w-full">
             <div class="relative">
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -262,7 +263,7 @@ import TransactionDetailsModal from "@/components/financial/TransactionDetailsMo
 import EntityDetailModal from "@/components/common/EntityDetailModal.vue";
 import TransactionMiniList from "@/components/common/TransactionMiniList.vue";
 import PageCard from "@/components/ui/PageCard.vue";
-import PillTabs from "@/components/ui/PillTabs.vue";
+import FilterPillSelector from "@/components/ui/FilterPillSelector.vue";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import EmptyState from "@/components/ui/EmptyState.vue";
 import CardGrid from "@/components/ui/CardGrid.vue";

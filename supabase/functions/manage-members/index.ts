@@ -67,7 +67,7 @@ serve(async (req) => {
       })
     }
 
-    // Verificar se o usuário é admin/owner do workspace (para outras ações)
+    // Precisa ser membro do workspace pra qualquer ação daqui pra baixo.
     const { data: memberData } = await supabaseClient
       .from('workspace_members')
       .select('role')
@@ -75,7 +75,20 @@ serve(async (req) => {
       .eq('user_id', user.id)
       .single()
 
-    if (!memberData || !['owner', 'admin'].includes(memberData.role)) {
+    if (!memberData) {
+      return new Response(JSON.stringify({ error: 'Sem permissão para esta ação' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
+
+    // 'list' é a única fonte de members/joined_at no client (RLS de
+    // workspace_members só deixa cada um ver a própria linha) — todo membro
+    // do workspace precisa dela pra: ver os colegas, e o frontend descobrir
+    // a própria role (currentUserRole em Members.vue, usado até pra decidir
+    // se mostra o FAB "Sair do Espaço"). member/viewer também podem chamar.
+    // invite/update_role/ban/unban continuam exigindo owner/admin.
+    if (action !== 'list' && !['owner', 'admin'].includes(memberData.role)) {
       return new Response(JSON.stringify({ error: 'Sem permissão para esta ação' }), {
         status: 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }

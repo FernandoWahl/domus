@@ -3,8 +3,9 @@
     <PageBreadcrumb pageTitle="Notificações" />
     <PageCard bare>
       <div class="mb-6 flex items-center justify-between gap-3">
-        <PillTabs
+        <FilterPillSelector
           v-model="activeFilter"
+          sheet-title="Filtro"
           :options="[
             { value: 'all', label: 'Todas', count: notifications.length },
             { value: 'unread', label: 'Não lidas', count: unreadCount },
@@ -63,7 +64,7 @@ import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import PageCard from '@/components/ui/PageCard.vue';
-import PillTabs from '@/components/ui/PillTabs.vue';
+import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import IconButton from '@/components/ui/IconButton.vue';

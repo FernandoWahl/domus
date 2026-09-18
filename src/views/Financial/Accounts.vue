@@ -105,7 +105,7 @@
               <div class="flex-1 min-w-0">
               <h3 class="text-lg font-bold text-white truncate">{{ account.name }}</h3>
               <div class="flex items-center gap-2 mt-0.5">
-                <p class="text-sm text-white/60 truncate">
+                <p class="text-sm text-white/60 truncate min-w-0">
                   {{ getTypeLabel(account.type) }}
                 </p>
                 <div

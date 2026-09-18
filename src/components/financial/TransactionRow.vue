@@ -4,7 +4,7 @@
     @click="emit('click')"
   >
     <!-- Date -->
-    <div class="flex flex-col items-center justify-center w-8 shrink-0 pt-0.5">
+    <div class="flex flex-col items-center justify-center w-8 shrink-0 self-center">
       <span class="text-sm font-bold text-gray-900 dark:text-gray-100 leading-none">{{ day }}</span>
       <span class="text-[10px] uppercase font-medium text-gray-400 leading-none mt-0.5">{{ weekday }}</span>
     </div>
@@ -39,13 +39,15 @@
       </div>
     </div>
 
-    <!-- Valor + tipo + menu — coluna própria, nunca disputa espaço com nome/meta -->
-    <div class="flex flex-col items-end gap-1 shrink-0 pt-0.5">
-      <span :class="['font-bold whitespace-nowrap text-sm sm:text-base', amountColorClass]">{{ amountText }}</span>
-      <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 whitespace-nowrap">{{ typeLabel }}</span>
-      <span v-if="feesText" class="text-[10px] text-gray-400 whitespace-nowrap">{{ feesText }}</span>
-      <span v-if="pendingText" class="text-[10px] text-amber-500 font-medium whitespace-nowrap">{{ pendingText }}</span>
-      <div @click.stop class="mt-0.5">
+    <!-- Valor + tipo, e menu ao lado (não embaixo) — nunca disputa espaço com nome/meta -->
+    <div class="flex items-center gap-1 shrink-0 self-center">
+      <div class="flex flex-col items-end gap-1">
+        <span :class="['font-bold whitespace-nowrap text-sm sm:text-base', amountColorClass]">{{ amountText }}</span>
+        <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 whitespace-nowrap">{{ typeLabel }}</span>
+        <span v-if="feesText" class="text-[10px] text-gray-400 whitespace-nowrap">{{ feesText }}</span>
+        <span v-if="pendingText" class="text-[10px] text-amber-500 font-medium whitespace-nowrap">{{ pendingText }}</span>
+      </div>
+      <div @click.stop class="shrink-0 ml-1">
         <DropdownMenu
           :menuItems="menuItems"
           buttonClass="p-1 -m-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
