@@ -26,253 +26,233 @@
       </router-link>
     </div>
 
-    <div v-else class="flex -m-4 md:-m-6 h-[calc(100dvh-77px)] border-t border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03] overflow-hidden">
-      <!-- Overlay mobile (sidebar de conversas) — abaixo do app bar
-           (--app-header-offset inclui safe-area). -->
-      <div
-        v-if="showSidebar"
-        class="fixed inset-x-0 bottom-0 top-[var(--app-header-offset)] bg-black/50 z-99998 md:hidden"
-        @click="showSidebar = false"
-      ></div>
+    <!-- Cato é uma experiência própria — sempre escura, independente do tema
+         claro/escuro do resto do app, como o resto da marca posiciona o assistente. -->
+    <div v-else class="flex -m-4 md:-m-6 h-[calc(100dvh-77px)] bg-gray-950 overflow-hidden">
 
-      <!-- Sidebar de conversas -->
-      <!-- No mobile é drawer fixo abaixo do app bar; no desktop flui no layout
-           (md:static) e o colapso usa sidebarCollapsed. -->
-      <div
-        class="shrink-0 w-72 border-r border-gray-200 dark:border-gray-800 flex flex-col fixed md:static top-[var(--app-header-offset)] bottom-0 md:top-auto md:bottom-auto left-0 z-99999 bg-white dark:bg-gray-900 transition-transform md:transition-all md:translate-x-0 overflow-hidden"
-        :class="[
-          showSidebar ? 'translate-x-0' : '-translate-x-full',
-          sidebarCollapsed ? 'md:w-0 md:border-transparent' : 'md:w-72',
-        ]"
-      >
-        <div class="min-h-[73px] px-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Histórico</span>
-          <div class="flex items-center gap-1">
-            <button
-              type="button"
-              @click="startNewConversation"
-              class="md:hidden p-2 text-gray-500 hover:text-brand-600 dark:text-gray-400 dark:hover:text-brand-400"
-              title="Nova conversa"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              @click="showSidebar = false"
-              class="md:hidden p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-              title="Fechar"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-            <button
-              @click="sidebarCollapsed = !sidebarCollapsed"
-              class="hidden md:flex p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0"
-              :title="sidebarCollapsed ? 'Expandir histórico' : 'Colapsar histórico'"
-            >
-              <svg class="w-4 h-4 transition-transform" :class="sidebarCollapsed ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-              </svg>
-            </button>
+      <!-- Rail de conversas (desktop) — colapsa pra tira de ícones de 56px -->
+      <div v-if="sidebarCollapsed" class="hidden md:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-gray-800 py-4">
+        <button
+          type="button"
+          @click="sidebarCollapsed = false"
+          title="Expandir conversas"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-800 text-gray-500 transition-colors hover:border-gray-700 hover:text-brand-400"
+        >
+          <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          @click="sidebarCollapsed = false"
+          title="Ver histórico"
+          class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:text-gray-300"
+        >
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="8.25" stroke-width="1.8" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 7.5v4.5l3 2" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          @click="startNewConversation"
+          title="Nova conversa"
+          class="flex h-9 w-9 items-center justify-center rounded-lg text-brand-400 hover:bg-brand-500/10"
+        >
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Rail de conversas (desktop) — expandido -->
+      <div v-else class="hidden md:flex w-72 shrink-0 flex-col border-r border-gray-800">
+        <div class="flex items-center gap-2 px-4 pt-4 pb-3">
+          <span class="flex-1 text-[15px] font-semibold text-white">Conversas</span>
+          <button
+            type="button"
+            @click="startNewConversation"
+            class="flex h-8 items-center gap-1.5 rounded-full border border-gray-700 px-3 text-[13px] font-medium text-brand-400 transition-colors hover:border-gray-600"
+          >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            Nova
+          </button>
+          <button
+            type="button"
+            @click="sidebarCollapsed = true"
+            title="Colapsar conversas"
+            class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-600 hover:text-gray-300"
+          >
+            <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+        </div>
+        <div class="px-4 pb-3">
+          <div class="flex h-10 items-center gap-2 rounded-lg border border-gray-800 bg-gray-900 px-3">
+            <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input v-model="historySearch" type="text" placeholder="Buscar" class="w-full min-w-0 bg-transparent text-sm text-white placeholder-gray-600 focus:outline-none" />
           </div>
         </div>
-
-        <!-- No mobile o drawer (showSidebar) sempre mostra a lista; sidebarCollapsed
-             só controla o colapso no desktop. Antes a lista usava só !sidebarCollapsed
-             e no mobile o default é collapsed=true → drawer vazio. -->
-        <div v-if="showSidebar || !sidebarCollapsed" class="flex-1 overflow-y-auto p-2 space-y-1">
-          <p v-if="!loadingConversations && conversations.length === 0" class="text-xs text-gray-400 text-center py-6 px-3">
-            Suas conversas com o Cato aparecem aqui.
-          </p>
-          <div v-if="conversations.length > 0" class="flex justify-end px-1 pb-1">
-            <button
-              @click="confirmClearAllConversations"
-              class="flex items-center gap-1 text-[11px] text-gray-400 hover:text-red-500 transition-colors"
-            >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-              Limpar tudo
-            </button>
-          </div>
-          <div
-            v-for="conv in conversations"
-            :key="conv.id"
-            class="group relative rounded-lg"
-            :class="conv.id === conversationId
-              ? 'bg-brand-50 dark:bg-brand-500/10'
-              : 'hover:bg-gray-50 dark:hover:bg-gray-800'"
-          >
-            <button
-              @click="selectConversation(conv.id)"
-              class="w-full text-left pl-3 pr-9 py-2.5 rounded-lg text-sm transition-colors truncate"
-              :class="conv.id === conversationId ? 'text-brand-700 dark:text-brand-400 font-medium' : 'text-gray-600 dark:text-gray-300'"
-            >
-              <span class="block truncate">{{ conv.title || 'Nova conversa' }}</span>
-              <span class="block text-xs text-gray-400 mt-0.5">{{ formatRelativeDate(conv.updated_at) }}</span>
-            </button>
-            <button
-              @click.stop="confirmDeleteConversation(conv)"
-              class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-gray-400 hover:text-red-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity"
-              title="Apagar conversa"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </button>
-          </div>
+        <div class="flex-1 min-h-0 overflow-y-auto">
+          <ConversationHistoryList
+            :groups="groupedConversations"
+            :conversations="conversations"
+            :active-id="conversationId"
+            :loading="loadingConversations"
+            @select="selectConversation"
+            @delete="confirmDeleteConversation"
+          />
+        </div>
+        <div v-if="conversations.length > 0" class="border-t border-gray-800 px-4 py-3">
+          <button type="button" @click="confirmClearAllConversations" class="flex items-center gap-2 text-[13px] text-gray-600 hover:text-rose-500">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Limpar histórico
+          </button>
         </div>
       </div>
 
       <!-- Painel de chat -->
       <div class="flex flex-1 flex-col min-w-0">
         <!-- Header -->
-        <div class="flex items-center justify-between gap-3 border-b border-gray-200 p-4 dark:border-gray-700">
-          <div class="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              @click="showSidebar = true"
-              class="md:hidden p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0"
-              title="Abrir histórico"
-            >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <rect x="3" y="4" width="18" height="16" rx="2" stroke-width="2" />
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 4v16" />
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 9.5L16 12l-2.5 2.5" />
-              </svg>
-            </button>
-            <button
-              v-if="sidebarCollapsed"
-              type="button"
-              @click="sidebarCollapsed = false"
-              class="hidden md:flex p-1.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 shrink-0"
-              title="Expandir histórico"
-            >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <rect x="3" y="4" width="18" height="16" rx="2" stroke-width="2" />
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 4v16" />
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 9.5L16 12l-2.5 2.5" />
-              </svg>
-            </button>
-            <img src="/images/cato.png" alt="Cato" class="h-10 w-10 rounded-full shrink-0" />
-            <div class="min-w-0">
-              <h3 class="font-semibold text-gray-900 dark:text-white truncate">Cato</h3>
-              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ catoModeLabel }} · Seu assistente financeiro</p>
-            </div>
+        <div class="flex shrink-0 items-center gap-3 border-b border-gray-800 px-4 py-3 md:px-6">
+          <img src="/images/cato.png" alt="Cato" class="h-10 w-10 rounded-full shrink-0" />
+          <div class="min-w-0 flex-1">
+            <h3 class="truncate text-[15px] font-semibold text-white">Cato</h3>
+            <p class="truncate text-xs text-gray-500">{{ catoModeLabel }} · Seu assistente financeiro</p>
           </div>
           <button
-            @click="startNewConversation"
-            class="hidden md:flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-brand-500 border border-brand-500 rounded-lg hover:bg-brand-600 hover:border-brand-600 transition-colors shrink-0"
+            type="button"
+            @click="showSidebar = true"
+            title="Histórico"
+            class="md:hidden flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-300"
           >
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8.25" stroke-width="1.8" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 7.5v4.5l3 2" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            @click="startNewConversation"
+            title="Nova conversa"
+            class="md:hidden flex h-9 w-9 items-center justify-center rounded-full text-brand-400 hover:bg-brand-500/10"
+          >
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
             </svg>
-            Nova conversa
           </button>
         </div>
 
         <!-- Messages Area -->
-        <div class="flex-1 overflow-y-auto p-4 space-y-4" ref="messagesContainer">
+        <div class="flex-1 min-h-0 overflow-y-auto" ref="messagesContainer">
           <!-- Welcome / Sugestões -->
-          <div v-if="messages.length === 0" class="h-full flex flex-col items-center justify-center text-center px-4">
-            <img src="/images/cato.png" alt="Cato" class="h-14 w-14 rounded-full mb-4" />
-            <h4 class="text-lg font-semibold text-gray-900 dark:text-white mb-1">
-              Olá, {{ firstName }}! 👋
-            </h4>
-            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6 max-w-sm">
-              Seja específico sobre períodos, categorias, contas ou cartões pra eu poder te ajudar melhor.
-            </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-md">
-              <button
-                v-for="suggestion in suggestions"
-                :key="suggestion.text"
-                @click="sendSuggestion(suggestion.text)"
-                class="flex items-center gap-3 px-4 py-3 text-left bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-xl hover:border-brand-300 dark:hover:border-brand-700 hover:bg-brand-50/50 dark:hover:bg-brand-500/5 transition-colors"
-              >
-                <span class="flex items-center justify-center w-8 h-8 rounded-full shrink-0" :class="suggestion.iconBg">
-                  <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="suggestion.icon" />
+          <div v-if="messages.length === 0" class="flex h-full flex-col justify-end px-5 pb-3 md:items-center md:justify-start md:px-6 md:pt-14">
+            <div class="w-full md:max-w-[640px]">
+              <h3 class="mb-2 text-[28px] font-semibold leading-tight text-white md:text-[34px]">Olá, {{ firstName }}.</h3>
+              <p class="mb-7 max-w-sm text-[15px] leading-relaxed text-gray-500 md:max-w-md md:text-base">
+                Pergunte sobre um período, categoria, conta ou cartão — quanto mais específico, melhor eu respondo.
+              </p>
+
+              <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-600">Comece por aqui</div>
+              <div class="flex flex-col border-t border-gray-800 md:grid md:grid-cols-2 md:gap-x-8">
+                <button
+                  v-for="suggestion in suggestions"
+                  :key="suggestion.text"
+                  type="button"
+                  @click="sendSuggestion(suggestion.text)"
+                  class="group flex h-14 items-center gap-3.5 border-b border-gray-800 text-left"
+                >
+                  <svg class="h-5 w-5 shrink-0 text-brand-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" :d="suggestion.icon" />
                   </svg>
-                </span>
-                <span class="text-sm text-gray-700 dark:text-gray-200 leading-snug">{{ suggestion.label }}</span>
-                <svg class="w-4 h-4 text-gray-300 dark:text-gray-600 ml-auto shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
+                  <span class="min-w-0 flex-1 text-[15px] text-gray-200 group-hover:text-white">{{ suggestion.label }}</span>
+                  <svg class="h-4.5 w-4.5 shrink-0 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 
-          <!-- Grupos de mensagens por data -->
-          <template v-for="group in groupedMessages" :key="group.dateKey">
-            <div class="flex items-center justify-center">
-              <span class="text-xs font-medium text-gray-400 bg-gray-50 dark:bg-gray-800 dark:text-gray-500 px-3 py-1 rounded-full">
-                {{ group.label }}
-              </span>
-            </div>
+          <div v-if="messages.length > 0 || isTyping" class="mx-auto flex w-full flex-col gap-4 px-4 py-4 md:max-w-[720px] md:px-6 md:py-6">
+            <!-- Grupos de mensagens por data -->
+            <template v-for="group in groupedMessages" :key="group.dateKey">
+              <div class="flex items-center justify-center">
+                <span class="rounded-full bg-gray-900 px-3 py-1 text-xs font-medium text-gray-500">
+                  {{ group.label }}
+                </span>
+              </div>
 
-            <div v-for="message in group.items" :key="message.id" :class="message.isUser ? 'flex justify-end' : 'flex justify-start'">
-              <div class="max-w-[85%] sm:max-w-md">
-                <div v-if="!message.isUser" class="flex items-start gap-2.5">
-                  <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0 mt-0.5" />
-                  <div>
-                    <div class="bg-gray-100 dark:bg-gray-800 rounded-2xl rounded-tl-sm px-4 py-2.5">
-                      <div class="text-sm text-gray-900 dark:text-white chat-markdown" v-html="renderMarkdown(message.content)"></div>
-                    </div>
-                    <span class="text-[11px] text-gray-400 mt-1 block">{{ formatTime(message.timestamp) }}</span>
-
-                    <div v-if="message.pendingAction" class="mt-2 p-3 border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-500/10 rounded-xl max-w-xs">
-                      <CatoCard v-if="message.pendingAction.card" v-bind="message.pendingAction.card" class="mb-2.5 !shadow-none !border-amber-200 dark:!border-amber-800 !bg-white/60 dark:!bg-black/10" />
-                      <p v-else class="text-xs text-amber-800 dark:text-amber-300 mb-2.5">{{ message.pendingAction.summary }}</p>
-                      <div class="flex gap-2">
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          :disabled="confirmingAction"
-                          :onClick="() => confirmPendingAction(message)"
-                        >
-                          {{ confirmingAction ? 'Confirmando...' : 'Confirmar' }}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          icon="cancel"
-                          :disabled="confirmingAction"
-                          :onClick="() => cancelPendingAction(message)"
-                        >
-                          Cancelar
-                        </Button>
+              <div v-for="message in group.items" :key="message.id" :class="message.isUser ? 'flex justify-end' : 'flex justify-start'">
+                <div class="max-w-[85%] sm:max-w-md">
+                  <div v-if="!message.isUser" class="flex items-start gap-2.5">
+                    <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0 mt-0.5" />
+                    <div>
+                      <div class="rounded-2xl rounded-tl-md border border-gray-800 bg-gray-900 px-4 py-2.5">
+                        <div class="text-sm text-gray-100 chat-markdown" v-html="renderMarkdown(message.content)"></div>
                       </div>
-                    </div>
+                      <span class="mt-1 block text-[11px] text-gray-600">{{ formatTime(message.timestamp) }}</span>
 
-                    <template v-for="(block, i) in message.uiBlocks" :key="i">
-                      <CatoCard v-if="block.type === 'card'" v-bind="block" class="mt-2" />
-                      <CatoChoices v-else-if="block.type === 'choices'" v-bind="block" class="mt-2" @select="sendSuggestion" />
-                    </template>
+                      <div v-if="message.pendingAction" class="mt-2 max-w-xs rounded-xl border border-amber-500/25 bg-amber-500/10 p-3">
+                        <CatoCard v-if="message.pendingAction.card" v-bind="message.pendingAction.card" class="mb-2.5 !border-transparent !bg-transparent !p-0" />
+                        <p v-else class="mb-2.5 text-xs text-amber-300">{{ message.pendingAction.summary }}</p>
+                        <div class="flex gap-2">
+                          <button
+                            type="button"
+                            :disabled="confirmingAction"
+                            @click="confirmPendingAction(message)"
+                            class="flex h-9 items-center rounded-lg bg-brand-500 px-3.5 text-sm font-medium text-gray-950 transition-colors hover:bg-brand-400 disabled:opacity-50"
+                          >
+                            {{ confirmingAction ? 'Confirmando...' : 'Confirmar' }}
+                          </button>
+                          <button
+                            type="button"
+                            :disabled="confirmingAction"
+                            @click="cancelPendingAction(message)"
+                            class="flex h-9 items-center gap-1.5 rounded-lg border border-gray-700 px-3.5 text-sm text-gray-300 transition-colors hover:bg-gray-800 disabled:opacity-50"
+                          >
+                            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+
+                      <template v-for="(block, i) in message.uiBlocks" :key="i">
+                        <CatoCard v-if="block.type === 'card'" v-bind="block" class="mt-2" />
+                        <CatoChoices v-else-if="block.type === 'choices'" v-bind="block" class="mt-2" @select="sendSuggestion" />
+                        <CatoLinks v-else-if="block.type === 'links'" v-bind="block" class="mt-2" />
+                        <CatoChart v-else-if="block.type === 'chart'" v-bind="block" class="mt-2" />
+                      </template>
+                    </div>
                   </div>
-                </div>
-                <div v-else class="flex flex-col items-end">
-                  <AttachmentPreview v-if="message.attachmentUrl" :url="message.attachmentUrl" :name="message.attachmentName || undefined" class="mb-1.5" />
-                  <div v-if="message.content" class="bg-brand-500 rounded-2xl rounded-tr-sm px-4 py-2.5">
-                    <p class="text-sm text-white whitespace-pre-wrap">{{ message.content }}</p>
+                  <div v-else class="flex flex-col items-end">
+                    <AttachmentPreview v-if="message.attachmentUrl" :url="message.attachmentUrl" :name="message.attachmentName || undefined" class="mb-1.5" />
+                    <div v-if="message.content" class="rounded-2xl rounded-tr-md bg-brand-500 px-4 py-2.5">
+                      <p class="whitespace-pre-wrap text-sm text-gray-950">{{ message.content }}</p>
+                    </div>
+                    <span class="mt-1 text-[11px] text-gray-600">{{ formatTime(message.timestamp) }}</span>
                   </div>
-                  <span class="text-[11px] text-gray-400 mt-1">{{ formatTime(message.timestamp) }}</span>
                 </div>
               </div>
-            </div>
-          </template>
+            </template>
 
-          <!-- Typing Indicator -->
-          <div v-if="isTyping" class="flex justify-start">
-            <div class="flex items-start gap-2.5">
-              <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0" />
-              <div class="bg-gray-100 dark:bg-gray-800 rounded-2xl rounded-tl-sm px-4 py-3">
-                <div class="flex space-x-1">
-                  <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                  <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
-                  <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+            <!-- Typing Indicator -->
+            <div v-if="isTyping" class="flex justify-start">
+              <div class="flex items-start gap-2.5">
+                <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0" />
+                <div class="flex gap-1.5 rounded-2xl rounded-tl-md border border-gray-800 bg-gray-900 px-4 py-3.5">
+                  <div class="h-1.5 w-1.5 rounded-full bg-gray-600 animate-bounce"></div>
+                  <div class="h-1.5 w-1.5 rounded-full bg-gray-500 animate-bounce" style="animation-delay: 0.1s"></div>
+                  <div class="h-1.5 w-1.5 rounded-full bg-gray-400 animate-bounce" style="animation-delay: 0.2s"></div>
                 </div>
               </div>
             </div>
@@ -280,54 +260,110 @@
         </div>
 
         <!-- Input Area -->
-        <div class="border-t border-gray-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-700 shrink-0">
-          <div v-if="pendingAttachment" class="flex items-center gap-2 mb-2.5 px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg w-fit max-w-full">
-            <img v-if="pendingAttachment.previewUrl" :src="pendingAttachment.previewUrl" class="w-8 h-8 rounded object-cover shrink-0" />
-            <svg v-else class="w-5 h-5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span class="text-xs text-gray-600 dark:text-gray-300 truncate max-w-[160px]">{{ pendingAttachment.file.name }}</span>
-            <button @click="pendingAttachment = null" type="button" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        <div class="shrink-0 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:flex md:justify-center md:px-6 md:pb-5">
+          <div class="w-full md:max-w-[720px]">
+            <div v-if="pendingAttachment" class="mb-2.5 flex w-fit max-w-full items-center gap-2 rounded-lg border border-gray-800 bg-gray-900 px-3 py-2">
+              <img v-if="pendingAttachment.previewUrl" :src="pendingAttachment.previewUrl" class="w-8 h-8 rounded object-cover shrink-0" />
+              <svg v-else class="w-5 h-5 text-gray-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-            </button>
-          </div>
+              <span class="text-xs text-gray-300 truncate max-w-[160px]">{{ pendingAttachment.file.name }}</span>
+              <button @click="pendingAttachment = null" type="button" class="text-gray-500 hover:text-gray-300 shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
 
-          <form @submit.prevent="sendMessage" class="flex items-end gap-2">
-            <input ref="fileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileSelected" />
-            <button
-              type="button"
-              @click="fileInput?.click()"
-              :disabled="isTyping"
-              class="p-2.5 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-40 transition-colors shrink-0"
-              title="Anexar arquivo"
-            >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-              </svg>
-            </button>
-            <textarea
-              ref="textareaRef"
-              v-model="newMessage"
-              rows="2"
-              placeholder="Como posso ajudar?"
-              class="flex-1 min-h-[3.5rem] md:min-h-[2.75rem] px-4 py-3.5 md:py-2.5 max-h-48 overflow-hidden resize-none text-[16px] leading-normal border border-gray-300 rounded-2xl focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
-              :disabled="isTyping"
-              @keydown="handleTextareaKeydown"
-              @input="autoResizeTextarea"
-              @paste="handlePaste"
-            />
-            <button
-              type="submit"
-              :disabled="(!newMessage.trim() && !pendingAttachment) || isTyping"
-              class="w-12 h-12 md:w-10 md:h-10 flex items-center justify-center bg-brand-500 text-white rounded-full hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shrink-0"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
-              </svg>
-            </button>
-          </form>
+            <form @submit.prevent="sendMessage" class="flex items-end gap-1 rounded-[28px] border border-gray-800 bg-gray-900 py-1.5 pl-2 pr-1.5">
+              <input ref="fileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileSelected" />
+              <button
+                type="button"
+                @click="fileInput?.click()"
+                :disabled="isTyping"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:text-gray-300 disabled:opacity-40"
+                title="Anexar arquivo"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+                </svg>
+              </button>
+              <textarea
+                ref="textareaRef"
+                v-model="newMessage"
+                rows="1"
+                placeholder="Como posso ajudar?"
+                class="min-h-11 max-h-48 flex-1 resize-none overflow-hidden bg-transparent px-1 py-2.5 text-[16px] leading-normal text-white placeholder-gray-600 focus:outline-none"
+                :disabled="isTyping"
+                @keydown="handleTextareaKeydown"
+                @input="autoResizeTextarea"
+                @paste="handlePaste"
+              />
+              <span class="hidden shrink-0 self-center pr-1 text-xs text-gray-600 lg:block">Enter envia · Shift+Enter quebra linha</span>
+              <button
+                type="submit"
+                :disabled="(!newMessage.trim() && !pendingAttachment) || isTyping"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-gray-950 transition-colors hover:bg-brand-400 disabled:opacity-40"
+              >
+                <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                </svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sheet de conversas (mobile) -->
+      <div v-if="showSidebar" class="fixed inset-0 z-99998 bg-black/60 md:hidden" @click="showSidebar = false"></div>
+      <div
+        class="fixed inset-x-0 bottom-0 z-99999 flex max-h-[82vh] flex-col rounded-t-3xl border-t border-gray-800 bg-gray-900 transition-transform duration-200 md:hidden"
+        :class="showSidebar ? 'translate-y-0' : 'translate-y-full'"
+      >
+        <div class="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-gray-700"></div>
+        <div class="flex shrink-0 items-center gap-2 px-5 pt-3 pb-3">
+          <span class="flex-1 text-lg font-semibold text-white">Conversas</span>
+          <button
+            type="button"
+            @click="startNewConversation"
+            class="flex h-9 items-center gap-1.5 rounded-full bg-brand-500/15 px-3.5 text-sm font-medium text-brand-400"
+          >
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            Nova
+          </button>
+          <button type="button" @click="showSidebar = false" title="Fechar" class="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-300">
+            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div class="shrink-0 px-5 pb-3">
+          <div class="flex h-11 items-center gap-2 rounded-xl border border-gray-800 bg-gray-950 px-3.5">
+            <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input v-model="historySearch" type="text" placeholder="Buscar nas conversas" class="w-full min-w-0 bg-transparent text-[15px] text-white placeholder-gray-600 focus:outline-none" />
+          </div>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          <ConversationHistoryList
+            :groups="groupedConversations"
+            :conversations="conversations"
+            :active-id="conversationId"
+            :loading="loadingConversations"
+            @select="selectConversation"
+            @delete="confirmDeleteConversation"
+          />
+        </div>
+        <div v-if="conversations.length > 0" class="shrink-0 border-t border-gray-800 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <button type="button" @click="confirmClearAllConversations" class="flex items-center gap-2 text-sm text-rose-500">
+            <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Limpar histórico
+          </button>
         </div>
       </div>
     </div>
@@ -396,10 +432,12 @@
 import { ref, computed, nextTick, onMounted, watch, defineComponent, h } from "vue";
 import { useRoute } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
-import Button from "@/components/ui/Button.vue";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import CatoCard from "@/components/chat/CatoCard.vue";
 import CatoChoices from "@/components/chat/CatoChoices.vue";
+import CatoLinks from "@/components/chat/CatoLinks.vue";
+import CatoChart from "@/components/chat/CatoChart.vue";
+import ConversationHistoryList from "@/components/chat/ConversationHistoryList.vue";
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { useToast } from '@/composables/useToast';
@@ -422,7 +460,7 @@ interface UIBlockCard {
   type: 'card';
   title: string;
   subtitle?: string | null;
-  items: { label: string; value: string; color?: 'positive' | 'negative' | 'neutral' | 'warning' }[];
+  items: { label: string; value: string; color?: 'positive' | 'negative' | 'neutral' | 'warning'; percent?: number }[];
   footer?: string | null;
 }
 
@@ -432,7 +470,21 @@ interface UIBlockChoices {
   options: { label: string; value: string }[];
 }
 
-type UIBlock = UIBlockCard | UIBlockChoices;
+interface UIBlockLinks {
+  type: 'links';
+  links: { label: string; target: string; params?: Record<string, string> }[];
+}
+
+interface UIBlockChart {
+  type: 'chart';
+  chartType: 'donut' | 'bar' | 'line';
+  title: string;
+  labels: string[];
+  series: { name?: string; data: number[] }[];
+  valueFormat?: 'currency' | 'percent' | 'number';
+}
+
+type UIBlock = UIBlockCard | UIBlockChoices | UIBlockLinks | UIBlockChart;
 
 interface Message {
   id: string;
@@ -464,6 +516,7 @@ const messagesContainer = ref<HTMLElement>();
 const conversationId = ref<string | null>(null);
 const conversations = ref<ConversationSummary[]>([]);
 const loadingConversations = ref(false);
+const historySearch = ref("");
 const showSidebar = ref(false);
 const sidebarCollapsed = ref(true);
 const deleteModal = ref<{ show: boolean; loading: boolean; conversation: ConversationSummary | null }>({ show: false, loading: false, conversation: null });
@@ -487,25 +540,21 @@ const suggestions = [
     label: 'Quanto gastei com alimentação este mês?',
     text: 'Quanto eu gastei com alimentação este mês?',
     icon: 'M9 7h6m0 10v-3m-3 3v-3m-3 3v-3m11-8H4a1 1 0 00-1 1v11a1 1 0 001 1h16a1 1 0 001-1V8a1 1 0 00-1-1z',
-    iconBg: 'bg-blue-500',
   },
   {
     label: 'Como estão meus orçamentos?',
     text: 'Como estão meus orçamentos esse mês?',
     icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 00-2-2z',
-    iconBg: 'bg-emerald-500',
   },
   {
     label: 'Qual a fatura total dos meus cartões?',
     text: 'Qual a fatura total dos meus cartões de crédito?',
     icon: 'M3 10h18M7 15h1m4 0h1m-7 4h12a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
-    iconBg: 'bg-purple-500',
   },
   {
     label: 'Resuma o saldo das minhas contas',
     text: 'Resuma o saldo das minhas contas',
     icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
-    iconBg: 'bg-orange-500',
   },
 ];
 
@@ -525,14 +574,14 @@ const AttachmentPreview = defineComponent({
       href: signedUrl.value || undefined,
       target: '_blank',
       rel: 'noopener',
-      class: 'flex items-center gap-2 px-3 py-2 bg-brand-50 dark:bg-brand-500/10 rounded-xl max-w-[220px]',
+      class: 'flex items-center gap-2 px-3 py-2 bg-gray-900 border border-gray-800 rounded-xl max-w-[220px]',
     }, isImage && signedUrl.value
-      ? [h('img', { src: signedUrl.value, class: 'w-10 h-10 rounded-lg object-cover shrink-0' }), h('span', { class: 'text-xs text-gray-700 dark:text-gray-200 truncate' }, props.name || 'Anexo')]
+      ? [h('img', { src: signedUrl.value, class: 'w-10 h-10 rounded-lg object-cover shrink-0' }), h('span', { class: 'text-xs text-gray-300 truncate' }, props.name || 'Anexo')]
       : [
-          h('svg', { class: 'w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0', fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24' }, [
+          h('svg', { class: 'w-5 h-5 text-brand-400 shrink-0', fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24' }, [
             h('path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' }),
           ]),
-          h('span', { class: 'text-xs text-gray-700 dark:text-gray-200 truncate' }, props.name || 'Anexo'),
+          h('span', { class: 'text-xs text-gray-300 truncate' }, props.name || 'Anexo'),
         ]
     );
   },
@@ -575,15 +624,14 @@ const handlePaste = (e: ClipboardEvent) => {
 
 // Textarea de altura automática. Overflow só depois do max — evita scrollbar
 // interna na altura mínima (comum no mobile com 1 linha + padding).
+const TEXTAREA_MIN_PX = 44;
 const TEXTAREA_MAX_PX = 192; // ~max-h-48
 const autoResizeTextarea = () => {
   const el = textareaRef.value;
   if (!el) return;
-  const isMobile = window.matchMedia('(max-width: 767px)').matches;
-  const minHeight = isMobile ? 56 : 44;
   el.style.overflowY = 'hidden';
   el.style.height = 'auto';
-  const next = Math.min(Math.max(el.scrollHeight, minHeight), TEXTAREA_MAX_PX);
+  const next = Math.min(Math.max(el.scrollHeight, TEXTAREA_MIN_PX), TEXTAREA_MAX_PX);
   el.style.height = `${next}px`;
   el.style.overflowY = el.scrollHeight > TEXTAREA_MAX_PX ? 'auto' : 'hidden';
 };
@@ -791,6 +839,28 @@ const groupedMessages = computed(() => {
   return groups;
 });
 
+// Busca no histórico filtra por título antes de agrupar por data — mesma
+// lista alimenta o rail (desktop) e a folha (mobile).
+const filteredConversations = computed(() => {
+  const query = historySearch.value.trim().toLowerCase();
+  if (!query) return conversations.value;
+  return conversations.value.filter(c => (c.title || 'nova conversa').toLowerCase().includes(query));
+});
+
+const groupedConversations = computed(() => {
+  const groups: { label: string; items: ConversationSummary[] }[] = [];
+  for (const conv of filteredConversations.value) {
+    const label = dateGroupLabel(new Date(conv.updated_at));
+    let group = groups.find(g => g.label === label);
+    if (!group) {
+      group = { label, items: [] };
+      groups.push(group);
+    }
+    group.items.push(conv);
+  }
+  return groups;
+});
+
 const fetchConversations = async () => {
   if (!currentWorkspace.value) return;
   loadingConversations.value = true;
@@ -987,18 +1057,18 @@ watch(currentWorkspace, async (newWorkspace) => {
   display: inline;
 }
 .chat-markdown :deep(a) {
-  color: var(--color-brand-500, #f59e0b);
+  color: var(--color-brand-400, #fbbf24);
   text-decoration: underline;
 }
 .chat-markdown :deep(code) {
-  background: rgba(125, 125, 125, 0.15);
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 0.25rem;
   padding: 0.1rem 0.35rem;
   font-size: 0.85em;
   font-family: ui-monospace, monospace;
 }
 .chat-markdown :deep(pre) {
-  background: rgba(125, 125, 125, 0.15);
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 0.5rem;
   padding: 0.5rem 0.75rem;
   overflow-x: auto;

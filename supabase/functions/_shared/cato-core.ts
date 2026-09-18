@@ -29,7 +29,7 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
     const nowForBalance = new Date();
     const currentMonthDate = `${nowForBalance.getFullYear()}-${String(nowForBalance.getMonth() + 1).padStart(2, '0')}-01`;
 
-    const [accountsResult, cardsResult, budgetsResult, subscriptionsResult, balancesResult, estoqueStatusResult] = await Promise.all([
+    const [accountsResult, cardsResult, budgetsResult, subscriptionsResult, balancesResult, estoqueStatusResult, goalsResult] = await Promise.all([
       supabase
         .from('accounts')
         .select('id, name, type, is_default, overdraft_limit')
@@ -63,7 +63,12 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
         .rpc('get_balances_for_month', { p_month: currentMonthDate, p_workspace_id: workspaceId }),
 
       supabase
-        .rpc('get_estoque_status', { filter_workspace_id: workspaceId })
+        .rpc('get_estoque_status', { filter_workspace_id: workspaceId }),
+
+      supabase
+        .from('goals')
+        .select('id, name, target_amount, target_date')
+        .eq('workspace_id', workspaceId)
     ]);
 
     const saldoAtualByAccountId = Object.fromEntries(
@@ -144,6 +149,15 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
         const valor = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(sub.amount);
         const freq = sub.frequency === 'monthly' ? 'mensal' : sub.frequency === 'yearly' ? 'anual' : sub.frequency === 'weekly' ? 'semanal' : sub.frequency;
         contextText += `- ${sub.name}: ${valor} (${freq}), próximo vencimento ${new Date(sub.next_due_date).toLocaleDateString('pt-BR')}\n`;
+      });
+    }
+
+    if (goalsResult.data?.length) {
+      contextText += "\n### OBJETIVOS CADASTRADOS (tabela de metas — use o nome exato daqui pra goal_detail):\n";
+      goalsResult.data.forEach((goal: any) => {
+        const alvo = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(goal.target_amount);
+        const prazo = goal.target_date ? ` até ${new Date(goal.target_date).toLocaleDateString('pt-BR')}` : '';
+        contextText += `- ${goal.name}: meta de ${alvo}${prazo}\n`;
       });
     }
 
@@ -282,7 +296,8 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     substituto — repasse o erro exatamente como veio (já inclui o link de
     cadastro) e pare, sem propor a transação em nenhuma conta.
 
-    FERRAMENTAS DE APRESENTAÇÃO (render_card, render_choices): use quando a resposta
+    FERRAMENTAS DE APRESENTAÇÃO (render_card, render_choices, render_links,
+    render_chart — detalhes de render_links/render_chart mais abaixo): use quando a resposta
     tiver números que ficam mais claros em cartão (resumo de gasto, status de
     orçamento, total de fatura, saldos) ou quando você está oferecendo uma escolha
     clara entre poucas opções (ex: qual cartão, qual categoria). Chame a ferramenta
@@ -293,6 +308,25 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     card é que carrega o detalhe linha a linha; o texto só contextualiza. Não
     abuse: só use render_card/render_choices pra números/decisões que realmente
     se beneficiam de visual, não em toda resposta.
+
+    NAVEGAÇÃO (render_links): depois de responder sobre gasto de UMA categoria,
+    saldo de UMA conta, fatura de UM cartão, UM orçamento, UMA assinatura ou UM
+    objetivo — se o nome desse item veio de uma ferramenta de leitura ou do
+    contexto NESTA mesma resposta — chame render_links com 1-2 botões de
+    navegação real (ex: "Ver lançamentos" pra transactions_by_category). Use
+    render_choices, não render_links, pra qualquer coisa que seja pergunta de
+    acompanhamento (ex: "Comparar com agosto" reenvia uma pergunta, não navega).
+    Nunca invente categoryName/accountName/etc — só use nomes que realmente
+    apareceram na conversa. Não chame render_links em saudação, ajuda genérica,
+    ou resposta sobre VÁRIOS itens ao mesmo tempo (nesse caso ofereça render_choices
+    perguntando qual item específico o usuário quer ver, e só na resposta seguinte,
+    já focada num item só, use render_links).
+
+    GRÁFICO (render_chart): pra SÉRIE de dados (6+ categorias, evolução de vários
+    meses, comparação entre múltiplos itens) prefira render_chart a render_card —
+    fica mais claro que uma lista longa de linhas. Pra poucos números pontuais
+    (2-5, ex: saldo de 2 contas) continue usando render_card. Nunca os dois pro
+    mesmo dado.
 
     ANEXO: se o usuário mandou uma imagem ou PDF junto da mensagem, ele já está
     no seu contexto de visão (você "vê" o conteúdo de verdade, não é descrição).
@@ -670,7 +704,8 @@ export function buildToolDefinitions() {
                 properties: {
                   label: { type: 'string' },
                   value: { type: 'string', description: 'Já formatado, ex: "R$ 1.234,56" ou "68%"' },
-                  color: { type: 'string', enum: ['positive', 'negative', 'neutral', 'warning'] }
+                  color: { type: 'string', enum: ['positive', 'negative', 'neutral', 'warning'] },
+                  percent: { type: 'number', description: 'Opcional, 0-100. Desenha uma barrinha de progresso abaixo do item (ex: % usado de um orçamento/meta/fatura).' }
                 },
                 required: ['label', 'value']
               }
@@ -702,6 +737,81 @@ export function buildToolDefinitions() {
             }
           },
           required: ['options']
+        }
+      }
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'render_links',
+        description: 'Renderiza botões de NAVEGAÇÃO REAL — o clique leva pra uma tela do app, não reenvia uma pergunta (pra isso use render_choices). Use só depois de responder com dados vindos de uma ferramenta de leitura NESTA mesma resposta (categoria, conta, cartão, orçamento, assinatura ou objetivo que você acabou de consultar) — nunca invente nome de algo que não apareceu numa ferramenta. Não use em saudação ou ajuda genérica.',
+        parameters: {
+          type: 'object',
+          properties: {
+            links: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 3,
+              items: {
+                type: 'object',
+                properties: {
+                  label: { type: 'string', description: 'Texto do botão, ex: "Ver lançamentos"' },
+                  target: {
+                    type: 'string',
+                    enum: [
+                      'transactions_by_category', 'transactions_by_account', 'transactions_by_tag',
+                      'account_statement', 'credit_card_invoice', 'budget_detail', 'goal_detail',
+                      'subscription_detail', 'accounts_search'
+                    ]
+                  },
+                  type: { type: 'string', enum: ['income', 'expense'], description: 'Obrigatório pra targets de transações; se não souber, use "expense".' },
+                  categoryName: { type: 'string', description: 'Nome exato da categoria (pra transactions_by_category), como retornado por list_categories.' },
+                  accountName: { type: 'string', description: 'Nome exato da conta (pra transactions_by_account/account_statement).' },
+                  tagName: { type: 'string', description: 'Nome exato da tag (pra transactions_by_tag).' },
+                  creditCardName: { type: 'string', description: 'Nome exato do cartão (pra credit_card_invoice).' },
+                  invoiceMonth: { type: 'number', description: 'Mês (1-12) da fatura, opcional — padrão é a fatura atual.' },
+                  invoiceYear: { type: 'number', description: 'Ano da fatura, opcional.' },
+                  budgetName: { type: 'string', description: 'Nome do orçamento (pra budget_detail), como aparece em STATUS DOS ORÇAMENTOS.' },
+                  subscriptionName: { type: 'string', description: 'Nome da assinatura (pra subscription_detail), como aparece em ASSINATURAS ATIVAS.' },
+                  goalName: { type: 'string', description: 'Nome do objetivo (pra goal_detail), como aparece em OBJETIVOS CADASTRADOS.' },
+                  searchQuery: { type: 'string', description: 'Texto de busca (pra accounts_search).' }
+                },
+                required: ['label', 'target']
+              }
+            }
+          },
+          required: ['links']
+        }
+      }
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'render_chart',
+        description: 'Renderiza um gráfico compacto (donut/barra/linha) pra SÉRIES de dados — 6+ categorias, tendência de vários meses, comparação entre múltiplos itens. Pra poucos números pontuais (2-5) use render_card, não isso. Chame além da resposta em texto, nunca no lugar dela.',
+        parameters: {
+          type: 'object',
+          properties: {
+            chartType: { type: 'string', enum: ['donut', 'bar', 'line'] },
+            title: { type: 'string' },
+            labels: {
+              type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 8,
+              description: 'Categorias no eixo X ou fatias do donut.'
+            },
+            series: {
+              type: 'array', minItems: 1, maxItems: 3,
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  data: { type: 'array', items: { type: 'number' }, description: 'Mesmo tamanho de labels. Donut usa só a primeira série.' }
+                },
+                required: ['data']
+              }
+            },
+            valueFormat: { type: 'string', enum: ['currency', 'percent', 'number'], description: 'Padrão: currency.' }
+          },
+          required: ['chartType', 'title', 'labels', 'series']
         }
       }
     }
@@ -750,6 +860,80 @@ async function applyCommonTransactionFilters(supabase: any, workspaceId: string,
   }
 
   return { query };
+}
+
+// Resolve um link de navegação proposto pelo modelo (render_links) pro shape
+// final { label, target, params } que o frontend usa. NUNCA confia em id vindo
+// do modelo — resolve nome→id aqui, igual applyCommonTransactionFilters faz
+// pros filtros de transação, com o mesmo padrão ilike escopado por workspace.
+// Retorna null se o target for desconhecido ou o nome não bater com nada
+// (link inválido é descartado em silêncio, nunca quebra a resposta).
+async function resolveLinkTarget(supabase: any, workspaceId: string, l: any): Promise<{ label: string; target: string; params: Record<string, string> } | null> {
+  if (!l || typeof l.label !== 'string' || typeof l.target !== 'string') return null;
+  const type = l.type === 'income' ? 'income' : 'expense';
+
+  switch (l.target) {
+    case 'transactions_by_category': {
+      if (!l.categoryName) return null;
+      const { data } = await supabase.from('categories').select('id').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).ilike('name', `%${l.categoryName}%`).limit(1);
+      if (!data?.length) return null;
+      return { label: l.label, target: l.target, params: { categoryId: data[0].id, type } };
+    }
+    case 'transactions_by_account': {
+      if (!l.accountName) return null;
+      const { data } = await supabase.from('accounts').select('id').eq('workspace_id', workspaceId).ilike('name', `%${l.accountName}%`).limit(1);
+      if (!data?.length) return null;
+      return { label: l.label, target: l.target, params: { accountId: data[0].id, type } };
+    }
+    case 'transactions_by_tag': {
+      // A tela de Transações filtra tag por NOME, não id — não precisa resolver.
+      if (!l.tagName) return null;
+      return { label: l.label, target: l.target, params: { tagName: l.tagName, type } };
+    }
+    case 'account_statement': {
+      if (!l.accountName) return null;
+      const { data } = await supabase.from('accounts').select('id').eq('workspace_id', workspaceId).ilike('name', `%${l.accountName}%`).limit(1);
+      if (!data?.length) return null;
+      return { label: l.label, target: l.target, params: { accountId: data[0].id } };
+    }
+    case 'credit_card_invoice': {
+      if (!l.creditCardName) return null;
+      const { data } = await supabase.from('credit_cards').select('id').eq('workspace_id', workspaceId).ilike('name', `%${l.creditCardName}%`).limit(1);
+      if (!data?.length) return null;
+      const params: Record<string, string> = { creditCardId: data[0].id };
+      if (l.invoiceMonth && l.invoiceYear) {
+        params.month = String(l.invoiceMonth);
+        params.year = String(l.invoiceYear);
+      }
+      return { label: l.label, target: l.target, params };
+    }
+    case 'budget_detail': {
+      if (!l.budgetName) return null;
+      const { data } = await supabase.rpc('get_budget_status', { filter_workspace_id: workspaceId });
+      const wanted = String(l.budgetName).toLowerCase();
+      const match = (data || []).find((b: any) => (b.name || '').toLowerCase().includes(wanted));
+      if (!match) return null;
+      return { label: l.label, target: l.target, params: { budgetId: match.budget_id } };
+    }
+    case 'subscription_detail': {
+      if (!l.subscriptionName) return null;
+      const { data } = await supabase.from('subscriptions').select('id').eq('workspace_id', workspaceId).ilike('name', `%${l.subscriptionName}%`).limit(1);
+      if (!data?.length) return null;
+      return { label: l.label, target: l.target, params: { subscriptionId: data[0].id } };
+    }
+    case 'goal_detail': {
+      if (!l.goalName) return null;
+      const { data } = await supabase.from('goals').select('id').eq('workspace_id', workspaceId).ilike('name', `%${l.goalName}%`).limit(1);
+      if (!data?.length) return null;
+      return { label: l.label, target: l.target, params: { goalId: data[0].id } };
+    }
+    case 'accounts_search': {
+      if (!l.searchQuery) return null;
+      return { label: l.label, target: l.target, params: { searchQuery: l.searchQuery } };
+    }
+    default:
+      return null;
+  }
 }
 
 // Acha marca existente (case-insensitive) ou cria uma nova — mesma lógica de
@@ -1412,6 +1596,29 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
       const options = Array.isArray(args.options) ? args.options.filter((o: any) => o && o.label && o.value) : [];
       if (options.length < 2) return { error: 'render_choices com menos de 2 opções válidas — ignorado.' };
       return { ui_block: { type: 'choices', question: args.question || null, options } };
+    },
+    render_links: async (args: any) => {
+      const raw = Array.isArray(args.links) ? args.links.slice(0, 3) : [];
+      const resolved = (await Promise.all(raw.map((l: any) => resolveLinkTarget(supabase, workspaceId, l)))).filter(Boolean);
+      if (!resolved.length) return { error: 'render_links sem link válido (target desconhecido ou nome não encontrado) — ignorado.' };
+      return { ui_block: { type: 'links', links: resolved } };
+    },
+    render_chart: async (args: any) => {
+      const chartType = ['donut', 'bar', 'line'].includes(args.chartType) ? args.chartType : null;
+      const labels = Array.isArray(args.labels) ? args.labels.slice(0, 8).map(String) : [];
+      const seriesRaw = Array.isArray(args.series) ? args.series.slice(0, 3) : [];
+      if (!chartType || !args.title || labels.length < 2 || !seriesRaw.length) {
+        return { error: 'render_chart com dados insuficientes (precisa chartType, title, 2+ labels e 1+ série) — ignorado.' };
+      }
+      const series = seriesRaw.map((s: any) => ({
+        name: typeof s?.name === 'string' ? s.name : undefined,
+        data: Array.isArray(s?.data) ? s.data.slice(0, labels.length).map(Number) : [],
+      }));
+      if (series.some((s: any) => s.data.length !== labels.length || s.data.some((n: number) => Number.isNaN(n)))) {
+        return { error: 'render_chart com série de tamanho diferente de labels ou valor não numérico — ignorado.' };
+      }
+      const valueFormat = ['currency', 'percent', 'number'].includes(args.valueFormat) ? args.valueFormat : 'currency';
+      return { ui_block: { type: 'chart', chartType, title: args.title, labels, series, valueFormat } };
     },
   };
 }
