@@ -142,34 +142,7 @@
            Facts) até o item existir de verdade; handleSave sobe pro bucket
            logo depois do insert. Na edição, upload é imediato. -->
       <div>
-        <div class="flex items-center justify-between mb-2">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Foto</label>
-          <button
-            type="button"
-            :disabled="searchingImageSuggestions || !form.name"
-            @click="handleSearchImageSuggestions"
-            class="flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50 disabled:cursor-not-allowed dark:text-brand-400 dark:hover:text-brand-300"
-          >
-            <VIcon :name="searchingImageSuggestions ? 'fa-spinner' : 'fa-search'" :class="['w-3 h-3', { 'animate-spin': searchingImageSuggestions }]" />
-            Buscar sugestões de foto
-          </button>
-        </div>
-
-        <!-- Sugestões (Google Custom Search por nome/marca) — escolhe uma
-             pra substituir a foto do OFF, geralmente de baixa qualidade
-             (foto de usuário) por uma de loja/e-commerce. -->
-        <div v-if="imageSuggestions.length > 0" class="grid grid-cols-4 gap-2 mb-3">
-          <button
-            v-for="(suggestion, idx) in imageSuggestions" :key="idx"
-            type="button"
-            @click="selectImageSuggestion(suggestion.url)"
-            class="aspect-square rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-white hover:border-brand-500 transition-colors"
-            :title="suggestion.title"
-          >
-            <img :src="suggestion.thumbnailUrl" class="w-full h-full object-contain" />
-          </button>
-        </div>
-        <p v-if="imageSuggestionsMessage" class="text-xs text-amber-600 dark:text-amber-400 mb-3">{{ imageSuggestionsMessage }}</p>
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Foto</label>
 
         <!-- Preview: já salva (edição), arquivo escolhido (pendente) ou achada no lookup por EAN (pendente) -->
         <div
@@ -315,9 +288,6 @@ const locations = ref<{ id: string; name: string; color: string | null }[]>([]);
 const photoUrl = ref<string | null>(null);
 const imagePath = ref<string | null>(null);
 const pendingPhotoUrl = ref<string | null>(null);
-const searchingImageSuggestions = ref(false);
-const imageSuggestions = ref<{ url: string; thumbnailUrl: string; title: string }[]>([]);
-const imageSuggestionsMessage = ref('');
 // Arquivo escolhido/arrastado na criação (item ainda sem id) — preview via
 // object URL local, upload de verdade só depois do insert em handleSave.
 const pendingPhotoFile = ref<File | null>(null);
@@ -346,8 +316,6 @@ const resetForm = () => {
   pendingPhotoFile.value = null;
   pendingPhotoPreviewUrl.value = null;
   pendingOffNutrition.value = null;
-  imageSuggestions.value = [];
-  imageSuggestionsMessage.value = '';
 };
 
 const fetchCategories = async () => {
@@ -702,48 +670,6 @@ const applyRemotePhoto = async (itemId: string, remoteUrl: string) => {
     await fetchPhotoUrl(path);
   } catch {
     // silencioso — foto é um bônus da busca, não deve gerar erro pro usuário
-  }
-};
-
-// Busca sugestões de foto por nome/marca (Google Custom Search) — usuário
-// pediu porque a foto do OFF costuma ser foto de usuário, baixa qualidade.
-// Mostra uma grade de miniaturas em vez de aplicar a primeira sozinho.
-const handleSearchImageSuggestions = async () => {
-  if (!form.value.name) return;
-  searchingImageSuggestions.value = true;
-  imageSuggestionsMessage.value = '';
-  imageSuggestions.value = [];
-  try {
-    const brandName = brands.value.find((b) => b.id === form.value.brand_id)?.name || '';
-    const result = await callEdgeFunction<{ items: { url: string; thumbnailUrl: string; title: string }[] }>(
-      'search-product-image',
-      { name: form.value.name, brand: brandName },
-    );
-    if (result.items?.length) {
-      imageSuggestions.value = result.items;
-    } else {
-      imageSuggestionsMessage.value = 'Nenhuma sugestão encontrada.';
-    }
-  } catch (err: any) {
-    imageSuggestionsMessage.value = err?.message === 'google_cse_not_configured'
-      ? 'Busca de imagem não configurada.'
-      : (err?.message || 'Erro ao buscar sugestões de foto.');
-  } finally {
-    searchingImageSuggestions.value = false;
-  }
-};
-
-const selectImageSuggestion = async (url: string) => {
-  imageSuggestions.value = [];
-  imageSuggestionsMessage.value = '';
-  if (props.itemToEdit) {
-    await applyRemotePhoto(props.itemToEdit.id, url);
-    toastSuccess('Foto atualizada.');
-  } else {
-    if (pendingPhotoPreviewUrl.value) URL.revokeObjectURL(pendingPhotoPreviewUrl.value);
-    pendingPhotoFile.value = null;
-    pendingPhotoPreviewUrl.value = null;
-    pendingPhotoUrl.value = url;
   }
 };
 
