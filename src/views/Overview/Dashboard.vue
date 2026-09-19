@@ -401,10 +401,14 @@
     </div>
   </AdminLayout>
 
-  <!-- Menu flutuante de ação rápida -->
+  <!-- Menu flutuante de ação rápida — dentro do app nativo (embed) a
+       WebView já termina exatamente acima da bottom nav do shell Flutter,
+       sem barra de gestos do sistema pra evitar ali; somar
+       env(safe-area-inset-bottom) nesse caso conta o inset errado (do
+       Android, não da WebView) e empurra o FAB pra cima à toa. -->
   <div
     class="fixed right-6 flex flex-col items-end space-y-4 z-[99999]"
-    style="bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))"
+    :style="isEmbedded ? 'bottom: 1.5rem' : 'bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))'"
     v-click-outside="() => showFabMenu = false"
   >
     <Transition
@@ -518,6 +522,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
+import { useEmbedded } from '@/composables/useEmbedded';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
@@ -533,6 +538,7 @@ import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { showBalances } = useBalanceVisibility();
+const { isEmbedded } = useEmbedded();
 
 const loading = ref(false);
 const selectedMonth = ref(new Date());

@@ -518,9 +518,13 @@
     </svg>
   </button>
 
+  <!-- Dentro do app nativo (embed) a WebView já termina exatamente acima
+       da bottom nav do shell Flutter, sem barra de gestos do sistema pra
+       evitar ali — somar env(safe-area-inset-bottom) nesse caso conta o
+       inset errado e empurra o FAB pra cima à toa. -->
   <div
     class="sm:hidden fixed right-6 flex flex-col items-end space-y-3 z-[99999]"
-    style="bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))"
+    :style="isEmbedded ? 'bottom: 1.5rem' : 'bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))'"
     v-click-outside="() => showFabMenu = false"
   >
     <Transition
