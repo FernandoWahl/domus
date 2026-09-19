@@ -505,9 +505,8 @@
     />
   </AdminLayout>
 
-  <!-- Floating Action Button — desktop mantém o "+" de sempre; mobile vira
-       scan (vermelho) com submenu, mesmo padrão do FAB de ação rápida da
-       Home (Dashboard.vue: showFabMenu/toggleFabMenu/v-click-outside). -->
+  <!-- Floating Action Button — desktop mantém o "+" de sempre (cria item
+       manual); mobile vira o FAB de scan (vermelho), sem submenu. -->
   <button
     @click="router.push('/inventory/items/new')"
     class="hidden sm:flex fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 items-center justify-center z-50 group"
@@ -521,49 +520,19 @@
   <!-- Dentro do app nativo (embed) a WebView já termina exatamente acima
        da bottom nav do shell Flutter, sem barra de gestos do sistema pra
        evitar ali — somar env(safe-area-inset-bottom) nesse caso conta o
-       inset errado e empurra o FAB pra cima à toa. -->
-  <div
-    class="sm:hidden fixed right-6 flex flex-col items-end space-y-3 z-[99999]"
+       inset errado e empurra o FAB pra cima à toa.
+       Mobile/PWA: FAB só abre o scanner direto, sem submenu — "criar item
+       manual" já é redundante (o próprio scanner tem entrada manual de
+       código, e a tela de Itens tem o "+" de sempre pra quem quiser criar
+       sem escanear nada). -->
+  <button
+    @click="openScanFromFab"
+    class="sm:hidden fixed right-6 w-14 h-14 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50"
     :style="isEmbedded ? 'bottom: 1.5rem' : 'bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))'"
-    v-click-outside="() => showFabMenu = false"
+    title="Escanear"
   >
-    <Transition
-      enter-active-class="transition-all duration-200 ease-out"
-      enter-from-class="opacity-0 translate-y-4 scale-95"
-      enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition-all duration-150 ease-in"
-      leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 translate-y-4 scale-95"
-    >
-      <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-        <button @click="router.push('/inventory/items/new')" class="flex items-center gap-3 group">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Criar item manual</span>
-          <div class="w-11 h-11 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-          </div>
-        </button>
-        <button @click="openScanFromFab" class="flex items-center gap-3 group">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Escanear</span>
-          <div class="w-11 h-11 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <VIcon name="md-qrcodescanner" class="w-4 h-4" />
-          </div>
-        </button>
-      </div>
-    </Transition>
-
-    <button
-      @click.stop="toggleFabMenu"
-      class="w-14 h-14 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50"
-      title="Escanear / adicionar item"
-    >
-      <VIcon v-if="!showFabMenu" name="md-qrcodescanner" class="w-6 h-6" />
-      <svg v-else class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-      </svg>
-    </button>
-
-    <div v-if="showFabMenu" class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40" @click="showFabMenu = false"></div>
-  </div>
+    <VIcon name="md-qrcodescanner" class="w-6 h-6" />
+  </button>
 
   <BarcodeScannerModal
     :show="showScanner"
@@ -593,7 +562,6 @@ import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import TagFilter from '@/components/common/TagFilter.vue';
 import CategoryFilter from '@/components/common/CategoryFilter.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
-import vClickOutside from '@/components/common/v-click-outside.vue';
 import { supabase } from '@/lib/supabase';
 import { trimAndCenter } from '@/utils/imageTrim';
 import { useToast } from '@/composables/useToast';
@@ -869,19 +837,16 @@ const closeModal = () => {
 };
 const handleItemSaved = () => { closeModal(); fetchItems(); };
 
-// Scanner de código de barras — FAB mobile (Escanear/Criar manual), mesmo
-// padrão de submenu do FAB de ação rápida da Home. "Escanear" cobre câmera
-// e digitação manual — o campo de código já vive dentro do próprio scanner.
-const showFabMenu = ref(false);
+// Scanner de código de barras — FAB mobile abre direto, sem submenu. Cobre
+// câmera e digitação manual — o campo de código já vive dentro do próprio
+// scanner.
 const showScanner = ref(false);
-const toggleFabMenu = () => { showFabMenu.value = !showFabMenu.value; };
 // Dentro do app nativo (WebView do Flutter), a câmera do scanner web nunca
 // funcionou de verdade — ver mobile/lib/screens/scanner_screen.dart. Nesse
 // contexto, pede pro shell nativo abrir a tela de scanner dele em vez de
 // navegar pra rota web (`DomusNative` é o JavaScriptChannel registrado em
 // ShellScreen.initState). Fora do app (browser), comportamento de sempre.
 const openScanFromFab = () => {
-  showFabMenu.value = false;
   const domusNative = (window as any).DomusNative;
   if (isEmbedded.value && domusNative) {
     domusNative.postMessage(JSON.stringify({ action: 'openScanner' }));
