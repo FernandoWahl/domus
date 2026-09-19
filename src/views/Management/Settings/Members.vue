@@ -344,7 +344,7 @@ import { ref, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseUrl } from "@/lib/supabase";
 import { useAuth } from "@/composables/useAuth";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useToast } from "@/composables/useToast";
@@ -433,7 +433,7 @@ const fetchMembers = async () => {
     // já incluindo role/joined_at.
     const { data: { session } } = await supabase.auth.getSession();
 
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -600,7 +600,7 @@ const inviteMember = async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -645,7 +645,7 @@ const updateMemberRole = async () => {
     // permissão owner/admin já existente lá).
     const { data: { session } } = await supabase.auth.getSession();
 
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -688,7 +688,7 @@ const removeMember = async () => {
     // (remover OUTRO membro) fazia delete direto e nunca funcionava.
     const { data: { session } } = await supabase.auth.getSession();
 
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -723,7 +723,7 @@ const leaveWorkspace = async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -769,7 +769,7 @@ const banMember = async () => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -805,7 +805,7 @@ const unbanMember = async (member: any) => {
   try {
     const { data: { session } } = await supabase.auth.getSession();
     
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/manage-members`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/manage-members`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

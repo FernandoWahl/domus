@@ -572,6 +572,7 @@
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
+import { useEmbedded } from '@/composables/useEmbedded';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import PageCard from '@/components/ui/PageCard.vue';
@@ -600,6 +601,7 @@ const route = useRoute();
 const router = useRouter();
 const { currentWorkspace, hasOpenRouterKey } = storeToRefs(useWorkspaceStore());
 const { success: toastSuccess, error: toastError } = useToast();
+const { isEmbedded } = useEmbedded();
 
 interface EstoqueItem {
   id: string; workspace_id: string; name: string; brand_id: string | null; ean: string | null;
@@ -869,7 +871,20 @@ const handleItemSaved = () => { closeModal(); fetchItems(); };
 const showFabMenu = ref(false);
 const showScanner = ref(false);
 const toggleFabMenu = () => { showFabMenu.value = !showFabMenu.value; };
-const openScanFromFab = () => { showFabMenu.value = false; router.push('/inventory/scan'); };
+// Dentro do app nativo (WebView do Flutter), a câmera do scanner web nunca
+// funcionou de verdade — ver mobile/lib/screens/scanner_screen.dart. Nesse
+// contexto, pede pro shell nativo abrir a tela de scanner dele em vez de
+// navegar pra rota web (`DomusNative` é o JavaScriptChannel registrado em
+// ShellScreen.initState). Fora do app (browser), comportamento de sempre.
+const openScanFromFab = () => {
+  showFabMenu.value = false;
+  const domusNative = (window as any).DomusNative;
+  if (isEmbedded.value && domusNative) {
+    domusNative.postMessage(JSON.stringify({ action: 'openScanner' }));
+    return;
+  }
+  router.push('/inventory/scan');
+};
 const closeScanner = () => { router.push('/inventory/items'); };
 
 // Detalhe do item (clique no card) — mostra visão geral + lista de lotes.

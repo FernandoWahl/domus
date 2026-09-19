@@ -3,6 +3,16 @@ import { supabase } from '@/lib/supabase'
 
 const showBalances = ref(true)
 
+// Bridge pro shell Flutter (mobile/): o header nativo grava a preferência no
+// banco e chama `window.__domusSetShowBalances(bool)` pra atualizar o ref
+// reativo sem recarregar o WebView. Sem isso o toggle do olho forçava reload.
+if (typeof window !== 'undefined') {
+  ;(window as Window & { __domusSetShowBalances?: (show: boolean) => void }).__domusSetShowBalances =
+    (show: boolean) => {
+      showBalances.value = show
+    }
+}
+
 export function useBalanceVisibility() {
   const loadBalanceVisibility = async (userId: string) => {
     const { data, error } = await supabase

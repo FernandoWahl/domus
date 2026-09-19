@@ -2,11 +2,11 @@
   <AdminLayout>
     <!-- Cato é 100% dependente de IA — sem chave configurada pro workspace,
          nem mostra a UI de chat. hasOpenRouterKey null = ainda checando. -->
-    <div v-if="hasOpenRouterKey === null" class="flex h-[calc(100vh-140px)] items-center justify-center">
+    <div v-if="hasOpenRouterKey === null" class="flex items-center justify-center" :class="isEmbedded ? 'h-dvh' : 'h-[calc(100vh-140px)]'">
       <LoadingSpinner size="lg" />
     </div>
 
-    <div v-else-if="hasOpenRouterKey === false" class="flex h-[calc(100vh-140px)] flex-col items-center justify-center gap-4 text-center px-4">
+    <div v-else-if="hasOpenRouterKey === false" class="flex flex-col items-center justify-center gap-4 text-center px-4" :class="isEmbedded ? 'h-dvh' : 'h-[calc(100vh-140px)]'">
       <div class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 dark:bg-brand-500/10">
         <svg class="w-7 h-7 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -28,7 +28,7 @@
 
     <!-- Cato é uma experiência própria — sempre escura, independente do tema
          claro/escuro do resto do app, como o resto da marca posiciona o assistente. -->
-    <div v-else class="flex -m-4 md:-m-6 h-[calc(100dvh-77px)] bg-gray-950 overflow-hidden">
+    <div v-else class="flex -m-4 md:-m-6 bg-gray-950 overflow-hidden" :class="isEmbedded ? 'h-dvh' : 'h-[calc(100dvh-77px)]'">
 
       <!-- Rail de conversas (desktop) — colapsa pra tira de ícones de 56px -->
       <div v-if="sidebarCollapsed" class="hidden md:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-gray-800 py-4">
@@ -432,6 +432,7 @@
 import { ref, computed, nextTick, onMounted, watch, defineComponent, h } from "vue";
 import { useRoute } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
+import { useEmbedded } from "@/composables/useEmbedded";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import CatoCard from "@/components/chat/CatoCard.vue";
 import CatoChoices from "@/components/chat/CatoChoices.vue";
@@ -503,6 +504,7 @@ interface ConversationSummary {
   updated_at: string;
 }
 
+const { isEmbedded } = useEmbedded();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { user } = useAuth();

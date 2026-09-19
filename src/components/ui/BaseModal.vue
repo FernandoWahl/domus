@@ -7,7 +7,7 @@
         fullScreenOnMobile ? 'items-start sm:items-center' : 'items-center',
         zIndexClass,
       ]"
-      :style="mobileTopInset ? '--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)' : '--mobile-modal-top: env(safe-area-inset-top, 0px)'"
+      :style="effectiveMobileTopInset ? '--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)' : '--mobile-modal-top: env(safe-area-inset-top, 0px)'"
     >
       <!-- Backdrop — no mobile fullScreenOnMobile começa abaixo do appbar
            (que já é opaco e sticky), pra não escurecer/cobrir ele. -->
@@ -23,7 +23,7 @@
            bloquear clique: sem isso, o appbar por trás continua interativo
            (ex. abre o menu lateral) enquanto o modal está aberto. -->
       <div
-        v-if="fullScreenOnMobile && mobileTopInset"
+        v-if="fullScreenOnMobile && effectiveMobileTopInset"
         class="fixed inset-x-0 top-0 h-[var(--mobile-modal-top)] sm:hidden"
         aria-hidden="true"
         @click="onBackdropClick"
@@ -87,6 +87,7 @@
 import { computed, toRef } from "vue";
 import Button from "./Button.vue";
 import { useScrollLock } from "@/composables/useScrollLock";
+import { useEmbedded } from "@/composables/useEmbedded";
 
 const props = withDefaults(
   defineProps<{
@@ -119,6 +120,12 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ close: [] }>();
+
+// Dentro do WebView do app nativo (embed=1) o AppHeader web some (ver
+// AdminLayout.vue) — sem ele, reservar os 70px pro "appbar" vira só uma
+// faixa vazia gigante no topo do modal. Ignora mobileTopInset nesse caso.
+const { isEmbedded } = useEmbedded();
+const effectiveMobileTopInset = computed(() => props.mobileTopInset && !isEmbedded.value);
 
 // Com fullScreenOnMobile (padrão): sm:-prefixado — no mobile o painel já é
 // w-full h-full (classes base no template); a largura por size só vale a

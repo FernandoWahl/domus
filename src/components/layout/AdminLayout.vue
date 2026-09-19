@@ -1,12 +1,12 @@
 <template>
   <div class="min-h-dvh xl:flex">
-    <app-sidebar />
-    <Backdrop />
+    <app-sidebar v-if="!isEmbedded" />
+    <Backdrop v-if="!isEmbedded" />
     <div
       class="flex-1 transition-all duration-300 ease-in-out"
-      :class="[isExpanded || isHovered ? 'lg:ml-[290px]' : 'lg:ml-[90px]']"
+      :class="isEmbedded ? '' : (isExpanded || isHovered ? 'lg:ml-[290px]' : 'lg:ml-[90px]')"
     >
-      <app-header />
+      <app-header v-if="!isEmbedded" />
       <div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
         <slot></slot>
       </div>
@@ -24,6 +24,8 @@ import NotificationContainer from '../common/NotificationContainer.vue'
 import WorkspaceSelector from '../common/WorkspaceSelector.vue'
 import ToastContainer from '../common/ToastContainer.vue'
 import { useSidebar } from '@/composables/useSidebar'
+import { useEmbedded } from '@/composables/useEmbedded'
 import Backdrop from './Backdrop.vue'
 const { isExpanded, isHovered } = useSidebar()
+const { isEmbedded } = useEmbedded()
 </script>

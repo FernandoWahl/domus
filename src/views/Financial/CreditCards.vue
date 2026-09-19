@@ -92,166 +92,140 @@
             
             <!-- Menu de Ações -->
             <div class="flex items-center gap-2">
-              <!-- Dropdown Adicionar -->
-              <div class="relative" v-click-outside="closeAddDropdown">
-                <button
-                  @click.stop="toggleAddDropdown(card.id)"
-                  class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                  title="Adicionar transação"
-                >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                </button>
-                
-                <!-- Dropdown Menu Adicionar -->
-                <div
-                  v-if="activeAddDropdown === card.id"
-                  class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10"
-                >
-                  <button
-                    @click.stop="addExpense(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-t-lg flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                    </svg>
-                    Adicionar Despesa
-                  </button>
-                  <button
-                    @click.stop="addRefund(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-b-lg flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
-                    </svg>
-                    Adicionar Estorno
-                  </button>
-                </div>
-              </div>
-              
-              <!-- Botão Extrato -->
-              <button
-                @click.stop="goToStatement(card)"
-                class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                title="Ver extrato"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </button>
-              
               <!-- Dropdown Ações -->
-              <div class="relative" v-click-outside="closeActionsDropdown">
-                <button
-                  @click.stop="toggleActionsDropdown(card.id)"
-                  class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                  title="Mais ações"
+              <div @click.stop>
+                <DropdownMenu
+                  button-class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                  menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
                 >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                  </svg>
-                </button>
-                
-                <!-- Dropdown Menu Ações -->
-                <div
-                  v-if="activeActionsDropdown === card.id"
-                  class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
-                >
-                  <button
-                    @click.stop="openViewModal(card)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
+                  <template #icon>
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
                     </svg>
-                    Ver Detalhes
-                  </button>
-                  <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                  <template v-if="!card.archived">
-                  <button
-                    @click.stop="openRegisterPayment(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    Registrar Pagamento
-                  </button>
-                  <button
-                    @click.stop="adjustInvoice(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    Reajustar Fatura
-                  </button>
-                  <button
-                    @click.stop="installInvoice(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                    </svg>
-                    Parcelar Fatura
-                  </button>
-                  <button
-                    @click.stop="invoiceHistory(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    Histórico de Faturas
-                  </button>
-                  <!-- Gráficos: ainda não implementado, escondido por enquanto
-                  <button
-                    @click="showCharts(card.id)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                    Gráficos
-                  </button>
-                  -->
-                  <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                  <button
-                    @click.stop="openEditModal(card)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    Editar
-                  </button>
-                  <button
-                    @click.stop="confirmArchive(card)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <ArchiveIcon class="w-4 h-4" />
-                    Arquivar
-                  </button>
-                  <button
-                    @click.stop="confirmDelete(card)"
-                    class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                    Excluir
-                  </button>
                   </template>
-                  <button
-                    v-else
-                    @click.stop="unarchiveCard(card)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <ArchiveIcon class="w-4 h-4" />
-                    Desarquivar
-                  </button>
-                </div>
+                  <template #menu>
+                    <button
+                      @click.stop="openViewModal(card)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      Ver Detalhes
+                    </button>
+                    <button
+                      @click.stop="goToStatement(card)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      Extrato
+                    </button>
+                    <button
+                      @click.stop="addExpense(card.id)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                      </svg>
+                      Adicionar Despesa
+                    </button>
+                    <button
+                      @click.stop="addRefund(card.id)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                      </svg>
+                      Adicionar Estorno
+                    </button>
+                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                    <template v-if="!card.archived">
+                    <button
+                      @click.stop="openRegisterPayment(card.id)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Registrar Pagamento
+                    </button>
+                    <button
+                      @click.stop="adjustInvoice(card.id)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                      Reajustar Fatura
+                    </button>
+                    <button
+                      @click.stop="installInvoice(card.id)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                      </svg>
+                      Parcelar Fatura
+                    </button>
+                    <button
+                      @click.stop="invoiceHistory(card.id)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      Histórico de Faturas
+                    </button>
+                    <!-- Gráficos: ainda não implementado, escondido por enquanto
+                    <button
+                      @click="showCharts(card.id)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                      Gráficos
+                    </button>
+                    -->
+                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                    <button
+                      @click.stop="openEditModal(card)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      Editar
+                    </button>
+                    <button
+                      @click.stop="confirmArchive(card)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <ArchiveIcon class="w-4 h-4" />
+                      Arquivar
+                    </button>
+                    <button
+                      @click.stop="confirmDelete(card)"
+                      class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Excluir
+                    </button>
+                    </template>
+                    <button
+                      v-else
+                      @click.stop="unarchiveCard(card)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <ArchiveIcon class="w-4 h-4" />
+                      Desarquivar
+                    </button>
+                  </template>
+                </DropdownMenu>
               </div>
             </div>
           </div>
@@ -637,7 +611,7 @@
             <span class="text-sm text-gray-500 dark:text-gray-400">Conta de Pagamento</span>
             <button
               v-if="getAccountName(viewModal.card.default_payment_account_id)"
-              @click="closeViewModal(); goToAccount(viewModal.card.default_payment_account_id)"
+              @click="() => { const accountId = viewModal.card.default_payment_account_id; closeViewModal(); goToAccount(accountId); }"
               class="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"
             >
               {{ getAccountName(viewModal.card.default_payment_account_id) }}
@@ -684,7 +658,7 @@
           </div>
 
           <div class="grid grid-cols-2 sm:flex gap-3">
-            <Button variant="outline" size="sm" icon="view" :on-click="() => { closeViewModal(); goToStatement(viewModal.card); }">Ver Extrato</Button>
+            <Button variant="outline" size="sm" icon="view" :on-click="() => { const card = viewModal.card; closeViewModal(); goToStatement(card); }">Ver Extrato</Button>
             <Button variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Cartão</Button>
           </div>
         </div>
@@ -853,6 +827,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { storeToRefs } from 'pinia';
 import vClickOutside from '@/components/common/v-click-outside.vue';
+import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import { ArchiveIcon } from '@/icons';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
@@ -904,14 +879,6 @@ const adjustInvoiceCurrent = computed(() => adjustInvoiceModal.value.card?.invoi
 // Registrar Pagamento / Parcelar Fatura
 const registerPaymentModal = ref<{ show: boolean; card: any; invoice: any }>({ show: false, card: null, invoice: null });
 const parcelarFaturaModal = ref<{ show: boolean; card: any; invoice: any }>({ show: false, card: null, invoice: null });
-
-const closeAddDropdown = () => {
-  activeAddDropdown.value = null;
-};
-
-const closeActionsDropdown = () => {
-  activeActionsDropdown.value = null;
-};
 
 const deleteModal = ref({
   show: false,
@@ -1469,16 +1436,6 @@ const goToAccount = (accountId: string) => {
   if (account) {
     router.push(`/accounts?search=${encodeURIComponent(account.name)}`);
   }
-};
-
-const toggleAddDropdown = (cardId: string) => {
-  activeAddDropdown.value = activeAddDropdown.value === cardId ? null : cardId;
-  activeActionsDropdown.value = null; // Fechar outro dropdown
-};
-
-const toggleActionsDropdown = (cardId: string) => {
-  activeActionsDropdown.value = activeActionsDropdown.value === cardId ? null : cardId;
-  activeAddDropdown.value = null; // Fechar outro dropdown
 };
 
 const addExpense = (cardId: string) => {

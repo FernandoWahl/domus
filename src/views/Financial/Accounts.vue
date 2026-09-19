@@ -147,95 +147,91 @@
               </button>
               
               <!-- Dropdown Ações -->
-              <div class="relative" v-click-outside="closeActionsDropdown">
-                <button
-                  @click.stop="toggleActionsDropdown(account.id)"
-                  class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                  title="Mais ações"
+              <div @click.stop>
+                <DropdownMenu
+                  button-class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                  menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
                 >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                  </svg>
-                </button>
-                
-                <!-- Dropdown Menu Ações -->
-                <div
-                  v-if="activeActionsDropdown === account.id"
-                  class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
-                >
-                  <template v-if="!account.archived">
+                  <template #icon>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                    </svg>
+                  </template>
+                  <template #menu>
+                    <template v-if="!account.archived">
+                      <button
+                        @click.stop="goToAccountTransactions(account, '/transactions/statement')"
+                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <VIcon name="fa-file-alt" class="w-4 h-4" />
+                        Extrato
+                      </button>
+                      <button
+                        @click.stop="goToAccountTransactions(account, '/transactions/income')"
+                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <VIcon name="fa-plus-circle" class="w-4 h-4" />
+                        Receita
+                      </button>
+                      <button
+                        @click.stop="goToAccountTransactions(account, '/transactions/expense')"
+                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <VIcon name="fa-minus-circle" class="w-4 h-4" />
+                        Despesa
+                      </button>
+                      <button
+                        @click.stop="goToAccountTransactions(account, '/transactions/transfer')"
+                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <VIcon name="fa-share" class="w-4 h-4" />
+                        Transferência
+                      </button>
+                      <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                      <button
+                        @click.stop="openAdjustBalanceModal(account)"
+                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <VIcon name="fa-balance-scale" class="w-4 h-4" />
+                        Reajustar Saldo
+                      </button>
+                      <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                      <button
+                        @click.stop="openEditModal(account)"
+                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        Editar
+                      </button>
+                      <button
+                        @click.stop="confirmArchive(account)"
+                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <ArchiveIcon class="w-4 h-4" />
+                        Arquivar
+                      </button>
+                      <button
+                        @click.stop="confirmDelete(account)"
+                        class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        Excluir
+                      </button>
+                    </template>
                     <button
-                      @click.stop="goToAccountTransactions(account, '/transactions/statement')"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <VIcon name="fa-file-alt" class="w-4 h-4" />
-                      Extrato
-                    </button>
-                    <button
-                      @click.stop="goToAccountTransactions(account, '/transactions/income')"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <VIcon name="fa-plus-circle" class="w-4 h-4" />
-                      Receita
-                    </button>
-                    <button
-                      @click.stop="goToAccountTransactions(account, '/transactions/expense')"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <VIcon name="fa-minus-circle" class="w-4 h-4" />
-                      Despesa
-                    </button>
-                    <button
-                      @click.stop="goToAccountTransactions(account, '/transactions/transfer')"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <VIcon name="fa-share" class="w-4 h-4" />
-                      Transferência
-                    </button>
-                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                    <button
-                      @click.stop="openAdjustBalanceModal(account)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <VIcon name="fa-balance-scale" class="w-4 h-4" />
-                      Reajustar Saldo
-                    </button>
-                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                    <button
-                      @click.stop="openEditModal(account)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                      Editar
-                    </button>
-                    <button
-                      @click.stop="confirmArchive(account)"
+                      v-else
+                      @click.stop="unarchiveAccount(account)"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
                       <ArchiveIcon class="w-4 h-4" />
-                      Arquivar
-                    </button>
-                    <button
-                      @click.stop="confirmDelete(account)"
-                      class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                      Excluir
+                      Desarquivar
                     </button>
                   </template>
-                  <button
-                    v-else
-                    @click.stop="unarchiveAccount(account)"
-                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                  >
-                    <ArchiveIcon class="w-4 h-4" />
-                    Desarquivar
-                  </button>
-                </div>
+                </DropdownMenu>
               </div>
             </div>
           </div>
@@ -763,6 +759,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { storeToRefs } from 'pinia';
 import vClickOutside from '@/components/common/v-click-outside.vue';
+import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
@@ -856,10 +853,6 @@ const handleTransactionTypeChange = (type: 'income' | 'expense') => {
 const handleTransactionSaved = () => {
     fetchAccounts();
     fetchMonthlyBalances();
-};
-
-const closeActionsDropdown = () => {
-  activeActionsDropdown.value = null;
 };
 
 const selectedMonth = ref(new Date());
@@ -1330,10 +1323,6 @@ const formatCurrency = (value: number) => {
 const formatArchivedDate = (isoDate: string | null) => {
   if (!isoDate) return '';
   return new Date(isoDate).toLocaleDateString('pt-BR');
-};
-
-const toggleActionsDropdown = (accountId: string) => {
-  activeActionsDropdown.value = activeActionsDropdown.value === accountId ? null : accountId;
 };
 
 // Funções auxiliares para modal

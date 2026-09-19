@@ -1,10 +1,42 @@
 import { createClient } from '@supabase/supabase-js'
+import { isEmbeddedNow } from '@/composables/useEmbedded'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+const supabaseUrlRaw = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-if (!supabaseUrl || !supabaseAnonKey) {
+if (!supabaseUrlRaw || !supabaseAnonKey) {
   throw new Error('Missing Supabase environment variables')
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
+const embedded = isEmbeddedNow()
+
+// No WebView (Flutter), a página chega via 10.0.2.2 / IP LAN — não via
+// 127.0.0.1. Se o client usasse o VITE_SUPABASE_URL do host (127.0.0.1),
+// (1) a chave do localStorage viraria `sb-127-…` enquanto o nativo injeta
+// `sb-10-…` / `sb-192-…`, e o handoff “some”; (2) o fetch do WebView
+// batería no loopback do emulador, não no Supabase da máquina. Troca só o
+// hostname loopback pelo host de onde a página foi servida.
+function resolveSupabaseUrl(raw: string): string {
+  if (!embedded) return raw
+  try {
+    const u = new URL(raw)
+    if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') {
+      u.hostname = window.location.hostname
+    }
+    return u.toString().replace(/\/$/, '')
+  } catch {
+    return raw
+  }
+}
+
+export const supabaseUrl = resolveSupabaseUrl(supabaseUrlRaw)
+
+// Dentro do WebView do app Flutter (mobile/), o client nativo é o único
+// dono do ciclo de refresh do token (evita os dois lados brigarem pelo
+// mesmo refresh_token quando enable_refresh_token_rotation está ativo — ver
+// mobile/README.md) — o supabase-js aqui só lê a sessão que o nativo
+// reinjeta no localStorage, nunca tenta renovar sozinho. Fora do WebView
+// (site normal), comportamento padrão de sempre.
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: { autoRefreshToken: !embedded },
+})

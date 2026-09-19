@@ -295,7 +295,7 @@ defineOptions({
 })
 
 import { ref, computed, watch } from 'vue'
-import { supabase } from '@/lib/supabase'
+import { supabase, supabaseUrl } from '@/lib/supabase'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { storeToRefs } from 'pinia'
 import { useToast } from '@/composables/useToast'
@@ -674,7 +674,7 @@ const invokeImportValidate = async (
   try {
     console.log('[import-validate] chamando edge function import-transactions (action=validate)')
     const { data: { session } } = await supabase.auth.getSession()
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/import-transactions`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/import-transactions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${session?.access_token}` },
       body: formData,

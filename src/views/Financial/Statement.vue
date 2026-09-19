@@ -1,5 +1,18 @@
 <template>
   <AdminLayout v-if="!props.embedded">
+    <!-- Dentro do app nativo não existe header/sidebar nem "voltar" nativo
+         nessa tela — sem isso não tinha como sair do extrato. -->
+    <button
+      v-if="isEmbedded"
+      type="button"
+      @click="goBack"
+      class="mb-3 flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+    >
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+      </svg>
+      Voltar
+    </button>
     <PageBreadcrumb :pageTitle="isCardStatement ? 'Extrato do Cartão' : 'Extrato'" />
     
     <PageCard bare>
@@ -222,7 +235,20 @@
       <LoadingSpinner v-if="loading" />
 
       <div v-else class="space-y-6">
-        
+
+        <!-- Total Balance — no topo, primeira coisa que aparece no extrato -->
+        <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
+            <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
+            <span
+              class="text-2xl font-bold"
+              :class="isCardStatement
+                ? 'text-orange-600 dark:text-orange-400'
+                : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
+            >
+                {{ formatCurrency(totalBalance) }}
+            </span>
+        </div>
+
         <!-- Previous Balance Row (só extrato de conta — fatura não carrega saldo anterior) -->
         <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
             <div class="flex items-center gap-2">
@@ -290,18 +316,6 @@
             </div>
             </div>
           </div>
-        <!-- Total Balance Footer -->
-        <div class="mt-6 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
-            <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
-            <span
-              class="text-2xl font-bold"
-              :class="isCardStatement
-                ? 'text-orange-600 dark:text-orange-400'
-                : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
-            >
-                {{ formatCurrency(totalBalance) }}
-            </span>
-        </div>
       </div>
 
     </PageCard>
@@ -614,6 +628,19 @@
        <LoadingSpinner v-if="loading" />
 
       <div v-else class="space-y-6">
+        <!-- Total Balance — no topo, primeira coisa que aparece no extrato -->
+        <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
+            <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
+            <span
+              class="text-2xl font-bold"
+              :class="isCardStatement
+                ? 'text-orange-600 dark:text-orange-400'
+                : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
+            >
+                {{ formatCurrency(totalBalance) }}
+            </span>
+        </div>
+
         <!-- Previous Balance Row (só extrato de conta) -->
         <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
             <div class="flex items-center gap-2">
@@ -676,18 +703,6 @@
                 </div>
              </div>
           </div>
-           <!-- Total Balance Footer -->
-           <div class="mt-6 p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
-               <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
-               <span
-                 class="text-2xl font-bold"
-                 :class="isCardStatement
-                   ? 'text-orange-600 dark:text-orange-400'
-                   : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
-               >
-                   {{ formatCurrency(totalBalance) }}
-               </span>
-           </div>
       </div>
   </div>
 
@@ -805,6 +820,7 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from "pinia";
 import { useToast } from "@/composables/useToast";
 import { callEdgeFunction } from "@/composables/useEdgeFunction";
+import { useEmbedded } from "@/composables/useEmbedded";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
@@ -930,6 +946,20 @@ const transactionIdParam = computed(() => route.params.txId as string | undefine
 const statementBasePath = computed(() => (
   isCardStatement.value ? `/credit-cards/${route.params.id}/statement` : '/transactions/statement'
 ));
+
+// Dentro do WebView do app (embed=1) não existe AppHeader/sidebar (ver
+// AdminLayout.vue) nem botão nativo de "voltar" — sem isso o extrato virava
+// beco sem saída depois de entrar por um cartão/conta. router.back() cobre o
+// fluxo normal (chegou aqui via clique dentro da própria SPA); o fallback só
+// entra se a página foi aberta direto (deep link, refresh no meio do extrato).
+const { isEmbedded } = useEmbedded();
+const goBack = () => {
+  if (window.history.state?.back) {
+    router.back();
+    return;
+  }
+  router.push(isCardStatement.value ? '/credit-cards' : '/accounts');
+};
 
 // Troca a fatura exibida (mês anterior/seguinte) — navega por ?month=&year=
 // (sem ?invoice=, que teria prioridade em resolveCardInvoice) pra deixar o
