@@ -28,7 +28,7 @@
 
     <!-- Cato é uma experiência própria — sempre escura, independente do tema
          claro/escuro do resto do app, como o resto da marca posiciona o assistente. -->
-    <div v-else class="flex -m-4 md:-m-6 bg-gray-950 overflow-hidden" :class="isEmbedded ? 'h-dvh' : 'h-[calc(100dvh-77px)]'">
+    <div v-else class="flex -m-4 md:-m-6 bg-gray-900 overflow-hidden" :class="isEmbedded ? 'h-dvh' : 'h-[calc(100dvh-77px)]'">
 
       <!-- Rail de conversas (desktop) — colapsa pra tira de ícones de 56px -->
       <div v-if="sidebarCollapsed" class="hidden md:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-gray-800 py-4">
@@ -91,7 +91,7 @@
           </button>
         </div>
         <div class="px-4 pb-3">
-          <div class="flex h-10 items-center gap-2 rounded-lg border border-gray-800 bg-gray-900 px-3">
+          <div class="flex h-10 items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3">
             <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -185,7 +185,7 @@
             <!-- Grupos de mensagens por data -->
             <template v-for="group in groupedMessages" :key="group.dateKey">
               <div class="flex items-center justify-center">
-                <span class="rounded-full bg-gray-900 px-3 py-1 text-xs font-medium text-gray-500">
+                <span class="rounded-full bg-gray-800 px-3 py-1 text-xs font-medium text-gray-500">
                   {{ group.label }}
                 </span>
               </div>
@@ -195,7 +195,7 @@
                   <div v-if="!message.isUser" class="flex items-start gap-2.5">
                     <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0 mt-0.5" />
                     <div>
-                      <div class="rounded-2xl rounded-tl-md border border-gray-800 bg-gray-900 px-4 py-2.5">
+                      <div class="rounded-2xl rounded-tl-md border border-gray-700 bg-gray-800 px-4 py-2.5">
                         <div class="text-sm text-gray-100 chat-markdown" v-html="renderMarkdown(message.content)"></div>
                       </div>
                       <span class="mt-1 block text-[11px] text-gray-600">{{ formatTime(message.timestamp) }}</span>
@@ -216,7 +216,7 @@
                             type="button"
                             :disabled="confirmingAction"
                             @click="cancelPendingAction(message)"
-                            class="flex h-9 items-center gap-1.5 rounded-lg border border-gray-700 px-3.5 text-sm text-gray-300 transition-colors hover:bg-gray-800 disabled:opacity-50"
+                            class="flex h-9 items-center gap-1.5 rounded-lg border border-gray-700 px-3.5 text-sm text-gray-300 transition-colors hover:bg-gray-700 disabled:opacity-50"
                           >
                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -249,7 +249,7 @@
             <div v-if="isTyping" class="flex justify-start">
               <div class="flex items-start gap-2.5">
                 <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0" />
-                <div class="flex gap-1.5 rounded-2xl rounded-tl-md border border-gray-800 bg-gray-900 px-4 py-3.5">
+                <div class="flex gap-1.5 rounded-2xl rounded-tl-md border border-gray-700 bg-gray-800 px-4 py-3.5">
                   <div class="h-1.5 w-1.5 rounded-full bg-gray-600 animate-bounce"></div>
                   <div class="h-1.5 w-1.5 rounded-full bg-gray-500 animate-bounce" style="animation-delay: 0.1s"></div>
                   <div class="h-1.5 w-1.5 rounded-full bg-gray-400 animate-bounce" style="animation-delay: 0.2s"></div>
@@ -262,7 +262,7 @@
         <!-- Input Area -->
         <div class="shrink-0 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:flex md:justify-center md:px-6 md:pb-5">
           <div class="w-full md:max-w-[720px]">
-            <div v-if="pendingAttachment" class="mb-2.5 flex w-fit max-w-full items-center gap-2 rounded-lg border border-gray-800 bg-gray-900 px-3 py-2">
+            <div v-if="pendingAttachment" class="mb-2.5 flex w-fit max-w-full items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2">
               <img v-if="pendingAttachment.previewUrl" :src="pendingAttachment.previewUrl" class="w-8 h-8 rounded object-cover shrink-0" />
               <svg v-else class="w-5 h-5 text-gray-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -275,7 +275,7 @@
               </button>
             </div>
 
-            <form @submit.prevent="sendMessage" class="flex items-end gap-1 rounded-[28px] border border-gray-800 bg-gray-900 py-1.5 pl-2 pr-1.5">
+            <form @submit.prevent="sendMessage" class="flex items-end gap-1 rounded-[28px] border border-gray-700 bg-gray-800 py-1.5 pl-2 pr-1.5">
               <input ref="fileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileSelected" />
               <button
                 type="button"
@@ -340,7 +340,7 @@
           </button>
         </div>
         <div class="shrink-0 px-5 pb-3">
-          <div class="flex h-11 items-center gap-2 rounded-xl border border-gray-800 bg-gray-950 px-3.5">
+          <div class="flex h-11 items-center gap-2 rounded-xl border border-gray-700 bg-gray-800 px-3.5">
             <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -576,7 +576,7 @@ const AttachmentPreview = defineComponent({
       href: signedUrl.value || undefined,
       target: '_blank',
       rel: 'noopener',
-      class: 'flex items-center gap-2 px-3 py-2 bg-gray-900 border border-gray-800 rounded-xl max-w-[220px]',
+      class: 'flex items-center gap-2 px-3 py-2 bg-gray-800 border border-gray-700 rounded-xl max-w-[220px]',
     }, isImage && signedUrl.value
       ? [h('img', { src: signedUrl.value, class: 'w-10 h-10 rounded-lg object-cover shrink-0' }), h('span', { class: 'text-xs text-gray-300 truncate' }, props.name || 'Anexo')]
       : [
