@@ -151,6 +151,7 @@ const formatCommitCard = (action: string, payload: any, resultText: string): str
 type ChannelLink = {
   id: string
   workspace_id: string
+  user_id: string
   conversation_id: string | null
   pending_action: { action: string; summary: string; payload: any; telegramPhotoFileId?: string } | null
   pending_action_expires_at: string | null
@@ -169,7 +170,7 @@ const clearPending = (supabase: any, linkId: string) =>
 // Compartilhado entre o fluxo de texto e o callback do botão.
 const resolvePendingConfirm = async (supabase: any, link: ChannelLink, userText: string): Promise<string> => {
   const pending = link.pending_action as { action: string; payload: any; telegramPhotoFileId?: string }
-  const commitHandlers = buildCommitHandlers(supabase, link.workspace_id)
+  const commitHandlers = buildCommitHandlers(supabase, link.workspace_id, link.user_id)
   const handler = commitHandlers[pending.action] as ((payload: any) => Promise<string>) | undefined
   let resultText: string
   let cardText: string
@@ -386,7 +387,7 @@ serve(async (req) => {
 
       const { data: link } = await supabase
         .from('channel_links')
-        .select('id, workspace_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
+        .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
         .eq('channel', 'telegram')
         .eq('external_id', String(chatId))
         .maybeSingle()
@@ -519,7 +520,7 @@ serve(async (req) => {
     // ---- resolve vínculo ----
     const { data: link } = await supabase
       .from('channel_links')
-      .select('id, workspace_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
+      .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
       .eq('channel', 'telegram')
       .eq('external_id', externalId)
       .maybeSingle()

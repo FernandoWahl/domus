@@ -299,6 +299,7 @@ serve(async (req) => {
             .from('transactions')
             .upsert({
               workspace_id: workspaceId,
+              created_by: user.id,
               credit_card_id: cardId,
               invoice_id: invoiceId ?? null,
               amount,
@@ -402,6 +403,7 @@ serve(async (req) => {
           .from('transactions')
           .insert({
             workspace_id: workspaceId,
+            created_by: user.id,
             account_id: accountId,
             amount: 0,
             type: 'income',
@@ -434,6 +436,7 @@ serve(async (req) => {
           .from('transactions')
           .upsert({
             workspace_id: workspaceId,
+            created_by: user.id,
             account_id: accountId,
             amount,
             type,

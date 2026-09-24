@@ -161,6 +161,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
+import { monthRange } from "@/utils/dateRange";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import ChartCard from "@/components/common/ChartCard.vue";
 import MonthCarousel from "@/components/common/MonthCarousel.vue";
@@ -233,7 +234,6 @@ const fetchOverviewCharts = async () => {
     const wsId = currentWorkspace.value.id;
     const ref_ = selectedMonth.value;
     const monthStart = new Date(ref_.getFullYear(), ref_.getMonth(), 1);
-    const monthEnd = new Date(ref_.getFullYear(), ref_.getMonth() + 1, 0, 23, 59, 59, 999);
     const monthParam = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}-01`;
 
     const [categorySpendingRes, categoriesRes, txRes, balancesRes] = await Promise.all([
@@ -244,8 +244,8 @@ const fetchOverviewCharts = async () => {
         .select("amount, type, installment_group_id, subscription_id")
         .eq("workspace_id", wsId)
         .in("type", ["income", "expense"])
-        .gte("date", monthStart.toISOString())
-        .lte("date", monthEnd.toISOString()),
+        .gte("date", monthRange(monthStart.getFullYear(), monthStart.getMonth()).start)
+        .lte("date", monthRange(monthStart.getFullYear(), monthStart.getMonth()).end),
       supabase.rpc("get_balances_for_month", { p_month: monthParam, p_workspace_id: wsId }),
     ]);
     if (categorySpendingRes.error) throw categorySpendingRes.error;
@@ -358,7 +358,7 @@ const fetchSixMonthTx = async () => {
   try {
     const ref_ = selectedMonth.value;
     const start = new Date(ref_.getFullYear(), ref_.getMonth() - 5, 1).toISOString().slice(0, 10);
-    const end = new Date(ref_.getFullYear(), ref_.getMonth() + 1, 0, 23, 59, 59, 999).toISOString();
+    const end = monthRange(ref_.getFullYear(), ref_.getMonth()).end;
     const { data, error: err } = await supabase
       .from("transactions")
       .select("amount, type, date, credit_card_id, subscription_id, categories (id, name, color), transaction_tags ( tags (id, name, color) )")

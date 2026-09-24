@@ -37,7 +37,7 @@
 
 ### Melhorias técnicas
 
-- **Datas de lançamento sem hora** — *decidido: a data de lançamento não precisa de hora.* Hoje datas sem hora são gravadas como meia-noite UTC em `transactions.date` (timestamptz). Isso obriga o corte de mês a ser em UTC e faz lançamentos com hora real entre 21h e 0h (Brasília) caírem no dia seguinte. Converter a coluna para `date` resolve de vez (pendente: afeta RPCs de saldo, filtros por período no front e edge functions).
+- ~~**Datas: lançamento com hora, efetivação só dia**~~ — **feito**. Data de Lançamento (`created_at`) tem dia + hora em todos os tipos, inclusive transferência (`DateTimeInput`). Data de Efetivação (`date`) é só dia: trigger `trg_normalize_effective_date` (migration `20260924200000_normalize_effective_date.sql`) grava o dia de Brasília às 00:00 UTC — lançamento das 21h não cai mais no dia seguinte. Extrato, Dashboard e Gráficos passaram a filtrar o mês em UTC (`src/utils/dateRange.ts`): antes o dia 1º ficava de fora e o 1º do mês seguinte entrava; o Extrato também agrupava as transações um dia antes. A coluna não virou `date` porque views e muitos filtros comparam com timestamp.
 - ~~**Arredondar valores em centavos no banco**~~ — **feito** (migration `20260924180000_round_money_columns.sql`): trigger `round_money_columns` arredonda para 2 casas toda escrita nas colunas de dinheiro (`transactions`, `invoices`, `accounts`, `credit_cards`, `subscriptions`, `budgets`, `goals`, `goal_deposits`) e corrige os valores já gravados (ex.: `239.0699999999997` → `239.07`).
 - **Testes no CI** — rodar `tests/sql/account_balance_simulation.sql` e as suítes Robot Framework (`tests/`) a cada push.
 

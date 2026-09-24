@@ -350,10 +350,8 @@ begin
 end $$;
 
 -- 21. Fuso: receita às 22h (Brasília) do último dia do mês anterior = 01h UTC
--- do dia 1º do mês atual. Pelo calendário do usuário pertence ao mês anterior,
--- mas o corte de mês é em UTC (datas sem hora são gravadas como meia-noite UTC;
--- cortar no fuso local recuaria todas elas um dia). Linha INFORMATIVA (ℹ️),
--- não conta como divergência — limitação conhecida.
+-- do dia 1º do mês atual. Pelo calendário do usuário pertence ao mês anterior —
+-- trg_normalize_effective_date (20260924200000) grava o dia de Brasília.
 do $$
 declare
   v_when timestamptz := ((date_trunc('month', now()) - interval '1 day')::date + time '22:00') at time zone 'America/Sao_Paulo';
@@ -369,7 +367,7 @@ begin
   where g.account_id = pg_temp.ctx('acc_A') and date_trunc('month', g.month) = date_trunc('month', now()) - interval '1 month';
   insert into sim_result (passo, acao, conta, esperado_atual, a, falhas)
   values (21, 'Mesma receita: aparece nas receitas do MÊS ANTERIOR? (esperado 100)', 'A mês ant.', 100, v_income_prev,
-          case when round(v_income_prev, 2) = 100 then '✅' else 'ℹ️ caiu no mês seguinte (corte UTC, limitação conhecida)' end);
+          case when round(v_income_prev, 2) = 100 then '✅' else '❌ A (mês errado)' end);
 end $$;
 
 -- ─── Resultado ───────────────────────────────────────────────────────────────

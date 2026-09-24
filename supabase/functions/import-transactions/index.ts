@@ -547,6 +547,7 @@ serve(async (req) => {
               .from('transactions')
               .insert({
                 workspace_id: workspaceId,
+                created_by: user.id,
                 account_id: targetId,
                 category_id: categoryId,
                 amount: row.amount,
@@ -600,6 +601,7 @@ serve(async (req) => {
               .from('transactions')
               .insert({
                 workspace_id: workspaceId,
+                created_by: user.id,
                 credit_card_id: targetId,
                 invoice_id: invoiceId,
                 category_id: categoryId,

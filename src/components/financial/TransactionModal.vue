@@ -176,7 +176,7 @@
                 </div>
 
                 <!-- Status / Data Efetivação / Data de Lançamento -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.35fr] gap-4">
                     <!-- Status (Done) -->
                     <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">&nbsp;</label>
@@ -204,27 +204,14 @@
                     <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
                         <DateInput v-model="form.date" :disabled="!form.done" />
+                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
                     </div>
 
-                     <!-- Launch Date (created_at) -->
-                    <div class="col-span-1" v-if="form.type !== 'transfer'">
+                     <!-- Data de Lançamento (created_at) — dia + hora, em todos os tipos -->
+                    <div class="col-span-1">
                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data de Lançamento</label>
-                         <div class="relative w-full">
-                            <flat-pickr
-                                v-model="form.created_at"
-                                :config="launchDateConfig"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 bg-white dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                                placeholder="dd/mm/aaaa hh:mm"
-                            />
-                             <span class="absolute text-gray-500 -translate-y-1/2 pointer-events-none right-3 top-1/2 dark:text-gray-400">
-                                <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M15.8333 3.33334H4.16667C3.24619 3.33334 2.5 4.07953 2.5 5.00001V16.6667C2.5 17.5872 3.24619 18.3333 4.16667 18.3333H15.8333C16.7538 18.3333 17.5 17.5872 17.5 16.6667V5.00001C17.5 4.07953 16.7538 3.33334 15.8333 3.33334Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <path d="M13.3333 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <path d="M6.66667 1.66666V4.99999" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                    <path d="M2.5 8.33334H17.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </span>
-                        </div>
+                        <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
+                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
                     </div>
                 </div>
 
@@ -348,9 +335,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
-import flatPickr from 'vue-flatpickr-component'
 import 'flatpickr/dist/flatpickr.css'
-import { Portuguese } from 'flatpickr/dist/l10n/pt.js'
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';
@@ -363,6 +348,7 @@ import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
+import DateTimeInput from '@/components/ui/DateTimeInput.vue';
 
 const props = defineProps({
   isOpen: Boolean,
@@ -504,25 +490,6 @@ const amountInput = ref<InstanceType<typeof CurrencyInput> | null>(null);
 
 const isEditing = computed(() => !!props.transactionToEdit);
 
-// FlatPickr Config
-const flatpickrConfig = {
-  dateFormat: 'Y-m-d', // Keep internal format as YYYY-MM-DD for consistency with DB
-  altInput: true,
-  altFormat: 'd/m/Y', // User sees DD/MM/YYYY
-  wrap: false,
-  static: false,
-  position: 'auto' as const,
-  allowInput: true,
-  locale: Portuguese,
-};
-
-const launchDateConfig = computed(() => ({
-    ...flatpickrConfig,
-    enableTime: paymentMethod.value === 'credit_card',
-    time_24hr: true,
-    dateFormat: paymentMethod.value === 'credit_card' ? 'Y-m-d H:i' : 'Y-m-d',
-    altFormat: paymentMethod.value === 'credit_card' ? 'd/m/Y H:i' : 'd/m/Y'
-}));
 
 // AccountPicker já esconde contas arquivadas (exceto a selecionada) — só
 // falta excluir a conta de origem da lista de destino da transferência.
@@ -745,7 +712,8 @@ const handleSubmit = async () => {
                     date: form.value.date,
                     merchant_name: description,
                     notes: form.value.notes || null,
-                    done: form.value.done
+                    done: form.value.done,
+                    created_at: form.value.created_at
                 })
                 .eq('id', originTransactionId);
              if (originError) throw originError;
@@ -758,7 +726,8 @@ const handleSubmit = async () => {
                     date: form.value.date,
                     merchant_name: description,
                     notes: form.value.notes || null,
-                    done: form.value.done
+                    done: form.value.done,
+                    created_at: form.value.created_at
                 })
                 .eq('id', destinationTransactionId);
              if (destError) throw destError;
@@ -773,7 +742,7 @@ const handleSubmit = async () => {
 
         } else if (form.value.type === 'transfer') {
              // Handle Transfer via RPC
-             const { error } = await supabase.rpc('create_transfer', {
+             const { data: transferId, error } = await supabase.rpc('create_transfer', {
                 p_workspace_id: currentWorkspace.value.id,
                 p_origin_account_id: form.value.account_id,
                 p_destination_account_id: form.value.destination_account_id,
@@ -785,6 +754,21 @@ const handleSubmit = async () => {
              });
 
              if (error) throw error;
+
+             // create_transfer grava created_at = now(); aplica a Data de
+             // Lançamento escolhida nas duas pernas.
+             const { data: legs, error: legsError } = await supabase
+                .from('transfers')
+                .select('origin_transaction_id, destination_transaction_id')
+                .eq('id', transferId)
+                .single();
+             if (legsError) throw legsError;
+             const { error: launchError } = await supabase
+                .from('transactions')
+                .update({ created_at: form.value.created_at })
+                .in('id', [legs.origin_transaction_id, legs.destination_transaction_id]);
+             if (launchError) throw launchError;
+
              success('Transferência realizada com sucesso!');
 
         } else if (form.value.type === 'expense' && form.value.installments > 1 && !isEditing.value) {

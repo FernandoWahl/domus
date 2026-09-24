@@ -82,8 +82,13 @@
             <span class="text-sm font-medium text-gray-900 dark:text-white truncate max-w-[200px]">{{ transaction.merchant_name }}</span>
           </div>
 
+          <div class="flex justify-between items-center gap-3" v-if="transaction">
+            <span class="text-sm text-gray-500 shrink-0">Criada por</span>
+            <span class="text-sm font-medium text-gray-900 dark:text-white min-w-0"><TransactionCreator :user-id="transaction.created_by" /></span>
+          </div>
+
           <div class="flex justify-between items-center" v-if="transaction?.created_at">
-            <span class="text-sm text-gray-500">Criado em</span>
+            <span class="text-sm text-gray-500">Lançada em</span>
             <span class="text-sm font-medium text-gray-900 dark:text-white">
               {{ new Date(transaction.created_at).toLocaleDateString('pt-BR') }}
               <span class="text-xs text-gray-400">{{ new Date(transaction.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}</span>
@@ -239,6 +244,7 @@
 import { ref, computed, watch, toRef } from 'vue';
 import { useRouter } from 'vue-router';
 import Button from '@/components/ui/Button.vue';
+import TransactionCreator from '@/components/financial/TransactionCreator.vue';
 import { supabase } from '@/lib/supabase';
 import { useScrollLock } from '@/composables/useScrollLock';
 import { useToast } from '@/composables/useToast';

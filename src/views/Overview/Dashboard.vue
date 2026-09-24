@@ -523,6 +523,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useEmbedded } from '@/composables/useEmbedded';
+import { monthRange } from '@/utils/dateRange';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
@@ -806,9 +807,10 @@ const fetchAll = async () => {
   try {
     const selMonth = selectedMonth.value;
     const currentMonthStart = new Date(selMonth.getFullYear(), selMonth.getMonth(), 1);
-    const currentMonthEnd = new Date(selMonth.getFullYear(), selMonth.getMonth() + 1, 0, 23, 59, 59, 999);
     const prevMonthDate = new Date(selMonth.getFullYear(), selMonth.getMonth() - 1, 1);
-    const prevMonthEnd = new Date(selMonth.getFullYear(), selMonth.getMonth(), 0, 23, 59, 59, 999);
+    // Filtros em `date` (efetivação, dia puro em 00:00 UTC) usam limites UTC.
+    const curRange = monthRange(currentMonthStart.getFullYear(), currentMonthStart.getMonth());
+    const prevRange = monthRange(prevMonthDate.getFullYear(), prevMonthDate.getMonth());
 
     const currentMonth = selMonth.getMonth() + 1;
     const currentYear = selMonth.getFullYear();
@@ -840,16 +842,16 @@ const fetchAll = async () => {
       supabase.from('budgets').select('id, category_id, tag_id, amount_limit, icon_slug, color, categories (name, icon_slug, color), tags (name, color)').eq('workspace_id', workspaceId),
       supabase.from('transaction_tags').select('tag_id, transactions!inner (amount, type, date, workspace_id)')
         .eq('transactions.workspace_id', workspaceId).eq('transactions.type', 'expense')
-        .gte('transactions.date', currentMonthStart.toISOString()).lte('transactions.date', currentMonthEnd.toISOString()),
+        .gte('transactions.date', curRange.start).lte('transactions.date', curRange.end),
       supabase.from('transactions').select('amount, type, date, installment_group_id, subscription_id').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
-        .gte('date', currentMonthStart.toISOString()).lte('date', currentMonthEnd.toISOString()),
+        .gte('date', curRange.start).lte('date', curRange.end),
       supabase.from('transactions').select('amount, type').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
-        .gte('date', prevMonthDate.toISOString()).lte('date', prevMonthEnd.toISOString()),
+        .gte('date', prevRange.start).lte('date', prevRange.end),
       supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', currentMonth).eq('year', currentYear),
       supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', prevMonth).eq('year', prevYear),
       supabase.from('credit_cards').select('id, limit_amount').eq('workspace_id', workspaceId).eq('archived', false),
       supabase.from('transactions').select('amount').eq('workspace_id', workspaceId).eq('type', 'transfer')
-        .gte('date', currentMonthStart.toISOString()).lte('date', currentMonthEnd.toISOString())
+        .gte('date', curRange.start).lte('date', curRange.end)
     ]);
 
     accounts.value = accountsRes.data || [];

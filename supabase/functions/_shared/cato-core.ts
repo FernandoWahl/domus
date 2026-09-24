@@ -1629,7 +1629,9 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
 // resolvido (ids, não nomes) do passo de proposta correspondente.
 // ============================================================================
 
-export function buildCommitHandlers(supabase: any, workspaceId: string): Record<string, (payload: any) => Promise<string>> {
+// userId: autor das transações criadas (transactions.created_by) — o cliente
+// aqui é service_role, então auth.uid() é nulo e o banco não preenche sozinho.
+export function buildCommitHandlers(supabase: any, workspaceId: string, userId: string | null = null): Record<string, (payload: any) => Promise<string>> {
   return {
     create_transaction: async (payload: any) => {
       // get_or_create_invoice_for_card e register_estoque_consumption têm proteção
@@ -1661,6 +1663,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string): Record<
         invoice_id,
         category_id: payload.category_id,
         done: true,
+        created_by: userId,
       }).select('id').single();
       if (txErr) throw new Error(txErr.message);
 

@@ -125,7 +125,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: resolved.error }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      const commitHandlers = buildCommitHandlers(supabase, workspaceId);
+      const commitHandlers = buildCommitHandlers(supabase, workspaceId, user.id);
       const handler = commitHandlers[resolved.action!];
       if (!handler) {
         return new Response(JSON.stringify({ error: `Ação "${resolved.action}" desconhecida.` }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });

@@ -289,7 +289,7 @@
               :icon-style="getIconStyle(tx)"
               :name="tx.merchant_name || tx.description || 'Sem descrição'"
               :category-name="tx.categories?.name"
-              :type-label="tx.type === 'transfer' ? `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}` : displayLabel(tx)"
+              :type-label="withLaunchTime(tx, tx.type === 'transfer' ? `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}` : displayLabel(tx))"
               :account-name="tx.accounts?.name || tx.credit_cards?.name || 'Conta'"
               :installments-text="tx.installments ? `(${tx.installment_number}/${tx.installment_total})` : null"
               :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
@@ -417,8 +417,13 @@
                             </button>
                         </div>
 
+                        <div class="flex justify-between items-center gap-3" v-if="selectedTransaction">
+                          <span class="text-sm text-gray-500 shrink-0">Criada por</span>
+                          <span class="text-sm font-medium text-gray-900 dark:text-white min-w-0"><TransactionCreator :user-id="selectedTransaction.created_by" /></span>
+                        </div>
+
                         <div class="flex justify-between items-center" v-if="selectedTransaction?.created_at">
-                            <span class="text-sm text-gray-500">Criado em</span>
+                            <span class="text-sm text-gray-500">Lançada em</span>
                             <span class="text-sm font-medium text-gray-900 dark:text-white">
                                 {{ new Date(selectedTransaction.created_at).toLocaleDateString('pt-BR') }} 
                                 <span class="text-xs text-gray-400">
@@ -678,7 +683,7 @@
                   :icon-style="getIconStyle(tx)"
                   :name="tx.merchant_name || tx.description || 'Sem descrição'"
                   :category-name="tx.categories?.name"
-                  :type-label="displayLabel(tx)"
+                  :type-label="withLaunchTime(tx, displayLabel(tx))"
                   :account-name="tx.accounts?.name || tx.credit_cards?.name || 'Conta'"
                   :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
                   :amount-text="formatAmount(tx)"
@@ -824,6 +829,8 @@ import { useEmbedded } from "@/composables/useEmbedded";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
+import TransactionCreator from '@/components/financial/TransactionCreator.vue';
+import { dayRange, effectiveDayKey, monthRange } from '@/utils/dateRange';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import Button from '@/components/ui/Button.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
@@ -1155,19 +1162,15 @@ const fetchPreviousBalance = async () => {
     
     // Get the first day of the selected month
     const year = selectedMonth.value.getFullYear();
-    const month = selectedMonth.value.getMonth();
-    const firstDay = new Date(year, month, 1);
-    
-    // Adjust for timezone if needed, or send as ISO string (RPC expects timestamp with time zone)
-    // Using simple ISO string of the date object should work as it represents that moment in time
-    
+    const month = selectedMonth.value.getMonth();    
     // effectiveAccountId/effectiveCreditCardId (rota/prop) têm prioridade —
     // nesse contexto já é uma conta ou cartão específico e o dropdown de
     // filtro nem aparece. Fora daí, usa o filtro de conta da página (cartão
     // fica de fora do Extrato normal por enquanto — sempre "accounts_only").
     const rpcParams: Record<string, unknown> = {
         p_workspace_id: currentWorkspace.value.id,
-        p_date: firstDay.toISOString()
+        // Início do mês em UTC (efetivação é dia puro em 00:00 UTC).
+        p_date: monthRange(year, month).start
     };
     if (effectiveCreditCardId.value) {
         rpcParams.p_credit_card_id = effectiveCreditCardId.value;
@@ -1203,20 +1206,23 @@ const balanceEffect = (tx: { type: string; amount: number | string; fees?: numbe
     return Math.abs(amount) - fees;
 };
 
+// Hora da Data de Lançamento (created_at) na frente do rótulo da linha.
+const withLaunchTime = (tx: { created_at?: string | null }, label: string): string => {
+    if (!tx.created_at) return label;
+    const d = new Date(tx.created_at);
+    if (Number.isNaN(d.getTime())) return label;
+    const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return label ? `${time} · ${label}` : time;
+};
+
 // Grouping Logic
 const groupedTransactions = computed(() => {
   const groups: Record<string, any[]> = {};
   
   filteredTransactions.value.forEach(tx => {
-      // Handle date grouping using local date components to avoid timezone shifts
-      let dateKey = tx.date; 
-      if (tx.date.includes('T')) {
-          const d = new Date(tx.date);
-          const year = d.getFullYear();
-          const month = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          dateKey = `${year}-${month}-${day}`;
-      }
+      // Efetivação é dia puro (00:00 UTC) — o dia é o próprio prefixo
+      // YYYY-MM-DD. Converter para o fuso local jogava para o dia anterior.
+      const dateKey = effectiveDayKey(tx.date);
       
       if (!groups[dateKey]) {
         groups[dateKey] = [];
@@ -1230,7 +1236,8 @@ const groupedTransactions = computed(() => {
   let runningTotal = previousBalance.value;
 
   return sortedDates.map(date => {
-      const items = groups[date];
+      // Dentro do dia, mais recente primeiro pela hora de lançamento.
+      const items = [...groups[date]].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
       const dailyTotal = items.reduce((acc, tx) => acc + balanceEffect(tx), 0);
 
       runningTotal += dailyTotal;
@@ -1839,8 +1846,7 @@ const fetchTransactions = async () => {
   // dayFilter (vindo do calendário, ?date=YYYY-MM-DD) estreita o range pro
   // próprio dia em vez do mês inteiro — startOfMonth/endOfMonth são os
   // limites de fato usados na query abaixo (via toISOString()).
-  const startOfMonth = dayFilter ? new Date(dayFilter + 'T00:00:00') : new Date(year, month, 1);
-  const endOfMonth = dayFilter ? new Date(dayFilter + 'T23:59:59') : new Date(year, month + 1, 0);
+  const range = dayFilter ? dayRange(dayFilter) : monthRange(year, month);
 
   try {
     if (isCardStatement.value) {
@@ -1879,8 +1885,8 @@ const fetchTransactions = async () => {
       // Extrato normal (menu principal) — cartão fica de fora por enquanto.
       query = query
         .is('credit_card_id', null)
-        .gte('date', startOfMonth.toISOString())
-        .lte('date', endOfMonth.toISOString());
+        .gte('date', range.start)
+        .lte('date', range.end);
       if (effectiveAccountId.value) {
         query = query.eq('account_id', effectiveAccountId.value);
       } else if (accountCardFilter.value.scope === 'account') {
