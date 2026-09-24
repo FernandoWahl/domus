@@ -109,24 +109,7 @@
             </p>
           </div>
 
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Cor
-            </label>
-            <div class="flex items-center gap-3">
-              <input
-                v-model="modal.form.color"
-                type="color"
-                class="w-12 h-10 border border-gray-300 rounded-lg cursor-pointer dark:border-gray-600"
-              />
-              <input
-                v-model="modal.form.color"
-                type="text"
-                placeholder="#6366f1"
-                class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-            </div>
-          </div>
+          <ColorSwatchPicker v-model="modal.form.color" />
 
           <div>
             <div class="flex items-center justify-between mb-2">
@@ -258,6 +241,7 @@
 import { ref, onMounted, computed, watch } from "vue";
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
+import ColorSwatchPicker from "@/components/common/ColorSwatchPicker.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
 import EntityDetailModal from "@/components/common/EntityDetailModal.vue";

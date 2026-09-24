@@ -152,27 +152,7 @@
             </div>
           </div>
 
-          <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Cor (opcional)
-            </label>
-            <div class="flex items-center gap-3">
-              <input
-                v-model="modal.form.color"
-                type="color"
-                class="w-12 h-10 border border-gray-300 rounded-lg cursor-pointer dark:border-gray-600"
-              />
-              <input
-                v-model="modal.form.color"
-                type="text"
-                placeholder="#ef4444"
-                class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-            </div>
-            <p class="text-xs text-gray-500 mt-1">
-              Se não definir, será usada a cor padrão do tipo.
-            </p>
-          </div>
+          <ColorSwatchPicker v-model="modal.form.color" optional hint="Se não definir, será usada a cor padrão do tipo." />
 
           <div v-if="modal.form.type !== 'estoque' && modal.form.type !== 'goal'">
             <div class="flex items-center justify-between mb-2">
@@ -324,6 +304,7 @@ import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import CategoryItem from "@/components/categories/CategoryItem.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import IconSelector from "@/components/common/IconSelector.vue";
+import ColorSwatchPicker from "@/components/common/ColorSwatchPicker.vue";
 import TransactionDetailsModal from "@/components/financial/TransactionDetailsModal.vue";
 import EntityDetailModal from "@/components/common/EntityDetailModal.vue";
 import TransactionMiniList from "@/components/common/TransactionMiniList.vue";
