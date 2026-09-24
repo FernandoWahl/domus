@@ -1107,9 +1107,12 @@ const closeAdjustBalanceModal = () => {
   adjustBalanceModal.value.account = null;
 };
 
-const handleAdjustBalanceSave = async ({ option, newBalance, diff }: BalanceAdjustmentPayload) => {
+const handleAdjustBalanceSave = async ({ option, newBalance, diff: rawDiff }: BalanceAdjustmentPayload) => {
   const account = adjustBalanceModal.value.account;
   if (!account || !currentWorkspace.value) return;
+  // Arredonda em centavos: a diferença vem de subtração em float no front e
+  // chegava ao banco como 239.0699999999997.
+  const diff = Math.round(rawDiff * 100) / 100;
 
   // "Eu mesmo quero criar" / "Vou criar uma transferência" — devolve o
   // controle pro usuário no formulário normal de transação, já com a conta
