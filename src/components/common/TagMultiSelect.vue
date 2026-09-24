@@ -1,6 +1,7 @@
 <template>
-  <Combobox v-model="selectedTags" multiple as="div" v-slot="{ open }">
-    <div class="relative mt-1">
+  <div class="flex items-start gap-1.5">
+  <Combobox v-model="selectedTags" multiple as="div" class="flex-1 min-w-0" v-slot="{ open }">
+    <div class="relative">
       <div
         class="relative w-full cursor-default overflow-hidden rounded-lg border border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600 text-left shadow-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-brand-500 sm:text-sm min-h-[44px]"
       >
@@ -28,7 +29,7 @@
                 :displayValue="() => ''"
                 @change="query = $event.target.value"
                 @click="!open && comboButton?.$el.click()"
-                placeholder="Buscar tags..."
+                :placeholder="options.length === 0 && allowCreate ? 'Nenhuma tag ainda — crie no +' : 'Buscar tags...'"
                 autocomplete="off"
             />
         </div>
@@ -54,6 +55,14 @@
           >
             Nenhuma tag encontrada.
           </div>
+          <li
+            v-if="allowCreate && query.trim()"
+            class="flex items-center gap-2 cursor-pointer select-none py-2 px-3 text-sm text-brand-600 dark:text-brand-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+            @mousedown.prevent="openCreate"
+          >
+            <VIcon name="fa-plus" class="w-3 h-3" />
+            Criar tag "{{ query.trim() }}"
+          </li>
 
           <ComboboxOption
             v-for="tag in filteredTags"
@@ -98,6 +107,24 @@
       </TransitionRoot>
     </div>
   </Combobox>
+  <button
+    v-if="allowCreate"
+    type="button"
+    class="h-11 w-11 shrink-0 flex items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:border-brand-500 hover:text-brand-600 dark:border-gray-600 dark:text-gray-400 dark:hover:text-brand-400"
+    title="Nova tag"
+    aria-label="Nova tag"
+    @click="openCreate"
+  >
+    <VIcon name="fa-plus" class="w-3.5 h-3.5" />
+  </button>
+  <QuickTagModal
+    v-if="allowCreate"
+    :show="showCreate"
+    :initial-name="createInitialName"
+    @close="showCreate = false"
+    @created="onCreated"
+  />
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -110,6 +137,7 @@ import {
   ComboboxOption,
   TransitionRoot,
 } from '@headlessui/vue';
+import QuickTagModal, { type CreatedTag } from '@/components/common/QuickTagModal.vue';
 
 // Types
 interface Tag {
@@ -121,9 +149,13 @@ interface Tag {
 const props = defineProps<{
     modelValue: string[]; // List of IDs
     options: Tag[];
+    // Mostra o "+" ao lado do campo (e "Criar tag …" na busca): abre
+    // QuickTagModal, grava e já seleciona. A tela dona da lista precisa
+    // ouvir @created e incluir a tag em `options`.
+    allowCreate?: boolean;
 }>();
 
-const emit = defineEmits(['update:modelValue']);
+const emit = defineEmits<{ 'update:modelValue': [value: string[]]; created: [tag: CreatedTag] }>();
 
 // Local state for the Combobox v-model
 // Since Combobox with multiple=true works with the array of values (IDs based on our :value binding),
@@ -155,5 +187,19 @@ const filteredTags = computed(() =>
 const removeTag = (tagToRemove: Tag) => {
     const newValue = props.modelValue.filter(id => id !== tagToRemove.id);
     emit('update:modelValue', newValue);
+};
+
+const showCreate = ref(false);
+const createInitialName = ref('');
+
+const openCreate = () => {
+    createInitialName.value = query.value.trim();
+    showCreate.value = true;
+};
+
+const onCreated = (tag: CreatedTag) => {
+    emit('created', tag);
+    emit('update:modelValue', [...props.modelValue, tag.id]);
+    query.value = '';
 };
 </script>

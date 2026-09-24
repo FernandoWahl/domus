@@ -130,7 +130,7 @@
                     <!-- Category -->
                     <div class="col-span-1">
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
-                      <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type as 'income' | 'expense'" />
+                      <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type as 'income' | 'expense'" allow-create @created="(c) => categories.push(c as Category)" />
                     </div>
 
                     <!-- Fees -->
@@ -165,11 +165,13 @@
 
                 
                 <!-- Tags -->
-                <div v-if="availableTags.length > 0" class="mt-4">
+                <div class="mt-4">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags</label>
                     <TagMultiSelect
                         v-model="form.tags"
                         :options="availableTags"
+                        allow-create
+                        @created="(t) => availableTags.push(t)"
                     />
                 </div>
 

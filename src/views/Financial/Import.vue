@@ -202,6 +202,7 @@
                       <div class="flex items-center gap-1.5">
                         <div class="w-44">
                           <CategoryPicker
+                            compact
                             :model-value="row.categoryId"
                             :categories="categories"
                             :type="row.type"

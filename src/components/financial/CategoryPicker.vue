@@ -1,5 +1,6 @@
 <template>
-  <div class="relative">
+  <div class="flex gap-1.5">
+  <div class="relative flex-1 min-w-0">
     <span class="absolute left-0 top-1/2 -translate-y-1/2 px-2.5 py-2 text-gray-500 dark:text-gray-400">
       <div v-if="selectedCategory" class="w-4 h-4 rounded overflow-hidden flex items-center justify-center" :style="{ backgroundColor: selectedCategory.color ?? undefined }">
         <VIcon :name="selectedCategory.icon_slug || 'fa-tag'" class="w-2.5 h-2.5 text-white" />
@@ -16,7 +17,8 @@
       type="text"
       placeholder="Buscar categoria..."
       autocomplete="off"
-      class="h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-2 text-sm text-gray-800 focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white/90"
+      :class="compact ? 'h-9 rounded-md' : 'h-11 rounded-lg'"
+      class="w-full border border-gray-300 bg-white pl-8 pr-2 text-sm text-gray-800 focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white/90"
     />
 
     <div
@@ -49,7 +51,36 @@
       <div v-if="filteredCategories.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
         Nenhuma categoria encontrada
       </div>
+      <div
+        v-if="allowCreate && lastTyped.trim()"
+        @mousedown="openCreate"
+        class="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-gray-700 text-sm text-brand-600 dark:text-brand-400 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+      >
+        <VIcon name="fa-plus" class="w-3 h-3" />
+        Criar categoria "{{ lastTyped.trim() }}"
+      </div>
     </div>
+  </div>
+  <button
+    v-if="allowCreate"
+    type="button"
+    class="shrink-0 flex items-center justify-center border border-gray-300 text-gray-500 hover:border-brand-500 hover:text-brand-600 dark:border-gray-600 dark:text-gray-400 dark:hover:text-brand-400"
+    :class="compact ? 'h-9 w-9 rounded-md' : 'h-11 w-11 rounded-lg'"
+    title="Nova categoria"
+    aria-label="Nova categoria"
+    @click="openCreate"
+  >
+    <VIcon name="fa-plus" class="w-3.5 h-3.5" />
+  </button>
+  <QuickCategoryModal
+    v-if="allowCreate"
+    :show="showCreate"
+    :type="type"
+    :categories="categories"
+    :initial-name="createInitialName"
+    @close="showCreate = false"
+    @created="onCreated"
+  />
   </div>
 </template>
 
@@ -62,6 +93,7 @@
 // o padrão inline original (pensado pra 1 campo de formulário só) não
 // suporta direto.
 import { ref, computed, watch } from 'vue'
+import QuickCategoryModal, { type CreatedCategory } from '@/components/common/QuickCategoryModal.vue'
 
 interface Category {
   id: string
@@ -76,12 +108,22 @@ const props = defineProps<{
   modelValue: string | null
   categories: Category[]
   type: 'income' | 'expense' | 'estoque' | 'goal'
+  // Mostra o "+" ao lado do campo (e "Criar categoria …" na busca): abre
+  // QuickCategoryModal, grava e já seleciona. A tela dona da lista precisa
+  // ouvir @created e incluir a categoria em `categories`.
+  allowCreate?: boolean
+  // Altura reduzida (36px) pra uso dentro de tabela (preview do Import);
+  // padrão 44px = mesma altura dos demais campos de formulário.
+  compact?: boolean
 }>()
 
-const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string | null]; created: [category: CreatedCategory] }>()
 
 const search = ref('')
+const lastTyped = ref('')
 const showDropdown = ref(false)
+const showCreate = ref(false)
+const createInitialName = ref('')
 const filteredCategories = ref<Category[]>([])
 
 // 'both' cobre categorias globais compartilhadas entre receita/despesa (ex:
@@ -119,6 +161,7 @@ watch(
 )
 
 const filterCategories = () => {
+  lastTyped.value = search.value
   const term = search.value.toLowerCase()
   filteredCategories.value = term
     ? availableCategories.value.filter((c) => c.name.toLowerCase().includes(term))
@@ -127,6 +170,7 @@ const filterCategories = () => {
 
 const onFocus = () => {
   search.value = ''
+  lastTyped.value = ''
   showDropdown.value = true
   filterCategories()
 }
@@ -144,5 +188,21 @@ const selectCategory = (category: Category | null) => {
   emit('update:modelValue', category?.id ?? null)
   search.value = category?.name ?? ''
   showDropdown.value = false
+}
+
+const openCreate = () => {
+  // Nome digitado na busca vira sugestão de nome da nova categoria.
+  createInitialName.value = lastTyped.value.trim()
+  showDropdown.value = false
+  showCreate.value = true
+}
+
+const onCreated = (category: CreatedCategory) => {
+  // `created` antes do update: a tela inclui na lista e o watch de
+  // modelValue já encontra a categoria pra mostrar o nome no campo.
+  emit('created', category)
+  emit('update:modelValue', category.id)
+  search.value = category.name
+  lastTyped.value = ''
 }
 </script>
