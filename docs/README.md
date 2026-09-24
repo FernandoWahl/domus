@@ -13,6 +13,7 @@
 | [07-open-finance-pluggy.md](./07-open-finance-pluggy.md) | Integração Open Finance (Pluggy) |
 | [08-ideias-ia.md](./08-ideias-ia.md) | Backlog de ideias de IA por tela (checklist de planejamento) |
 | [09-notificacoes-android-fcm.md](./09-notificacoes-android-fcm.md) | Plano (não implementado) de notificações push nativas no Android via FCM |
+| [10-melhorias-sugeridas.md](./10-melhorias-sugeridas.md) | Levantamento de novas funcionalidades e usos de IA, com prioridade sugerida |
 
 ## Contexto rápido
 
