@@ -71,6 +71,16 @@ Fix sugerido pras que restam: adicionar `if not is_workspace_member(p_workspace_
 
 Achado adicional (04/09, nunca documentado antes): a policy de SELECT em `profiles` é `using (true)` — qualquer usuário autenticado lê nome e e-mail de **qualquer outro usuário**, mesmo sem compartilhar workspace. Documentado e testado em `rls_isolation.robot`, fix pendente de decisão de produto (é intencional?). Matriz completa de RLS/isolamento por tabela e RPC em `tests/PLANO_RLS_SEGURANCA.md`.
 
+## Simulação de saldo de contas (SQL)
+
+`sql/account_balance_simulation.sql` cria contas `__SIM__`, lança ~20 transações em sequência (receita, despesa, taxa, pendente, cron de efetivação, transferência, edição/exclusão, reajuste, cartão, fatura, parcelado, fuso) e, após cada passo, compara o saldo esperado com todos os cálculos de saldo do sistema. Roda dentro de `BEGIN … ROLLBACK` — não grava nada.
+
+```bash
+psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -f tests/sql/account_balance_simulation.sql
+```
+
+Colunas: **A** = `get_balances_for_month` (Contas/Dashboard), **B** = `get_balance_before_date`, **C** = réplica do Extrato, **D** = réplica do Previsto do Dashboard, **venc** = pendentes já vencidas (deve ser 0). Regras do "esperado": saldo atual só com efetivadas, previsto = atual + pendentes do mês, taxas sempre descontadas. Sai com erro (código ≠ 0) se houver divergência. Não roda no último dia do mês (precisa de datas futuras dentro do mês).
+
 ## Extendendo
 
 Cada `.robot` novo em `ui/` ou `api/` já herda `resources/common.resource` (variáveis de URL/keys + keywords de browser/sessão) só importando com `Resource   ../resources/common.resource`. Pra novas ações de setup/cleanup de dado de teste, adicione uma função em `resources/supabase_admin.py` — vira keyword automaticamente.

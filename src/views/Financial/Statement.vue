@@ -1189,6 +1189,20 @@ const fetchPreviousBalance = async () => {
     previousBalance.value = Number(data) || 0;
 };
 
+// Efeito de uma transação no saldo — mesma regra de
+// public.transaction_balance_effect (migration 20260924150000): despesa
+// −(valor + taxa), receita valor − taxa, transferência sinal gravado − taxa.
+// Transação de conta pendente (done=false) aparece na lista mas não entra no
+// saldo; cartão mantém a soma de antes (saldo de cartão vem da fatura).
+const balanceEffect = (tx: { type: string; amount: number | string; fees?: number | string | null; done?: boolean | null; account_id?: string | null }): number => {
+    if (tx.account_id && !tx.done) return 0;
+    const amount = Number(tx.amount) || 0;
+    const fees = Math.abs(Number(tx.fees) || 0);
+    if (tx.type === 'expense') return -(Math.abs(amount) + fees);
+    if (tx.type === 'transfer') return tx.account_id ? amount - fees : amount;
+    return Math.abs(amount) - fees;
+};
+
 // Grouping Logic
 const groupedTransactions = computed(() => {
   const groups: Record<string, any[]> = {};
@@ -1217,18 +1231,7 @@ const groupedTransactions = computed(() => {
 
   return sortedDates.map(date => {
       const items = groups[date];
-      const dailyTotal = items.reduce((acc, tx) => {
-          let amount = Number(tx.amount);
-          const fees = Number(tx.fees || 0);
-
-          if (tx.type === 'expense') {
-              amount = -(Math.abs(amount) + fees);
-          } else if (tx.type === 'income') {
-              amount = Math.abs(amount) - fees;
-          }
-          // Transfers allow native sign (no fee adjustment)
-          return acc + amount;
-      }, 0);
+      const dailyTotal = items.reduce((acc, tx) => acc + balanceEffect(tx), 0);
 
       runningTotal += dailyTotal;
 
@@ -1251,17 +1254,7 @@ const totalBalance = computed(() => {
     if (filteredTransactions.value.length === 0) return previousBalance.value;
     
     // Otherwise, sum filtered transactions + previous balance
-    const currentPeriodTotal = filteredTransactions.value.reduce((acc, tx) => {
-        let amount = Number(tx.amount);
-        const fees = Number(tx.fees || 0);
-
-        if (tx.type === 'expense') {
-             amount = -(Math.abs(amount) + fees);
-        } else if (tx.type === 'income') {
-             amount = Math.abs(amount) - fees;
-        }
-        return acc + amount;
-    }, 0);
+    const currentPeriodTotal = filteredTransactions.value.reduce((acc, tx) => acc + balanceEffect(tx), 0);
     
     return previousBalance.value + currentPeriodTotal;
 });

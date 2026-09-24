@@ -655,11 +655,7 @@ const saldoInicial = computed(() => {
 });
 
 const saldoPrevisto = computed(() => {
-  return accounts.value.reduce((sum, acc) => {
-    const atual = accountBalances.value[acc.id]?.saldo_atual || 0;
-    const previsto = accountPrevisto.value[acc.id] || 0;
-    return sum + atual + previsto;
-  }, 0);
+  return accounts.value.reduce((sum, acc) => sum + (accountPrevisto.value[acc.id] || 0), 0);
 });
 
 const totalReceitasContas = computed(() => {
@@ -823,7 +819,6 @@ const fetchAll = async () => {
       accountsRes,
       balancesRes,
       prevBalancesRes,
-      pendingTxRes,
       categorySpendingRes,
       categoriesRes,
       budgetsRes,
@@ -838,8 +833,6 @@ const fetchAll = async () => {
       supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).eq('archived', false).order('is_default', { ascending: false }).order('name', { ascending: true }),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(currentMonthStart), p_workspace_id: workspaceId }),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevMonthDate), p_workspace_id: workspaceId }),
-      supabase.from('transactions').select('account_id, amount, type').eq('workspace_id', workspaceId).eq('done', false).not('account_id', 'is', null)
-        .gte('date', currentMonthStart.toISOString()).lte('date', currentMonthEnd.toISOString()),
       supabase.rpc('get_monthly_category_spending', { p_workspace_id: workspaceId, p_month: toMonthParam(currentMonthStart) }),
       supabase.from('categories').select('id, name, color, type').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`),
       // get_budget_status trava o "gasto atual" no mês corrente (view usa now()) — busca os orçamentos crus
@@ -882,11 +875,16 @@ const fetchAll = async () => {
     // Saldo total do mês anterior (só o agregado, pra badge de tendência).
     saldoAtualPrev.value = (prevBalancesRes.data || []).reduce((sum: number, item: any) => sum + Number(item.saldo_atual || 0), 0);
 
-    // Previsto por conta: saldo_atual + transações pendentes (done=false) do mês, income soma / expense subtrai.
+    // Previsto por conta = saldo atual (só efetivadas) + pendentes até o fim do
+    // mês, já com taxas — vem pronto da RPC (regra única, ver migration
+    // 20260924150000). Antes era somado aqui em cima de um saldo_atual que já
+    // incluía as pendentes, contando-as 2×.
     const previsto: Record<string, number> = {};
-    (pendingTxRes.data || []).forEach((tx: any) => {
-      const signed = tx.type === 'expense' ? -Number(tx.amount) : Number(tx.amount);
-      previsto[tx.account_id] = (previsto[tx.account_id] || 0) + signed;
+    (balancesRes.data || []).forEach((item: any) => {
+      previsto[item.account_id] = Number(item.saldo_previsto ?? item.saldo_atual ?? 0);
+    });
+    accounts.value.forEach(acc => {
+      if (previsto[acc.id] === undefined) previsto[acc.id] = balances[acc.id]?.saldo_atual || 0;
     });
     accountPrevisto.value = previsto;
 
