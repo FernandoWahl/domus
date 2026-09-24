@@ -15,6 +15,14 @@
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Comprado em</label>
         <DateInput v-model="form.purchased_at" />
       </div>
+
+      <div>
+        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Preço por unidade (opcional)</label>
+        <CurrencyInput v-model="form.unit_price" />
+        <p v-if="form.unit_price > 0 && form.quantity > 0" class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+          Total do lote: {{ formatBRL(form.unit_price * form.quantity) }}
+        </p>
+      </div>
     </div>
 
     <template #footer>
@@ -48,6 +56,8 @@ import { ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
 import DateInput from '@/components/ui/DateInput.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import { formatBRL } from '@/utils/currency';
 import QuantityStepper from '@/components/inventory/QuantityStepper.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
@@ -59,6 +69,7 @@ interface Lote {
   quantity: number;
   expiration_date: string | null;
   purchased_at: string | null;
+  unit_price?: number | null;
 }
 
 const props = defineProps<{
@@ -77,7 +88,8 @@ const emit = defineEmits<{ close: []; saved: []; 'saved-continue': [quantity: nu
 const { success: toastSuccess, error: toastError } = useToast();
 
 const saving = ref(false);
-const form = ref({ quantity: 1, expiration_date: '', purchased_at: new Date().toISOString().slice(0, 10) });
+const emptyForm = () => ({ quantity: 1, expiration_date: '', purchased_at: new Date().toISOString().slice(0, 10), unit_price: 0 });
+const form = ref(emptyForm());
 
 watch(() => props.show, (isShown) => {
   if (!isShown) return;
@@ -86,9 +98,10 @@ watch(() => props.show, (isShown) => {
       quantity: Number(props.loteToEdit.quantity),
       expiration_date: props.loteToEdit.expiration_date || '',
       purchased_at: props.loteToEdit.purchased_at || new Date().toISOString().slice(0, 10),
+      unit_price: Number(props.loteToEdit.unit_price) || 0,
     };
   } else {
-    form.value = { quantity: 1, expiration_date: '', purchased_at: new Date().toISOString().slice(0, 10) };
+    form.value = emptyForm();
   }
 });
 
@@ -102,6 +115,8 @@ const handleSave = async (continueScanning: boolean) => {
       quantity: form.value.quantity,
       expiration_date: form.value.expiration_date || null,
       purchased_at: form.value.purchased_at || null,
+      // CurrencyInput devolve 0 quando vazio — preço é opcional, 0 vira null.
+      unit_price: form.value.unit_price > 0 ? form.value.unit_price : null,
     };
     const { error } = props.loteToEdit
       ? await supabase.from('estoque_lotes').update(payload).eq('id', props.loteToEdit.id)

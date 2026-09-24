@@ -157,6 +157,7 @@
         title="Nenhum item encontrado"
         description="Ajuste os filtros ou adicione um novo item do estoque da casa."
         action-label="Novo Item"
+        action-class="hidden sm:inline-flex"
         :on-action="() => router.push('/inventory/items/new')"
       />
 
@@ -263,6 +264,33 @@
               <p v-if="item.min_quantity > 0" class="text-[10px] text-gray-400 text-right">mín. {{ item.min_quantity }} {{ unitLabel(item.unit) }}</p>
             </div>
 
+            <!-- Preço por unidade — só aparece quando o item tem histórico de preço -->
+            <div v-if="priceStatsByItem[item.id]" class="mt-3 pt-2.5 border-t border-dashed border-gray-200 dark:border-gray-700 space-y-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] text-gray-400 uppercase tracking-wider">Preço/un</span>
+                <span
+                  v-if="diffVsMedian(priceStatsByItem[item.id]) != null"
+                  class="px-1.5 py-px rounded-full text-[10px] font-semibold"
+                  :class="diffVsMedian(priceStatsByItem[item.id])! > 0 ? 'bg-brand-500/[0.14] text-brand-400' : 'bg-emerald-500/[0.14] text-emerald-400'"
+                >
+                  {{ formatDiffVsMedian(diffVsMedian(priceStatsByItem[item.id])!) }}
+                </span>
+              </div>
+              <p class="text-lg font-bold text-gray-900 dark:text-white leading-tight">
+                {{ formatBRL(priceStatsByItem[item.id].current_price ?? priceStatsByItem[item.id].median_price) }}
+                <span class="text-[11px] font-medium text-gray-400">{{ priceStatsByItem[item.id].current_price != null ? 'atual' : 'mediana' }}</span>
+              </p>
+              <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+                <template v-if="priceStatsByItem[item.id].samples === 1">1 registro de preço</template>
+                <template v-else-if="priceStatsByItem[item.id].current_price == null">
+                  {{ formatBRL(priceStatsByItem[item.id].min_price) }} – {{ formatBRL(priceStatsByItem[item.id].max_price) }} · sem compra em 90 dias
+                </template>
+                <template v-else>
+                  Mediana {{ formatBRL(priceStatsByItem[item.id].median_price) }} · {{ formatBRL(priceStatsByItem[item.id].min_price) }} – {{ formatBRL(priceStatsByItem[item.id].max_price) }}
+                </template>
+              </p>
+            </div>
+
             <!-- Acesso rápido pra ajustar saldo sem abrir o item — desconta/soma
                  sempre no lote que vence primeiro (mesmo FIFO do resto do módulo).
                  mt-auto gruda no rodapé do card mesmo com conteúdo de altura
@@ -326,6 +354,14 @@
               <p class="text-3xl font-bold leading-none" :class="isEmpty(detailItem) ? 'text-red-500' : isLow(detailItem) ? 'text-amber-500' : 'text-gray-900 dark:text-white'">
                 {{ balanceFor(detailItem.id) }}<span class="text-sm font-medium text-gray-400 ml-1">{{ unitLabel(detailItem.unit) }}</span>
               </p>
+            </div>
+
+            <div v-if="detailPriceStats" class="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-gray-400 uppercase tracking-wider">Preço por unidade</span>
+                <span class="text-xs text-gray-400">{{ detailPriceStats.samples }} {{ detailPriceStats.samples === 1 ? 'compra registrada' : 'compras registradas' }}</span>
+              </div>
+              <PriceStatsTiles :stats="detailPriceStats" />
             </div>
 
             <div class="grid grid-cols-2 gap-3 text-sm">
@@ -394,9 +430,16 @@
               </span>
               <span v-else class="ml-2 text-xs text-gray-400">Sem validade</span>
             </div>
-            <VIcon name="md-edit" class="w-3.5 h-3.5 text-gray-400" />
+            <div class="flex items-center gap-3">
+              <span v-if="lote.unit_price" class="text-xs text-gray-500 dark:text-gray-400">{{ formatBRL(lote.unit_price) }}/un</span>
+              <VIcon name="md-edit" class="w-3.5 h-3.5 text-gray-400" />
+            </div>
           </div>
         </div>
+      </template>
+
+      <template #graficos>
+        <PriceHistoryChart v-if="detailItem && detailPriceStats" :item-id="detailItem.id" :stats="detailPriceStats" />
       </template>
 
       <template #off>
@@ -568,6 +611,10 @@ import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
 import { unitLabel } from '@/utils/units';
+import { formatBRL } from '@/utils/currency';
+import PriceStatsTiles from '@/components/inventory/PriceStatsTiles.vue';
+import PriceHistoryChart from '@/components/inventory/PriceHistoryChart.vue';
+import { diffVsMedian, formatDiffVsMedian, type PriceStats } from '@/components/inventory/priceStats';
 
 const route = useRoute();
 const router = useRouter();
@@ -582,7 +629,7 @@ interface EstoqueItem {
   tag_ids: string[]; off_nutrition: Record<string, any> | null; off_nutrition_fetched_at: string | null;
 }
 interface EstoqueCategory { id: string; name: string; icon_slug: string | null; color: string | null; parent_id: string | null }
-interface Lote { id: string; item_id: string; workspace_id: string; quantity: number; expiration_date: string | null; purchased_at: string | null }
+interface Lote { id: string; item_id: string; workspace_id: string; quantity: number; expiration_date: string | null; purchased_at: string | null; unit_price: number | null }
 
 const loading = ref(false);
 const items = ref<EstoqueItem[]>([]);
@@ -592,6 +639,24 @@ const brands = ref<{ id: string; name: string; color: string | null }[]>([]);
 const tags = ref<{ id: string; name: string; color: string }[]>([]);
 const balances = ref<Record<string, number>>({});
 const expiringByItem = ref<Record<string, { days_until: number }>>({});
+// Estatísticas de preço por unidade (atual/mediana/menor/maior) — só itens
+// com histórico entram no mapa; ausência = não mostra nada no card/detalhe.
+const priceStatsByItem = ref<Record<string, PriceStats>>({});
+
+const fetchPriceStats = async () => {
+  if (!currentWorkspace.value) return;
+  try {
+    const { data, error } = await supabase.rpc('get_estoque_price_stats', { p_workspace_id: currentWorkspace.value.id });
+    if (error) throw error;
+    const map: Record<string, PriceStats> = {};
+    (data || []).forEach((row: PriceStats) => { map[row.item_id] = row; });
+    priceStatsByItem.value = map;
+  } catch (err) {
+    // Preço é informação complementar — falha aqui não pode derrubar a listagem.
+    priceStatsByItem.value = {};
+    console.error('[Items] get_estoque_price_stats falhou:', err);
+  }
+};
 const photoUrls = ref<Record<string, string>>({});
 
 const searchQuery = ref('');
@@ -815,9 +880,12 @@ const fetchItems = async (opts: { silent?: boolean } = {}) => {
         }
       });
       expiringByItem.value = expMap;
+
+      await fetchPriceStats();
     } else {
       balances.value = {};
       expiringByItem.value = {};
+      priceStatsByItem.value = {};
     }
   } catch (err: any) {
     toastError(err?.message || 'Erro ao carregar itens.');
@@ -879,9 +947,12 @@ const detailTabs = computed(() => {
     { key: 'details', label: 'Detalhes' },
     { key: 'lotes', label: 'Lotes', count: detailLotes.value.length },
   ];
+  if (detailPriceStats.value) tabs.push({ key: 'graficos', label: 'Gráficos' });
   if (detailItem.value?.ean) tabs.push({ key: 'off', label: 'Open Food Facts' });
   return tabs;
 });
+
+const detailPriceStats = computed<PriceStats | null>(() => (detailItem.value && priceStatsByItem.value[detailItem.value.id]) || null);
 
 // Nutri-Score/NOVA/tabela nutricional/ingredientes/alérgenos/selos — busca
 // pelo botão "Buscar" no footer (rodapé) dos detalhes, sobrescreve o que

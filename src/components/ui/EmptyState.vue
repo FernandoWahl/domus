@@ -6,7 +6,7 @@
     </svg>
     <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">{{ title }}</h3>
     <p v-if="description" class="text-gray-500 dark:text-gray-400">{{ description }}</p>
-    <Button v-if="actionLabel" variant="primary" size="sm" class="mt-4" :on-click="onAction">{{ actionLabel }}</Button>
+    <Button v-if="actionLabel" variant="primary" size="sm" :class-name="`mt-4 ${actionClass || ''}`" :on-click="onAction">{{ actionLabel }}</Button>
   </div>
 </template>
 
@@ -19,5 +19,8 @@ defineProps<{
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
+  // Classes extras pro botão de ação — ex: esconder em mobile/app quando o
+  // fluxo de criação já tem outra entrada nesse contexto (ver Items.vue).
+  actionClass?: string;
 }>();
 </script>
