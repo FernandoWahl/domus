@@ -27,7 +27,7 @@
       />
 
       <CardGrid v-else>
-        <ListCard v-for="g in filteredGoals" :key="g.id" class="cursor-pointer" @click="router.push(`/goals/${g.id}`)">
+        <ListCard v-for="g in filteredGoals" :key="g.id" class="flex h-full cursor-pointer flex-col" @click="router.push(`/goals/${g.id}`)">
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center gap-3 min-w-0">
               <div
@@ -41,9 +41,11 @@
                 <p class="text-xs text-gray-400 truncate">
                   {{ g.mode === 'account' ? `Conta: ${accountName(g.account_id)}` : 'Depósitos manuais' }}
                 </p>
+                <!-- Linha da categoria sempre ocupa o mesmo espaço (alinha os cartões) -->
+                <span v-if="!categoryOf(g.category_id)" class="mt-1 block h-[18px]" aria-hidden="true"></span>
                 <span
-                  v-if="categoryOf(g.category_id)"
-                  class="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium"
+                  v-else
+                  class="inline-flex h-[18px] items-center gap-1 mt-1 px-1.5 rounded text-[10px] font-medium"
                   :style="{ backgroundColor: (categoryOf(g.category_id)!.color || '#8b5cf6') + '22', color: categoryOf(g.category_id)!.color || '#8b5cf6' }"
                 >
                   <VIcon :name="categoryOf(g.category_id)!.icon_slug || 'fa-tag'" class="w-2.5 h-2.5" />
@@ -57,8 +59,10 @@
             </div>
           </div>
 
-          <p v-if="g.description" class="text-xs text-gray-500 dark:text-gray-400 mb-2 truncate">{{ g.description }}</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mb-2 truncate min-h-4">{{ g.description || '\u00a0' }}</p>
 
+          <!-- Valores, barra e prazo presos no rodapé: ficam na mesma altura em todos os cartões -->
+          <div class="mt-auto">
           <div class="grid grid-cols-2 gap-2 text-xs mb-2">
             <div>
               <span class="block text-gray-400 uppercase tracking-wider">Atual</span>
@@ -72,7 +76,8 @@
 
           <ProgressBar :value="percentage(g)" variant="binary" :complete="isDone(g)" label="Atual" />
 
-          <p v-if="g.target_date" class="text-xs text-gray-400 mt-2">Até {{ formatShortDate(g.target_date) }}</p>
+          <p class="text-xs text-gray-400 mt-2">{{ g.target_date ? `Até ${formatShortDate(g.target_date)}` : 'Sem prazo' }}</p>
+          </div>
         </ListCard>
       </CardGrid>
     </PageCard>
