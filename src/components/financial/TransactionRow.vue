@@ -1,58 +1,47 @@
 <template>
   <div
-    class="flex items-start gap-3 p-4 hover:bg-white dark:hover:bg-white/[0.05] transition-colors cursor-pointer group"
+    class="group grid cursor-pointer grid-cols-[2.5rem_1fr_auto] items-center gap-3 border-b border-gray-100 px-1 py-3 transition-colors hover:bg-gray-50 dark:border-white/[0.04] dark:hover:bg-white/[0.03] sm:gap-3.5"
     @click="emit('click')"
   >
-    <!-- Date -->
-    <div class="flex flex-col items-center justify-center w-8 shrink-0 self-start">
-      <span class="text-sm font-bold text-gray-900 dark:text-gray-100 leading-none">{{ day }}</span>
-      <span class="text-[10px] uppercase font-medium text-gray-400 leading-none mt-0.5">{{ weekday }}</span>
-    </div>
-
-    <!-- Icon -->
-    <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-sm" :style="iconStyle">
+    <!-- Ícone na cor da categoria (fundo translúcido) -->
+    <span
+      class="flex h-10 w-10 items-center justify-center rounded-xl"
+      :style="{ color: iconColor, backgroundColor: `${iconColor}24` }"
+      aria-hidden="true"
+    >
       <slot name="icon" />
-    </div>
+    </span>
 
-    <!-- Nome + meta (categoria/conta/parcela/tags) -->
-    <div class="flex-1 min-w-0 flex flex-col gap-1.5 pt-0.5">
-      <span class="font-semibold text-gray-900 dark:text-white truncate group-hover:text-brand-500 transition-colors">
+    <!-- Nome + detalhe -->
+    <div class="min-w-0">
+      <p
+        class="truncate text-[15px] font-medium sm:text-sm"
+        :class="muted ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-white'"
+      >
         {{ name }}
-      </span>
-      <div class="flex items-center gap-1.5 flex-wrap text-xs text-gray-500 dark:text-gray-400">
-        <span
-          v-if="categoryName"
-          class="px-1.5 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-[10px] font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400 shrink-0"
-        >
-          {{ categoryName }}
-        </span>
-        <span class="truncate min-w-0">{{ accountName }}</span>
-        <span v-if="installmentsText" class="text-gray-400 shrink-0">{{ installmentsText }}</span>
+      </p>
+      <p class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+        <span class="truncate">{{ meta }}</span>
         <span
           v-for="tag in tags"
           :key="tag.id"
-          class="px-1.5 py-0.5 rounded text-[10px] font-medium text-white shrink-0"
-          :style="{ backgroundColor: tag.color || '#64748b' }"
-        >
-          #{{ tag.name }}
-        </span>
-      </div>
+          class="hidden shrink-0 font-medium sm:inline"
+          :style="{ color: tag.color || undefined }"
+        >#{{ tag.name }}</span>
+      </p>
     </div>
 
-    <!-- Valor + tipo, e menu — no mobile empilhado embaixo do tipo (não
-         disputa largura com nome/meta, que já usa flex-1); a partir de sm
-         volta a ficar ao lado, cabe tranquilo. -->
-    <div class="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-1 shrink-0 self-center">
-      <div class="flex flex-col items-end gap-1">
-        <span :class="['font-bold whitespace-nowrap text-sm sm:text-base', amountColorClass]">{{ amountText }}</span>
-        <span class="text-[10px] uppercase font-bold tracking-wider text-gray-400 whitespace-nowrap">{{ typeLabel }}</span>
-        <span v-if="feesText" class="text-[10px] text-gray-400 whitespace-nowrap">{{ feesText }}</span>
-        <span v-if="pendingText" class="text-[10px] text-amber-500 font-medium whitespace-nowrap">{{ pendingText }}</span>
+    <!-- Valor + estado + menu -->
+    <div class="flex items-center gap-1">
+      <div class="flex flex-col items-end">
+        <span class="whitespace-nowrap text-[15px] font-semibold tabular-nums sm:text-sm" :class="toneClass">{{ amountText }}</span>
+        <span v-if="statusText" class="whitespace-nowrap text-[11px] font-semibold text-amber-600 dark:text-amber-400">{{ statusText }}</span>
+        <span v-else-if="feesText" class="whitespace-nowrap text-[11px] text-gray-400">{{ feesText }}</span>
       </div>
-      <div @click.stop class="shrink-0 sm:ml-1">
+      <div class="shrink-0" @click.stop>
         <DropdownMenu
           :menuItems="menuItems"
-          buttonClass="p-1 -m-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+          buttonClass="flex h-9 w-7 items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           menuClass="absolute right-0 z-40 w-44 p-2 space-y-1 bg-white border border-gray-200 top-full mt-1 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
         />
       </div>
@@ -61,25 +50,33 @@
 </template>
 
 <script setup lang="ts">
-import type { CSSProperties } from 'vue';
+// Linha de transação das listagens (Despesas, Receitas, Transferências e
+// Extrato). O dia fica no cabeçalho do grupo; aqui só o que identifica a
+// transação e o valor. Pendente: nome e valor esmaecidos + "pendente".
+import { computed } from 'vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
+import type { AmountTone } from '@/utils/transactionDisplay';
 
-defineProps<{
-  day: number | string;
-  weekday: string;
-  iconStyle: CSSProperties;
+const props = defineProps<{
+  iconColor: string;
   name: string;
-  categoryName?: string | null;
-  typeLabel: string;
-  accountName: string;
-  installmentsText?: string | null;
+  meta: string;
   tags?: { id: string; name: string; color?: string | null }[];
   amountText: string;
-  amountColorClass: string;
+  amountTone: AmountTone;
+  statusText?: string | null;
   feesText?: string | null;
-  pendingText?: string | null;
   menuItems: unknown[];
 }>();
 
 const emit = defineEmits<{ click: [] }>();
+
+const muted = computed(() => props.amountTone === 'muted');
+
+const toneClass = computed(() => ({
+  out: 'text-red-500 dark:text-red-400',
+  in: 'text-green-600 dark:text-green-400',
+  transfer: 'text-blue-500 dark:text-blue-300',
+  muted: 'text-gray-500 dark:text-gray-400',
+}[props.amountTone]));
 </script>

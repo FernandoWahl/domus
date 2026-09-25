@@ -19,11 +19,35 @@
 
       <!-- Header / Search -->
       <div class="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
-        <div class="text-gray-500 dark:text-gray-400 text-sm font-medium">
-          <span v-if="!loading">
-            Exibindo {{ transactions.length }} {{ transactions.length === 1 ? 'transação' : 'transações' }}
+        <div class="flex items-center gap-3 min-w-0 w-full sm:w-auto">
+          <!-- Cartão: navega entre faturas; conta: seletor de mês -->
+          <template v-if="isCardStatement">
+            <div class="flex h-11 min-w-0 flex-1 items-center rounded-[10px] border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-900 sm:h-10 sm:flex-none">
+              <button type="button" aria-label="Fatura anterior" class="flex h-full w-11 shrink-0 items-center justify-center rounded-l-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(-1)">
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
+              </button>
+              <span class="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[15px] font-semibold text-gray-900 dark:text-white sm:min-w-[180px] sm:text-sm">
+                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Fatura</span>
+                <span class="truncate">{{ invoiceLabel || 'Sem fatura' }}</span>
+              </span>
+              <button type="button" aria-label="Próxima fatura" class="flex h-full w-11 shrink-0 items-center justify-center rounded-r-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(1)">
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
+              </button>
+            </div>
+            <button
+              v-if="isViewingOtherInvoice"
+              type="button"
+              class="h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10"
+              title="Voltar pra fatura atual"
+              @click="goToCurrentInvoice"
+            >
+              Atual
+            </button>
+          </template>
+          <MonthCarousel v-else v-model="selectedMonth" full-width />
+          <span class="hidden md:inline text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+            {{ loading ? 'Carregando...' : `${transactions.length} ${transactions.length === 1 ? 'transação' : 'transações'}` }}
           </span>
-          <span v-else>Carregando...</span>
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -128,194 +152,75 @@
         </div>
       </BaseModal>
 
-      <!-- Card do cartão de crédito — sem isso não dava pra saber qual cartão
-           era essa fatura só olhando mês/ano. -->
-      <div
-        v-if="isCardStatement && currentCard"
-        class="mb-4 relative bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-5 text-white shadow-lg"
-      >
-        <div class="flex items-center gap-4">
-          <div class="w-12 h-12 shrink-0 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center overflow-hidden">
-            <img
-              v-if="currentCard.institutions?.logo_base64"
-              :src="currentCard.institutions.logo_base64"
-              alt=""
-              class="w-full h-full rounded-xl object-cover"
-            />
-            <CardBrandIcon v-else :brand="currentCard.brand" class="w-8 h-8 text-white" />
-          </div>
-          <div class="min-w-0 flex-1">
-            <h3 class="text-base font-bold text-white truncate">{{ currentCard.name }}</h3>
-            <div class="flex items-center flex-wrap gap-2 mt-0.5 text-sm text-white/70">
-              <span>{{ currentCardBrandLabel }}</span>
-              <span v-if="currentCard.last_4_digits">•••• {{ currentCard.last_4_digits }}</span>
-              <span
-                v-if="cardInvoice"
-                :class="['flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full', invoiceStatusClass]"
-              >
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="invoiceStatusIcon" />
-                </svg>
-                {{ invoiceStatusText }}
-              </span>
-            </div>
-          </div>
-          <div class="flex gap-4 shrink-0">
-            <div class="text-right">
-              <p class="text-xs text-white/60 uppercase tracking-wider">Limite</p>
-              <p class="text-sm font-semibold text-white">{{ formatCurrency(currentCard.limit_amount) }}</p>
-            </div>
-            <div class="text-right">
-              <p class="text-xs text-white/60 uppercase tracking-wider">Disponível</p>
-              <p class="text-sm font-semibold text-green-300">{{ formatCurrency(availableCardLimit) }}</p>
-            </div>
-          </div>
-        </div>
+      <!-- Cartão: identificação curta (limite e ações ficam no resumo) -->
+      <p v-if="isCardStatement && currentCard" class="mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+        <img v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" alt="" class="h-6 w-6 rounded-md object-cover" />
+        <CardBrandIcon v-else :brand="currentCard.brand" class="h-6 w-6" />
+        <span class="font-semibold text-gray-900 dark:text-white">{{ currentCard.name }}</span>
+        <span v-if="currentCard.last_4_digits" class="text-gray-500">•••• {{ currentCard.last_4_digits }}</span>
+      </p>
 
-        <!-- Ações da fatura — mesmas 3 ações do menu de Cartões, aplicadas na
-             fatura em exibição aqui (não necessariamente a aberta). -->
-        <div v-if="cardInvoice" class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/10">
-          <button
-            @click="openRegisterPaymentModal"
-            class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors whitespace-nowrap"
-          >
-            <VIcon name="fa-hand-holding-usd" class="w-3.5 h-3.5" />
-            Realizar Pagamento
-          </button>
-          <button
-            @click="openAdjustInvoiceModal"
-            class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors whitespace-nowrap"
-          >
-            <VIcon name="fa-sync-alt" class="w-3.5 h-3.5" />
-            Reajustar Fatura
-          </button>
-          <button
-            @click="openParcelarFaturaModal"
-            class="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors whitespace-nowrap"
-          >
-            <VIcon name="fa-calculator" class="w-3.5 h-3.5" />
-            Parcelar Fatura
-          </button>
+      <StatementSummary
+        v-if="!loading"
+        class="mb-5"
+        :mode="isCardStatement ? 'card' : 'account'"
+        :account="accountSummary"
+        :card="cardSummary"
+        @pay="openRegisterPaymentModal"
+        @adjust="openAdjustInvoiceModal"
+        @installments="openParcelarFaturaModal"
+      />
+
+      <!-- Carregando: linhas-esqueleto -->
+      <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Carregando extrato">
+        <div v-for="n in 6" :key="n" class="grid grid-cols-[2.5rem_1fr_4.5rem] items-center gap-3 py-2">
+          <span class="h-10 w-10 rounded-xl bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+          <span class="space-y-2">
+            <span class="block h-2.5 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse" :style="{ width: `${45 + (n * 13) % 40}%` }"></span>
+            <span class="block h-2 w-1/3 rounded bg-gray-100 dark:bg-white/[0.04]"></span>
+          </span>
+          <span class="h-2.5 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
         </div>
       </div>
 
-      <!-- Mês (conta) ou cabeçalho da fatura (cartão) -->
-      <div v-if="isCardStatement" class="mb-6 px-2 py-2 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex items-center justify-between">
-        <button
-          @click="goToInvoiceOffset(-1)"
-          class="p-2 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-          title="Fatura anterior"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
-        </button>
-        <div class="text-center">
-          <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura</p>
-          <p class="text-base font-semibold text-gray-900 dark:text-white">{{ invoiceLabel || 'Sem fatura neste período' }}</p>
-          <button
-            v-if="isViewingOtherInvoice"
-            @click="goToCurrentInvoice"
-            class="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
-          >
-            Voltar pra fatura atual
-          </button>
-        </div>
-        <button
-          @click="goToInvoiceOffset(1)"
-          class="p-2 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
-          title="Próxima fatura"
-        >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+      <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
+        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ statementEmptyTitle }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ statementEmptyText }}</p>
+        <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800" @click="clearAllFilters">
+          Limpar filtros
         </button>
       </div>
-      <div v-else class="mb-6">
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
-      </div>
 
-      <!-- Content -->
-      <LoadingSpinner v-if="loading" />
-
-      <div v-else class="space-y-6">
-
-        <!-- Total Balance — no topo, primeira coisa que aparece no extrato -->
-        <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
-            <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
-            <span
-              class="text-2xl font-bold"
-              :class="isCardStatement
-                ? 'text-orange-600 dark:text-orange-400'
-                : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
-            >
-                {{ formatCurrency(totalBalance) }}
+      <div v-else class="space-y-5">
+        <section v-for="group in groupedTransactions" :key="group.date" :aria-label="formatDateHeader(group.date)">
+          <h3 class="flex items-baseline justify-between gap-3 border-b border-gray-200 px-1 pb-2 dark:border-white/[0.07]">
+            <span class="text-sm font-semibold text-gray-700 first-letter:uppercase dark:text-gray-300">{{ formatDateHeader(group.date) }}</span>
+            <span v-if="isCardStatement" class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ formatBRL(-group.dailyTotal) }}</span>
+            <span v-else class="text-xs tabular-nums text-gray-500 dark:text-gray-400">
+              <span class="hidden sm:inline">no dia {{ formatSigned(group.dailyTotal) }} · </span>saldo <strong class="text-sm font-semibold" :class="group.runningBalance < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-900 dark:text-white'">{{ formatBRL(group.runningBalance) }}</strong>
             </span>
-        </div>
-
-        <!-- Previous Balance Row (só extrato de conta — fatura não carrega saldo anterior) -->
-        <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
-            <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </div>
-                <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">Saldo de meses anteriores</span>
-            </div>
-            <span class="text-base font-bold" :class="previousBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-                {{ formatCurrency(previousBalance) }}
-            </span>
-        </div>
-
-        <EmptyState
-          v-if="groupedTransactions.length === 0"
-          title="Nenhuma transação encontrada"
-          :description="isCardStatement ? (cardInvoice ? 'Nenhuma transação nesta fatura.' : 'Não há fatura neste período.') : 'Nenhum registro encontrado para este período.'"
-        />
-
-        <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
-          <!-- Date Header -->
-          <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1 flex items-center gap-2">
-            <span>{{ formatDateHeader(group.date) }}</span>
-            <span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>
-            <span class="text-gray-400 dark:text-gray-500 normal-case tracking-normal">{{ formatCurrency(group.dailyTotal) }}</span>
           </h3>
-
-          <!-- List -->
-          <div class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
-            <TransactionRow
-              v-for="tx in group.items"
-              :key="tx.id"
-              class="border-b last:border-0 border-gray-100 dark:border-gray-800"
-              :day="getDay(tx.date)"
-              :weekday="getWeekday(tx.date)"
-              :icon-style="getIconStyle(tx)"
-              :name="tx.merchant_name || tx.description || 'Sem descrição'"
-              :category-name="tx.categories?.name"
-              :type-label="withLaunchTime(tx, tx.type === 'transfer' ? `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}` : displayLabel(tx))"
-              :account-name="tx.accounts?.name || tx.credit_cards?.name || 'Conta'"
-              :installments-text="tx.installment_number ? `(${occurrenceLabel(tx.installment_number, tx.installment_total)})` : null"
-              :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
-              :amount-text="formatAmount(tx)"
-              :amount-color-class="getAmountColor(tx)"
-              :pending-text="tx.status === 'pending' ? 'Pendente' : null"
-              :menu-items="GetTransactionActions(tx)"
-              @click="openDetails(tx)"
-            >
-              <template #icon>
-                <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5 text-white" />
-                <svg v-else-if="tx.type === 'transfer'" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
-                <span v-else class="text-white text-xs font-bold">{{ tx.merchant_name?.[0] || '?' }}</span>
-              </template>
-            </TransactionRow>
-             <!-- Daily Balance Row (só extrato de conta) -->
-             <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
-                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider pl-2">Saldo</span>
-                <span class="text-sm font-bold" :class="group.runningBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-                    {{ formatCurrency(group.runningBalance) }}
-                </span>
-            </div>
-            </div>
-          </div>
+          <TransactionRow
+            v-for="tx in group.items"
+            :key="tx.id"
+            :icon-color="accentColor(tx)"
+            :name="tx.merchant_name || tx.description || (tx.type === 'transfer' ? 'Transferência' : 'Sem descrição')"
+            :meta="statementMeta(tx)"
+            :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
+            :amount-text="statementAmount(tx)"
+            :amount-tone="statementTone(tx)"
+            :status-text="!isCardStatement && !tx.done ? 'pendente' : null"
+            :fees-text="tx.fees && Number(tx.fees) > 0 ? 'c/ taxas' : null"
+            :menu-items="GetTransactionActions(tx)"
+            @click="openDetails(tx)"
+          >
+            <template #icon>
+              <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5" />
+              <svg v-else-if="tx.type === 'transfer'" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
+              <span v-else class="text-[15px] font-semibold">{{ (tx.merchant_name || '?').charAt(0).toUpperCase() }}</span>
+            </template>
+          </TransactionRow>
+        </section>
       </div>
 
     </PageCard>
@@ -394,11 +299,18 @@
 
       <!-- Header / Search -->
       <div class="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
-        <div class="text-gray-500 dark:text-gray-400 text-sm font-medium">
-          <span v-if="!loading">
-            Exibindo {{ transactions.length }} {{ transactions.length === 1 ? 'transação' : 'transações' }}
+        <div class="flex items-center gap-3 min-w-0 w-full sm:w-auto">
+          <span
+            v-if="isCardStatement"
+            class="flex h-10 items-center gap-1.5 rounded-[10px] border border-gray-300 px-3 text-sm font-semibold text-gray-900 dark:border-gray-700 dark:text-white"
+          >
+            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Fatura</span>
+            {{ invoiceLabel || 'Sem fatura neste período' }}
           </span>
-          <span v-else>Carregando...</span>
+          <MonthCarousel v-else v-model="selectedMonth" full-width />
+          <span class="hidden md:inline text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+            {{ loading ? 'Carregando...' : `${transactions.length} ${transactions.length === 1 ? 'transação' : 'transações'}` }}
+          </span>
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -408,93 +320,76 @@
         </div>
       </div>
 
-       <!-- Mês (conta) ou cabeçalho da fatura (cartão) -->
-      <div v-if="isCardStatement" class="mb-6 px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
-        <p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura</p>
-        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ invoiceLabel || 'Sem fatura neste período' }}</p>
-      </div>
-      <div v-else class="mb-6">
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
-      </div>
 
-       <LoadingSpinner v-if="loading" />
+      <!-- Cartão: identificação curta (limite e ações ficam no resumo) -->
+      <p v-if="isCardStatement && currentCard" class="mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+        <img v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" alt="" class="h-6 w-6 rounded-md object-cover" />
+        <CardBrandIcon v-else :brand="currentCard.brand" class="h-6 w-6" />
+        <span class="font-semibold text-gray-900 dark:text-white">{{ currentCard.name }}</span>
+        <span v-if="currentCard.last_4_digits" class="text-gray-500">•••• {{ currentCard.last_4_digits }}</span>
+      </p>
 
-      <div v-else class="space-y-6">
-        <!-- Total Balance — no topo, primeira coisa que aparece no extrato -->
-        <div class="p-6 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-900 dark:text-white">
-            <span class="text-lg font-semibold">{{ isCardStatement ? 'Total da fatura' : 'Saldo Total' }}</span>
-            <span
-              class="text-2xl font-bold"
-              :class="isCardStatement
-                ? 'text-orange-600 dark:text-orange-400'
-                : (totalBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')"
-            >
-                {{ formatCurrency(totalBalance) }}
-            </span>
+      <StatementSummary
+        v-if="!loading"
+        class="mb-5"
+        :mode="isCardStatement ? 'card' : 'account'"
+        :account="accountSummary"
+        :card="cardSummary"
+        @pay="openRegisterPaymentModal"
+        @adjust="openAdjustInvoiceModal"
+        @installments="openParcelarFaturaModal"
+      />
+
+      <!-- Carregando: linhas-esqueleto -->
+      <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Carregando extrato">
+        <div v-for="n in 6" :key="n" class="grid grid-cols-[2.5rem_1fr_4.5rem] items-center gap-3 py-2">
+          <span class="h-10 w-10 rounded-xl bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+          <span class="space-y-2">
+            <span class="block h-2.5 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse" :style="{ width: `${45 + (n * 13) % 40}%` }"></span>
+            <span class="block h-2 w-1/3 rounded bg-gray-100 dark:bg-white/[0.04]"></span>
+          </span>
+          <span class="h-2.5 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
         </div>
+      </div>
 
-        <!-- Previous Balance Row (só extrato de conta) -->
-        <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800 flex justify-between items-center mb-4">
-            <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </div>
-                <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">Saldo de meses anteriores</span>
-            </div>
-            <span class="text-base font-bold" :class="previousBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-                {{ formatCurrency(previousBalance) }}
+      <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
+        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ statementEmptyTitle }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ statementEmptyText }}</p>
+        <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800" @click="clearAllFilters">
+          Limpar filtros
+        </button>
+      </div>
+
+      <div v-else class="space-y-5">
+        <section v-for="group in groupedTransactions" :key="group.date" :aria-label="formatDateHeader(group.date)">
+          <h3 class="flex items-baseline justify-between gap-3 border-b border-gray-200 px-1 pb-2 dark:border-white/[0.07]">
+            <span class="text-sm font-semibold text-gray-700 first-letter:uppercase dark:text-gray-300">{{ formatDateHeader(group.date) }}</span>
+            <span v-if="isCardStatement" class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ formatBRL(-group.dailyTotal) }}</span>
+            <span v-else class="text-xs tabular-nums text-gray-500 dark:text-gray-400">
+              <span class="hidden sm:inline">no dia {{ formatSigned(group.dailyTotal) }} · </span>saldo <strong class="text-sm font-semibold" :class="group.runningBalance < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-900 dark:text-white'">{{ formatBRL(group.runningBalance) }}</strong>
             </span>
-        </div>
-
-        <EmptyState
-          v-if="groupedTransactions.length === 0"
-          title="Nenhuma transação encontrada"
-          :description="isCardStatement ? (cardInvoice ? 'Nenhuma transação nesta fatura.' : 'Não há fatura neste período.') : 'Nenhum registro encontrado para este período.'"
-        />
-
-        <div v-else v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
-             <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider ml-1 flex items-center gap-2">
-                <span>{{ formatDateHeader(group.date) }}</span>
-                <span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>
-                <span class="text-gray-400 dark:text-gray-500 normal-case tracking-normal">{{ formatCurrency(group.dailyTotal) }}</span>
-             </h3>
-             <div class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
-                <TransactionRow
-                  v-for="tx in group.items"
-                  :key="tx.id"
-                  class="border-b last:border-0 border-gray-100 dark:border-gray-800"
-                  :day="getDay(tx.date)"
-                  :weekday="getWeekday(tx.date)"
-                  :icon-style="getIconStyle(tx)"
-                  :name="tx.merchant_name || tx.description || 'Sem descrição'"
-                  :category-name="tx.categories?.name"
-                  :type-label="withLaunchTime(tx, displayLabel(tx))"
-                  :account-name="tx.accounts?.name || tx.credit_cards?.name || 'Conta'"
-                  :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
-                  :amount-text="formatAmount(tx)"
-                  :amount-color-class="getAmountColor(tx)"
-                  :menu-items="GetTransactionActions(tx)"
-                  @click="openDetails(tx)"
-                >
-                  <template #icon>
-                    <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5 text-white" />
-                    <svg v-else-if="tx.type === 'transfer'" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                    </svg>
-                    <span v-else class="text-white text-xs font-bold">{{ tx.merchant_name?.[0] || '?' }}</span>
-                  </template>
-                </TransactionRow>
-                 <!-- Daily Balance Row (só extrato de conta) -->
-                 <div v-if="!isCardStatement" class="px-4 py-3 bg-gray-50/50 dark:bg-white/[0.02] border-t border-gray-100 dark:border-gray-700 flex justify-between items-center">
-                    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Saldo</span>
-                    <span class="text-sm font-bold" :class="group.runningBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
-                        {{ formatCurrency(group.runningBalance) }}
-                    </span>
-                </div>
-             </div>
-          </div>
+          </h3>
+          <TransactionRow
+            v-for="tx in group.items"
+            :key="tx.id"
+            :icon-color="accentColor(tx)"
+            :name="tx.merchant_name || tx.description || (tx.type === 'transfer' ? 'Transferência' : 'Sem descrição')"
+            :meta="statementMeta(tx)"
+            :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
+            :amount-text="statementAmount(tx)"
+            :amount-tone="statementTone(tx)"
+            :status-text="!isCardStatement && !tx.done ? 'pendente' : null"
+            :fees-text="tx.fees && Number(tx.fees) > 0 ? 'c/ taxas' : null"
+            :menu-items="GetTransactionActions(tx)"
+            @click="openDetails(tx)"
+          >
+            <template #icon>
+              <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5" />
+              <svg v-else-if="tx.type === 'transfer'" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
+              <span v-else class="text-[15px] font-semibold">{{ (tx.merchant_name || '?').charAt(0).toUpperCase() }}</span>
+            </template>
+          </TransactionRow>
+        </section>
       </div>
   </div>
 
@@ -639,13 +534,20 @@ import TagFilter from '@/components/common/TagFilter.vue';
 import CategoryFilter from '@/components/common/CategoryFilter.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import PageCard from '@/components/ui/PageCard.vue';
-import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
-import EmptyState from '@/components/ui/EmptyState.vue';
+import StatementSummary, { type AccountSummaryData, type CardSummaryData } from '@/components/financial/StatementSummary.vue';
+import {
+  TRANSFER_LEGS_SELECT,
+  accentColor,
+  formatBRL,
+  formatSigned,
+  signedValue,
+  transferInfo,
+  type AmountTone,
+} from '@/utils/transactionDisplay';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import { useScrollLock } from '@/composables/useScrollLock';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import DeleteRecurrenceModal from '@/components/financial/DeleteRecurrenceModal.vue';
-import { occurrenceLabel } from '@/utils/recurrence';
 
 const props = defineProps<{
     embedded?: boolean;
@@ -681,14 +583,6 @@ const currentCard = ref<{
   due_day: number;
   institutions: { name: string; logo_base64: string | null } | null;
 } | null>(null);
-
-// brand vem sem padronização de caixa (ex: 'mastercard', 'MASTERCARD') — exibe
-// sempre em title case.
-const currentCardBrandLabel = computed(() => {
-  const brand = currentCard.value?.brand;
-  if (!brand) return 'Cartão';
-  return brand.trim().toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-});
 
 const fetchCurrentCard = async () => {
   if (!isCardStatement.value || !effectiveCreditCardId.value) {
@@ -804,8 +698,6 @@ const invoiceStatusMeta: Record<string, { text: string; class: string; icon: str
   paid: { text: 'Paga', class: 'bg-green-500/20 text-green-300', icon: 'M5 13l4 4L19 7' },
 };
 const invoiceStatusText = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.text ?? 'Aberta');
-const invoiceStatusClass = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.class ?? 'bg-blue-500/20 text-blue-300');
-const invoiceStatusIcon = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.icon ?? invoiceStatusMeta.open.icon);
 
 // Limite menos o total da fatura sendo exibida (não necessariamente a fatura
 // aberta agora — ao navegar pra uma fatura antiga/fechada mostra quanto dela
@@ -1001,15 +893,6 @@ const balanceEffect = (tx: { type: string; amount: number | string; fees?: numbe
     return Math.abs(amount) - fees;
 };
 
-// Hora da Data de Lançamento (created_at) na frente do rótulo da linha.
-const withLaunchTime = (tx: { created_at?: string | null }, label: string): string => {
-    if (!tx.created_at) return label;
-    const d = new Date(tx.created_at);
-    if (Number.isNaN(d.getTime())) return label;
-    const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    return label ? `${time} · ${label}` : time;
-};
-
 // Grouping Logic
 const groupedTransactions = computed(() => {
   const groups: Record<string, any[]> = {};
@@ -1063,12 +946,6 @@ const totalBalance = computed(() => {
 
 
 
-const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('pt-BR', {
-        style: 'currency',
-        currency: 'BRL'
-    }).format(value);
-};
 
 // Helpers
 const formatDateHeader = (dateStr: string) => {
@@ -1097,63 +974,95 @@ const formatDateHeader = (dateStr: string) => {
   return date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 };
 
-const formatAmount = (tx: any) => {
-  let value = Math.abs(Number(tx.amount));
-  const fees = Number(tx.fees || 0);
-
-  // Logic: "Price Final" = Amount +/- Fees
-  if (tx.type === 'expense') {
-      value += fees;
-  } else if (tx.type === 'income') {
-      value -= fees;
+// ─── Linhas e resumo ─────────────────────────────────────────────────────────
+// Cartão: despesa soma na fatura (sem sinal); estorno/pagamento abate (−).
+const statementAmount = (tx: any) => {
+  if (isCardStatement.value) {
+    const value = Math.abs(Number(tx.amount) || 0);
+    return tx.type === 'income' ? formatSigned(-value) : formatBRL(value);
   }
-
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  }).format(value);
+  return formatSigned(signedValue(tx));
 };
 
-const getAmountColor = (tx: any) => {
-  if (tx.type === 'income') return 'text-emerald-600 dark:text-emerald-400';
-  if (tx.type === 'expense') return 'text-red-600 dark:text-red-400';
-  if (tx.type === 'transfer') {
-      return tx.amount < 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400';
-  }
-  return 'text-gray-900 dark:text-white';
+const statementTone = (tx: any): AmountTone => {
+  if (!isCardStatement.value && !tx.done) return 'muted';
+  if (tx.type === 'transfer') return 'transfer';
+  return tx.type === 'income' ? 'in' : 'out';
 };
 
-const getDay = (dateStr: string) => {
-  if (!dateStr) return '';
-  // Safe parsing for YYYY-MM-DD
-  if (dateStr.includes('T')) {
-      return new Date(dateStr).getDate();
+// Extrato de várias contas mostra a conta; de uma conta só, não repete.
+const showsAccountName = computed(() => !isCardStatement.value && !effectiveAccountId.value && accountCardFilter.value.scope !== 'account');
+
+const statementMeta = (tx: any) => {
+  const parts: string[] = [];
+  const transfer = transferInfo(tx);
+  if (transfer) {
+    parts.push(transfer.role === 'origin' ? `Para ${transfer.to}` : `De ${transfer.from}`);
+  } else if (isCardPaymentCredit(tx)) {
+    parts.push(displayLabel(tx));
+  } else {
+    parts.push(tx.categories?.name || 'Sem categoria');
   }
-  return dateStr.split('-')[2];
+  if (showsAccountName.value && tx.accounts?.name) parts.push(tx.accounts.name);
+  if (tx.recurrence_id || tx.installment_number) {
+    parts.push(tx.installment_total ? `↻ ${tx.installment_number}/${tx.installment_total}` : '↻ fixa');
+  }
+  return parts.join(' · ');
 };
 
-const getWeekday = (dateStr: string) => {
-  if (!dateStr) return '';
-  let cleanDate = dateStr;
-  if (dateStr.includes('T')) {
-      cleanDate = dateStr.split('T')[0];
-  }
-  // Force noon to avoid TZ issues
-  const d = new Date(cleanDate + 'T12:00:00');
-  return d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').toUpperCase().slice(0,3);
-};
+const statementEmptyTitle = computed(() => {
+  if (activeFiltersCount.value > 0 || searchQuery.value) return 'Nada com esses filtros neste período';
+  if (isCardStatement.value) return cardInvoice.value ? 'Nenhuma compra nesta fatura' : 'Não há fatura neste período';
+  return 'Nenhuma movimentação neste período';
+});
+const statementEmptyText = computed(() => (
+  activeFiltersCount.value > 0 || searchQuery.value
+    ? 'Tente outro filtro ou limpe a busca.'
+    : 'Use o botão + para lançar algo.'
+));
 
-const getIconStyle = (tx: any) => {
-    if (tx.categories?.color) {
-        return { backgroundColor: tx.categories.color };
-    }
-  if (tx.type === 'income') return { backgroundColor: '#d1fae5', color: '#059669' }; // emerald-100, emerald-600
-  if (tx.type === 'expense') return { backgroundColor: '#fee2e2', color: '#dc2626' }; // red-100, red-600
-  if (tx.type === 'transfer') {
-      return tx.amount < 0 ? { backgroundColor: 'rgb(245, 158, 11)', color: '#ffffff' } : { backgroundColor: '#3b82f6', color: '#ffffff' };
+const accountSummary = computed<AccountSummaryData | null>(() => {
+  if (isCardStatement.value) return null;
+  let inflow = 0;
+  let outflow = 0;
+  let projectedDelta = 0;
+  for (const tx of filteredTransactions.value) {
+    const effect = balanceEffect(tx);
+    if (effect > 0) inflow += effect;
+    else outflow += -effect;
+    projectedDelta += signedValue(tx);
   }
-  return { backgroundColor: '#f3f4f6', color: '#4b5563' }; // gray-100, gray-600
-};
+  const selected = selectedMonth.value;
+  const now = new Date();
+  const isCurrentMonth = selected.getFullYear() === now.getFullYear() && selected.getMonth() === now.getMonth();
+  const previousEnd = new Date(selected.getFullYear(), selected.getMonth(), 0);
+  const monthName = selected.toLocaleString('pt-BR', { month: 'long' });
+  return {
+    balanceLabel: isCurrentMonth ? 'Saldo hoje' : `Saldo no fim de ${monthName}`,
+    balance: totalBalance.value,
+    projected: previousBalance.value + projectedDelta,
+    previous: previousBalance.value,
+    previousLabel: `${String(previousEnd.getDate()).padStart(2, '0')}/${String(previousEnd.getMonth() + 1).padStart(2, '0')}`,
+    inflow,
+    outflow,
+    series: [...groupedTransactions.value].reverse().map((g) => g.runningBalance),
+  };
+});
+
+const cardSummary = computed<CardSummaryData | null>(() => {
+  if (!isCardStatement.value) return null;
+  return {
+    invoiceLabel: invoiceLabel.value,
+    hasInvoice: !!cardInvoice.value,
+    status: cardInvoice.value?.status ?? 'open',
+    statusText: invoiceStatusText.value,
+    total: totalBalance.value,
+    closingDay: currentCard.value?.closing_day ?? null,
+    dueDate: cardInvoice.value?.due_date ?? null,
+    limit: Number(currentCard.value?.limit_amount) || 0,
+    available: availableCardLimit.value,
+  };
+});
 
 const openDetails = (tx: any) => {
     // Embutido (ex: dentro de outra tela) não tem rota própria — mantém o
@@ -1658,6 +1567,7 @@ const fetchTransactions = async () => {
         accounts:accounts!transactions_account_id_fkey (id, name),
         credit_cards (id, name, brand, last_4_digits),
         invoices (id, month, year, status),
+        ${TRANSFER_LEGS_SELECT},
         transaction_tags (
           tags (
             id,

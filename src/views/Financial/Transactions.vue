@@ -4,13 +4,13 @@
     
     <PageCard bare>
 
-      <!-- Header / Search -->
-      <div class="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
-        <div class="text-gray-500 dark:text-gray-400 text-sm font-medium">
-          <span v-if="!loading">
-            Exibindo {{ transactions.length }} {{ transactions.length === 1 ? 'transação' : 'transações' }}
+      <!-- Header: mês + busca + filtros (uma linha no desktop) -->
+      <div class="mb-4 flex flex-col sm:flex-row gap-3 justify-between sm:items-center">
+        <div class="flex items-center gap-3 min-w-0">
+          <MonthCarousel v-model="selectedMonth" full-width />
+          <span class="hidden md:inline text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+            {{ loading ? 'Carregando...' : countLabel }}
           </span>
-          <span v-else>Carregando...</span>
         </div>
 
         <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -35,6 +35,18 @@
                 </svg>
             </button>
             </div>
+
+            <button
+                type="button"
+                :aria-pressed="pendingOnly"
+                class="h-11 shrink-0 px-3 rounded-lg border text-sm whitespace-nowrap transition-colors"
+                :class="pendingOnly
+                  ? 'border-brand-500 bg-brand-500/10 font-semibold text-brand-700 dark:text-brand-300'
+                  : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'"
+                @click="pendingOnly = !pendingOnly"
+            >
+                Só pendentes
+            </button>
 
             <!-- Abre modal com Categorias/Tags/Conta-Cartão/IA -->
             <button
@@ -123,62 +135,81 @@
         pra categorizar pendentes e sugerir tags.
       </p>
 
-      <!-- Month Carousel -->
-      <div class="mb-6">
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
-      </div>
-
-      <!-- Content -->
-      <LoadingSpinner v-if="loading" />
-
-      <EmptyState
-        v-else-if="groupedTransactions.length === 0"
-        title="Nenhuma transação encontrada"
-        description="Nenhum registro encontrado para este mês ou filtro."
+      <!-- Resumo do mês -->
+      <MonthSummaryBand
+        v-if="summaryKind && !loading && transactions.length"
+        class="mb-5"
+        :kind="summaryKind"
+        :summary="monthSummary"
+        :previous-total="previousMonthTotal"
+        :month-label="monthName(selectedMonth)"
+        :previous-month-label="monthName(previousMonthDate)"
+        :selected="selectedCategories"
+        @toggle-slice="toggleCategory"
       />
 
-      <div v-else class="space-y-6">
-        <div v-for="group in groupedTransactions" :key="group.date" class="space-y-3">
-          <!-- Date Header -->
-          <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wider ml-1 flex items-center gap-2">
-            <span>{{ formatDateHeader(group.date) }}</span>
-            <span class="h-px flex-1 bg-gray-200 dark:bg-gray-800"></span>
-            <span class="text-gray-400 dark:text-gray-500 normal-case tracking-normal">{{ getGroupTotal(group.items) }}</span>
-          </h3>
-          
-          <!-- List -->
-          <div class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
-            <TransactionRow
-              v-for="tx in group.items"
-              :key="tx.id"
-              class="border-b last:border-0 border-gray-100 dark:border-gray-800 first:rounded-t-xl last:rounded-b-xl"
-              :day="getDay(tx.date)"
-              :weekday="getWeekday(tx.date)"
-              :icon-style="getIconStyle(tx)"
-              :name="tx.merchant_name || tx.description || 'Sem descrição'"
-              :category-name="tx.categories?.name"
-              :type-label="tx.type === 'income' ? 'Receita' : tx.type === 'expense' ? 'Despesa' : `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}`"
-              :account-name="tx.accounts?.name || 'Conta'"
-              :installments-text="tx.installment_number ? `(${occurrenceLabel(tx.installment_number, tx.installment_total)})` : null"
-              :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
-              :amount-text="formatAmount(tx)"
-              :amount-color-class="getAmountColor(tx)"
-              :fees-text="tx.fees && Number(tx.fees) > 0 ? '(c/ taxas)' : null"
-              :menu-items="GetTransactionActions(tx)"
-              @click="openDetailsModal(tx)"
-            >
-              <template #icon>
-                <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5 text-white" />
-                <svg v-else-if="tx.type === 'transfer'" class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
-                <svg v-else class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </template>
-            </TransactionRow>
-          </div>
+      <!-- Carregando: linhas-esqueleto -->
+      <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Carregando transações">
+        <div v-for="n in 6" :key="n" class="grid grid-cols-[2.5rem_1fr_4.5rem] items-center gap-3 py-2">
+          <span class="h-10 w-10 rounded-xl bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+          <span class="space-y-2">
+            <span class="block h-2.5 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse" :style="{ width: `${45 + (n * 13) % 40}%` }"></span>
+            <span class="block h-2 w-1/3 rounded bg-gray-100 dark:bg-white/[0.04]"></span>
+          </span>
+          <span class="h-2.5 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
         </div>
+      </div>
+
+      <!-- Mês sem lançamentos -->
+      <div v-else-if="transactions.length === 0" class="flex flex-col items-center gap-3 px-4 py-14 text-center">
+        <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500/10 text-brand-500">
+          <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
+        </span>
+        <p class="text-base font-semibold text-gray-900 dark:text-white">{{ emptyTitle }}</p>
+        <p class="max-w-sm text-sm text-gray-500 dark:text-gray-400">Use o botão abaixo ou o + para lançar.</p>
+        <div class="flex gap-2">
+          <button type="button" class="h-10 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 hover:bg-brand-600" @click="openNewTransaction(transactionModalType)">
+            {{ emptyActionLabel }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Filtros sem resultado -->
+      <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
+        <p class="text-base font-semibold text-gray-900 dark:text-white">Nada com esses filtros em {{ monthName(selectedMonth).toLowerCase() }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ countLabel }} no mês ficaram de fora.</p>
+        <button type="button" class="mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800" @click="clearAllFilters">
+          Limpar filtros
+        </button>
+      </div>
+
+      <div v-else class="space-y-5">
+        <section v-for="group in groupedTransactions" :key="group.date" :aria-label="formatDateHeader(group.date)">
+          <h3 class="flex items-baseline justify-between border-b border-gray-200 px-1 pb-2 dark:border-white/[0.07]">
+            <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{ formatDateHeader(group.date) }}</span>
+            <span class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ getGroupTotal(group.items) }}</span>
+          </h3>
+          <TransactionRow
+            v-for="tx in group.items"
+            :key="tx.id"
+            :icon-color="accentColor(tx)"
+            :name="tx.merchant_name || tx.description || (tx.type === 'transfer' ? 'Transferência' : 'Sem descrição')"
+            :meta="rowMeta(tx)"
+            :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
+            :amount-text="rowAmount(tx)"
+            :amount-tone="amountTone(tx)"
+            :status-text="tx.done ? null : (tx.type === 'income' ? 'a receber' : tx.type === 'transfer' ? 'agendada' : 'pendente')"
+            :fees-text="tx.fees && Number(tx.fees) > 0 ? 'c/ taxas' : null"
+            :menu-items="GetTransactionActions(tx)"
+            @click="openDetailsModal(tx)"
+          >
+            <template #icon>
+              <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5" />
+              <svg v-else-if="tx.type === 'transfer'" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
+              <span v-else class="text-[15px] font-semibold">{{ (tx.merchant_name || '?').charAt(0).toUpperCase() }}</span>
+            </template>
+          </TransactionRow>
+        </section>
       </div>
 
     </PageCard>
@@ -336,12 +367,21 @@ import TagFilter from '@/components/common/TagFilter.vue';
 import CategoryFilter from '@/components/common/CategoryFilter.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import PageCard from '@/components/ui/PageCard.vue';
-import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
-import EmptyState from '@/components/ui/EmptyState.vue';
+import MonthSummaryBand from '@/components/financial/MonthSummaryBand.vue';
+import {
+  TRANSFER_LEGS_SELECT,
+  accentColor,
+  amountTone,
+  collapseTransferLegs,
+  displayValue,
+  formatSigned,
+  signedValue,
+  summarizeMonth,
+  transferInfo,
+} from '@/utils/transactionDisplay';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import DeleteRecurrenceModal from '@/components/financial/DeleteRecurrenceModal.vue';
-import { occurrenceLabel } from '@/utils/recurrence';
 
 const route = useRoute();
 const router = useRouter();
@@ -437,9 +477,91 @@ const currentPageTitle = computed(() => {
   }
 });
 
+// ─── Resumo do mês ───────────────────────────────────────────────────────────
+const pendingOnly = ref(false);
+const previousMonthTotal = ref<number | null>(null);
+
+const previousMonthDate = computed(() => {
+  const d = new Date(selectedMonth.value);
+  return new Date(d.getFullYear(), d.getMonth() - 1, 1);
+});
+
+const monthName = (date: Date) => {
+  const name = new Date(date).toLocaleString('pt-BR', { month: 'long' });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+const summaryKind = computed(() => (transactionType.value === 'all' ? null : transactionType.value));
+
+const todayIso = () => new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
+
+const monthSummary = computed(() => summarizeMonth(displayTransactions.value, summaryKind.value ?? 'expense', todayIso()));
+
+const NOUNS: Record<string, [string, string]> = {
+  income: ['receita', 'receitas'],
+  expense: ['despesa', 'despesas'],
+  transfer: ['transferência', 'transferências'],
+  all: ['transação', 'transações'],
+};
+const countLabel = computed(() => {
+  const count = displayTransactions.value.length;
+  const [one, many] = NOUNS[transactionType.value];
+  return `${count} ${count === 1 ? one : many}`;
+});
+const emptyTitle = computed(() => `Nenhuma ${NOUNS[transactionType.value][0]} em ${monthName(selectedMonth.value).toLowerCase()} ainda`);
+const emptyActionLabel = computed(() => ({
+  income: 'Lançar receita',
+  expense: 'Lançar despesa',
+  transfer: 'Nova transferência',
+  all: 'Nova transação',
+}[transactionType.value]));
+
+// Categoria clicada no resumo entra/sai do filtro de categorias.
+const toggleCategory = (key: string) => {
+  const current = selectedCategories.value;
+  selectedCategories.value = current.includes(key) ? current.filter((k) => k !== key) : [...current, key];
+};
+
+// Total do mês anterior (mesmo tipo e mesmo filtro de conta) para a comparação.
+const fetchPreviousMonthTotal = async () => {
+  if (!currentWorkspace.value || transactionType.value === 'all') {
+    previousMonthTotal.value = null;
+    return;
+  }
+  const { startDate, endDate } = computeMonthRange(previousMonthDate.value);
+  let query = supabase
+    .from('transactions')
+    .select('amount, fees, type')
+    .eq('workspace_id', currentWorkspace.value.id)
+    .eq('type', transactionType.value)
+    .is('credit_card_id', null)
+    .gte('date', startDate)
+    .lte('date', endDate);
+  if (accountCardFilter.value.scope === 'account') query = query.eq('account_id', accountCardFilter.value.id);
+  // Transferência: só a perna de saída (uma por transferência).
+  if (transactionType.value === 'transfer' && accountCardFilter.value.scope !== 'account') query = query.lt('amount', 0);
+  const { data, error } = await query;
+  if (error) {
+    console.error('Erro ao buscar o mês anterior:', error);
+    previousMonthTotal.value = null;
+    return;
+  }
+  const total = (data || []).reduce((sum, tx) => sum + displayValue(tx), 0);
+  previousMonthTotal.value = total > 0 ? total : null;
+};
+
 // Grouping Logic
+// Transferências: uma linha por transferência (origem → destino).
+const displayTransactions = computed(() =>
+  transactionType.value === 'transfer' ? collapseTransferLegs(transactions.value) : transactions.value
+);
+
 const groupedTransactions = computed(() => {
-  let filtered = transactions.value;
+  let filtered = displayTransactions.value;
+
+  if (pendingOnly.value) {
+    filtered = filtered.filter(tx => !tx.done);
+  }
 
   // Search filter
   if (searchQuery.value) {
@@ -463,7 +585,7 @@ const groupedTransactions = computed(() => {
 
   // Category filter (OR logic)
   if (selectedCategories.value.length > 0) {
-      filtered = filtered.filter(tx => tx.categories && selectedCategories.value.includes(tx.categories.id));
+      filtered = filtered.filter(tx => selectedCategories.value.includes(tx.categories?.id ?? 'none'));
   }
 
   // Group by Date
@@ -525,64 +647,31 @@ const formatDateHeader = (dateStr: string) => {
   return `${weekdayCap}, ${day} de ${month}`;
 };
 
-const getDay = (dateStr: string) => {
-  return new Date(dateStr).getDate();
-};
-
-const getWeekday = (dateStr: string) => {
-  // Return short weekday: "SEG", "TER"
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').toUpperCase().slice(0,3);
-};
-
-const formatAmount = (tx: any) => {
-    let value = Math.abs(Number(tx.amount));
-    const fees = Number(tx.fees || 0);
-
-    // Logic: "Price Final" = Amount +/- Fees
-    if (tx.type === 'expense') {
-        value += fees;
-    } else if (tx.type === 'income') {
-        value -= fees;
-    }
-    
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
-};
-
-const getAmountColor = (tx: any) => {
-    if (tx.type === 'expense') return 'text-red-500';
-    if (tx.type === 'income') return 'text-green-500';
-
-    // Transfer logic
-    if (tx.type === 'transfer') {
-        return tx.amount < 0 ? 'text-red-500' : 'text-green-500';
-    }
-
-    return 'text-gray-500';
-};
-
-// Total líquido do dia — receita soma, despesa subtrai, transferência entra com o sinal que já tem.
+// Total do dia no mesmo formato das linhas (despesa com −, receita com +,
+// transferência sem sinal).
 const getGroupTotal = (items: any[]) => {
-    const total = items.reduce((sum, tx) => {
-        if (tx.type === 'income') return sum + Math.abs(Number(tx.amount));
-        if (tx.type === 'expense') return sum - Math.abs(Number(tx.amount));
-        return sum + Number(tx.amount);
-    }, 0);
-    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(total);
+    if (transactionType.value === 'transfer') {
+        return formatSigned(items.reduce((sum, tx) => sum + displayValue(tx), 0), true);
+    }
+    return formatSigned(items.reduce((sum, tx) => sum + signedValue(tx), 0));
 };
 
-const getIconStyle = (tx: any) => {
-    // If category color exists
-    if (tx?.categories?.color) {
-        return { backgroundColor: tx.categories.color };
+const rowAmount = (tx: any) => (tx.type === 'transfer' ? formatSigned(displayValue(tx), true) : formatSigned(signedValue(tx)));
+
+// "Categoria · Conta · ↻ 3/5" (transferência: "Origem → Destino · ↻ fixa").
+const rowMeta = (tx: any) => {
+    const parts: string[] = [];
+    const transfer = transferInfo(tx);
+    if (transfer) {
+        parts.push(`${transfer.from} → ${transfer.to}`);
+    } else {
+        parts.push(tx.categories?.name || 'Sem categoria');
+        parts.push(tx.accounts?.name || 'Conta');
     }
-    // Defaults
-    if(tx?.type === 'income') return { backgroundColor: '#10B981' }; // Green
-    if(tx?.type === 'expense') return { backgroundColor: '#EF4444' }; // Red
-    if(tx?.type === 'transfer') {
-        return tx.amount < 0 ? { backgroundColor: 'rgb(245, 158, 11)' } : { backgroundColor: '#3B82F6' };
+    if (tx.recurrence_id || tx.installment_number) {
+        parts.push(tx.installment_total ? `↻ ${tx.installment_number}/${tx.installment_total}` : '↻ fixa');
     }
-    return { backgroundColor: '#9CA3AF' };
+    return parts.join(' · ');
 };
 
 const GetTransactionActions = (tx: any) => [
@@ -808,6 +897,7 @@ const openDetailsModal = (tx: any) => {
 
 
 const clearAllFilters = () => {
+    pendingOnly.value = false;
     selectedTags.value = [];
     selectedCategories.value = [];
     accountCardFilter.value = { scope: 'all', id: null };
@@ -900,6 +990,7 @@ const fetchTransactions = async () => {
         accounts:accounts!transactions_account_id_fkey (id, name),
         credit_cards (id, name, brand, last_4_digits),
         invoices (id, month, year, status),
+        ${TRANSFER_LEGS_SELECT},
         transaction_tags (
           tags (
             id,
@@ -928,8 +1019,8 @@ const fetchTransactions = async () => {
     const { data, error } = await query;
 
     if (error) throw error;
-    console.log('Transactions fetched:', data); // DEBUG: Check categories structure
     transactions.value = data || [];
+    fetchPreviousMonthTotal();
 
   } catch (err) {
     console.error('Erro ao buscar transações:', err);
