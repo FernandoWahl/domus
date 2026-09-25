@@ -100,25 +100,25 @@
                     </div>
                 </div>
 
-                <!-- Parcelas (só despesa, só criação — estorno e edição não parcelam) -->
+                <!-- Recorrência (só despesa na criação; edição de série pergunta o escopo ao salvar) -->
+                <div class="mt-4" v-if="form.type === 'expense' && !isEditing">
+                    <RecurrenceField
+                      v-model="recurrence"
+                      :amount="form.amount"
+                      :first-date="recurrenceFirstDate"
+                      is-card
+                    />
+                </div>
                 <div
-                  class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4"
-                  v-if="form.type === 'expense' && !isEditing"
+                  v-else-if="isEditing && transactionToEdit?.recurrence_id"
+                  class="mt-4 flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5"
                 >
-                    <div class="col-span-1">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Parcelas</label>
-                      <input
-                        v-model.number="form.installments"
-                        type="number"
-                        min="1"
-                        max="60"
-                        title="Número de parcelas"
-                        class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:focus:border-brand-800"
-                      />
-                      <p v-if="form.installments > 1" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {{ form.installments }}x de {{ formatCurrencyShort(form.amount / form.installments) }} — resto fica na 1ª parcela
-                      </p>
-                    </div>
+                    <VIcon name="fa-sync-alt" class="w-4 h-4 text-brand-500 shrink-0" />
+                    <p class="flex-1 text-sm text-gray-700 dark:text-gray-300">
+                      Faz parte de uma série
+                      <span v-if="transactionToEdit.installment_number" class="font-semibold">({{ occurrenceLabel(transactionToEdit.installment_number, transactionToEdit.installment_total) }})</span>.
+                      Ao salvar você escolhe se muda só esta ou também as próximas.
+                    </p>
                 </div>
 
                 <!-- Cartão de Crédito -->
@@ -139,7 +139,7 @@
                 </div>
 
                 <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
-                <div class="mt-4" v-if="!(form.type === 'expense' && form.installments > 1)">
+                <div class="mt-4" v-if="!isRecurringPurchase">
                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Fatura</label>
                      <select
                        v-model="selectedInvoiceKey"
@@ -325,10 +325,17 @@
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     <span v-else class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-                    {{ isEditing ? 'Salvar Alterações' : (form.type === 'expense' ? 'Criar Despesa' : 'Criar Estorno') }}
+                    {{ isEditing ? 'Salvar Alterações' : (isRecurringPurchase ? (recurrence.kind === 'fixed' ? 'Salvar recorrência' : `Salvar ${recurrence.totalCount - recurrence.startNumber + 1} parcelas`) : (form.type === 'expense' ? 'Criar Despesa' : 'Criar Estorno')) }}
                   </button>
                 </div>
               </form>
+
+              <EditScopeModal
+                :show="editScopeOpen"
+                :fixed="editingRecurrenceKind === 'fixed'"
+                @close="editScopeOpen = false"
+                @choose="onEditScopeChosen"
+              />
 
             </DialogPanel>
           </TransitionChild>
@@ -354,6 +361,15 @@ import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
+import RecurrenceField from '@/components/financial/RecurrenceField.vue';
+import EditScopeModal from '@/components/financial/EditScopeModal.vue';
+import {
+  createRecurrencePayload,
+  defaultRecurrence,
+  occurrenceLabel,
+  recurrenceIsValid,
+  type RecurrenceValue,
+} from '@/utils/recurrence';
 
 // Modal dedicado de Despesa/Estorno de Cartão — cópia trimada de
 // TransactionModal.vue (sem conta/transferência/método de pagamento, sempre
@@ -450,7 +466,6 @@ const form = ref({
   fees: 0,
   credit_card_id: '' as string | null,
   created_at: new Date().toISOString(),
-  installments: 1,
   receipt_url: null as string | null
 });
 
@@ -727,6 +742,92 @@ const onDoneToggle = () => {
     }
 };
 
+// ─── Recorrência ─────────────────────────────────────────────────────────────
+const recurrence = ref<RecurrenceValue>(defaultRecurrence());
+
+const isRecurringPurchase = computed(() =>
+    form.value.type === 'expense' && !isEditing.value && recurrence.value.kind !== 'none'
+);
+
+const recurrenceFirstDate = computed(() => form.value.due_date || form.value.date);
+
+// Edição de parcela/ocorrência: "só esta" × "esta e as próximas".
+const editScope = ref<'one' | 'forward' | null>(null);
+const editScopeOpen = ref(false);
+const editingRecurrenceKind = ref<'fixed' | 'installment' | null>(null);
+
+watch(() => props.transactionToEdit?.recurrence_id, async (recurrenceId) => {
+    editingRecurrenceKind.value = null;
+    if (!recurrenceId) return;
+    const { data } = await supabase.from('recurrences').select('kind').eq('id', recurrenceId).maybeSingle();
+    editingRecurrenceKind.value = (data?.kind as 'fixed' | 'installment') ?? null;
+}, { immediate: true });
+
+const onEditScopeChosen = (scope: 'one' | 'forward') => {
+    editScope.value = scope;
+    editScopeOpen.value = false;
+    handleSubmit();
+};
+
+const applyForwardChanges = async (transactionId: string) => {
+    const { error } = await supabase.rpc('update_recurrence_forward', {
+        p_transaction_id: transactionId,
+        p_changes: {
+            amount: Math.abs(form.value.amount),
+            merchant_name: form.value.description,
+            category_id: form.value.category_id || '',
+            notes: form.value.notes || '',
+            tag_ids: form.value.tags,
+        },
+    });
+    if (error) throw error;
+};
+
+// Parcelas/fixa no cartão: cada ocorrência cai na fatura do mês da sua data
+// (o banco resolve), por isso o seletor de Fatura some.
+const createRecurrence = async (workspaceId: string) => {
+    const { data, error } = await supabase.rpc('create_recurrence', {
+        p: createRecurrencePayload({
+            workspaceId,
+            type: 'expense',
+            accountId: null,
+            creditCardId: form.value.credit_card_id,
+            categoryId: form.value.category_id,
+            merchantName: form.value.description,
+            notes: form.value.notes,
+            amount: form.value.amount,
+            tagIds: form.value.tags,
+            firstDate: recurrenceFirstDate.value,
+            done: form.value.done,
+            value: recurrence.value,
+        }),
+    });
+    if (error) throw error;
+    const recurrenceId = data?.recurrence_id as string | undefined;
+    const transactionIds = (data?.transaction_ids as string[] | undefined) ?? [];
+
+    if (recurrenceId) {
+        const { error: launchError } = await supabase
+            .from('transactions')
+            .update({ created_at: form.value.created_at })
+            .eq('recurrence_id', recurrenceId);
+        if (launchError) throw launchError;
+    }
+
+    const firstId = transactionIds[0];
+    if (firstId && selectedReceiptFile.value) {
+        const path = `${workspaceId}/${firstId}/${crypto.randomUUID()}-${selectedReceiptFile.value.name}`;
+        const { error: uploadError } = await supabase.storage.from('receipts').upload(path, selectedReceiptFile.value);
+        if (uploadError) throw uploadError;
+        await supabase.from('transactions').update({ receipt_url: path }).eq('id', firstId);
+    }
+
+    const count = transactionIds.length;
+    success(recurrence.value.kind === 'fixed'
+        ? 'Recorrência fixa mensal criada no cartão!'
+        : `${count} ${count === 1 ? 'parcela criada' : 'parcelas criadas'} e vinculadas!`);
+};
+
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
 
@@ -755,14 +856,15 @@ const handleSubmit = async () => {
         showError('Selecione um cartão de crédito.');
         return;
     }
-    if (form.value.installments > 1 && (!Number.isInteger(form.value.installments) || form.value.installments > 60)) {
-        showError('Número de parcelas inválido (máximo 60).');
-        return;
+    if (isRecurringPurchase.value) {
+        const recurrenceError = recurrenceIsValid(recurrence.value);
+        if (recurrenceError) {
+            showError(recurrenceError);
+            return;
+        }
     }
 
-    const isInstallmentPurchase = form.value.type === 'expense' && form.value.installments > 1 && !isEditing.value;
-
-    if (!isInstallmentPurchase) {
+    if (!isRecurringPurchase.value) {
         if (!selectedInvoiceKey.value) {
             showError('Selecione a fatura.');
             return;
@@ -773,38 +875,17 @@ const handleSubmit = async () => {
         }
     }
 
+    if (isEditing.value && props.transactionToEdit?.recurrence_id && editScope.value === null) {
+        editScopeOpen.value = true;
+        return;
+    }
+    const scope = editScope.value;
+    editScope.value = null;
+
     loading.value = true;
     try {
-        if (isInstallmentPurchase) {
-            // Compra parcelada — mesma RPC já usada em TransactionModal.vue,
-            // sem nenhuma mudança nela.
-            const { data: groupId, error } = await supabase.rpc('create_installment_transaction_card', {
-                p_workspace_id: currentWorkspace.value.id,
-                p_credit_card_id: form.value.credit_card_id,
-                p_category_id: form.value.category_id || null,
-                p_merchant_name: form.value.description,
-                p_amount_total: form.value.amount,
-                p_installments_count: form.value.installments,
-                p_first_purchase_date: form.value.due_date || form.value.date,
-                p_description: form.value.description
-            });
-            if (error) throw error;
-
-            if (form.value.tags.length > 0 && groupId) {
-                const { data: installmentTxs } = await supabase
-                    .from('transactions')
-                    .select('id')
-                    .eq('installment_group_id', groupId);
-
-                if (installmentTxs?.length) {
-                    const tagInserts = installmentTxs.flatMap(tx =>
-                        form.value.tags.map(tagId => ({ transaction_id: tx.id, tag_id: tagId }))
-                    );
-                    await supabase.from('transaction_tags').insert(tagInserts);
-                }
-            }
-
-            success(`Compra parcelada em ${form.value.installments}x criada com sucesso!`);
+        if (isRecurringPurchase.value) {
+            await createRecurrence(currentWorkspace.value.id);
         } else if (isEditing.value && props.transactionToEdit) {
             const tx = props.transactionToEdit;
             const oldInvoiceId: string | null = tx.invoice_id || null;
@@ -858,6 +939,8 @@ const handleSubmit = async () => {
                 await supabase.storage.from('receipts').remove([props.transactionToEdit.receipt_url]);
                 await supabase.from('transactions').update({ receipt_url: null }).eq('id', tx.id);
             }
+
+            if (scope === 'forward') await applyForwardChanges(tx.id);
 
             success('Transação atualizada com sucesso!');
         } else {
@@ -927,6 +1010,9 @@ onMounted(() => {
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) {
+        recurrence.value = defaultRecurrence();
+        editScope.value = null;
+        editScopeOpen.value = false;
         pendingConfirmClosedInvoice.value = false;
         confirmedClosedInvoice.value = false;
 
@@ -946,7 +1032,6 @@ watch(() => props.isOpen, (newVal) => {
                 fees: tx.fees || 0,
                 credit_card_id: props.presetCreditCardId || tx.credit_card_id,
                 created_at: tx.created_at || new Date().toISOString(),
-                installments: 1,
                 receipt_url: tx.receipt_url || null
             };
             selectedReceiptFile.value = null;
@@ -977,7 +1062,6 @@ watch(() => props.isOpen, (newVal) => {
                 fees: 0,
                 credit_card_id: props.presetCreditCardId || null,
                 created_at: new Date().toISOString(),
-                installments: 1,
                 receipt_url: null
             };
             selectedReceiptFile.value = null;
@@ -1011,7 +1095,7 @@ watch(() => form.value.type, () => {
     form.value.category_id = estornoCategory?.id || '';
 
     if (form.value.type !== 'expense') {
-        form.value.installments = 1;
+        recurrence.value = defaultRecurrence();
     }
 });
 

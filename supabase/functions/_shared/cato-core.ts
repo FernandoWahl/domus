@@ -972,7 +972,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
         .from('transactions')
         // accounts precisa da FK explícita — accounts.initial_balance_transaction_id
         // aponta de volta pra transactions, criando ambiguidade no embed default.
-        .select('id, merchant_name, amount, type, date, done, installment_number, installment_total, categories(name), accounts!transactions_account_id_fkey(name), credit_cards(name)')
+        .select('id, merchant_name, amount, type, date, done, installment_number, installment_total, recurrence_id, categories(name), accounts!transactions_account_id_fkey(name), credit_cards(name)')
         .eq('workspace_id', workspaceId);
 
       const applied = await applyCommonTransactionFilters(supabase, workspaceId, args, query);
@@ -1012,6 +1012,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
           tags: tagsByTx[t.id] || [],
           installment_number: t.installment_number,
           installment_total: t.installment_total,
+          recurrence_id: t.recurrence_id,
         }))
       };
     },

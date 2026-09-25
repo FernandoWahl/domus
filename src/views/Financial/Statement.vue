@@ -291,7 +291,7 @@
               :category-name="tx.categories?.name"
               :type-label="withLaunchTime(tx, tx.type === 'transfer' ? `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}` : displayLabel(tx))"
               :account-name="tx.accounts?.name || tx.credit_cards?.name || 'Conta'"
-              :installments-text="tx.installments ? `(${tx.installment_number}/${tx.installment_total})` : null"
+              :installments-text="tx.installment_number ? `(${occurrenceLabel(tx.installment_number, tx.installment_total)})` : null"
               :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
               :amount-text="formatAmount(tx)"
               :amount-color-class="getAmountColor(tx)"
@@ -565,6 +565,12 @@
     @cancel="closeDeleteModal"
     @confirm="confirmDeleteTransaction"
   />
+  <DeleteRecurrenceModal
+    :show="!!recurrenceDelete"
+    :transaction="recurrenceDelete"
+    @close="recurrenceDelete = null"
+    @deleted="fetchTransactions()"
+  />
 
   <!-- Alterar Valor (calculadora rápida) -->
   <Calculator
@@ -638,6 +644,8 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import { useScrollLock } from '@/composables/useScrollLock';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import DeleteRecurrenceModal from '@/components/financial/DeleteRecurrenceModal.vue';
+import { occurrenceLabel } from '@/utils/recurrence';
 
 const props = defineProps<{
     embedded?: boolean;
@@ -1382,8 +1390,15 @@ const handleParcelarFaturaSaved = async () => {
   await fetchTransactions();
 };
 
+// Transação de série: escolhe o escopo (só esta / próximas / todas).
+const recurrenceDelete = ref<any | null>(null);
+
 const handleDelete = (tx: any) => {
   closeToList();
+  if (tx.recurrence_id) {
+    recurrenceDelete.value = tx;
+    return;
+  }
   deleteModal.value = { show: true, loading: false, transaction: tx };
 };
 

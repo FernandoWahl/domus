@@ -140,30 +140,29 @@
                     </div>
                 </div>
 
-                <!-- Parcelas (só cartão de crédito — parcelamento não existe em conta bancária) -->
-                <div
-                  class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4"
-                  v-if="form.type === 'expense' && paymentMethod === 'credit_card' && !isEditing"
-                >
-                    <div class="col-span-1">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Parcelas</label>
-                      <input
-                        v-model.number="form.installments"
-                        type="number"
-                        min="1"
-                        max="60"
-                        title="Número de parcelas"
-                        class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-800 dark:text-white/90 dark:focus:border-brand-800"
-                      />
-                      <p v-if="form.installments > 1" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        {{ form.installments }}x de {{ formatCurrencyShort(form.amount / form.installments) }} — resto fica na 1ª parcela
+                <!-- Recorrência (criação) / série da transação (edição) -->
+                <div class="mt-4">
+                    <RecurrenceField
+                      v-if="!isEditing"
+                      v-model="recurrence"
+                      :amount="form.amount"
+                      :first-date="recurrenceFirstDate"
+                      :is-card="paymentMethod === 'credit_card'"
+                    />
+                    <div
+                      v-else-if="transactionToEdit?.recurrence_id"
+                      class="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5"
+                    >
+                      <VIcon name="fa-sync-alt" class="w-4 h-4 text-brand-500 shrink-0" />
+                      <p class="flex-1 text-sm text-gray-700 dark:text-gray-300">
+                        Faz parte de uma série
+                        <span v-if="transactionToEdit.installment_number" class="font-semibold">({{ occurrenceLabel(transactionToEdit.installment_number, transactionToEdit.installment_total) }})</span>.
+                        Ao salvar você escolhe se muda só esta ou também as próximas.
                       </p>
                     </div>
                 </div>
 
 
-
-                
                 <!-- Tags -->
                 <div class="mt-4">
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags</label>
@@ -319,10 +318,17 @@
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     <span v-else class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-                    {{ isEditing ? 'Salvar Alterações' : 'Criar Transação' }}
+                    {{ submitLabel }}
                   </button>
                 </div>
               </form>
+
+              <EditScopeModal
+                :show="editScopeOpen"
+                :fixed="editingRecurrenceKind === 'fixed'"
+                @close="editScopeOpen = false"
+                @choose="onEditScopeChosen"
+              />
 
             </DialogPanel>
           </TransitionChild>
@@ -349,6 +355,15 @@ import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
+import RecurrenceField from '@/components/financial/RecurrenceField.vue';
+import EditScopeModal from '@/components/financial/EditScopeModal.vue';
+import {
+  createRecurrencePayload,
+  defaultRecurrence,
+  occurrenceLabel,
+  recurrenceIsValid,
+  type RecurrenceValue,
+} from '@/utils/recurrence';
 
 const props = defineProps({
   isOpen: Boolean,
@@ -460,8 +475,6 @@ const form = ref({
   destination_account_id: '' as string | null,
   credit_card_id: '' as string | null,
   created_at: new Date().toISOString(),
-  // Parcelamento (create_installment_transaction) — 1 = transação normal
-  installments: 1,
   // Path no bucket "receipts" (não é uma URL de verdade — bucket é privado,
   // a leitura é sempre via signed URL gerada na hora, ver fetchReceiptSignedUrl()).
   receipt_url: null as string | null
@@ -474,9 +487,6 @@ const removeExistingReceipt = ref(false);
 const RECEIPT_MAX_SIZE_BYTES = 10 * 1024 * 1024;
 const RECEIPT_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
-const formatCurrencyShort = (value: number) => {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
-};
 
 // UI State for Selection
 const paymentMethod = ref(''); // 'account' | 'credit_card'
@@ -531,13 +541,11 @@ const handlePaymentMethodChange = () => {
     // Clear selections when method changes
     if (paymentMethod.value === 'account') {
         form.value.credit_card_id = null;
-        form.value.installments = 1; // parcelamento é conceito de cartão, não de conta
     } else if (paymentMethod.value === 'credit_card') {
         form.value.account_id = null;
     } else {
         form.value.account_id = null;
         form.value.credit_card_id = null;
-        form.value.installments = 1;
     }
 };
 
@@ -631,6 +639,111 @@ const onDoneToggle = () => {
     }
 };
 
+// ─── Recorrência ─────────────────────────────────────────────────────────────
+const recurrence = ref<RecurrenceValue>(defaultRecurrence());
+
+// 1ª ocorrência: Vencimento (pendente) ou Data Efetivação; transferência só
+// tem a data.
+const recurrenceFirstDate = computed(() =>
+    form.value.type === 'transfer' ? form.value.date : (form.value.due_date || form.value.date)
+);
+
+const submitLabel = computed(() => {
+    if (isEditing.value) return 'Salvar Alterações';
+    if (recurrence.value.kind === 'installment') {
+        const count = recurrence.value.totalCount - recurrence.value.startNumber + 1;
+        return `Salvar ${count} ${count === 1 ? 'lançamento' : 'lançamentos'}`;
+    }
+    if (recurrence.value.kind === 'fixed') return 'Salvar recorrência';
+    return 'Criar Transação';
+});
+
+// Edição de transação de série: pergunta "só esta" × "esta e as próximas"
+// antes de salvar (EditScopeModal); null = ainda não perguntou.
+const editScope = ref<'one' | 'forward' | null>(null);
+const editScopeOpen = ref(false);
+const editingRecurrenceKind = ref<'fixed' | 'installment' | null>(null);
+
+watch(() => props.transactionToEdit?.recurrence_id, async (recurrenceId) => {
+    editingRecurrenceKind.value = null;
+    if (!recurrenceId) return;
+    const { data } = await supabase.from('recurrences').select('kind').eq('id', recurrenceId).maybeSingle();
+    editingRecurrenceKind.value = (data?.kind as 'fixed' | 'installment') ?? null;
+}, { immediate: true });
+
+const onEditScopeChosen = (scope: 'one' | 'forward') => {
+    editScope.value = scope;
+    editScopeOpen.value = false;
+    handleSubmit();
+};
+
+// "Esta e as próximas": mesmos campos nas próximas pendentes (e na série,
+// para os lançamentos automáticos da fixa).
+const applyForwardChanges = async (transactionId: string, isTransfer: boolean) => {
+    const changes: Record<string, unknown> = {
+        amount: Math.abs(form.value.amount),
+        merchant_name: form.value.description || defaultTransferDescription(),
+        notes: form.value.notes || '',
+        tag_ids: form.value.tags,
+    };
+    if (!isTransfer) {
+        changes.category_id = form.value.category_id || '';
+        if (paymentMethod.value === 'account' && form.value.account_id) changes.account_id = form.value.account_id;
+    }
+    const { error } = await supabase.rpc('update_recurrence_forward', {
+        p_transaction_id: transactionId,
+        p_changes: changes,
+    });
+    if (error) throw error;
+};
+
+const createRecurrence = async (workspaceId: string) => {
+    const isTransfer = form.value.type === 'transfer';
+    const { data, error } = await supabase.rpc('create_recurrence', {
+        p: createRecurrencePayload({
+            workspaceId,
+            type: form.value.type,
+            accountId: isTransfer || paymentMethod.value === 'account' ? form.value.account_id : null,
+            destinationAccountId: isTransfer ? form.value.destination_account_id : null,
+            creditCardId: !isTransfer && paymentMethod.value === 'credit_card' ? form.value.credit_card_id : null,
+            categoryId: isTransfer ? null : form.value.category_id,
+            merchantName: form.value.description || (isTransfer ? defaultTransferDescription() : ''),
+            notes: form.value.notes,
+            amount: form.value.amount,
+            tagIds: form.value.tags,
+            firstDate: recurrenceFirstDate.value,
+            done: form.value.done,
+            value: recurrence.value,
+        }),
+    });
+    if (error) throw error;
+    const recurrenceId = data?.recurrence_id as string | undefined;
+    const transactionIds = (data?.transaction_ids as string[] | undefined) ?? [];
+
+    // Data de Lançamento escolhida vale para toda a série.
+    if (recurrenceId) {
+        const { error: launchError } = await supabase
+            .from('transactions')
+            .update({ created_at: form.value.created_at })
+            .eq('recurrence_id', recurrenceId);
+        if (launchError) throw launchError;
+    }
+
+    // Comprovante fica na 1ª ocorrência.
+    const firstId = transactionIds[0];
+    if (firstId && selectedReceiptFile.value && !isTransfer) {
+        const path = `${workspaceId}/${firstId}/${crypto.randomUUID()}-${selectedReceiptFile.value.name}`;
+        const { error: uploadError } = await supabase.storage.from('receipts').upload(path, selectedReceiptFile.value);
+        if (uploadError) throw uploadError;
+        await supabase.from('transactions').update({ receipt_url: path }).eq('id', firstId);
+    }
+
+    const count = transactionIds.length;
+    success(recurrence.value.kind === 'fixed'
+        ? 'Recorrência fixa mensal criada!'
+        : `${count} ${count === 1 ? 'lançamento criado' : 'lançamentos criados'} e vinculados!`);
+};
+
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
 
@@ -673,10 +786,6 @@ const handleSubmit = async () => {
             showError('Selecione um cartão de crédito.');
             return;
         }
-        if (form.value.installments > 1 && (!Number.isInteger(form.value.installments) || form.value.installments > 60)) {
-            showError('Número de parcelas inválido (máximo 60).');
-            return;
-        }
     } else {
         // Validation for Transfer
         if (!form.value.account_id) {
@@ -693,9 +802,26 @@ const handleSubmit = async () => {
         }
     }
 
+    if (!isEditing.value) {
+        const recurrenceError = recurrenceIsValid(recurrence.value);
+        if (recurrenceError) {
+            showError(recurrenceError);
+            return;
+        }
+    }
+
+    if (isEditing.value && props.transactionToEdit?.recurrence_id && editScope.value === null) {
+        editScopeOpen.value = true;
+        return;
+    }
+    const scope = editScope.value;
+    editScope.value = null;
+
     loading.value = true;
     try {
-        if (form.value.type === 'transfer' && isEditing.value && editingTransferIds.value) {
+        if (!isEditing.value && recurrence.value.kind !== 'none') {
+            await createRecurrence(currentWorkspace.value.id);
+        } else if (form.value.type === 'transfer' && isEditing.value && editingTransferIds.value) {
              // Editar transferência = UPDATE direto nos 2 lados + na linha de
              // transfers. NÃO pode chamar create_transfer aqui — isso criaria
              // uma transferência NOVA duplicada, deixando a original intacta
@@ -738,6 +864,8 @@ const handleSubmit = async () => {
                 .eq('id', transferId);
              if (transferError) throw transferError;
 
+             if (scope === 'forward') await applyForwardChanges(originTransactionId, true);
+
              success('Transferência atualizada com sucesso!');
 
         } else if (form.value.type === 'transfer') {
@@ -771,41 +899,6 @@ const handleSubmit = async () => {
 
              success('Transferência realizada com sucesso!');
 
-        } else if (form.value.type === 'expense' && form.value.installments > 1 && !isEditing.value) {
-            // Compra parcelada (create_installment_transaction_card) — só
-            // cartão de crédito (parcelamento não existe em conta bancária).
-            // Gera 1 transação por parcela, cada uma na fatura do mês
-            // correspondente, vinculadas por installment_group_id. Editar uma
-            // parcela isolada não é suportado (campo Parcelas some no modo
-            // edição, ver template).
-            const { data: groupId, error } = await supabase.rpc('create_installment_transaction_card', {
-                p_workspace_id: currentWorkspace.value.id,
-                p_credit_card_id: form.value.credit_card_id,
-                p_category_id: form.value.category_id || null,
-                p_merchant_name: form.value.description,
-                p_amount_total: form.value.amount,
-                p_installments_count: form.value.installments,
-                p_first_purchase_date: form.value.due_date || form.value.date,
-                p_description: form.value.description
-            });
-
-            if (error) throw error;
-
-            if (form.value.tags.length > 0 && groupId) {
-                const { data: installmentTxs } = await supabase
-                    .from('transactions')
-                    .select('id')
-                    .eq('installment_group_id', groupId);
-
-                if (installmentTxs?.length) {
-                    const tagInserts = installmentTxs.flatMap(tx =>
-                        form.value.tags.map(tagId => ({ transaction_id: tx.id, tag_id: tagId }))
-                    );
-                    await supabase.from('transaction_tags').insert(tagInserts);
-                }
-            }
-
-            success(`Compra parcelada em ${form.value.installments}x criada com sucesso!`);
         } else {
             // Normal Insert (Income/Expense)
             const payload: TransactionPayload = {
@@ -873,6 +966,8 @@ const handleSubmit = async () => {
                      await supabase.from('transactions').update({ receipt_url: null }).eq('id', transactionId);
                  }
             }
+
+            if (scope === 'forward' && transactionId) await applyForwardChanges(transactionId, false);
         }
 
         emit('save');
@@ -894,6 +989,9 @@ onMounted(() => {
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) {
+        recurrence.value = defaultRecurrence();
+        editScope.value = null;
+        editScopeOpen.value = false;
         if (props.transactionToEdit) {
             const tx = props.transactionToEdit;
 
@@ -912,7 +1010,6 @@ watch(() => props.isOpen, (newVal) => {
                 destination_account_id: null,
                 credit_card_id: tx.credit_card_id,
                 created_at: tx.created_at || new Date().toISOString(),
-                installments: 1,
                 receipt_url: tx.receipt_url || null
             };
             editingTransferIds.value = null;
@@ -997,7 +1094,6 @@ watch(() => props.isOpen, (newVal) => {
                 destination_account_id: null,
                 credit_card_id: null,
                 created_at: new Date().toISOString(),
-                installments: 1,
                 receipt_url: null
             };
             selectedReceiptFile.value = null;
@@ -1040,11 +1136,6 @@ watch(() => form.value.type, (newType) => {
     if (newType === 'income' && paymentMethod.value === 'credit_card') {
         paymentMethod.value = 'account';
         form.value.credit_card_id = null;
-    }
-
-    // Parcelamento só existe pra despesa
-    if (newType !== 'expense') {
-        form.value.installments = 1;
     }
 
     emit('type-change', newType);

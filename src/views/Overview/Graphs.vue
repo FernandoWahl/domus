@@ -241,7 +241,7 @@ const fetchOverviewCharts = async () => {
       supabase.from("categories").select("id, name, color, type").or(`workspace_id.eq.${wsId},workspace_id.is.null`),
       supabase
         .from("transactions")
-        .select("amount, type, installment_group_id, subscription_id")
+        .select("amount, type, installment_group_id, recurrence_id, subscription_id")
         .eq("workspace_id", wsId)
         .in("type", ["income", "expense"])
         .gte("date", monthRange(monthStart.getFullYear(), monthStart.getMonth()).start)
@@ -277,7 +277,7 @@ const fetchOverviewCharts = async () => {
       } else {
         gasto += amount;
         if (tx.installment_group_id) recurrence.parcelada += amount;
-        else if (tx.subscription_id) recurrence.fixa += amount;
+        else if (tx.subscription_id || tx.recurrence_id) recurrence.fixa += amount; // assinatura ou fixa mensal
         else recurrence.variavel += amount;
       }
     });

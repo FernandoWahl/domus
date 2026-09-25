@@ -108,6 +108,12 @@ const router = createRouter({
       meta: { title: 'Editar Transação', requiresAuth: true }
     },
     {
+      path: '/transactions/series/:id',
+      name: 'RecurrenceSeries',
+      component: () => import('../views/Financial/RecurrenceSeries.vue'),
+      meta: { title: 'Série de transações', requiresAuth: true }
+    },
+    {
       path: '/transactions/import',
       name: 'TransactionsImport',
       component: () => import('../views/Financial/Import.vue'),

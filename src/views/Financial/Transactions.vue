@@ -159,6 +159,7 @@
               :category-name="tx.categories?.name"
               :type-label="tx.type === 'income' ? 'Receita' : tx.type === 'expense' ? 'Despesa' : `Transferência ${tx.amount < 0 ? ' (Saída)' : ' (Entrada)'}`"
               :account-name="tx.accounts?.name || 'Conta'"
+              :installments-text="tx.installment_number ? `(${occurrenceLabel(tx.installment_number, tx.installment_total)})` : null"
               :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
               :amount-text="formatAmount(tx)"
               :amount-color-class="getAmountColor(tx)"
@@ -270,6 +271,12 @@
       @cancel="closeDeleteModal"
       @confirm="confirmDeleteTransaction"
     />
+    <DeleteRecurrenceModal
+      :show="!!recurrenceDelete"
+      :transaction="recurrenceDelete"
+      @close="recurrenceDelete = null"
+      @deleted="fetchTransactions()"
+    />
 
     <!-- Alterar Valor (calculadora rápida) -->
     <Calculator
@@ -333,6 +340,8 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import DeleteRecurrenceModal from '@/components/financial/DeleteRecurrenceModal.vue';
+import { occurrenceLabel } from '@/utils/recurrence';
 
 const route = useRoute();
 const router = useRouter();
@@ -625,8 +634,15 @@ const handleSwitchTransaction = (tx: any) => {
   router.replace({ path: `/transactions/transfer/${tx.id}`, query: route.query });
 };
 
+// Transação de série: escolhe o escopo (só esta / próximas / todas).
+const recurrenceDelete = ref<any | null>(null);
+
 const handleDelete = (tx: any) => {
   closeToList();
+  if (tx.recurrence_id) {
+    recurrenceDelete.value = tx;
+    return;
+  }
   deleteModal.value = { show: true, loading: false, transaction: tx };
 };
 

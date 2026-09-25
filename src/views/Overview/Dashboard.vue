@@ -843,7 +843,7 @@ const fetchAll = async () => {
       supabase.from('transaction_tags').select('tag_id, transactions!inner (amount, type, date, workspace_id)')
         .eq('transactions.workspace_id', workspaceId).eq('transactions.type', 'expense')
         .gte('transactions.date', curRange.start).lte('transactions.date', curRange.end),
-      supabase.from('transactions').select('amount, type, date, installment_group_id, subscription_id').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
+      supabase.from('transactions').select('amount, type, date, installment_group_id, recurrence_id, subscription_id').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
         .gte('date', curRange.start).lte('date', curRange.end),
       supabase.from('transactions').select('amount, type').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
         .gte('date', prevRange.start).lte('date', prevRange.end),
@@ -939,7 +939,7 @@ const fetchAll = async () => {
       } else if (tx.type === 'expense') {
         gasto += amount;
         if (tx.installment_group_id) recurrence.parcelada += amount;
-        else if (tx.subscription_id) recurrence.fixa += amount;
+        else if (tx.subscription_id || tx.recurrence_id) recurrence.fixa += amount; // assinatura ou fixa mensal
         else recurrence.variavel += amount;
       }
     });

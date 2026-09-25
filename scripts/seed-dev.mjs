@@ -546,15 +546,23 @@ async function createTransactionsOverMonths(workspaceId, accounts, cardId, categ
 
 async function createInstallmentPurchase(workspaceId, accounts, categories) {
   const firstDueDate = addMonths(new Date(), -2);
-  const { error } = await userClient.rpc('create_installment_transaction', {
-    p_workspace_id: workspaceId,
-    p_account_id: accounts.checking,
-    p_category_id: categories.expense.tecnologia,
-    p_merchant_name: 'Loja de Eletrônicos',
-    p_amount_total: 2400,
-    p_installments_count: 6,
-    p_first_due_date: isoDate(firstDueDate),
-    p_description: 'Notebook novo',
+  // Série parcelada (recurrences) — mesmo caminho do formulário de transação.
+  const { error } = await userClient.rpc('create_recurrence', {
+    p: {
+      workspace_id: workspaceId,
+      kind: 'installment',
+      type: 'expense',
+      account_id: accounts.checking,
+      category_id: categories.expense.tecnologia,
+      merchant_name: 'Loja de Eletrônicos',
+      notes: 'Notebook novo',
+      amount: 2400,
+      value_mode: 'total',
+      period: 'monthly',
+      start_number: 1,
+      total_count: 6,
+      first_date: isoDate(firstDueDate),
+    },
   });
   if (error) throw error;
   counts.installments += 6;

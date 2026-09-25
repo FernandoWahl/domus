@@ -201,25 +201,69 @@
         </a>
       </div>
 
-      <!-- ─── Parcelas ─── -->
-      <div v-if="transaction.installment_group_id" v-show="activeTab === 'installments'" class="space-y-2">
-        <div v-if="installmentsLoading" class="py-8 flex justify-center text-gray-400"><VIcon name="fa-spinner" class="w-5 h-5 animate-spin" /></div>
-        <div
-          v-for="inst in installments"
-          v-else
-          :key="inst.id"
-          class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm"
-          :class="inst.id === transaction.id ? 'border-brand-500/60 bg-brand-500/5' : 'border-gray-200 dark:border-gray-800'"
-        >
-          <div class="min-w-0">
-            <p class="font-medium text-gray-900 dark:text-white">Parcela {{ inst.installment_number }}/{{ inst.installment_total }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">Vence {{ formatDay(inst.due_date || inst.date) }}</p>
+      <!-- ─── Recorrência ─── -->
+      <div v-if="seriesId" v-show="activeTab === 'recurrence'" class="space-y-3">
+        <div v-if="seriesLoading" class="py-8 flex justify-center text-gray-400"><VIcon name="fa-spinner" class="w-5 h-5 animate-spin" /></div>
+        <template v-else>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3">
+              <p class="text-[11px] text-gray-400 uppercase tracking-wider">Tipo</p>
+              <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ seriesKindLabel }}</p>
+            </div>
+            <div class="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3">
+              <p class="text-[11px] text-gray-400 uppercase tracking-wider">{{ series?.kind === 'fixed' ? 'Por mês' : 'Total da compra' }}</p>
+              <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ formatBRL(seriesPurchaseTotal) }}</p>
+            </div>
+            <div class="rounded-xl bg-gray-50 dark:bg-gray-800/60 p-3">
+              <p class="text-[11px] text-gray-400 uppercase tracking-wider">No Domus</p>
+              <p class="mt-0.5 text-sm font-semibold text-gray-900 dark:text-white">{{ seriesInDomusLabel }}</p>
+            </div>
           </div>
-          <div class="text-right shrink-0">
-            <p class="font-semibold text-gray-900 dark:text-white">{{ formatBRL(Math.abs(Number(inst.amount))) }}</p>
-            <p class="text-xs" :class="inst.done ? 'text-emerald-500' : 'text-gray-400'">{{ inst.done ? 'Efetivada' : 'Pendente' }}</p>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400">
+              <span>Efetivado <strong class="text-gray-900 dark:text-white">{{ formatBRL(seriesDone) }}</strong> · pendente <strong class="text-gray-900 dark:text-white">{{ formatBRL(seriesPending) }}</strong></span>
+              <span>{{ seriesDonePct }}%</span>
+            </div>
+            <div class="h-2 rounded-full bg-gray-200 dark:bg-gray-800">
+              <div class="h-2 rounded-full bg-brand-500" :style="{ width: `${seriesDonePct}%` }"></div>
+            </div>
           </div>
-        </div>
+
+          <div class="space-y-2">
+            <div
+              v-for="row in seriesRows"
+              :key="row.id"
+              class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm"
+              :class="row.id === transaction.id ? 'border-brand-500/60 bg-brand-500/5' : 'border-gray-200 dark:border-gray-800'"
+            >
+              <div class="min-w-0">
+                <p class="font-medium text-gray-900 dark:text-white">
+                  {{ series?.kind === 'fixed' ? 'Ocorrência' : 'Parcela' }} {{ occurrenceLabel(row.installment_number, row.installment_total) }}
+                  <span v-if="row.id === transaction.id" class="text-xs font-normal text-gray-500">· esta</span>
+                </p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  {{ formatDay(row.due_date || row.date) }}
+                  <span v-if="row.invoices && row.invoices.status !== 'open'" class="ml-1 inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                    <VIcon name="fa-lock" class="w-2.5 h-2.5" /> fatura {{ row.invoices.status === 'paid' ? 'paga' : 'fechada' }}
+                  </span>
+                </p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="font-semibold text-gray-900 dark:text-white">{{ formatBRL(Math.abs(Number(row.amount))) }}</p>
+                <p class="text-xs" :class="row.done ? 'text-emerald-500' : 'text-gray-400'">{{ row.done ? 'Efetivada' : 'Pendente' }}</p>
+              </div>
+            </div>
+          </div>
+
+          <RouterLink
+            :to="`/transactions/series/${seriesId}`"
+            class="inline-flex items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"
+            @click="emit('close')"
+          >
+            Abrir série completa →
+          </RouterLink>
+        </template>
       </div>
 
       <!-- ─── Sistema ─── -->
@@ -308,6 +352,7 @@ import { callEdgeFunction } from '@/composables/useEdgeFunction';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { formatBRL } from '@/utils/currency';
 import { effectiveDayKey } from '@/utils/dateRange';
+import { occurrenceLabel, periodDescription, type RecurrencePeriod } from '@/utils/recurrence';
 
 const router = useRouter();
 
@@ -356,7 +401,7 @@ const tabs = computed(() => {
   const tx = props.transaction;
   const list: { key: string; label: string; count?: number }[] = [{ key: 'details', label: 'Detalhes' }];
   if (tx?.receipt_url) list.push({ key: 'receipt', label: 'Comprovante', count: 1 });
-  if (tx?.installment_group_id) list.push({ key: 'installments', label: 'Parcelas', count: tx.installment_total || undefined });
+  if (tx?.recurrence_id || tx?.installment_group_id) list.push({ key: 'recurrence', label: 'Recorrência', count: seriesRows.value.length || undefined });
   list.push({ key: 'system', label: 'Sistema' });
   return list;
 });
@@ -489,30 +534,76 @@ const fetchReceiptUrl = async () => {
 };
 watch(() => props.transaction?.receipt_url, fetchReceiptUrl, { immediate: true });
 
-// ─── Parcelas do grupo ────────────────────────────────────────────────────
-interface InstallmentRow { id: string; installment_number: number; installment_total: number; amount: number; date: string; due_date: string | null; done: boolean }
-const installments = ref<InstallmentRow[]>([]);
-const installmentsLoading = ref(false);
-const fetchInstallments = async () => {
-  installments.value = [];
-  const groupId = props.transaction?.installment_group_id;
-  if (!groupId) return;
-  installmentsLoading.value = true;
+// ─── Série (recorrência) ──────────────────────────────────────────────────
+interface SeriesRow {
+  id: string;
+  installment_number: number;
+  installment_total: number | null;
+  amount: number;
+  type: string;
+  date: string;
+  due_date: string | null;
+  done: boolean;
+  invoices: { status: string } | null;
+}
+interface SeriesInfo { kind: 'fixed' | 'installment'; period: RecurrencePeriod; interval_days: number | null; start_number: number; total_count: number | null; amount: number }
+const seriesId = computed<string | null>(() => props.transaction?.recurrence_id || props.transaction?.installment_group_id || null);
+const series = ref<SeriesInfo | null>(null);
+const seriesRows = ref<SeriesRow[]>([]);
+const seriesLoading = ref(false);
+const fetchSeries = async () => {
+  series.value = null;
+  seriesRows.value = [];
+  const id = seriesId.value;
+  if (!id) return;
+  seriesLoading.value = true;
   try {
-    const { data, error } = await supabase
-      .from('transactions')
-      .select('id, installment_number, installment_total, amount, date, due_date, done')
-      .eq('installment_group_id', groupId)
-      .order('installment_number', { ascending: true });
+    const [{ data: rows, error }, { data: info }] = await Promise.all([
+      supabase
+        .from('transactions')
+        .select('id, installment_number, installment_total, amount, type, date, due_date, done, invoices(status)')
+        .eq('recurrence_id', id)
+        .order('installment_number', { ascending: true }),
+      supabase.from('recurrences').select('kind, period, interval_days, start_number, total_count, amount').eq('id', id).maybeSingle(),
+    ]);
     if (error) throw error;
-    installments.value = (data || []) as InstallmentRow[];
+    // Transferência: 1 linha por ocorrência (perna de origem).
+    seriesRows.value = ((rows || []) as unknown as SeriesRow[]).filter((r) => !(r.type === 'transfer' && Number(r.amount) > 0));
+    series.value = (info as SeriesInfo | null) ?? null;
   } catch (err) {
-    console.error('Erro ao buscar parcelas:', err);
+    console.error('Erro ao buscar a série:', err);
   } finally {
-    installmentsLoading.value = false;
+    seriesLoading.value = false;
   }
 };
-watch(() => props.transaction?.installment_group_id, fetchInstallments, { immediate: true });
+watch(seriesId, fetchSeries, { immediate: true });
+
+const seriesKindLabel = computed(() => {
+  const info = series.value;
+  if (!info) return 'Parcelada';
+  if (info.kind === 'fixed') return 'Fixa mensal';
+  const period = periodDescription(info.period, info.interval_days ?? 1);
+  return `Parcelada · ${period}`;
+});
+const seriesDone = computed(() => seriesRows.value.filter((r) => r.done).reduce((sum, r) => sum + Math.abs(Number(r.amount)), 0));
+const seriesPending = computed(() => seriesRows.value.filter((r) => !r.done).reduce((sum, r) => sum + Math.abs(Number(r.amount)), 0));
+const seriesDonePct = computed(() => {
+  const total = seriesDone.value + seriesPending.value;
+  return total > 0 ? Math.round((seriesDone.value / total) * 100) : 0;
+});
+const seriesPurchaseTotal = computed(() => {
+  const info = series.value;
+  if (!info) return seriesDone.value + seriesPending.value;
+  if (info.kind === 'fixed') return Number(info.amount);
+  return Number(info.amount) * (info.total_count ?? seriesRows.value.length);
+});
+const seriesInDomusLabel = computed(() => {
+  const info = series.value;
+  const count = seriesRows.value.length;
+  if (!info || info.kind === 'fixed') return `${count} ${count === 1 ? 'lançada' : 'lançadas'}`;
+  const start = info.start_number > 1 ? ` (desde a ${info.start_number}ª)` : '';
+  return `${count} de ${info.total_count}${start}`;
+});
 
 // ─── Assinatura ───────────────────────────────────────────────────────────
 const subscriptionName = ref<string | null>(null);
