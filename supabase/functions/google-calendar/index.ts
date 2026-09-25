@@ -14,6 +14,7 @@ import {
 //   POST { action: 'event-save', workspaceId, calendarId, eventId?, scope?, event, cost? }
 //   POST { action: 'event-delete', workspaceId, eventId, scope?, deleteCost? }
 //   POST { action: 'sync-all' } com Bearer GOOGLE_CALENDAR_CRON_SECRET (cron)
+//   event-save/event-delete também aceitam esse Bearer (chamada do Cato)
 // verify_jwt = false (o retorno do Google não tem JWT): as ações de usuário
 // validam o token e a participação no workspace aqui dentro.
 //
@@ -284,6 +285,15 @@ const handleEventSave = async (db: SupabaseClient, workspaceId: string, body: an
     await syncCalendarEvents(db, account, calendar, accessToken).catch((err) => console.error('Ressincronização falhou:', err))
   }
 
+  // Lembrete é só do Domus: fica nas linhas sincronizadas (a ocorrência, ou
+  // todas as da série quando a série inteira foi salva).
+  if ('reminder_minutes' in (body.event || {})) {
+    const minutes = Number.isInteger(body.event.reminder_minutes) ? body.event.reminder_minutes : null
+    const { error } = await db.from('calendar_events').update({ reminder_minutes: minutes })
+      .eq('calendar_id', calendar.id).or(`external_id.eq.${saved.id},external_recurring_id.eq.${saved.id}`)
+    if (error) console.error('Falha ao gravar lembrete:', error)
+  }
+
   // Custo fica no Domus, na linha do evento (só evento sem repetição).
   let costResult = null
   if (!saved.recurrence?.length && event.repeat === 'none') {
@@ -436,18 +446,25 @@ const handleUserAction = async (req: Request, body: any) => {
     return jsonResponse({ success: true })
   }
 
-  if (action === 'event-save' || action === 'event-delete') {
-    try {
-      const result = action === 'event-save' ? await handleEventSave(db, workspaceId, body) : await handleEventDelete(db, workspaceId, body)
-      return jsonResponse(result)
-    } catch (err) {
-      const status = err instanceof ConflictError ? 409 : err instanceof ReconnectError ? 401 : 400
-      return jsonResponse({ error: err instanceof Error ? err.message : 'Erro no Google Agenda' }, status)
-    }
-  }
+  if (EVENT_ACTIONS.has(action)) return await handleEventAction(db, workspaceId, body)
 
   return jsonResponse({ error: 'action inválida' }, 400)
 }
+
+const EVENT_ACTIONS = new Set(['event-save', 'event-delete'])
+
+const handleEventAction = async (db: SupabaseClient, workspaceId: string, body: any) => {
+  try {
+    const result = body.action === 'event-save' ? await handleEventSave(db, workspaceId, body) : await handleEventDelete(db, workspaceId, body)
+    return jsonResponse(result)
+  } catch (err) {
+    const status = err instanceof ConflictError ? 409 : err instanceof ReconnectError ? 401 : 400
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Erro no Google Agenda' }, status)
+  }
+}
+
+const isServerCall = (req: Request) =>
+  (req.headers.get('Authorization') || '') === `Bearer ${env('GOOGLE_CALENDAR_CRON_SECRET')}`
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -458,9 +475,14 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({}))
     if (body?.action === 'sync-all') {
-      const auth = req.headers.get('Authorization') || ''
-      if (auth !== `Bearer ${env('GOOGLE_CALENDAR_CRON_SECRET')}`) return jsonResponse({ error: 'Não autorizado' }, 401)
+      if (!isServerCall(req)) return jsonResponse({ error: 'Não autorizado' }, 401)
       return jsonResponse({ results: await syncWorkspace(admin(), null) })
+    }
+    // Cato (chat/telegram-webhook): mesmo segredo do cron; o workspace já foi
+    // conferido por quem chama.
+    if (EVENT_ACTIONS.has(body?.action) && isServerCall(req)) {
+      if (!body.workspaceId) return jsonResponse({ error: 'workspaceId é obrigatório' }, 400)
+      return await handleEventAction(admin(), body.workspaceId, body)
     }
     return await handleUserAction(req, body)
   } catch (err) {

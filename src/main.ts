@@ -54,7 +54,7 @@ import {
 } from 'oh-vue-icons/icons/md'
 import {
   FaAppleAlt, FaBalanceScale, FaBan, FaBell, FaBolt, FaBox, FaBoxOpen,
-  FaCalculator, FaCcAmex, FaCcMastercard, FaCcVisa, FaChartLine, FaChartPie, FaCheckCircle,
+  FaCalculator, FaCalendarCheck, FaCalendarDay, FaCcAmex, FaCcMastercard, FaCcVisa, FaChartLine, FaChartPie, FaCheckCircle,
   FaClipboardList, FaCloudDownloadAlt, FaComments, FaCopy, FaCreditCard, FaDownload,
   FaExchangeAlt, FaExternalLinkAlt, FaEye, FaEyeSlash, FaFileAlt, FaFileUpload,
   FaFlag, FaFolder, FaHandHoldingUsd, FaImage, FaKeyboard, FaLeaf, FaLock, FaMagic,
@@ -95,7 +95,7 @@ addIcons(
   MdTune, MdTv, MdVaccines, MdVideocamoffRound, MdVisibility, MdVolunteeractivism, MdWarning,
   MdWatch, MdWindow, MdWinebar, MdWork, MdYard,
   FaAppleAlt, FaBalanceScale, FaBan, FaBell, FaBolt, FaBox, FaBoxOpen,
-  FaCalculator, FaCcAmex, FaCcMastercard, FaCcVisa, FaChartLine, FaChartPie, FaCheckCircle,
+  FaCalculator, FaCalendarCheck, FaCalendarDay, FaCcAmex, FaCcMastercard, FaCcVisa, FaChartLine, FaChartPie, FaCheckCircle,
   FaClipboardList, FaCloudDownloadAlt, FaComments, FaCopy, FaCreditCard, FaDownload,
   FaExchangeAlt, FaExternalLinkAlt, FaEye, FaEyeSlash, FaFileAlt, FaFileUpload,
   FaFlag, FaFolder, FaHandHoldingUsd, FaImage, FaKeyboard, FaLeaf, FaLock, FaMagic,

@@ -104,10 +104,18 @@
         </label>
       </div>
 
-      <label class="flex flex-col gap-1.5">
-        <span :class="LABEL">Local</span>
-        <input v-model="form.location" type="text" maxlength="200" :class="INPUT" />
-      </label>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label class="flex flex-col gap-1.5">
+          <span :class="LABEL">Local</span>
+          <input v-model="form.location" type="text" maxlength="200" :class="INPUT" />
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <span :class="LABEL">Lembrete</span>
+          <select v-model="form.reminder_minutes" :class="INPUT">
+            <option v-for="option in reminderOptions" :key="String(option.value)" :value="option.value">{{ option.label }}</option>
+          </select>
+        </label>
+      </div>
 
       <!-- Custo -->
       <div class="flex flex-col gap-3 rounded-xl border border-gray-200 p-3 dark:border-white/[0.08]">
@@ -210,7 +218,7 @@ import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useToast } from '@/composables/useToast';
 import { useCalendarEvents } from '@/composables/useCalendarEvents';
-import { REPEAT_OPTIONS, timeLabel, isGoogleWritable, type CalendarEventRow, type CalendarRow, type EditScope, type EventRepeat, type GoogleAccountRow } from '@/utils/calendarEvents';
+import { REPEAT_OPTIONS, REMINDER_OPTIONS, timeLabel, isGoogleWritable, type CalendarEventRow, type CalendarRow, type EditScope, type EventRepeat, type GoogleAccountRow } from '@/utils/calendarEvents';
 import { addDays } from '@/utils/calendarDates';
 
 const LABEL = 'text-xs font-medium text-gray-500 dark:text-gray-400';
@@ -281,6 +289,13 @@ const form = reactive({
   location: '',
   notes: '',
   repeat: 'none' as EventRepeat,
+  reminder_minutes: null as number | null,
+});
+// Valor salvo fora da lista (ex.: criado pelo Cato) continua aparecendo.
+const reminderOptions = computed(() => {
+  const current = form.reminder_minutes;
+  if (current == null || REMINDER_OPTIONS.some((o) => o.value === current)) return REMINDER_OPTIONS;
+  return [...REMINDER_OPTIONS, { value: current, label: `${current} min antes` }];
 });
 const repeatUntil = ref('');
 const allDay = ref(false);
@@ -343,6 +358,7 @@ const reset = () => {
   form.location = e?.location || '';
   form.notes = e?.notes || '';
   form.repeat = e?.repeat || 'none';
+  form.reminder_minutes = e?.reminder_minutes ?? null;
   repeatUntil.value = e?.repeat_until || '';
   allDay.value = !!e && !e.start_time;
   hasCost.value = false;
@@ -423,6 +439,7 @@ const buildInput = () => {
     notes: form.notes || null,
     repeat,
     repeat_until: repeat !== 'none' && repeatUntil.value ? repeatUntil.value : null,
+    reminder_minutes: form.reminder_minutes,
     cost: repeat === 'none' ? costPayload() : null,
     scope: isSeries.value ? scope.value : ('all' as EditScope),
     occurrence_day: isSeries.value && !isGoogleEvent.value ? occurrence : null,

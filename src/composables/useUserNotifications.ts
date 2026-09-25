@@ -13,7 +13,8 @@ export type NotificationType =
   | 'budget_warning' | 'card_limit_warning'
   | 'account_low_balance' | 'transaction_pending_stale' | 'transaction_anomaly'
   | 'goal_achieved' | 'goal_deadline'
-  | 'estoque_expiring' | 'estoque_low_stock';
+  | 'estoque_expiring' | 'estoque_low_stock'
+  | 'event_reminder' | 'agenda_daily';
 
 export interface AppNotification {
   id: string;
@@ -45,6 +46,8 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'goal_deadline', label: 'Objetivo perto do prazo', description: 'Avisa quando o prazo de um objetivo se aproxima sem bater o valor. Desativado por padrão.' },
   { value: 'estoque_expiring', label: 'Item de estoque vencendo', description: 'Avisa quando um lote está perto de vencer, ou já venceu.', hasLeadDays: true },
   { value: 'estoque_low_stock', label: 'Estoque baixo', description: 'Avisa quando um item fica abaixo da quantidade mínima configurada nele.' },
+  { value: 'event_reminder', label: 'Lembrete de evento', description: 'Avisa antes de um compromisso da agenda, conforme o lembrete escolhido no evento.' },
+  { value: 'agenda_daily', label: 'Resumo do dia', description: 'Às 7h: compromissos do dia e o que vence hoje.' },
 ];
 
 const notifications = ref<AppNotification[]>([]);
@@ -174,6 +177,8 @@ const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   goal_deadline: 'fa-flag',
   estoque_expiring: 'fa-box',
   estoque_low_stock: 'fa-box',
+  event_reminder: 'fa-calendar-check',
+  agenda_daily: 'fa-calendar-day',
 };
 
 const SEVERITY_COLOR: Record<AppNotification['severity'], string> = {
@@ -217,6 +222,9 @@ const notificationLink = (n: AppNotification): string | null => {
       return meta.item_id ? `/inventory/items/${meta.item_id}/edit` : null;
     case 'estoque_low_stock':
       return `/inventory/items/${n.related_entity_id}/edit`;
+    case 'event_reminder':
+    case 'agenda_daily':
+      return '/calendar';
     default:
       return null;
   }

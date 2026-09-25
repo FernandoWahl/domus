@@ -75,6 +75,16 @@ export const REPEAT_OPTIONS: { value: EventRepeat; label: string }[] = [
   { value: 'yearly', label: 'Todo ano' },
 ];
 
+/** Antecedência do lembrete (minutos); dia todo conta a partir das 9h. */
+export const REMINDER_OPTIONS: { value: number | null; label: string }[] = [
+  { value: null, label: 'Sem lembrete' },
+  { value: 0, label: 'Na hora' },
+  { value: 10, label: '10 min antes' },
+  { value: 30, label: '30 min antes' },
+  { value: 60, label: '1 hora antes' },
+  { value: 1440, label: '1 dia antes' },
+];
+
 const at = (key: string) => new Date(`${key}T12:00:00`);
 const MAX_OCCURRENCES = 400;
 

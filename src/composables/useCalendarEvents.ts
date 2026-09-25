@@ -22,6 +22,7 @@ export interface EventInput {
   notes: string | null;
   repeat: EventRepeat;
   repeat_until: string | null;
+  reminder_minutes: number | null;
   cost: EventCostInput | null;
   /** Série: 'one' só esta, 'forward' esta e as próximas, 'all' todas. */
   scope?: EditScope;
@@ -150,6 +151,7 @@ export function useCalendarEvents() {
       event: {
         title: event.title, starts_on: event.starts_on, start_time: event.start_time, end_time: event.end_time,
         location: event.location, notes: event.notes, repeat: event.repeat, repeat_until: event.repeat_until,
+        reminder_minutes: event.reminder_minutes,
       },
       cost,
     })) as { eventId: string; cost: { transaction_id: string | null; cost_locked: boolean } | null };

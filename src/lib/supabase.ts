@@ -16,14 +16,30 @@ const embedded = isEmbeddedNow()
 // `sb-10-…` / `sb-192-…`, e o handoff “some”; (2) o fetch do WebView
 // batería no loopback do emulador, não no Supabase da máquina. Troca só o
 // hostname loopback pelo host de onde a página foi servida.
+//
+// Outra máquina da rede (portless em modo LAN): a página vem de
+// https://domus.local e o Supabase local está no alias
+// https://domus-api.local (portless alias domus-api 54321).
 function resolveSupabaseUrl(raw: string): string {
-  if (!embedded) return raw
+  if (!embedded) return lanSupabaseUrl(raw)
   try {
     const u = new URL(raw)
     if (u.hostname === '127.0.0.1' || u.hostname === 'localhost') {
       u.hostname = window.location.hostname
     }
     return u.toString().replace(/\/$/, '')
+  } catch {
+    return raw
+  }
+}
+
+function lanSupabaseUrl(raw: string): string {
+  try {
+    const u = new URL(raw)
+    const page = window.location.hostname
+    const loopback = u.hostname === '127.0.0.1' || u.hostname === 'localhost'
+    if (!loopback || !page.endsWith('.local')) return raw
+    return `${window.location.protocol}//${page.replace(/^([^.]+)/, '$1-api')}`
   } catch {
     return raw
   }

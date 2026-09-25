@@ -2,6 +2,7 @@ import { aiChat, type WorkspaceAi } from './ai-client.ts'
 import { normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
 import { unitLabel } from './units.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
+import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors, CALENDAR_PROMPT, CALENDAR_TOOL_DEFINITIONS } from './cato-calendar.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // extraído de supabase/functions/chat/index.ts — reusado tanto pelo endpoint
@@ -182,6 +183,9 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
     console.error('Erro montando contexto estático (continuando sem ele):', contextError);
   }
 
+  // Agenda tem try/catch próprio: falha nela não derruba o resto.
+  contextText += await buildAgendaContext(supabase, workspaceId);
+
   return contextText;
 }
 
@@ -265,6 +269,7 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     decisão 100% com o usuário.
     Editar/apagar transação exige achar o registro certo primeiro com
     query_transactions (leitura) pra pegar o id.
+${CALENDAR_PROMPT}
 
     ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
     mensagem do usuário incluir uma imagem sem instrução clara em texto,
@@ -812,7 +817,8 @@ export function buildToolDefinitions() {
           required: ['chartType', 'title', 'labels', 'series']
         }
       }
-    }
+    },
+    ...CALENDAR_TOOL_DEFINITIONS,
   ];
 }
 
@@ -1621,6 +1627,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       const valueFormat = ['currency', 'percent', 'number'].includes(args.valueFormat) ? args.valueFormat : 'currency';
       return { ui_block: { type: 'chart', chartType, title: args.title, labels, series, valueFormat } };
     },
+    ...buildCalendarExecutors(supabase, workspaceId),
   };
 }
 
@@ -1834,6 +1841,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       if (movErr) throw new Error(movErr.message);
       return `Novo lote de ${payload.quantity} criado pra "${payload.item_name}".`;
     },
+    ...buildCalendarCommitHandlers(supabase, workspaceId),
   };
 }
 

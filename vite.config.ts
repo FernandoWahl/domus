@@ -63,6 +63,10 @@ export default defineConfig({
       },
     }),
   ],
+  // Acesso pela rede de casa via portless em modo LAN (https://domus.local).
+  server: {
+    allowedHosts: ['.localhost', '.local'],
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
