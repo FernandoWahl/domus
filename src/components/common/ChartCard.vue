@@ -1,6 +1,9 @@
 <template>
   <div class="rounded-xl border border-gray-100 dark:border-gray-800 p-4">
-    <h4 class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">{{ title }}</h4>
+    <div class="mb-3 flex items-baseline justify-between gap-3">
+      <h4 class="text-sm font-semibold text-gray-700 dark:text-gray-200">{{ title }}</h4>
+      <span v-if="subtitle" class="shrink-0 text-xs text-gray-500 dark:text-gray-400">{{ subtitle }}</span>
+    </div>
     <LoadingSpinner v-if="loading" size="md" />
     <EmptyState v-else-if="empty" :title="emptyMessage" />
     <slot v-else />
@@ -14,6 +17,8 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 withDefaults(
   defineProps<{
     title: string;
+    // Leitura principal do gráfico (ex.: saldo do mês), à direita do título.
+    subtitle?: string;
     loading?: boolean;
     empty?: boolean;
     emptyMessage?: string;
