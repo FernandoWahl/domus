@@ -19,8 +19,16 @@
       type="text"
       placeholder="Buscar conta..."
       autocomplete="off"
-      class="h-11 w-full rounded-lg border border-gray-300 bg-white pl-8 pr-2 text-sm text-gray-800 focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white/90"
+      :class="showSelectedBalance ? 'pr-28' : 'pr-2'"
+      class="h-11 w-full rounded-lg border border-gray-300 bg-white pl-8 text-sm text-gray-800 focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white/90"
     />
+    <!-- Saldo da conta escolhida, igual ao da lista aberta -->
+    <span
+      v-if="showSelectedBalance"
+      class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 dark:text-gray-500"
+    >
+      {{ balanceLabel(selectedAccount!.id) }}
+    </span>
 
     <div
       v-if="showDropdown"
@@ -112,6 +120,7 @@ watch(currentWorkspace, fetchBalances, { immediate: true })
 const availableAccounts = computed(() => props.accounts.filter((a) => !a.archived || a.id === props.modelValue))
 
 const selectedAccount = computed(() => props.accounts.find((a) => a.id === props.modelValue) ?? null)
+const showSelectedBalance = computed(() => !!selectedAccount.value && !showDropdown.value)
 
 watch(
   () => props.modelValue,
