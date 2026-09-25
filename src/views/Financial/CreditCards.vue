@@ -4,10 +4,11 @@
     <PageCard bare>
       <!-- Header com busca -->
       <div class="mb-6 space-y-4">
-        <div class="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-          <p class="text-sm text-gray-500 dark:text-gray-400">
+        <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
+          <p class="text-sm text-gray-500 dark:text-gray-400 lg:flex-1">
             Gerencie seus cartões de crédito, limites e faturas.
           </p>
+          <MonthCarousel v-model="selectedMonth" full-width />
 
           <!-- Busca + Toggle Ativos/Arquivados -->
           <div class="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-md">
@@ -47,318 +48,284 @@
         </div>
       </div>
 
-      <!-- Mês Carousel -->
-      <div class="mb-6">
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
+      <!-- Resumo: faturas do mês, limite somado e próximos vencimentos -->
+      <section
+        v-if="!loading && activeCards.length > 0"
+        aria-label="Resumo dos cartões"
+        class="mb-5 grid grid-cols-1 border-y border-gray-200 dark:border-white/[0.07] sm:grid-cols-[1fr_1fr_1.6fr]"
+      >
+        <div class="flex flex-col gap-1 py-3 sm:gap-1.5 sm:py-4 sm:pr-6">
+          <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Faturas de {{ selectedMonthName }}</span>
+          <span class="text-[22px] font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white sm:text-2xl">
+            {{ isBalanceRevealed('total') ? formatCurrency(invoicesTotal) : '••••••' }}
+          </span>
+          <span v-if="previousInvoicesTotal" class="text-xs text-gray-500 dark:text-gray-400">
+            <span class="font-semibold" :class="invoicesDelta > 0 ? 'text-red-500 dark:text-red-400' : 'text-green-600 dark:text-green-400'">{{ invoicesDelta > 0 ? '↑' : '↓' }} {{ Math.abs(invoicesDelta) }}%</span>
+            vs mês anterior ({{ formatCurrency(previousInvoicesTotal) }})
+          </span>
+        </div>
+
+        <div class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+          <div class="flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
+            <span>Limite usado <strong class="text-gray-900 dark:text-white">{{ totalLimitPct }}%</strong></span>
+            <span>Livre <strong class="tabular-nums text-gray-900 dark:text-white">{{ formatCurrency(totalLimit - invoicesTotal) }}</strong></span>
+          </div>
+          <span class="flex h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08] sm:h-2" role="img" :aria-label="`${totalLimitPct}% do limite usado`">
+            <span class="bg-gray-500 dark:bg-gray-300" :style="{ width: `${totalLimitPct}%` }"></span>
+          </span>
+          <span class="hidden text-xs text-gray-400 sm:block">de {{ formatCurrency(totalLimit) }} somando {{ activeCards.length }} {{ activeCards.length === 1 ? 'cartão' : 'cartões' }}</span>
+        </div>
+
+        <div class="hidden flex-col justify-center gap-1.5 border-l border-gray-200 py-4 pl-6 text-sm dark:border-white/[0.07] sm:flex">
+          <span class="text-gray-500 dark:text-gray-400">Vencimentos</span>
+          <div v-for="item in upcomingDues" :key="item.id" class="flex justify-between gap-3" :class="item.amount > 0 ? 'text-gray-900 dark:text-white' : 'text-gray-400'">
+            <span class="truncate"><strong>{{ item.day }}</strong> · {{ item.name }}</span>
+            <span class="tabular-nums">{{ item.amount > 0 ? formatCurrency(item.amount) : 'sem gastos' }}</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Carregando: linhas-esqueleto -->
+      <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Carregando cartões">
+        <div v-for="n in 3" :key="n" class="grid grid-cols-[3.25rem_1fr_6rem] items-center gap-3 py-2">
+          <span class="h-8 w-[3.25rem] rounded-md bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+          <span class="space-y-2"><span class="block h-2.5 w-1/2 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span><span class="block h-2 w-1/3 rounded bg-gray-100 dark:bg-white/[0.04]"></span></span>
+          <span class="h-3 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+        </div>
       </div>
 
-      <!-- Loading -->
-      <LoadingSpinner v-if="loading" />
-
-      <!-- Grid de Cartões -->
-      <CardGrid v-else-if="filteredCards.length > 0">
+      <!-- Lista de cartões -->
+      <div v-else-if="filteredCards.length > 0">
+        <div class="hidden grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
+          <span></span><span>Cartão</span><span>Fatura</span><span>Limite</span><span class="text-right">Valor da fatura</span><span></span>
+        </div>
         <div
           v-for="card in filteredCards"
           :key="card.id"
-          @click="openViewModal(card)"
-          class="relative bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 cursor-pointer"
+          role="button"
+          tabindex="0"
+          :aria-label="`Fatura de ${card.name}`"
+          class="grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] lg:gap-4"
+          @click="card.archived ? openViewModal(card) : goToStatement(card)"
+          @keydown.enter="card.archived ? openViewModal(card) : goToStatement(card)"
         >
-          <!-- Header do Cartão -->
-          <div class="flex items-start justify-between mb-6">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 shrink-0 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center overflow-hidden">
-                <img
-                  v-if="getSelectedAccount(card.default_payment_account_id)?.institutions?.logo_base64"
-                  :src="getSelectedAccount(card.default_payment_account_id).institutions.logo_base64"
-                  alt=""
-                  class="w-full h-full rounded-xl object-cover"
-                />
-                <CardBrandIcon v-else :brand="card.brand" class="w-8 h-8 text-white" />
-              </div>
-              <div class="min-w-0">
-                <h3 class="text-base font-bold text-white truncate">{{ card.name }}</h3>
-                <div class="flex items-center gap-2 mt-0.5">
-                  <CardBrandIcon :brand="card.brand" class="w-5 h-5 shrink-0 text-white/70" />
-                  <p class="text-sm text-white/70 truncate min-w-0">{{ brandLabel(card.brand) }}</p>
-                  <div
-                    v-if="card.is_main"
-                    class="px-2 py-0.5 bg-green-500/20 text-green-300 text-[10px] font-bold uppercase tracking-wider rounded-md border border-green-500/30 shrink-0"
-                  >
-                    Principal
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <!-- Menu de Ações -->
-            <div class="flex items-center gap-2">
-              <!-- Dropdown Ações -->
-              <div @click.stop>
-                <DropdownMenu
-                  button-class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                  menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
-                >
-                  <template #icon>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                    </svg>
-                  </template>
-                  <template #menu>
-                    <button
-                      @click.stop="openViewModal(card)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                      Ver Detalhes
-                    </button>
-                    <button
-                      @click.stop="goToStatement(card)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                      Extrato
-                    </button>
-                    <button
-                      @click.stop="addExpense(card.id)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                      </svg>
-                      Adicionar Despesa
-                    </button>
-                    <button
-                      @click.stop="addRefund(card.id)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
-                      </svg>
-                      Adicionar Estorno
-                    </button>
-                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                    <template v-if="!card.archived">
-                    <button
-                      @click.stop="openRegisterPayment(card.id)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      Registrar Pagamento
-                    </button>
-                    <button
-                      @click.stop="adjustInvoice(card.id)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                      </svg>
-                      Reajustar Fatura
-                    </button>
-                    <button
-                      @click.stop="installInvoice(card.id)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                      </svg>
-                      Parcelar Fatura
-                    </button>
-                    <button
-                      @click.stop="invoiceHistory(card.id)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      Histórico de Faturas
-                    </button>
-                    <!-- Gráficos: ainda não implementado, escondido por enquanto
-                    <button
-                      @click="showCharts(card.id)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                      </svg>
-                      Gráficos
-                    </button>
-                    -->
-                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                    <button
-                      @click.stop="openEditModal(card)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                      </svg>
-                      Editar
-                    </button>
-                    <button
-                      @click.stop="confirmArchive(card)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <ArchiveIcon class="w-4 h-4" />
-                      Arquivar
-                    </button>
-                    <button
-                      @click.stop="confirmDelete(card)"
-                      class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
-                      Excluir
-                    </button>
-                    </template>
-                    <button
-                      v-else
-                      @click.stop="unarchiveCard(card)"
-                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                    >
-                      <ArchiveIcon class="w-4 h-4" />
-                      Desarquivar
-                    </button>
-                  </template>
-                </DropdownMenu>
-              </div>
-            </div>
+          <!-- Mini cartão na cor do cartão -->
+          <span
+            class="flex h-8 w-[3.25rem] items-end justify-end overflow-hidden rounded-md px-1.5 py-1"
+            :style="{ background: card.color || '#3f3f46' }"
+            aria-hidden="true"
+          >
+            <img
+              v-if="getSelectedAccount(card.default_payment_account_id)?.institutions?.logo_base64"
+              :src="getSelectedAccount(card.default_payment_account_id).institutions.logo_base64"
+              alt=""
+              class="mr-auto h-5 w-5 self-start rounded object-cover"
+            />
+            <CardBrandIcon :brand="card.brand" class="h-4 w-4 text-white/85" />
+          </span>
+
+          <div class="min-w-0">
+            <p class="flex min-w-0 items-center gap-2">
+              <span class="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{{ card.name }}</span>
+              <span v-if="card.is_main" class="shrink-0 rounded-full bg-brand-500/10 px-2 py-px text-[11px] font-semibold text-brand-700 dark:text-brand-300">Principal</span>
+            </p>
+            <p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+              <template v-if="card.last_4_digits">•••• {{ card.last_4_digits }} · </template>
+              <template v-if="card.archived">arquivado em {{ formatArchivedDate(card.archived_at) }}</template>
+              <template v-else>paga com {{ getAccountName(card.default_payment_account_id) || 'conta a definir' }}</template>
+            </p>
+            <!-- Celular: status + datas na mesma coluna -->
+            <p v-if="!card.archived" class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400 lg:hidden">
+              <span class="font-semibold" :class="invoiceStatusTextClass(invoiceStatusOf(card))">{{ getInvoiceStatusText(invoiceStatusOf(card)) }}</span> · {{ invoiceDates(card) }}
+            </p>
           </div>
 
-          <template v-if="!card.archived">
-          <!-- Informações Financeiras -->
-          <div class="grid grid-cols-3 gap-4 mb-4">
-            <div>
-              <p class="text-xs text-white/60 mb-1">Limite</p>
-              <p class="text-sm font-semibold text-white">{{ isBalanceRevealed(card.id) ? formatCurrency(card.limit_amount) : '••••••' }}</p>
-            </div>
-            <div>
-              <p class="text-xs text-white/60 mb-1">Em aberto</p>
-              <p class="text-sm font-semibold text-orange-300">{{ isBalanceRevealed(card.id) ? formatCurrency(card.invoices?.[0]?.total_amount || 0) : '••••••' }}</p>
-            </div>
-            <div>
-              <p class="text-xs text-white/60 mb-1">Disponível</p>
-              <p class="text-sm font-semibold text-green-300">{{ isBalanceRevealed(card.id) ? formatCurrency((card.limit_amount || 0) - (card.invoices?.[0]?.total_amount || 0)) : '••••••' }}</p>
-            </div>
+          <div v-if="!card.archived" class="hidden min-w-0 flex-col gap-1 lg:flex">
+            <span class="self-start rounded-full px-2 py-px text-[11px] font-semibold" :class="invoiceStatusChipClass(invoiceStatusOf(card))">{{ getInvoiceStatusText(invoiceStatusOf(card)) }}</span>
+            <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ invoiceDates(card) }}</span>
           </div>
+          <div v-else class="hidden lg:block"></div>
 
-          <!-- Barra de Progresso do Limite -->
-          <div class="mb-6">
-            <ProgressBar :value="getLimitUsagePercentage(card)" size="lg" label-position="inside" track-class="bg-gray-300" />
+          <div v-if="!card.archived" class="col-span-3 flex items-center gap-2 lg:col-span-1 lg:flex-col lg:items-stretch lg:gap-1.5">
+            <span class="flex h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08]" role="img" :aria-label="`${getLimitUsagePercentage(card)}% do limite usado`">
+              <span class="bg-gray-500 dark:bg-gray-300" :style="{ width: `${Math.min(100, getLimitUsagePercentage(card))}%` }"></span>
+            </span>
+            <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+              {{ isBalanceRevealed(card.id) ? `${getLimitUsagePercentage(card)}% de ${formatCurrency(card.limit_amount || 0)}` : `${getLimitUsagePercentage(card)}% do limite` }}
+            </span>
           </div>
+          <div v-else class="hidden lg:block"></div>
 
-          <!-- Detalhes da Conta -->
-          <div class="grid grid-cols-3 gap-4 mb-6 text-xs">
-            <div>
-              <p class="text-white/60 mb-1">Conta</p>
+          <span class="col-start-3 row-start-1 flex flex-col items-end lg:col-start-auto lg:row-start-auto">
+            <span class="flex items-center gap-1">
+              <span class="whitespace-nowrap text-[15px] font-semibold tabular-nums text-gray-900 dark:text-white sm:text-base">
+                {{ isBalanceRevealed(card.id) ? formatCurrency(card.invoices?.[0]?.total_amount || 0) : '••••••' }}
+              </span>
               <button
-                v-if="getAccountName(card.default_payment_account_id)"
-                @click.stop="goToAccount(card.default_payment_account_id)"
-                class="text-white font-medium hover:text-blue-300 underline transition-colors text-left"
+                v-if="!showBalances"
+                type="button"
+                class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                :aria-label="isBalanceRevealed(card.id) ? 'Ocultar valor' : 'Exibir valor'"
+                @click.stop="toggleBalanceReveal(card.id)"
               >
-                {{ getAccountName(card.default_payment_account_id) }}
+                <VIcon :name="isBalanceRevealed(card.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
               </button>
-              <p v-else class="text-white font-medium">A definir</p>
-            </div>
-            <div>
-              <p class="text-white/60 mb-1">Fechamento</p>
-              <p class="text-white font-medium">
-                {{ card.is_closing_date_dynamic 
-                  ? `${card.closing_days_buffer}d antes` 
-                  : `${String(card.closing_day).padStart(2, '0')}/${getMonthName(card.invoices?.[0]?.month)}` 
-                }}
-              </p>
-            </div>
-            <div>
-              <p class="text-white/60 mb-1">Vencimento</p>
-              <p class="text-white font-medium">{{ String(card.due_day).padStart(2, '0') }}/{{ getMonthName(card.invoices?.[0]?.month) }}</p>
-            </div>
-          </div>
+            </span>
+            <span v-if="isBalanceRevealed(card.id) && getInvoiceBreakdown(card.invoices?.[0]?.id).paid > 0.005" class="whitespace-nowrap text-xs text-green-600 dark:text-green-400">
+              pago {{ formatCurrency(getInvoiceBreakdown(card.invoices?.[0]?.id).paid) }}
+            </span>
+          </span>
 
-          <!-- Seção da Fatura -->
-          <div class="border-t border-white/20 pt-4">
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-sm font-medium text-white">Fatura</span>
-              <div class="flex items-center gap-2">
-                <span class="text-lg font-bold text-white">{{ isBalanceRevealed(card.id) ? formatCurrency(card.invoices?.[0]?.total_amount || 0) : '••••••' }}</span>
-                <button
-                  v-if="!showBalances"
-                  @click.stop="toggleBalanceReveal(card.id)"
-                  class="p-1 text-white/60 hover:text-white rounded-lg transition-colors"
-                  :title="isBalanceRevealed(card.id) ? 'Ocultar saldo' : 'Exibir saldo'"
-                >
-                  <VIcon :name="isBalanceRevealed(card.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-                </button>
-              </div>
-            </div>
-            <div v-if="isBalanceRevealed(card.id) && (getInvoiceBreakdown(card.invoices?.[0]?.id).refunded > 0.005 || getInvoiceBreakdown(card.invoices?.[0]?.id).paid > 0.005)" class="flex items-center justify-end gap-3 mb-3 text-xs">
-              <span v-if="getInvoiceBreakdown(card.invoices?.[0]?.id).refunded > 0.005" class="text-amber-300">
-                Estornos: {{ formatCurrency(getInvoiceBreakdown(card.invoices?.[0]?.id).refunded) }}
-              </span>
-              <span v-if="getInvoiceBreakdown(card.invoices?.[0]?.id).paid > 0.005" class="text-emerald-300">
-                Pago: {{ formatCurrency(getInvoiceBreakdown(card.invoices?.[0]?.id).paid) }}
-              </span>
-            </div>
-            <div v-else class="mb-3"></div>
-
-            <div v-if="card.pluggy_account_id" class="flex items-center justify-between mb-3 text-xs">
-              <span class="text-white/50">Saldo no Open Finance (acumulado, referência)</span>
-              <span class="text-white/70">{{ formatCurrency(card.pluggy_synced_balance ? Math.abs(card.pluggy_synced_balance) : 0) }}</span>
-            </div>
-
-            <div class="flex items-center justify-between">
-              <button
-                @click.stop="openRegisterPayment(card.id)"
-                class="flex items-center gap-2 text-blue-300 hover:text-blue-200 text-sm font-medium underline transition-colors"
-              >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                Registrar pagamento
-              </button>
-              
-              <span 
-                :class="[
-                  'flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-full',
-                  getInvoiceStatusClass(card.invoices?.[0]?.status)
-                ]"
-              >
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path 
-                    stroke-linecap="round" 
-                    stroke-linejoin="round" 
-                    stroke-width="2" 
-                    :d="getInvoiceStatusIcon(card.invoices?.[0]?.status)"
-                  />
-                </svg>
-                {{ getInvoiceStatusText(card.invoices?.[0]?.status) }}
-              </span>
-            </div>
-          </div>
-          </template>
-
-          <!-- Estado Arquivado -->
-          <div v-else class="border-t border-white/20 pt-4 flex items-center justify-between">
-            <div class="flex items-center gap-2 text-white/60">
-              <ArchiveIcon class="w-4 h-4" />
-              <span class="text-sm">Arquivado em {{ formatArchivedDate(card.archived_at) }}</span>
-            </div>
+          <span class="col-span-3 flex justify-end gap-1 lg:col-span-1" @click.stop>
             <button
-              @click.stop="unarchiveCard(card)"
-              class="px-3 py-1.5 text-sm font-medium text-white bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
+              v-if="!card.archived && invoiceStatusOf(card) !== 'paid' && (card.invoices?.[0]?.total_amount || 0) > 0"
+              type="button"
+              class="h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors"
+              :class="invoiceStatusOf(card) === 'closed'
+                ? 'bg-brand-500 text-gray-900 hover:bg-brand-600'
+                : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800'"
+              @click="openRegisterPayment(card.id)"
             >
-              Desarquivar
+              Pagar
             </button>
-          </div>
+            <span v-else-if="!card.archived && invoiceStatusOf(card) === 'paid'" class="flex h-9 items-center px-2 text-sm font-medium text-gray-500 dark:text-gray-400">Paga ✓</span>
+              <DropdownMenu
+                button-class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+                menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
+              >
+                <template #icon>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                  </svg>
+                </template>
+                <template #menu>
+                  <button
+                    @click.stop="openViewModal(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Ver Detalhes
+                  </button>
+                  <button
+                    @click.stop="goToStatement(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    Extrato
+                  </button>
+                  <button
+                    @click.stop="addExpense(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                    </svg>
+                    Adicionar Despesa
+                  </button>
+                  <button
+                    @click.stop="addRefund(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                    </svg>
+                    Adicionar Estorno
+                  </button>
+                  <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                  <template v-if="!card.archived">
+                  <button
+                    @click.stop="openRegisterPayment(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Registrar Pagamento
+                  </button>
+                  <button
+                    @click.stop="adjustInvoice(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Reajustar Fatura
+                  </button>
+                  <button
+                    @click.stop="installInvoice(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    Parcelar Fatura
+                  </button>
+                  <button
+                    @click.stop="invoiceHistory(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Histórico de Faturas
+                  </button>
+                  <!-- Gráficos: ainda não implementado, escondido por enquanto
+                  <button
+                    @click="showCharts(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    Gráficos
+                  </button>
+                  -->
+                  <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                  <button
+                    @click.stop="openEditModal(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    Editar
+                  </button>
+                  <button
+                    @click.stop="confirmArchive(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <ArchiveIcon class="w-4 h-4" />
+                    Arquivar
+                  </button>
+                  <button
+                    @click.stop="confirmDelete(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                    Excluir
+                  </button>
+                  </template>
+                  <button
+                    v-else
+                    @click.stop="unarchiveCard(card)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <ArchiveIcon class="w-4 h-4" />
+                    Desarquivar
+                  </button>
+                </template>
+              </DropdownMenu>
+          </span>
         </div>
-      </CardGrid>
+      </div>
 
-      <!-- Empty State -->
+      <!-- Nenhum cartão -->
       <EmptyState
         v-else
         title="Nenhum cartão encontrado"
@@ -811,10 +778,7 @@ import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import PageCard from '@/components/ui/PageCard.vue';
-import CardGrid from '@/components/ui/CardGrid.vue';
-import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
-import ProgressBar from '@/components/ui/ProgressBar.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
@@ -1084,6 +1048,7 @@ const fetchCards = async () => {
 
     if (error) throw error;
     cards.value = data || [];
+    fetchPreviousInvoicesTotal();
     await fetchInvoiceBreakdowns(cards.value.map((c: any) => c.invoices?.[0]?.id).filter(Boolean));
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
@@ -1212,10 +1177,6 @@ const getAccountName = (accountId: string | null) => {
   return account?.name || null;
 };
 
-const getMonthName = (monthNumber: number) => {
-  const months = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
-  return months[monthNumber - 1] || 'JAN';
-};
 
 // Mês selecionado sem invoice real (join left não achou linha): mês
 // passado sintetiza como "Fechada" (ciclo já passou sem gasto, mesmo
@@ -1255,6 +1216,100 @@ const getInvoiceStatusIcon = (status: string) => {
   return iconMap[status] || iconMap[fallbackInvoiceStatus()];
 };
 
+// ─── Linhas e resumo ─────────────────────────────────────────────────────────
+interface CardRow {
+  id: string;
+  name: string;
+  archived?: boolean;
+  limit_amount?: number | null;
+  due_day: number;
+  closing_day: number;
+  closing_days_buffer?: number | null;
+  is_closing_date_dynamic?: boolean | null;
+  invoices?: { total_amount?: number | null; due_date?: string | null; status?: string | null }[];
+}
+
+const activeCards = computed(() => (filteredCards.value as CardRow[]).filter((c) => !c.archived));
+
+const invoiceStatusOf = (card: CardRow) => card.invoices?.[0]?.status || fallbackInvoiceStatus();
+
+const invoiceStatusChipClass = (status: string) => ({
+  open: 'bg-green-500/15 text-green-600 dark:text-green-400',
+  closed: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  paid: 'bg-gray-500/15 text-gray-600 dark:text-gray-300',
+}[status] ?? 'bg-green-500/15 text-green-600 dark:text-green-400');
+
+const invoiceStatusTextClass = (status: string) => ({
+  open: 'text-green-600 dark:text-green-400',
+  closed: 'text-amber-600 dark:text-amber-400',
+  paid: 'text-gray-600 dark:text-gray-300',
+}[status] ?? 'text-green-600 dark:text-green-400');
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+// "fecha 03/10 · vence 10/10" do mês da fatura escolhida.
+const invoiceDates = (card: CardRow) => {
+  const month = pad2(selectedMonth.value.getMonth() + 1);
+  const due = card.invoices?.[0]?.due_date ?? undefined;
+  const dueText = due ? `${due.slice(8, 10)}/${due.slice(5, 7)}` : `${pad2(card.due_day)}/${month}`;
+  const closing = card.is_closing_date_dynamic
+    ? `fecha ${card.closing_days_buffer}d antes`
+    : `fecha ${pad2(card.closing_day)}/${month}`;
+  return `${closing} · vence ${dueText}`;
+};
+
+const selectedMonthName = computed(() => selectedMonth.value.toLocaleString('pt-BR', { month: 'long' }));
+
+const invoicesTotal = computed(() =>
+  activeCards.value.reduce((sum: number, c) => sum + (Number(c.invoices?.[0]?.total_amount) || 0), 0)
+);
+const totalLimit = computed(() =>
+  activeCards.value.reduce((sum: number, c) => sum + (Number(c.limit_amount) || 0), 0)
+);
+const totalLimitPct = computed(() =>
+  totalLimit.value > 0 ? Math.max(0, Math.min(100, Math.round((invoicesTotal.value / totalLimit.value) * 100))) : 0
+);
+
+const upcomingDues = computed(() =>
+  activeCards.value
+    .map((c) => {
+      const due = c.invoices?.[0]?.due_date ?? undefined;
+      const sortKey = due ?? `9999-${pad2(c.due_day)}`;
+      const day = due ? `${due.slice(8, 10)}/${due.slice(5, 7)}` : `${pad2(c.due_day)}/${pad2(selectedMonth.value.getMonth() + 1)}`;
+      return { id: c.id, name: c.name, day, sortKey, amount: Number(c.invoices?.[0]?.total_amount) || 0 };
+    })
+    .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+    .slice(0, 4)
+);
+
+// Soma das faturas do mês anterior (mesmos cartões) para a comparação.
+const previousInvoicesTotal = ref<number | null>(null);
+const invoicesDelta = computed(() => {
+  if (!previousInvoicesTotal.value) return 0;
+  return Math.round(((invoicesTotal.value - previousInvoicesTotal.value) / previousInvoicesTotal.value) * 100);
+});
+const fetchPreviousInvoicesTotal = async () => {
+  const ids = activeCards.value.map((c) => c.id);
+  if (!ids.length) {
+    previousInvoicesTotal.value = null;
+    return;
+  }
+  const prev = new Date(selectedMonth.value.getFullYear(), selectedMonth.value.getMonth() - 1, 1);
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('total_amount')
+    .in('credit_card_id', ids)
+    .eq('month', prev.getMonth() + 1)
+    .eq('year', prev.getFullYear());
+  if (error) {
+    console.error('Erro ao buscar faturas do mês anterior:', error);
+    previousInvoicesTotal.value = null;
+    return;
+  }
+  const total = (data || []).reduce((sum, inv) => sum + (Number(inv.total_amount) || 0), 0);
+  previousInvoicesTotal.value = total > 0 ? total : null;
+};
+
 const getLimitUsagePercentage = (card: any) => {
   const limit = card.limit_amount || 0;
   const used = card.invoices?.[0]?.total_amount || 0;
@@ -1262,12 +1317,6 @@ const getLimitUsagePercentage = (card: any) => {
   return Math.round((used / limit) * 100);
 };
 
-const getLimitUsageColor = (card: any) => {
-  const percentage = getLimitUsagePercentage(card);
-  if (percentage >= 90) return 'bg-red-500';
-  if (percentage >= 70) return 'bg-yellow-500';
-  return 'bg-blue-500';
-};
 
 const getSelectedAccount = (accountId: string | null) => {
   if (!accountId) return null;

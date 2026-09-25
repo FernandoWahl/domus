@@ -4,10 +4,11 @@
     <PageCard bare>
       <!-- Header com busca e filtros -->
       <div class="mb-6 space-y-4">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col-reverse sm:flex-row gap-3 sm:items-center justify-between">
           <p class="text-sm text-gray-500 dark:text-gray-400">
             Gerencie suas contas bancárias, investimentos e dinheiro.
           </p>
+          <MonthCarousel v-model="selectedMonth" full-width />
           <button
             class="hidden"
           >
@@ -72,258 +73,232 @@
         </div>
       </div>
 
-      <!-- Mês Carousel -->
-      <div class="mb-6">
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
+      <!-- Resumo: saldo somado, mês e onde está o dinheiro -->
+      <section
+        v-if="!loading && filteredAccounts.length > 0"
+        aria-label="Resumo das contas"
+        class="mb-5 grid grid-cols-1 border-y border-gray-200 dark:border-white/[0.07] sm:grid-cols-[1fr_1fr_1.6fr]"
+      >
+        <div class="flex flex-col gap-1 py-3 sm:gap-1.5 sm:py-4 sm:pr-6">
+          <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Saldo em todas as contas</span>
+          <span class="flex items-center gap-2">
+            <span class="text-[22px] font-semibold tabular-nums tracking-tight sm:text-2xl" :class="totalBalance < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-900 dark:text-white'">
+              {{ isBalanceRevealed('total') ? formatCurrency(totalBalance) : '••••••' }}
+            </span>
+            <button
+              v-if="!showBalances"
+              type="button"
+              class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              :aria-label="isBalanceRevealed('total') ? 'Ocultar saldo' : 'Exibir saldo'"
+              @click="toggleBalanceReveal('total')"
+            >
+              <VIcon :name="isBalanceRevealed('total') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+            </button>
+          </span>
+          <span v-if="isBalanceRevealed('total') && totalProjected !== totalBalance" class="text-xs text-gray-500 dark:text-gray-400">
+            Fim do mês, com pendentes: <strong class="tabular-nums text-amber-600 dark:text-amber-400">{{ formatCurrency(totalProjected) }}</strong>
+          </span>
+          <span v-if="excludedCount" class="text-xs text-gray-400">{{ excludedCount }} {{ excludedCount === 1 ? 'conta fora dos totais' : 'contas fora dos totais' }}</span>
+        </div>
+
+        <dl class="grid grid-cols-3 gap-2 border-t border-gray-200 py-3 text-sm tabular-nums dark:border-white/[0.07] sm:flex sm:flex-col sm:justify-center sm:gap-1.5 sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+          <div class="sm:flex sm:justify-between">
+            <dt class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Início do mês</dt>
+            <dd class="text-gray-900 dark:text-white">{{ isBalanceRevealed('total') ? formatCurrency(totalStart) : '••••' }}</dd>
+          </div>
+          <div class="sm:flex sm:justify-between">
+            <dt class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Entrou</dt>
+            <dd class="text-green-600 dark:text-green-400">+ {{ formatCurrency(totalInflow) }}</dd>
+          </div>
+          <div class="sm:flex sm:justify-between">
+            <dt class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Saiu</dt>
+            <dd class="text-red-500 dark:text-red-400">− {{ formatCurrency(totalOutflow) }}</dd>
+          </div>
+        </dl>
+
+        <div v-if="balanceSlices.length" class="hidden flex-col justify-center gap-2.5 border-l border-gray-200 py-4 pl-6 dark:border-white/[0.07] sm:flex">
+          <span class="text-sm text-gray-500 dark:text-gray-400">Onde está o dinheiro</span>
+          <span class="flex h-2 gap-0.5 overflow-hidden rounded-full">
+            <span v-for="slice in balanceSlices" :key="slice.id" :style="{ width: `${slice.pct}%`, background: slice.color }"></span>
+          </span>
+          <div class="flex flex-wrap gap-1.5">
+            <span v-for="slice in balanceSlices" :key="slice.id" class="flex h-8 items-center gap-1.5 rounded-full border border-gray-200 px-2.5 text-xs text-gray-800 dark:border-white/[0.1] dark:text-gray-100">
+              <span class="h-2 w-2 rounded-full" :style="{ background: slice.color }"></span>
+              {{ slice.name }} <span class="text-gray-500 dark:text-gray-400">{{ slice.pct }}%</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Carregando: linhas-esqueleto -->
+      <div v-if="loading" class="space-y-3" aria-busy="true" aria-label="Carregando contas">
+        <div v-for="n in 4" :key="n" class="grid grid-cols-[2.75rem_1fr_6rem] items-center gap-3 py-2">
+          <span class="h-11 w-11 rounded-xl bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+          <span class="space-y-2"><span class="block h-2.5 w-1/2 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span><span class="block h-2 w-1/4 rounded bg-gray-100 dark:bg-white/[0.04]"></span></span>
+          <span class="h-3 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+        </div>
       </div>
 
-      <!-- Loading -->
-      <LoadingSpinner v-if="loading" />
-
-      <!-- Grid de Contas -->
-      <CardGrid v-if="!loading && filteredAccounts.length > 0">
+      <!-- Lista de contas -->
+      <div v-else-if="filteredAccounts.length > 0">
+        <div class="hidden grid-cols-[2.75rem_1.4fr_1fr_1fr_11rem_5.5rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 md:grid">
+          <span></span><span>Conta</span><span class="text-right">Entrou no mês</span><span class="text-right">Saiu no mês</span><span class="text-right">Saldo</span><span></span>
+        </div>
         <div
           v-for="account in filteredAccounts"
           :key="account.id"
-          @click="openViewModal(account)"
-          class="relative bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-white shadow-xl hover:shadow-2xl transition-all duration-300 cursor-pointer"
+          role="button"
+          tabindex="0"
+          :aria-label="`Extrato de ${account.name}`"
+          class="grid cursor-pointer grid-cols-[2.75rem_1fr_auto_auto] items-center gap-3 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] md:grid-cols-[2.75rem_1.4fr_1fr_1fr_11rem_5.5rem] md:gap-4"
+          @click="account.archived ? openViewModal(account) : goToAccountTransactions(account, '/transactions/statement')"
+          @keydown.enter="account.archived ? openViewModal(account) : goToAccountTransactions(account, '/transactions/statement')"
         >
-          <!-- Header da Conta -->
-          <div class="flex items-start justify-between mb-6">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-white/10 backdrop-blur-sm flex items-center justify-center">
-                <img 
-                  v-if="account.institutions?.logo_base64" 
-                  :src="account.institutions.logo_base64" 
-                  alt="" 
-                  class="w-8 h-8 rounded object-cover" 
-                />
-                <svg v-else class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
-              </div>
-              <div class="flex-1 min-w-0">
-              <h3 class="text-lg font-bold text-white truncate">{{ account.name }}</h3>
-              <div class="flex items-center gap-2 mt-0.5">
-                <p class="text-sm text-white/60 truncate min-w-0">
-                  {{ getTypeLabel(account.type) }}
-                </p>
-                <div
-                  v-if="account.is_default"
-                  class="px-2 py-0.5 bg-green-500/20 text-green-300 text-[10px] font-bold uppercase tracking-wider rounded-md border border-green-500/30 shrink-0"
-                >
-                  Principal
-                </div>
-                <div v-if="account.exclude_from_totals" class="relative group shrink-0">
-                  <div
-                    title="Excluído dos totais"
-                    class="p-0.5 bg-amber-500/20 text-amber-300 rounded-full flex items-center justify-center"
-                  >
-                    <VIcon name="fa-ban" class="size-2.5" />
-                  </div>
-                  <div
-                    class="pointer-events-none absolute left-1/2 bottom-full z-20 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-gray-900 px-2 py-1 text-[10px] font-medium text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-black"
-                  >
-                    Excluído dos totais
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            </div>
-            
-            <!-- Menu de Ações -->
-            <div class="flex items-center gap-2">
-              
-              <!-- Botão Extrato -->
+          <span class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-base font-bold text-gray-600 dark:bg-white/[0.06] dark:text-gray-200">
+            <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="h-full w-full object-cover" />
+            <template v-else>{{ account.name.charAt(0).toUpperCase() }}</template>
+          </span>
+
+          <div class="min-w-0">
+            <p class="flex min-w-0 items-center gap-2">
+              <span class="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{{ account.name }}</span>
+              <span v-if="account.is_default" class="shrink-0 rounded-full bg-brand-500/10 px-2 py-px text-[11px] font-semibold text-brand-700 dark:text-brand-300">Principal</span>
+            </p>
+            <p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+              {{ getTypeLabel(account.type) }}<template v-if="account.exclude_from_totals"> · fora dos totais</template><template v-if="account.archived"> · arquivada em {{ formatArchivedDate(account.archived_at) }}</template>
+            </p>
+          </div>
+
+          <span class="hidden text-right text-sm tabular-nums text-green-600 dark:text-green-400 md:block">{{ accountInflow(account.id) ? `+ ${formatCurrency(accountInflow(account.id))}` : '—' }}</span>
+          <span class="hidden text-right text-sm tabular-nums text-red-500 dark:text-red-400 md:block">{{ accountOutflow(account.id) ? `− ${formatCurrency(accountOutflow(account.id))}` : '—' }}</span>
+
+          <span class="flex flex-col items-end">
+            <span class="flex items-center gap-1">
+              <span class="whitespace-nowrap text-[15px] font-semibold tabular-nums sm:text-base" :class="getMonthlyBalance(account.id) < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-900 dark:text-white'">
+                {{ isBalanceRevealed(account.id) ? formatCurrency(getMonthlyBalance(account.id)) : '••••••' }}
+              </span>
               <button
-                @click.stop="openStatementModal(account)"
-                class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                title="Ver extrato"
+                v-if="!showBalances"
+                type="button"
+                class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                :aria-label="isBalanceRevealed(account.id) ? 'Ocultar saldo' : 'Exibir saldo'"
+                @click.stop="toggleBalanceReveal(account.id)"
               >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
+                <VIcon :name="isBalanceRevealed(account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
               </button>
-              
-              <!-- Dropdown Ações -->
-              <div @click.stop>
-                <DropdownMenu
-                  button-class="p-2 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
-                  menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
-                >
-                  <template #icon>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                    </svg>
-                  </template>
-                  <template #menu>
-                    <template v-if="!account.archived">
-                      <button
-                        @click.stop="goToAccountTransactions(account, '/transactions/statement')"
-                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <VIcon name="fa-file-alt" class="w-4 h-4" />
-                        Extrato
-                      </button>
-                      <button
-                        @click.stop="goToAccountTransactions(account, '/transactions/income')"
-                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <VIcon name="fa-plus-circle" class="w-4 h-4" />
-                        Receita
-                      </button>
-                      <button
-                        @click.stop="goToAccountTransactions(account, '/transactions/expense')"
-                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <VIcon name="fa-minus-circle" class="w-4 h-4" />
-                        Despesa
-                      </button>
-                      <button
-                        @click.stop="goToAccountTransactions(account, '/transactions/transfer')"
-                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <VIcon name="fa-share" class="w-4 h-4" />
-                        Transferência
-                      </button>
-                      <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                      <button
-                        @click.stop="openAdjustBalanceModal(account)"
-                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <VIcon name="fa-balance-scale" class="w-4 h-4" />
-                        Reajustar Saldo
-                      </button>
-                      <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                      <button
-                        @click.stop="openEditModal(account)"
-                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                        Editar
-                      </button>
-                      <button
-                        @click.stop="confirmArchive(account)"
-                        class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <ArchiveIcon class="w-4 h-4" />
-                        Arquivar
-                      </button>
-                      <button
-                        @click.stop="confirmDelete(account)"
-                        class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
-                      >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                        Excluir
-                      </button>
-                    </template>
+            </span>
+            <span v-if="isBalanceRevealed(account.id) && !account.archived" class="whitespace-nowrap text-xs text-gray-500 dark:text-gray-400">
+              previsto {{ formatCurrency(getMonthlyProjected(account.id)) }}
+            </span>
+          </span>
+
+          <span class="flex justify-end gap-1" @click.stop>
+            <button
+              v-if="!account.archived"
+              type="button"
+              title="Extrato"
+              aria-label="Extrato"
+              class="hidden h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white md:flex"
+              @click="goToAccountTransactions(account, '/transactions/statement')"
+            >
+              <VIcon name="fa-file-alt" class="w-4 h-4" />
+            </button>
+              <DropdownMenu
+                button-class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+                menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
+              >
+                <template #icon>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                  </svg>
+                </template>
+                <template #menu>
+                  <button
+                    @click.stop="openViewModal(account)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <VIcon name="fa-eye" class="w-4 h-4" />
+                    Ver detalhes
+                  </button>
+                  <template v-if="!account.archived">
                     <button
-                      v-else
-                      @click.stop="unarchiveAccount(account)"
+                      @click.stop="goToAccountTransactions(account, '/transactions/statement')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-file-alt" class="w-4 h-4" />
+                      Extrato
+                    </button>
+                    <button
+                      @click.stop="goToAccountTransactions(account, '/transactions/income')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-plus-circle" class="w-4 h-4" />
+                      Receita
+                    </button>
+                    <button
+                      @click.stop="goToAccountTransactions(account, '/transactions/expense')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-minus-circle" class="w-4 h-4" />
+                      Despesa
+                    </button>
+                    <button
+                      @click.stop="goToAccountTransactions(account, '/transactions/transfer')"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-share" class="w-4 h-4" />
+                      Transferência
+                    </button>
+                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                    <button
+                      @click.stop="openAdjustBalanceModal(account)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <VIcon name="fa-balance-scale" class="w-4 h-4" />
+                      Reajustar Saldo
+                    </button>
+                    <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
+                    <button
+                      @click.stop="openEditModal(account)"
+                      class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                      Editar
+                    </button>
+                    <button
+                      @click.stop="confirmArchive(account)"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
                       <ArchiveIcon class="w-4 h-4" />
-                      Desarquivar
+                      Arquivar
+                    </button>
+                    <button
+                      @click.stop="confirmDelete(account)"
+                      class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                      Excluir
                     </button>
                   </template>
-                </DropdownMenu>
-              </div>
-            </div>
-          </div>
-
-          <template v-if="!account.archived">
-          <!-- Informações Financeiras -->
-          <div class="space-y-3 mb-6">
-            <div class="flex justify-between items-center">
-              <span class="text-sm text-white/70">Saldo inicial</span>
-              <span class="text-sm text-white">{{ formatCurrency(getMonthlyData(account.id).initial_balance) }}</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-sm text-white/70">Receitas</span>
-              <span class="text-sm text-green-300">{{ formatCurrency(getMonthlyData(account.id).receitas) }}</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-sm text-white/70">Transf. creditadas</span>
-              <span class="text-sm text-blue-300">{{ formatCurrency(getMonthlyData(account.id).transf_creditadas) }}</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-sm text-white/70">Transf. debitadas</span>
-              <span class="text-sm text-orange-300">{{ formatCurrency(getMonthlyData(account.id).transf_debitadas) }}</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-sm text-white/70">Despesas</span>
-              <span class="text-sm text-red-300">{{ formatCurrency(getMonthlyData(account.id).despesas) }}</span>
-            </div>
-          </div>
-
-          <!-- Saldo Atual -->
-          <div class="border-t border-white/20 pt-4 flex justify-end">
-            <!-- Saldo -->
-            <div class="mt-auto text-right">
-              <p class="text-sm text-white/70 mb-1">Saldo Atual</p>
-              <div class="flex items-center justify-end gap-2 min-h-9">
-                <h2
-                  class="text-2xl font-bold"
-                  :class="accountBalanceColorClass(account.id)"
-                >
-                  {{ isBalanceRevealed(account.id) ? formatCurrency(getMonthlyBalance(account.id)) : '••••••' }}
-                </h2>
-                <button
-                  v-if="!showBalances"
-                  @click.stop="toggleBalanceReveal(account.id)"
-                  class="p-1.5 text-white/60 hover:text-white rounded-lg transition-colors"
-                  :title="isBalanceRevealed(account.id) ? 'Ocultar saldo' : 'Exibir saldo'"
-                >
-                  <VIcon :name="isBalanceRevealed(account.id) ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-          </template>
-
-          <!-- Estado Arquivada -->
-          <div v-else class="border-t border-white/20 pt-4 flex items-center justify-between">
-            <div class="flex items-center gap-2 text-white/60">
-              <ArchiveIcon class="w-4 h-4" />
-              <span class="text-sm">Arquivada em {{ formatArchivedDate(account.archived_at) }}</span>
-            </div>
-            <button
-              @click.stop="unarchiveAccount(account)"
-              class="px-3 py-1.5 text-sm font-medium text-white bg-white/10 hover:bg-white/20 rounded-lg transition-colors"
-            >
-              Desarquivar
-            </button>
-          </div>
-
-        </div>
-      </CardGrid>
-
-      <!-- Total Balance Card -->
-      <div v-if="!loading && filteredAccounts.length > 0" class="mt-6">
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between">
-             <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Total</span>
-             <div class="flex items-center gap-2 min-h-9">
-               <div class="text-2xl font-bold" :class="totalBalanceColorClass">
-                  {{ isBalanceRevealed('total') ? formatCurrency(totalBalance) : '••••••' }}
-               </div>
-               <button
-                 v-if="!showBalances"
-                 @click="toggleBalanceReveal('total')"
-                 class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
-                 :title="isBalanceRevealed('total') ? 'Ocultar saldo' : 'Exibir saldo'"
-               >
-                 <VIcon :name="isBalanceRevealed('total') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-               </button>
-             </div>
+                  <button
+                    v-else
+                    @click.stop="unarchiveAccount(account)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <ArchiveIcon class="w-4 h-4" />
+                    Desarquivar
+                  </button>
+                </template>
+              </DropdownMenu>
+          </span>
         </div>
       </div>
 
-      <!-- Empty State -->
+      <!-- Nenhuma conta -->
       <EmptyState
         v-else
         title="Nenhuma conta encontrada"
@@ -746,8 +721,6 @@ import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import PageCard from '@/components/ui/PageCard.vue';
-import CardGrid from '@/components/ui/CardGrid.vue';
-import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
@@ -870,17 +843,6 @@ const getMonthlyData = (accountId: string) => {
 
 const getMonthlyBalance = (accountId: string) => {
   return monthlyBalances.value[accountId]?.saldo_atual ?? 0;
-};
-
-// Mesmo critério 3 estados do Saldo Total (positivo verde, negativo
-// vermelho, zero cor normal) — reaproveitado nos cards de conta e no modal
-// de detalhes, que antes só tratavam negativo/não-negativo (nunca ficavam
-// verdes de fato).
-const accountBalanceColorClass = (accountId: string) => {
-  const balance = getMonthlyBalance(accountId);
-  if (balance > 0) return 'text-green-400';
-  if (balance < 0) return 'text-red-400';
-  return 'text-white';
 };
 
 // Mesma lógica, tons -500 pro modal de detalhes (fundo claro, precisa de
@@ -1298,18 +1260,46 @@ const toggleFilter = (type: string) => {
   }
 };
 
-const totalBalance = computed(() => {
-    return filteredAccounts.value.reduce((sum, account) => {
-        const data = getMonthlyData(account.id);
-        return sum + data.saldo_atual;
-    }, 0);
+// Resumo: só contas que entram nos totais (exclude_from_totals fica de fora).
+const accountsInTotals = computed(() => filteredAccounts.value.filter(a => !a.exclude_from_totals && !a.archived));
+const excludedCount = computed(() => filteredAccounts.value.filter(a => a.exclude_from_totals && !a.archived).length);
+
+const accountInflow = (accountId: string) => {
+  const data = getMonthlyData(accountId);
+  return data.receitas + data.transf_creditadas;
+};
+const accountOutflow = (accountId: string) => {
+  const data = getMonthlyData(accountId);
+  return data.despesas + data.transf_debitadas;
+};
+// Saldo no fim do mês contando as pendentes (saldo_previsto do RPC).
+const getMonthlyProjected = (accountId: string) => {
+  const data = monthlyBalances.value[accountId];
+  return Number(data?.saldo_previsto ?? data?.saldo_atual ?? 0);
+};
+
+const sumAccounts = (fn: (id: string) => number) => accountsInTotals.value.reduce((sum, a) => sum + fn(a.id), 0);
+const totalBalance = computed(() => sumAccounts(getMonthlyBalance));
+const totalProjected = computed(() => sumAccounts(getMonthlyProjected));
+const totalInflow = computed(() => sumAccounts(accountInflow));
+const totalOutflow = computed(() => sumAccounts(accountOutflow));
+const totalStart = computed(() => totalBalance.value - totalInflow.value + totalOutflow.value);
+
+// "Onde está o dinheiro": as 3 contas com mais saldo + "Outras".
+const SLICE_COLORS = ['#34d399', '#60a5fa', '#c084fc'];
+const balanceSlices = computed(() => {
+  const positive = accountsInTotals.value
+    .map(a => ({ id: a.id, name: a.name, value: getMonthlyBalance(a.id) }))
+    .filter(a => a.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const total = positive.reduce((sum, a) => sum + a.value, 0);
+  if (total <= 0) return [];
+  const top = positive.slice(0, 3).map((a, i) => ({ ...a, color: SLICE_COLORS[i] }));
+  const rest = positive.slice(3).reduce((sum, a) => sum + a.value, 0);
+  if (rest > 0) top.push({ id: '__other__', name: 'Outras', value: rest, color: '#78716c' });
+  return top.map(a => ({ ...a, pct: Math.max(1, Math.round((a.value / total) * 100)) }));
 });
 
-const totalBalanceColorClass = computed(() => {
-    if (totalBalance.value > 0) return 'text-green-500 dark:text-green-400';
-    if (totalBalance.value < 0) return 'text-red-500';
-    return 'text-gray-900 dark:text-white';
-});
 
 const getTypeLabel = (type: string) => {
   const typeObj = accountTypes.find(t => t.value === type);
