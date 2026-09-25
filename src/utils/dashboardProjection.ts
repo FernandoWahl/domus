@@ -1,0 +1,123 @@
+// Curva do saldo do mês no Resumo: linha real (só efetivadas) até hoje e
+// linha prevista (efetivadas + pendentes + faturas a pagar) de hoje até o fim
+// do mês. Mesma regra de saldo do banco (migration 20260924150000):
+// despesa −(valor + taxa), receita valor − taxa, transferência valor − taxa.
+// Função pura para dar pra testar sem Supabase.
+
+export type ProjectionMode = 'past' | 'current' | 'future';
+
+export interface BalanceEvent {
+  /** Dia YYYY-MM-DD dentro do mês. */
+  day: string;
+  effect: number;
+  done: boolean;
+}
+
+export interface ProjectionInput {
+  /** Primeiro dia do mês, YYYY-MM-DD. */
+  monthStart: string;
+  daysInMonth: number;
+  /** Hoje, YYYY-MM-DD (fuso local). */
+  today: string;
+  /** Saldo antes do dia 1 (efetivadas; no mês futuro, já com o previsto). */
+  base: number;
+  /** Transações das contas no mês e faturas a pagar que vencem nele. */
+  events: BalanceEvent[];
+  /** Pendentes vencidas antes do dia 1 (só conta no mês corrente). */
+  overdueBeforeMonth: number;
+}
+
+export interface Projection {
+  mode: ProjectionMode;
+  /** Saldo real por dia (null depois de hoje). */
+  actual: (number | null)[];
+  /** Saldo previsto por dia (null antes de hoje). */
+  projected: (number | null)[];
+  /** Índice do dia de hoje; -1 no mês futuro, último dia no passado. */
+  todayIndex: number;
+  startBalance: number;
+  todayBalance: number;
+  endBalance: number;
+  min: { value: number; index: number };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export const balanceEffect = (type: string, amount: number, fees: number | null | undefined): number => {
+  const fee = Math.abs(Number(fees) || 0);
+  const value = Number(amount) || 0;
+  if (type === 'expense') return -(Math.abs(value) + fee);
+  if (type === 'transfer') return value - fee;
+  return Math.abs(value) - fee;
+};
+
+export const projectionMode = (monthStart: string, daysInMonth: number, today: string): ProjectionMode => {
+  const monthEnd = `${monthStart.slice(0, 8)}${String(daysInMonth).padStart(2, '0')}`;
+  if (today < monthStart) return 'future';
+  if (today > monthEnd) return 'past';
+  return 'current';
+};
+
+export const buildProjection = (input: ProjectionInput): Projection => {
+  const { monthStart, daysInMonth: n, today, base, events, overdueBeforeMonth } = input;
+  const mode = projectionMode(monthStart, n, today);
+  const done = new Array<number>(n).fill(0);
+  const pending = new Array<number>(n).fill(0);
+  events.forEach((e) => {
+    const index = Number(e.day.slice(8, 10)) - 1;
+    if (index < 0 || index >= n || !Number.isFinite(e.effect)) return;
+    if (e.done) done[index] += e.effect;
+    else pending[index] += e.effect;
+  });
+
+  const actual: (number | null)[] = new Array(n).fill(null);
+  const projected: (number | null)[] = new Array(n).fill(null);
+  let running = base;
+  let todayIndex: number;
+  let endBalance: number;
+  let min = { value: Infinity, index: 0 };
+  const track = (value: number, index: number) => {
+    if (value < min.value) min = { value, index };
+  };
+
+  if (mode === 'past') {
+    todayIndex = n - 1;
+    for (let i = 0; i < n; i++) {
+      running = round2(running + done[i]);
+      actual[i] = running;
+      track(running, i);
+    }
+    endBalance = running;
+  } else if (mode === 'future') {
+    todayIndex = -1;
+    for (let i = 0; i < n; i++) {
+      running = round2(running + done[i] + pending[i]);
+      projected[i] = running;
+      track(running, i);
+    }
+    endBalance = running;
+  } else {
+    todayIndex = Number(today.slice(8, 10)) - 1;
+    // Pendente com data até hoje não aconteceu: entra na previsão amanhã.
+    let carry = overdueBeforeMonth;
+    for (let i = 0; i <= todayIndex; i++) {
+      running = round2(running + done[i]);
+      actual[i] = running;
+      carry += pending[i];
+    }
+    projected[todayIndex] = running;
+    track(running, todayIndex);
+    for (let i = todayIndex + 1; i < n; i++) {
+      running = round2(running + done[i] + pending[i] + (i === todayIndex + 1 ? carry : 0));
+      projected[i] = running;
+      track(running, i);
+    }
+    if (todayIndex === n - 1) running = round2(running + carry);
+    endBalance = running;
+    track(endBalance, n - 1);
+  }
+
+  const todayBalance = mode === 'future' ? base : (actual[todayIndex] as number);
+  if (!Number.isFinite(min.value)) min = { value: endBalance, index: n - 1 };
+  return { mode, actual, projected, todayIndex, startBalance: base, todayBalance, endBalance, min };
+};

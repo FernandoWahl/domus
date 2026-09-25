@@ -1,404 +1,185 @@
 <template>
   <AdminLayout>
-    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <h2 class="text-xl font-semibold text-gray-800 dark:text-white/90">Resumo</h2>
-      <MonthCarousel v-model="selectedMonth" full-width />
+    <div class="mb-5 flex flex-wrap items-center gap-3">
+      <h2 class="mr-1 text-xl font-semibold text-gray-800 dark:text-white/90">Resumo</h2>
+      <MonthCarousel v-model="selectedMonth" />
+      <span class="flex-1"></span>
+      <button
+        v-if="!showBalances"
+        type="button"
+        class="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 text-gray-500 transition-colors hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-400 dark:hover:bg-white/[0.04]"
+        :title="revealed ? 'Ocultar valores' : 'Mostrar valores'"
+        :aria-pressed="revealed"
+        @click="revealed = !revealed"
+      >
+        <VIcon :name="revealed ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+      </button>
     </div>
 
     <DashboardInsights class="mb-6" />
 
-    <LoadingSpinner v-if="loading" />
-
-    <div v-else class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-      <!-- Coluna principal -->
-      <div class="xl:col-span-2 space-y-6">
-        <!-- Card Saldo -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-2M11 12h9m0 0l-3-3m3 3l-3 3" /></svg>
-              Saldo
-            </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('saldo')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('saldo') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('saldo') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Inicial</span>
-              <p class="text-xl font-bold text-gray-800 dark:text-white mt-1">{{ isBalanceRevealed('saldo') ? formatCurrency(saldoInicial) : '••••••' }}</p>
-            </div>
-            <div>
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Atual</span>
-              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('saldo') ? formatCurrency(saldoAtual) : '••••••' }}</p>
-            </div>
-            <div>
-              <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo Previsto</span>
-              <p class="text-xl font-bold mt-1" :class="balanceColorClass(saldoPrevisto)">{{ isBalanceRevealed('saldo') ? formatCurrency(saldoPrevisto) : '••••••' }}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Visão Geral -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" /></svg>
-              Visão Geral
-            </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('visao-geral')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('visao-geral') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('visao-geral') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div class="space-y-3">
-            <div class="flex items-center justify-between text-sm">
-              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                <span class="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-                </span>
-                Contas
-              </span>
-              <span class="font-semibold" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('visao-geral') ? formatCurrency(saldoAtual) : '••••••' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-sm">
-              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                <span class="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m0 0l-6-6m6 6l6-6" /></svg>
-                </span>
-                Receitas
-              </span>
-              <span class="font-semibold text-emerald-600 dark:text-emerald-400">{{ isBalanceRevealed('visao-geral') ? formatCurrency(totalRecebido) : '••••••' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-sm">
-              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                <span class="w-6 h-6 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20V4m0 0l-6 6m6-6l6 6" /></svg>
-                </span>
-                Despesas
-              </span>
-              <span class="font-semibold text-red-600 dark:text-red-400">{{ isBalanceRevealed('visao-geral') ? formatCurrency(totalGasto) : '••••••' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-sm">
-              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                <span class="w-6 h-6 rounded-full bg-sky-100 dark:bg-sky-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
-                </span>
-                Balanço de Transferência
-              </span>
-              <span class="font-semibold" :class="balanceColorClass(balancoTransferencia)">{{ isBalanceRevealed('visao-geral') ? formatCurrency(balancoTransferencia) : '••••••' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-sm border-t border-gray-100 dark:border-gray-700 pt-3">
-              <span class="flex items-center gap-2 text-gray-700 dark:text-gray-300 font-medium">
-                <span class="w-6 h-6 rounded-full bg-amber-100 dark:bg-amber-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                </span>
-                Economia mensal
-              </span>
-              <span class="font-bold" :class="balanceColorClass(economiaMensal)">{{ isBalanceRevealed('visao-geral') ? formatCurrency(economiaMensal) : '••••••' }}</span>
-            </div>
-            <div class="flex items-center justify-between text-sm">
-              <span class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
-                <span class="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                </span>
-                Cartões de crédito
-              </span>
-              <span class="font-semibold text-red-600 dark:text-red-400">{{ isBalanceRevealed('visao-geral') ? formatCurrency(totalFaturas) : '••••••' }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Visão geral (cards) -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-1">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-                </div>
-                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Saldo nas contas</span>
-              </div>
-              <button v-if="!showBalances" @click="toggleBalanceReveal('saldo-contas')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
-                <VIcon :name="isBalanceRevealed('saldo-contas') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
-              </button>
-            </div>
-            <p class="text-lg font-bold mt-1" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('saldo-contas') ? formatCurrency(saldoAtual) : '••••••' }}</p>
-            <p class="text-xs mt-1" :class="trendClass(saldoAtualChange, true)">{{ trendLabel(saldoAtualChange) }} vs mês anterior</p>
-          </div>
-          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-1">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m0 0l-6-6m6 6l6-6" /></svg>
-                </div>
-                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total recebido</span>
-              </div>
-              <button v-if="!showBalances" @click="toggleBalanceReveal('total-recebido')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
-                <VIcon :name="isBalanceRevealed('total-recebido') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
-              </button>
-            </div>
-            <p class="text-lg font-bold mt-1 text-emerald-600 dark:text-emerald-400">{{ isBalanceRevealed('total-recebido') ? formatCurrency(totalRecebido) : '••••••' }}</p>
-            <p class="text-xs mt-1" :class="trendClass(totalRecebidoChange, true)">{{ trendLabel(totalRecebidoChange) }} vs mês anterior</p>
-          </div>
-          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-1">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-full bg-red-100 dark:bg-red-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-4 h-4 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20V4m0 0l-6 6m6-6l6 6" /></svg>
-                </div>
-                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total gasto</span>
-              </div>
-              <button v-if="!showBalances" @click="toggleBalanceReveal('total-gasto')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
-                <VIcon :name="isBalanceRevealed('total-gasto') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
-              </button>
-            </div>
-            <p class="text-lg font-bold mt-1 text-red-600 dark:text-red-400">{{ isBalanceRevealed('total-gasto') ? formatCurrency(totalGasto) : '••••••' }}</p>
-            <p class="text-xs mt-1" :class="trendClass(totalGastoChange, false)">{{ trendLabel(totalGastoChange) }} vs mês anterior</p>
-          </div>
-          <div class="bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700">
-            <div class="flex items-center justify-between mb-1">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-full bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center shrink-0">
-                  <svg class="w-4 h-4 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-                </div>
-                <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total faturas</span>
-              </div>
-              <button v-if="!showBalances" @click="toggleBalanceReveal('total-faturas-mini')" class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors shrink-0">
-                <VIcon :name="isBalanceRevealed('total-faturas-mini') ? 'fa-eye' : 'fa-eye-slash'" class="size-3.5" />
-              </button>
-            </div>
-            <p class="text-lg font-bold mt-1 text-gray-800 dark:text-white">{{ isBalanceRevealed('total-faturas-mini') ? formatCurrency(totalFaturas) : '••••••' }}</p>
-            <p class="text-xs mt-1" :class="trendClass(totalFaturasChange, false)">{{ trendLabel(totalFaturasChange) }} vs mês anterior</p>
-          </div>
-        </div>
-
-        <!-- Ranking categorias -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-              Ranking categorias
-            </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('ranking')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('ranking') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('ranking') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div v-if="categoryRanking.length > 0">
-            <apexchart type="bar" height="220" :options="categoryChartOptions" :series="categoryChartSeries" />
-          </div>
-          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhum gasto categorizado neste mês.</p>
-        </div>
-
-        <!-- Tabela Contas -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-5">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M4 18h16M6 18v-7m4 7v-7m4 7v-7m4 7v-7M4 11l8-6 8 6" /></svg>
-              Contas
-            </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('contas-tabela')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('contas-tabela') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('contas-tabela') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div v-if="accounts.length > 0" class="overflow-x-auto -mx-1 px-1">
-            <table class="w-full min-w-[36rem] text-sm">
-              <thead>
-                <tr class="text-left text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider border-b border-gray-100 dark:border-gray-700">
-                  <th class="pb-3 pr-6 font-medium whitespace-nowrap">Descrição</th>
-                  <th class="pb-3 px-3 font-medium text-right whitespace-nowrap">Receitas</th>
-                  <th class="pb-3 px-3 font-medium text-right whitespace-nowrap">Despesas</th>
-                  <th class="pb-3 px-3 font-medium text-right whitespace-nowrap">Saldo</th>
-                  <th class="pb-3 pl-3 font-medium text-right whitespace-nowrap">Previsto</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="account in accounts"
-                  :key="account.id"
-                  class="border-b border-gray-100 dark:border-gray-700/60"
-                >
-                  <td class="py-3.5 pr-6">
-                    <div class="flex items-center gap-3 min-w-[10rem]">
-                      <div class="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center shrink-0">
-                        <img
-                          v-if="account.institutions?.logo_base64"
-                          :src="account.institutions.logo_base64"
-                          alt=""
-                          class="w-5 h-5 rounded object-cover"
-                        />
-                        <svg v-else class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                        </svg>
-                      </div>
-                      <span class="text-gray-800 dark:text-white font-medium">{{ account.name }}</span>
-                    </div>
-                  </td>
-                  <td class="py-3.5 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountBalances[account.id]?.receitas || 0) : '••••••' }}</td>
-                  <td class="py-3.5 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountBalances[account.id]?.despesas || 0) : '••••••' }}</td>
-                  <td class="py-3.5 px-3 text-right tabular-nums font-medium whitespace-nowrap" :class="balanceColorClass(accountBalances[account.id]?.saldo_atual || 0)">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountBalances[account.id]?.saldo_atual || 0) : '••••••' }}</td>
-                  <td class="py-3.5 pl-3 text-right tabular-nums text-gray-500 dark:text-gray-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(accountPrevisto[account.id] || 0) : '••••••' }}</td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr class="font-semibold text-gray-800 dark:text-white border-t border-gray-200 dark:border-gray-600">
-                  <td class="pt-4 pr-6">Total</td>
-                  <td class="pt-4 px-3 text-right tabular-nums text-emerald-600 dark:text-emerald-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(totalReceitasContas) : '••••••' }}</td>
-                  <td class="pt-4 px-3 text-right tabular-nums text-red-600 dark:text-red-400 whitespace-nowrap">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(totalDespesasContas) : '••••••' }}</td>
-                  <td class="pt-4 px-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoAtual)">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(saldoAtual) : '••••••' }}</td>
-                  <td class="pt-4 pl-3 text-right tabular-nums whitespace-nowrap" :class="balanceColorClass(saldoPrevisto)">{{ isBalanceRevealed('contas-tabela') ? formatCurrency(saldoPrevisto) : '••••••' }}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhuma conta cadastrada.</p>
-        </div>
+    <!-- Carregando -->
+    <div v-if="loading && !loaded" class="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1fr)_20rem]" aria-busy="true" aria-label="Carregando resumo">
+      <div class="space-y-4">
+        <span class="block h-3 w-40 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+        <span class="block h-8 w-56 rounded bg-gray-200 dark:bg-white/[0.06] animate-pulse"></span>
+        <span class="block h-56 rounded-xl bg-gray-100 dark:bg-white/[0.03] animate-pulse"></span>
       </div>
+      <div class="space-y-4">
+        <span class="block h-36 rounded-2xl bg-gray-100 dark:bg-white/[0.03] animate-pulse"></span>
+        <span class="block h-48 rounded-2xl bg-gray-100 dark:bg-white/[0.03] animate-pulse"></span>
+      </div>
+    </div>
+
+    <div v-else class="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1fr)_20rem]" :class="{ 'opacity-60 transition-opacity': loading }">
+      <!-- Saldo do mês: o destaque -->
+      <section aria-label="Saldo do mês" class="flex min-w-0 flex-col gap-3">
+        <div class="flex flex-wrap items-end gap-x-7 gap-y-3">
+          <div class="flex flex-col gap-1">
+            <span class="text-sm text-gray-500 dark:text-gray-400">{{ heroLabels.main }}</span>
+            <span class="text-3xl font-semibold tabular-nums tracking-tight sm:text-[34px]" :class="projection.todayBalance < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'">
+              {{ mask(projection.todayBalance) }}
+            </span>
+          </div>
+          <div class="flex flex-col gap-1 pb-1">
+            <span class="text-sm text-gray-500 dark:text-gray-400">{{ heroLabels.end }}</span>
+            <span class="text-lg font-semibold tabular-nums sm:text-xl" :class="projection.endBalance < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'">
+              {{ mask(projection.endBalance) }}
+            </span>
+          </div>
+          <div class="flex flex-col gap-1 pb-1">
+            <span class="text-sm text-gray-500 dark:text-gray-400">Menor saldo</span>
+            <span class="text-lg font-semibold tabular-nums sm:text-xl" :class="projection.min.value < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-300'">
+              {{ mask(projection.min.value) }}
+              <span class="text-sm font-medium text-gray-500 dark:text-gray-400">em {{ dayLabel(projection.min.index) }}</span>
+            </span>
+          </div>
+        </div>
+
+        <div v-if="hasAccounts" class="-mx-2 sm:mx-0">
+          <apexchart type="line" height="240" :options="balanceChartOptions" :series="balanceChartSeries" />
+        </div>
+        <p v-if="hasAccounts" class="text-xs text-gray-400 dark:text-gray-500">{{ chartCaption }}</p>
+        <p v-else class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+          Cadastre uma conta pra acompanhar o saldo do mês.
+          <router-link to="/accounts/new" class="font-medium text-brand-600 hover:underline dark:text-brand-400">Nova conta</router-link>
+        </p>
+
+        <!-- Próximos dias -->
+        <div class="mt-3 flex items-baseline gap-3">
+          <h3 class="text-[15px] font-semibold text-gray-900 dark:text-white">{{ agendaTitle }}</h3>
+          <span class="hidden text-xs text-gray-400 dark:text-gray-500 sm:inline">o que move a linha tracejada</span>
+          <span class="flex-1"></span>
+          <router-link to="/calendar" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Calendário</router-link>
+        </div>
+        <div v-if="agendaDays.length > 0" class="flex flex-col">
+          <div
+            v-for="group in agendaDays"
+            :key="group.key"
+            class="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-3 border-b border-gray-100 py-2.5 dark:border-white/[0.06] sm:grid-cols-[6rem_minmax(0,1fr)_7.5rem]"
+          >
+            <span class="pt-0.5 text-[13px] font-semibold" :class="group.overdue ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'">{{ group.label }}</span>
+            <div class="flex min-w-0 flex-col gap-1.5">
+              <router-link
+                v-for="item in group.items"
+                :key="item.key"
+                :to="item.to"
+                class="-mx-1.5 flex items-center gap-2.5 rounded-md px-1.5 py-0.5 text-sm transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.03]"
+              >
+                <span class="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-100">
+                  {{ item.name }}
+                  <span v-if="item.meta" class="text-xs text-gray-400 dark:text-gray-500">· {{ item.meta }}</span>
+                </span>
+                <span class="shrink-0 font-semibold tabular-nums" :class="item.effect > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-white'">
+                  {{ visible ? formatSigned(item.effect) : '••••••' }}
+                </span>
+              </router-link>
+              <span class="text-xs tabular-nums text-gray-400 dark:text-gray-500 sm:hidden">{{ group.balanceText }}</span>
+            </div>
+            <span class="hidden pt-0.5 text-right text-xs tabular-nums text-gray-400 dark:text-gray-500 sm:block">{{ group.balanceText }}</span>
+          </div>
+          <p v-if="agendaHiddenCount > 0" class="pt-2 text-xs text-gray-400 dark:text-gray-500">
+            + {{ agendaHiddenCount }} {{ agendaHiddenCount === 1 ? 'lançamento' : 'lançamentos' }} até o fim do mês
+          </p>
+        </div>
+        <p v-else class="py-4 text-sm text-gray-500 dark:text-gray-400">{{ agendaEmptyText }}</p>
+      </section>
 
       <!-- Coluna lateral -->
-      <div class="space-y-6">
-        <!-- Fluxo de caixa -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4" /></svg>
-              Fluxo de caixa
-            </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('fluxo')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('fluxo') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('fluxo') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div v-if="hasCashFlowSummary">
-            <apexchart type="bar" height="220" :options="cashFlowSummaryChartOptions" :series="cashFlowSummaryChartSeries" />
-          </div>
-          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhuma movimentação neste mês.</p>
-        </div>
+      <aside class="flex min-w-0 flex-col gap-7">
+        <section aria-label="Resultado do mês" class="flex flex-col gap-2 rounded-2xl bg-gray-50 p-4 dark:bg-white/[0.03]">
+          <span class="text-sm text-gray-500 dark:text-gray-400">Resultado do mês</span>
+          <span class="text-2xl font-semibold tabular-nums" :class="monthResult >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
+            {{ visible ? formatSigned(monthResult) : '••••••' }}
+          </span>
+          <div class="flex justify-between text-[13px]"><span class="text-gray-500 dark:text-gray-400">Entradas</span><span class="tabular-nums text-gray-900 dark:text-white">{{ mask(monthIncome) }}</span></div>
+          <div class="flex justify-between text-[13px]"><span class="text-gray-500 dark:text-gray-400">Saídas</span><span class="tabular-nums text-gray-900 dark:text-white">{{ mask(monthExpense) }}</span></div>
+          <div class="flex justify-between text-xs text-gray-400 dark:text-gray-500"><span>{{ previousMonthName }}</span><span class="tabular-nums">{{ visible ? formatSigned(previousResult) : '••••••' }}</span></div>
+        </section>
 
-        <!-- Orçamentos de despesas -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              Orçamentos de despesas
+        <section aria-label="Gastos do mês" class="flex flex-col gap-2.5">
+          <div class="flex items-baseline">
+            <h3 class="flex-1 text-[15px] font-semibold text-gray-900 dark:text-white">Gastos do mês</h3>
+            <router-link to="/graphs" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Gráficos</router-link>
+          </div>
+          <template v-if="categorySlices.length > 0">
+            <span class="flex h-3 gap-0.5 overflow-hidden rounded" role="img" :aria-label="`Gastos por categoria, total ${mask(monthExpense)}`">
+              <span
+                v-for="slice in categorySlices"
+                :key="slice.name"
+                :style="{ width: `${slice.share}%`, background: slice.color }"
+              ></span>
             </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('orcamentos')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('orcamentos') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('orcamentos') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div v-if="budgets.length > 0" class="space-y-4">
-            <div v-for="budget in budgets" :key="budget.budget_id" class="flex items-center gap-3">
-              <div
-                class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                :style="{ backgroundColor: (budget.color || '#6b7280') + '33' }"
-              >
-                <VIcon :name="budgetIconSlug(budget)" class="w-4 h-4" :style="{ color: budget.color || '#6b7280' }" />
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between mb-1.5 text-sm">
-                  <span class="text-gray-700 dark:text-gray-300 truncate">{{ budget.name }}</span>
-                  <span class="text-gray-500 dark:text-gray-400 shrink-0 ml-2">{{ isBalanceRevealed('orcamentos') ? formatCurrency(budget.current_spent) : '••••••' }}</span>
-                </div>
-                <ProgressBar :value="budgetUsagePercentage(budget)" :show-label="false" />
-              </div>
+            <div v-for="slice in categorySlices" :key="slice.name" class="flex items-center gap-2 text-[13px]">
+              <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: slice.color }"></span>
+              <span class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-300">{{ slice.name }}</span>
+              <span v-if="slice.overBudgetPct" class="shrink-0 rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600 dark:bg-red-500/[0.12] dark:text-red-400">
+                +{{ slice.overBudgetPct }}% do orçado
+              </span>
+              <span class="w-24 shrink-0 text-right tabular-nums text-gray-900 dark:text-white">{{ mask(slice.value) }}</span>
             </div>
-          </div>
-          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhum orçamento cadastrado ainda.</p>
-        </div>
+          </template>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-400">Nenhum gasto neste mês.</p>
+        </section>
 
-        <!-- Despesas por recorrência -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-              Despesas por recorrência
+        <section v-if="cardInvoices.length > 0 || cardsLimitTotal > 0" aria-label="Cartões" class="flex flex-col gap-1">
+          <div class="flex items-baseline">
+            <h3 class="flex-1 text-[15px] font-semibold text-gray-900 dark:text-white">Cartões</h3>
+            <router-link to="/credit-cards" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Todos</router-link>
+          </div>
+          <router-link
+            v-for="inv in cardInvoices"
+            :key="inv.id"
+            :to="`/credit-cards/${inv.cardId}/invoices`"
+            class="flex items-center justify-between gap-3 border-b border-gray-100 py-2 text-[13px] dark:border-white/[0.06]"
+          >
+            <span class="min-w-0 truncate text-gray-800 dark:text-gray-100">
+              {{ inv.cardName }}
+              <span class="text-xs" :class="inv.statusClass">{{ inv.statusText }}</span>
             </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('recorrencia')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('recorrencia') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('recorrencia') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div v-if="recurrenceTotal > 0" class="recurrence-donut">
-            <apexchart type="donut" height="240" :options="recurrenceChartOptions" :series="recurrenceChartSeries" />
-          </div>
-          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhuma despesa neste mês.</p>
-        </div>
+            <span class="shrink-0 font-semibold tabular-nums text-gray-900 dark:text-white">{{ mask(inv.amount) }}</span>
+          </router-link>
+          <span v-if="cardsLimitTotal > 0" class="pt-1 text-xs text-gray-400 dark:text-gray-500">
+            Limite livre {{ mask(cardsLimitFree) }} de {{ mask(cardsLimitTotal) }}
+          </span>
+        </section>
 
-        <!-- Cartões -->
-        <div class="bg-white dark:bg-gray-800 rounded-2xl p-5 shadow-sm border border-gray-100 dark:border-gray-700">
-          <h3 class="flex items-center justify-between text-sm font-semibold text-gray-800 dark:text-white mb-4">
-            <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h4M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-              Cartões
+        <section v-if="goals.length > 0" aria-label="Metas" class="flex flex-col gap-2">
+          <div class="flex items-baseline">
+            <h3 class="flex-1 text-[15px] font-semibold text-gray-900 dark:text-white">Metas</h3>
+            <router-link to="/goals" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Todas</router-link>
+          </div>
+          <div v-for="goal in goals" :key="goal.id" class="flex flex-col gap-1.5">
+            <div class="flex text-[13px]">
+              <span class="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-300">{{ goal.name }}</span>
+              <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ goal.pct }}%</span>
+            </div>
+            <span class="flex h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08]" role="img" :aria-label="`${goal.name}: ${goal.pct}%`">
+              <span class="rounded-full bg-brand-500" :style="{ width: `${Math.min(goal.pct, 100)}%` }"></span>
             </span>
-            <button
-              v-if="!showBalances"
-              @click="toggleBalanceReveal('cartoes')"
-              class="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 rounded-lg transition-colors"
-              :title="isBalanceRevealed('cartoes') ? 'Ocultar saldo' : 'Exibir saldo'"
-            >
-              <VIcon :name="isBalanceRevealed('cartoes') ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-            </button>
-          </h3>
-          <div v-if="creditCards.length > 0">
-            <div class="space-y-3">
-              <div class="flex items-center justify-between text-sm">
-                <span class="text-gray-500 dark:text-gray-400">Limite total</span>
-                <span class="font-medium text-gray-800 dark:text-white">{{ isBalanceRevealed('cartoes') ? formatCurrency(cardsLimitTotal) : '••••••' }}</span>
-              </div>
-              <div class="flex items-center justify-between text-sm">
-                <span class="text-gray-500 dark:text-gray-400">Total faturas a pagar</span>
-                <span class="font-medium text-red-600 dark:text-red-400">{{ isBalanceRevealed('cartoes') ? formatCurrency(totalFaturas) : '••••••' }}</span>
-              </div>
-              <div class="flex items-center justify-between text-sm">
-                <span class="text-gray-500 dark:text-gray-400">Limite total disponível</span>
-                <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ isBalanceRevealed('cartoes') ? formatCurrency(cardsLimitDisponivel) : '••••••' }}</span>
-              </div>
-            </div>
-
-            <div class="border-t border-gray-100 dark:border-gray-700 mt-4 pt-4 flex items-center justify-between">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Fatura total</p>
-                <p class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{{ currentMonthLabel }}</p>
-              </div>
-              <p class="text-xl font-bold text-gray-800 dark:text-white">{{ isBalanceRevealed('cartoes') ? formatCurrency(totalFaturas) : '••••••' }}</p>
-            </div>
           </div>
-          <p v-else class="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">Nenhum cartão cadastrado.</p>
-        </div>
-      </div>
+        </section>
+      </aside>
     </div>
   </AdminLayout>
 
@@ -521,15 +302,24 @@
 </template>
 
 <script setup lang="ts">
+// Resumo. Regras de dado (mesmas de Gráficos):
+// - Saldo: só contas ativas e fora de "fora dos totais"; efetivadas contam
+//   no saldo real, pendentes e faturas a pagar só no previsto.
+// - Pagamento de fatura ("Pagamento Cartão"/"Pagamento Antecipado") não é
+//   gasto nem entrada: a compra no cartão já conta.
+// - Entradas = receitas em conta; saídas = despesas de conta e cartão menos
+//   estornos de cartão.
+// - Limite livre = limite somado − todas as faturas não pagas.
 import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useEmbedded } from '@/composables/useEmbedded';
-import { monthRange } from '@/utils/dateRange';
+import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
+import { buildProjection, balanceEffect, type BalanceEvent } from '@/utils/dashboardProjection';
+import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
+import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices } from '@/utils/chartTheme';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
-import ProgressBar from '@/components/ui/ProgressBar.vue';
-import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
@@ -543,6 +333,7 @@ const { showBalances } = useBalanceVisibility();
 const { isEmbedded } = useEmbedded();
 
 const loading = ref(false);
+const loaded = ref(false);
 const selectedMonth = ref(new Date());
 
 // Menu flutuante de ação rápida (mesmo padrão de Transactions.vue/
@@ -588,383 +379,443 @@ const handleCardTransactionSaved = () => {
   fetchAll();
 };
 
-const accounts = ref<any[]>([]);
-const accountBalances = ref<Record<string, any>>({});
-const accountPrevisto = ref<Record<string, number>>({});
+// ─── Valores ocultos ────────────────────────────────────────────────────────
+// Com a preferência global oculta, o olho da página revela só enquanto a
+// tela estiver aberta (não persiste).
+const revealed = ref(false);
+const visible = computed(() => showBalances.value || revealed.value);
+const mask = (value: number) => (visible.value ? formatBRL(value) : '••••••');
 
-const saldoAtualPrev = ref(0);
-const categoryRanking = ref<{ name: string; color: string; total: number }[]>([]);
-const budgets = ref<any[]>([]);
+// ─── Estado bruto ───────────────────────────────────────────────────────────
+interface AgendaItem {
+  key: string;
+  day: string;
+  overdue: boolean;
+  name: string;
+  meta: string;
+  effect: number;
+  to: string;
+}
 
-const totalRecebido = ref(0);
-const totalGasto = ref(0);
-const totalRecebidoPrev = ref(0);
-const totalGastoPrev = ref(0);
-const totalFaturas = ref(0);
-const totalFaturasPrev = ref(0);
-const balancoTransferencia = ref(0);
+const CARD_PAYMENT_CATEGORIES = new Set(['Pagamento Cartão', 'Pagamento Antecipado']);
+const isCardPaymentLeg = (tx: any) => CARD_PAYMENT_CATEGORIES.has(tx.categories?.name);
 
-const recurrenceTotals = ref({ fixa: 0, parcelada: 0, variavel: 0 });
-
-const creditCards = ref<any[]>([]);
+const hasAccounts = ref(true);
+const baseBalance = ref(0);
+const overdueBeforeMonth = ref(0);
+const balanceEvents = ref<BalanceEvent[]>([]);
+const agendaItems = ref<AgendaItem[]>([]);
+const monthIncome = ref(0);
+const monthExpense = ref(0);
+const previousResult = ref(0);
+const categoryTotals = ref<{ id: string; name: string; color: string; value: number }[]>([]);
+const budgetByCategory = ref<Record<string, number>>({});
+const cardInvoices = ref<{ id: string; cardId: string; cardName: string; amount: number; statusText: string; statusClass: string }[]>([]);
 const cardsLimitTotal = ref(0);
+const cardsUnpaidTotal = ref(0);
+const goals = ref<{ id: string; name: string; pct: number }[]>([]);
 
-const formatCurrency = (value: number) => {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  }).format(value || 0);
-};
+const todayKey = ref(toDayKey(new Date()));
 
-// Revelação individual por quadro quando a preferência global está oculta —
-// não persiste, só enquanto a tela estiver aberta (mesmo padrão de
-// Accounts.vue/CreditCards.vue).
-const revealedBalances = ref<Record<string, boolean>>({});
-const isBalanceRevealed = (key: string) => showBalances.value || !!revealedBalances.value[key];
-const toggleBalanceReveal = (key: string) => {
-  revealedBalances.value[key] = !revealedBalances.value[key];
-};
-
-const balanceColorClass = (value: number) => {
-  if (value > 0) return 'text-emerald-600 dark:text-emerald-400';
-  if (value < 0) return 'text-red-600 dark:text-red-400';
-  return 'text-gray-800 dark:text-white';
-};
-
-const pctChange = (curr: number, prev: number) => {
-  if (prev === 0) return curr === 0 ? 0 : 100;
-  return ((curr - prev) / Math.abs(prev)) * 100;
-};
-
-// upIsGood=true: subir é bom (saldo/recebido) -> verde. upIsGood=false: subir é ruim (gasto/faturas) -> vermelho.
-const trendClass = (change: number, upIsGood: boolean) => {
-  const isUp = change >= 0;
-  const good = isUp === upIsGood;
-  return good ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
-};
-
-const trendLabel = (change: number) => {
-  const sign = change >= 0 ? '▲' : '▼';
-  return `${sign} ${Math.abs(Math.round(change))}%`;
-};
-
-const saldoAtual = computed(() => {
-  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.saldo_atual || 0), 0);
+// ─── Datas do mês selecionado ───────────────────────────────────────────────
+const monthInfo = computed(() => {
+  const year = selectedMonth.value.getFullYear();
+  const monthIndex = selectedMonth.value.getMonth();
+  const days = new Date(year, monthIndex + 1, 0).getDate();
+  const start = toDayKey(new Date(year, monthIndex, 1));
+  const end = toDayKey(new Date(year, monthIndex, days));
+  return { year, monthIndex, days, start, end };
 });
 
-const saldoInicial = computed(() => {
-  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.initial_balance || 0), 0);
-});
+const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const dayMonth = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+const dayLabel = (index: number) => `${String(index + 1).padStart(2, '0')}/${String(monthInfo.value.monthIndex + 1).padStart(2, '0')}`;
 
-const saldoPrevisto = computed(() => {
-  return accounts.value.reduce((sum, acc) => sum + (accountPrevisto.value[acc.id] || 0), 0);
-});
-
-const totalReceitasContas = computed(() => {
-  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.receitas || 0), 0);
-});
-
-const totalDespesasContas = computed(() => {
-  return accounts.value.reduce((sum, acc) => sum + (accountBalances.value[acc.id]?.despesas || 0), 0);
-});
-
-const saldoAtualChange = computed(() => pctChange(saldoAtual.value, saldoAtualPrev.value));
-const totalRecebidoChange = computed(() => pctChange(totalRecebido.value, totalRecebidoPrev.value));
-const totalGastoChange = computed(() => pctChange(totalGasto.value, totalGastoPrev.value));
-const totalFaturasChange = computed(() => pctChange(totalFaturas.value, totalFaturasPrev.value));
-
-const budgetUsagePercentage = (budget: any) => {
-  const limit = Number(budget.amount_limit) || 0;
-  const spent = Number(budget.current_spent) || 0;
-  if (limit === 0) return 0;
-  return Math.round((spent / limit) * 100);
+const relativeDayLabel = (key: string) => {
+  const today = new Date(`${todayKey.value}T12:00:00`);
+  const date = new Date(`${key}T12:00:00`);
+  const diff = Math.round((date.getTime() - today.getTime()) / 86_400_000);
+  if (diff === 0) return 'Hoje';
+  if (diff === 1) return 'Amanhã';
+  return `${WEEKDAYS[date.getDay()]}, ${dayMonth(key)}`;
 };
 
-// budget.icon vem de coalesce(icon_slug da categoria/orçamento, nome da tag) — só é um slug
-// válido do oh-vue-icons (VIcon) quando tem hífen; senão cai no ícone padrão.
-const budgetIconSlug = (budget: any) => {
-  const icon = budget.icon;
-  return typeof icon === 'string' && icon.includes('-') ? icon : 'md-category';
-};
-
-const categoryChartOptions = computed(() => {
-  // Lê isBalanceRevealed aqui pra virar dependência reativa do computed — os
-  // formatters abaixo só rodam quando o ApexCharts redesenha, então sem
-  // isso o gráfico não reagiria ao toggle de exibir/ocultar saldo.
-  const revealed = isBalanceRevealed('ranking');
-  const fmt = (val: number) => revealed ? formatCurrency(val) : '••••••';
-  return {
-  chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
-  plotOptions: { bar: { horizontal: true, borderRadius: 4, distributed: true } },
-  colors: categoryRanking.value.map(c => c.color || '#6b7280'),
-  dataLabels: {
-    enabled: true,
-    formatter: (val: number) => fmt(val),
-    style: { fontSize: '11px' }
-  },
-  xaxis: {
-    categories: categoryRanking.value.map(c => c.name),
-    labels: { formatter: (val: number) => fmt(Number(val)) }
-  },
-  legend: { show: false },
-  tooltip: { y: { formatter: (val: number) => fmt(val) } }
-  };
-});
-
-const categoryChartSeries = computed(() => [
-  { name: 'Gasto', data: categoryRanking.value.map(c => c.total) }
-]);
-
-const recurrenceTotal = computed(() => recurrenceTotals.value.fixa + recurrenceTotals.value.parcelada + recurrenceTotals.value.variavel);
-
-const recurrenceChartOptions = computed(() => {
-  const revealed = isBalanceRevealed('recorrencia');
-  const fmt = (val: number) => revealed ? formatCurrency(val) : '••••••';
-  return {
-  chart: { fontFamily: 'inherit', foreColor: '#9ca3af' },
-  labels: ['Fixas', 'Parceladas', 'Variáveis'],
-  colors: ['#3b82f6', '#f59e0b', '#ef4444'],
-  legend: { position: 'bottom', labels: { colors: '#9ca3af' } },
-  dataLabels: {
-    formatter: (val: number) => `${Math.round(val)}%`,
-    style: { colors: ['#ffffff'] },
-    dropShadow: { enabled: true, top: 0, left: 0, blur: 2, opacity: 0.45 }
-  },
-  plotOptions: {
-    pie: {
-      donut: {
-        labels: {
-          show: true,
-          total: { show: true, label: 'Total', color: '#9ca3af', formatter: () => fmt(recurrenceTotal.value) },
-          value: { color: '#e5e7eb', formatter: (val: string) => fmt(Number(val)) }
-        }
-      }
-    }
-  },
-  tooltip: { y: { formatter: (val: number) => fmt(val) } }
-  };
-});
-
-const recurrenceChartSeries = computed(() => [
-  recurrenceTotals.value.fixa,
-  recurrenceTotals.value.parcelada,
-  recurrenceTotals.value.variavel
-]);
-
-const hasCashFlowSummary = computed(() => totalRecebido.value !== 0 || totalGasto.value !== 0 || saldoAtual.value !== 0);
-
-const cashFlowSummaryChartOptions = computed(() => {
-  const revealed = isBalanceRevealed('fluxo');
-  const fmt = (val: number) => revealed ? formatCurrency(val) : '••••••';
-  return {
-  chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit' },
-  plotOptions: { bar: { borderRadius: 4, distributed: true, columnWidth: '50%' } },
-  colors: ['#10b981', '#ef4444', saldoAtual.value >= 0 ? '#10b981' : '#ef4444'],
-  dataLabels: {
-    enabled: true,
-    formatter: (val: number) => fmt(val),
-    style: { fontSize: '12px', colors: ['#ffffff'] },
-    dropShadow: { enabled: true, top: 0, left: 0, blur: 2, opacity: 0.45 }
-  },
-  xaxis: {
-    categories: ['Entradas', 'Saídas', 'Saldo Atual']
-  },
-  // Sem eixo Y — as 3 barras já mostram o valor exato no dataLabel; o eixo
-  // só ocupava espaço horizontal ("R$ 20.000,00") deixando as barras
-  // espremidas no card estreito da coluna lateral.
-  yaxis: {
-    labels: { show: false }
-  },
-  grid: { show: false, padding: { top: 20 } },
-  legend: { show: false },
-  tooltip: { y: { formatter: (val: number) => fmt(val) } }
-  };
-});
-
-const cashFlowSummaryChartSeries = computed(() => [
-  { name: 'Valor', data: [totalRecebido.value, totalGasto.value, saldoAtual.value] }
-]);
-
-const economiaMensal = computed(() => totalRecebido.value - totalGasto.value);
-
-const cardsLimitDisponivel = computed(() => cardsLimitTotal.value - totalFaturas.value);
-
-const currentMonthLabel = computed(() => {
-  const label = selectedMonth.value.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+const monthName = (date: Date) => {
+  const label = date.toLocaleDateString('pt-BR', { month: 'long' });
   return label.charAt(0).toUpperCase() + label.slice(1);
+};
+const previousMonthName = computed(() => monthName(new Date(monthInfo.value.year, monthInfo.value.monthIndex - 1, 1)));
+
+// ─── Curva do saldo ─────────────────────────────────────────────────────────
+const projection = computed(() =>
+  buildProjection({
+    monthStart: monthInfo.value.start,
+    daysInMonth: monthInfo.value.days,
+    today: todayKey.value,
+    base: baseBalance.value,
+    events: balanceEvents.value,
+    overdueBeforeMonth: overdueBeforeMonth.value,
+  })
+);
+
+const heroLabels = computed(() => {
+  if (projection.value.mode === 'past') return { main: `Saldo no fim de ${monthName(selectedMonth.value).toLowerCase()}`, end: 'Início do mês' };
+  if (projection.value.mode === 'future') return { main: 'Início do mês (previsto)', end: 'Fim do mês' };
+  return { main: 'Saldo nas contas hoje', end: 'Fim do mês' };
 });
 
-const toMonthParam = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  return `${year}-${month}-01`;
+const chartCaption = computed(() => {
+  if (projection.value.mode === 'past') return 'Saldo real dia a dia, só com lançamentos efetivados.';
+  if (projection.value.mode === 'future') return 'Previsto: saldo de hoje mais o que ainda vai entrar e sair, faturas incluídas.';
+  return 'Linha cheia: saldo real. Tracejada: saldo com o que ainda vai entrar e sair, faturas incluídas.';
+});
+
+const balanceChartSeries = computed(() => [
+  { name: 'Saldo', data: projection.value.actual },
+  { name: 'Previsto', data: projection.value.projected },
+]);
+
+const AXIS_DAYS = new Set(['1', '5', '10', '15', '20', '25', '30']);
+
+const balanceChartOptions = computed(() => {
+  const base = lineOptions();
+  const p = projection.value;
+  const show = visible.value;
+  const categories = Array.from({ length: monthInfo.value.days }, (_, i) => String(i + 1));
+  const minLabel = show ? `menor: ${formatCurrencyShort(p.min.value)}` : 'menor saldo';
+  const points = p.mode === 'past'
+    ? []
+    : [{
+        x: categories[p.min.index],
+        y: p.min.value,
+        marker: { size: 5, fillColor: '#f59e0b', strokeColor: '#18181b', strokeWidth: 2 },
+        label: { text: minLabel, borderWidth: 0, offsetY: -6, style: { background: 'transparent', color: '#fcd34d', fontSize: '11px' } },
+      }];
+  return {
+    ...base,
+    chart: { ...base.chart, type: 'line', id: 'dashboard-balance' },
+    colors: [SERIES_COLORS[0], SERIES_COLORS[0]],
+    stroke: { curve: 'straight' as const, width: 2, dashArray: [0, 5] },
+    markers: { size: 0, hover: { size: 4 } },
+    legend: { show: false },
+    xaxis: {
+      categories,
+      tickPlacement: 'on',
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+      tooltip: { enabled: false },
+      labels: { rotate: 0, hideOverlappingLabels: false, formatter: (v: string) => (AXIS_DAYS.has(String(v)) ? String(v) : '') },
+    },
+    yaxis: {
+      forceNiceScale: true,
+      labels: { formatter: (v: number) => (show ? formatCurrencyShort(v) : '••') },
+    },
+    annotations: {
+      xaxis: p.mode === 'current'
+        ? [{ x: categories[p.todayIndex], borderColor: '#71717a', strokeDashArray: 3, label: { text: 'hoje', borderWidth: 0, orientation: 'horizontal', style: { background: 'transparent', color: '#d4d4d8', fontSize: '11px' } } }]
+        : [],
+      yaxis: p.min.value < 0 ? [{ y: 0, borderColor: '#e66767', strokeDashArray: 0 }] : [],
+      points,
+    },
+    tooltip: {
+      ...base.tooltip,
+      shared: true,
+      x: { formatter: (v: number | string) => `Dia ${v}` },
+      y: { formatter: (v: number | null) => (v == null ? '' : show ? formatBRL(v) : '••••••') },
+    },
+  };
+});
+
+// ─── Próximos dias ──────────────────────────────────────────────────────────
+const AGENDA_LIMIT = 12;
+
+const agendaTitle = computed(() => {
+  if (projection.value.mode === 'past') return 'Não efetivadas no mês';
+  if (projection.value.mode === 'future') return 'Previstos no mês';
+  return 'Próximos dias';
+});
+
+const agendaEmptyText = computed(() => {
+  if (projection.value.mode === 'past') return 'Tudo efetivado neste mês.';
+  return 'Nada pendente até o fim do mês.';
+});
+
+const sortedAgenda = computed(() =>
+  [...agendaItems.value].sort((a, b) => (a.overdue === b.overdue ? a.day.localeCompare(b.day) : a.overdue ? -1 : 1))
+);
+
+const agendaHiddenCount = computed(() => Math.max(0, sortedAgenda.value.length - AGENDA_LIMIT));
+
+const agendaDays = computed(() => {
+  const groups: { key: string; label: string; overdue: boolean; balanceText: string; items: AgendaItem[] }[] = [];
+  const p = projection.value;
+  sortedAgenda.value.slice(0, AGENDA_LIMIT).forEach((item) => {
+    const key = item.overdue ? 'overdue' : item.day;
+    let group = groups.find((g) => g.key === key);
+    if (!group) {
+      const index = Number(item.day.slice(8, 10)) - 1;
+      const inMonth = item.day >= monthInfo.value.start && item.day <= monthInfo.value.end;
+      const dayBalance = !item.overdue && inMonth ? p.projected[index] : null;
+      group = {
+        key,
+        label: item.overdue ? 'Atrasadas' : relativeDayLabel(item.day),
+        overdue: item.overdue,
+        balanceText: dayBalance == null ? '' : `saldo ${mask(dayBalance)}`,
+        items: [],
+      };
+      groups.push(group);
+    }
+    group.items.push(item);
+  });
+  return groups;
+});
+
+// ─── Lateral ────────────────────────────────────────────────────────────────
+const monthResult = computed(() => monthIncome.value - monthExpense.value);
+
+const categorySlices = computed(() => {
+  const total = categoryTotals.value.reduce((s, c) => s + c.value, 0);
+  if (total <= 0) return [];
+  const byName: Record<string, string> = {};
+  categoryTotals.value.forEach((c) => { byName[c.name] = c.id; });
+  return foldSlices(categoryTotals.value, 5).map((slice) => {
+    const id = byName[slice.name];
+    const limit = slice.name !== 'Outras' && id ? budgetByCategory.value[id] : 0;
+    const overBudgetPct = limit && slice.value > limit ? Math.round(((slice.value - limit) / limit) * 100) : 0;
+    return {
+      name: slice.name,
+      value: slice.value,
+      color: slice.color || OTHER_COLOR,
+      share: (slice.value / total) * 100,
+      overBudgetPct,
+    };
+  });
+});
+
+const cardsLimitFree = computed(() => cardsLimitTotal.value - cardsUnpaidTotal.value);
+
+// ─── Carga ──────────────────────────────────────────────────────────────────
+const toMonthParam = (year: number, monthIndex: number) => `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
+
+const recurrenceMeta = (tx: any) => {
+  if (tx.subscription_id) return 'assinatura';
+  if (tx.recurrence_id && tx.installment_total) return `parcela ${tx.installment_number}/${tx.installment_total}`;
+  if (tx.recurrence_id) return 'fixa';
+  return '';
+};
+
+const txAgendaItem = (tx: any, overdue: boolean, accountNames: Record<string, string>): AgendaItem => {
+  const day = effectiveDayKey(tx.date);
+  const meta = overdue
+    ? [`venceu ${dayMonth(day)}`, accountNames[tx.account_id]].filter(Boolean).join(' · ')
+    : [recurrenceMeta(tx), accountNames[tx.account_id]].filter(Boolean).join(' · ');
+  return {
+    key: `tx-${tx.id}`,
+    day,
+    overdue,
+    name: tx.merchant_name || tx.categories?.name || (tx.type === 'income' ? 'Receita' : 'Despesa'),
+    meta,
+    effect: balanceEffect(tx.type, tx.amount, tx.fees),
+    to: `/transactions/${tx.type === 'income' ? 'income' : 'expense'}/${tx.id}`,
+  };
+};
+
+const invoiceAgendaItem = (inv: any, overdue: boolean): AgendaItem => {
+  const day = String(inv.due_date).slice(0, 10);
+  return {
+    key: `inv-${inv.id}`,
+    day,
+    overdue,
+    name: `Fatura ${inv.credit_cards?.name || 'do cartão'}`,
+    meta: overdue ? `venceu ${dayMonth(day)}` : inv.status === 'closed' ? 'fechada' : 'aberta',
+    effect: -Math.abs(Number(inv.total_amount) || 0),
+    to: `/credit-cards/${inv.credit_card_id}/invoices`,
+  };
+};
+
+const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories (name, color)';
+
+const loadGoals = async (workspaceId: string) => {
+  const { data: goalRows, error: goalsErr } = await supabase
+    .from('goals')
+    .select('id, name, mode, account_id, initial_balance, target_amount')
+    .eq('workspace_id', workspaceId);
+  if (goalsErr) throw goalsErr;
+  if (!goalRows?.length) return [];
+  const now = new Date();
+  const [{ data: deposits, error: depErr }, { data: balances, error: balErr }] = await Promise.all([
+    supabase.from('goal_deposits').select('goal_id, amount, is_withdrawal').in('goal_id', goalRows.map((g: any) => g.id)),
+    supabase.rpc('get_balances_for_month', { p_month: toMonthParam(now.getFullYear(), now.getMonth()), p_workspace_id: workspaceId }),
+  ]);
+  if (depErr) throw depErr;
+  if (balErr) throw balErr;
+  const balanceByAccount: Record<string, number> = {};
+  (balances || []).forEach((r: any) => { balanceByAccount[r.account_id] = Number(r.saldo_atual) || 0; });
+  const depositTotals: Record<string, number> = {};
+  (deposits || []).forEach((d: any) => {
+    depositTotals[d.goal_id] = (depositTotals[d.goal_id] || 0) + (d.is_withdrawal ? -Number(d.amount) : Number(d.amount));
+  });
+  return goalRows
+    .map((g: any) => {
+      const target = Number(g.target_amount) || 0;
+      const current = g.mode === 'account'
+        ? (g.account_id ? balanceByAccount[g.account_id] || 0 : 0)
+        : Number(g.initial_balance || 0) + (depositTotals[g.id] || 0);
+      return { id: g.id, name: g.name, pct: target > 0 ? Math.max(0, Math.round((current / target) * 100)) : 0 };
+    })
+    .filter((g) => g.pct < 100)
+    .sort((a, b) => b.pct - a.pct)
+    .slice(0, 3);
 };
 
 const fetchAll = async () => {
   if (!currentWorkspace.value) return;
   const workspaceId = currentWorkspace.value.id;
+  todayKey.value = toDayKey(new Date());
+  const { year, monthIndex, start, end } = monthInfo.value;
+  const today = todayKey.value;
+  const range = monthRange(year, monthIndex);
+  const prevDate = new Date(year, monthIndex - 1, 1);
+  const prevRange = monthRange(prevDate.getFullYear(), prevDate.getMonth());
+  const isFuture = today < start;
+  const isCurrent = !isFuture && today <= end;
 
   loading.value = true;
   try {
-    const selMonth = selectedMonth.value;
-    const currentMonthStart = new Date(selMonth.getFullYear(), selMonth.getMonth(), 1);
-    const prevMonthDate = new Date(selMonth.getFullYear(), selMonth.getMonth() - 1, 1);
-    // Filtros em `date` (efetivação, dia puro em 00:00 UTC) usam limites UTC.
-    const curRange = monthRange(currentMonthStart.getFullYear(), currentMonthStart.getMonth());
-    const prevRange = monthRange(prevMonthDate.getFullYear(), prevMonthDate.getMonth());
-
-    const currentMonth = selMonth.getMonth() + 1;
-    const currentYear = selMonth.getFullYear();
-    const prevMonth = prevMonthDate.getMonth() + 1;
-    const prevYear = prevMonthDate.getFullYear();
-
-    const [
-      accountsRes,
-      balancesRes,
-      prevBalancesRes,
-      categorySpendingRes,
-      categoriesRes,
-      budgetsRes,
-      tagSpendingRes,
-      currentTxRes,
-      prevTxRes,
-      invoicesRes,
-      prevInvoicesRes,
-      creditCardsRes,
-      transfersRes
-    ] = await Promise.all([
-      supabase.from('accounts').select('*, institutions (name, slug, logo_base64)').eq('workspace_id', workspaceId).eq('archived', false).order('is_default', { ascending: false }).order('name', { ascending: true }),
-      supabase.rpc('get_balances_for_month', { p_month: toMonthParam(currentMonthStart), p_workspace_id: workspaceId }),
-      supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevMonthDate), p_workspace_id: workspaceId }),
-      supabase.rpc('get_monthly_category_spending', { p_workspace_id: workspaceId, p_month: toMonthParam(currentMonthStart) }),
-      supabase.from('categories').select('id, name, color, type').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`),
-      // get_budget_status trava o "gasto atual" no mês corrente (view usa now()) — busca os orçamentos crus
-      // aqui e recalcula o gasto pro mês selecionado a partir do categorySpendingRes/tagSpendingRes abaixo.
-      supabase.from('budgets').select('id, category_id, tag_id, amount_limit, icon_slug, color, categories (name, icon_slug, color), tags (name, color)').eq('workspace_id', workspaceId),
-      supabase.from('transaction_tags').select('tag_id, transactions!inner (amount, type, date, workspace_id)')
-        .eq('transactions.workspace_id', workspaceId).eq('transactions.type', 'expense')
-        .gte('transactions.date', curRange.start).lte('transactions.date', curRange.end),
-      supabase.from('transactions').select('amount, type, date, installment_group_id, recurrence_id, subscription_id').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
-        .gte('date', curRange.start).lte('date', curRange.end),
-      supabase.from('transactions').select('amount, type').eq('workspace_id', workspaceId).in('type', ['income', 'expense'])
-        .gte('date', prevRange.start).lte('date', prevRange.end),
-      supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', currentMonth).eq('year', currentYear),
-      supabase.from('invoices').select('total_amount').eq('workspace_id', workspaceId).eq('month', prevMonth).eq('year', prevYear),
+    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows] = await Promise.all([
+      supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
+      supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevDate.getFullYear(), prevDate.getMonth()), p_workspace_id: workspaceId }),
+      supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).gte('date', range.start).lte('date', range.end),
+      supabase.from('transactions').select('amount, fees, type, account_id, credit_card_id, categories (name)').eq('workspace_id', workspaceId).in('type', ['income', 'expense']).gte('date', prevRange.start).lte('date', prevRange.end),
+      // Pendentes de conta com data antes de hoje (qualquer mês): atrasadas.
+      supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).eq('done', false).is('credit_card_id', null).not('account_id', 'is', null)
+        .in('type', ['income', 'expense']).lt('date', `${today}T00:00:00.000Z`).order('date', { ascending: true }).limit(100),
+      supabase.from('invoices').select('id, credit_card_id, due_date, total_amount, status, credit_cards (name)').eq('workspace_id', workspaceId).in('status', ['open', 'closed']),
+      supabase.from('invoices').select('id, credit_card_id, due_date, total_amount, status, credit_cards (name, archived)').eq('workspace_id', workspaceId).eq('month', monthIndex + 1).eq('year', year).order('due_date', { ascending: true }),
       supabase.from('credit_cards').select('id, limit_amount').eq('workspace_id', workspaceId).eq('archived', false),
-      supabase.from('transactions').select('amount').eq('workspace_id', workspaceId).eq('type', 'transfer')
-        .gte('date', curRange.start).lte('date', curRange.end)
+      supabase.from('budgets').select('category_id, amount_limit').eq('workspace_id', workspaceId).not('category_id', 'is', null),
+      loadGoals(workspaceId).catch((err) => {
+        console.error('Erro ao carregar metas do resumo:', err);
+        return [] as { id: string; name: string; pct: number }[];
+      }),
     ]);
+    for (const res of [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes]) {
+      if (res.error) throw res.error;
+    }
 
-    accounts.value = accountsRes.data || [];
-
-    // Saldos por conta (mês atual) — mesmo padrão de Accounts.vue: mapeia chaves da RPC (en) pra pt.
-    const balances: Record<string, any> = {};
-    const currentKey = toMonthParam(currentMonthStart).substring(0, 7);
-    accounts.value.forEach(acc => {
-      balances[acc.id] = { receitas: 0, despesas: 0, saldo_atual: Number(acc.initial_balance) || 0, initial_balance: Number(acc.initial_balance) || 0 };
+    // Contas que entram no saldo.
+    const accountNames: Record<string, string> = {};
+    const included = new Set<string>();
+    const excluded = new Set<string>();
+    (accountsRes.data || []).forEach((a: any) => {
+      accountNames[a.id] = a.name;
+      if (a.exclude_from_totals) excluded.add(a.id);
+      else included.add(a.id);
     });
-    (balancesRes.data || []).forEach((item: any) => {
-      const itemKey = String(item.month).substring(0, 7);
-      const parsed = {
-        receitas: Number(item.income || 0),
-        despesas: Number(item.expenses || 0),
-        saldo_atual: Number(item.saldo_atual || 0),
-        initial_balance: Number(item.initial_balance || 0)
-      };
-      balances[item.account_id] = itemKey === currentKey ? parsed : { ...parsed, receitas: 0, despesas: 0 };
+    hasAccounts.value = included.size > 0;
+    const inIncluded = (tx: any) => !tx.credit_card_id && included.has(tx.account_id);
+
+    const unpaid = (unpaidInvRes.data || []).filter((inv: any) => Number(inv.total_amount) > 0 && inv.due_date);
+
+    // Saldo antes do dia 1: efetivadas até o fim do mês anterior. No mês
+    // futuro já parte do previsto (pendentes) menos faturas que vencem antes.
+    const prevRows = (prevBalancesRes.data || []).filter((r: any) => included.has(r.account_id));
+    const invoicesBeforeMonth = unpaid
+      .filter((inv: any) => String(inv.due_date).slice(0, 10) < start)
+      .reduce((s: number, inv: any) => s + Number(inv.total_amount), 0);
+    baseBalance.value = isFuture
+      ? prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_previsto) || 0), 0) - invoicesBeforeMonth
+      : prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_atual) || 0), 0);
+
+    const monthTx = monthTxRes.data || [];
+    const accountTx = monthTx.filter(inIncluded);
+    const monthInvoices = unpaid.filter((inv: any) => {
+      const due = String(inv.due_date).slice(0, 10);
+      return due >= start && due <= end;
     });
-    accountBalances.value = balances;
+    balanceEvents.value = [
+      ...accountTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), effect: balanceEffect(tx.type, tx.amount, tx.fees), done: !!tx.done })),
+      ...monthInvoices.map((inv: any) => ({ day: String(inv.due_date).slice(0, 10), effect: -Number(inv.total_amount), done: false })),
+    ];
 
-    // Saldo total do mês anterior (só o agregado, pra badge de tendência).
-    saldoAtualPrev.value = (prevBalancesRes.data || []).reduce((sum: number, item: any) => sum + Number(item.saldo_atual || 0), 0);
+    // Atrasadas de meses anteriores (contas + faturas vencidas) só pesam no mês corrente.
+    const overdueTx = (overdueRes.data || []).filter(inIncluded);
+    overdueBeforeMonth.value = isCurrent
+      ? overdueTx.filter((tx: any) => effectiveDayKey(tx.date) < start).reduce((s: number, tx: any) => s + balanceEffect(tx.type, tx.amount, tx.fees), 0) - invoicesBeforeMonth
+      : 0;
 
-    // Previsto por conta = saldo atual (só efetivadas) + pendentes até o fim do
-    // mês, já com taxas — vem pronto da RPC (regra única, ver migration
-    // 20260924150000). Antes era somado aqui em cima de um saldo_atual que já
-    // incluía as pendentes, contando-as 2×.
-    const previsto: Record<string, number> = {};
-    (balancesRes.data || []).forEach((item: any) => {
-      previsto[item.account_id] = Number(item.saldo_previsto ?? item.saldo_atual ?? 0);
+    // Agenda (transferência entre contas fica de fora: não muda o total).
+    const agenda: AgendaItem[] = [];
+    if (isCurrent) {
+      overdueTx.forEach((tx: any) => agenda.push(txAgendaItem(tx, true, accountNames)));
+      unpaid.filter((inv: any) => String(inv.due_date).slice(0, 10) < today).forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, true)));
+      accountTx
+        .filter((tx: any) => !tx.done && tx.type !== 'transfer' && effectiveDayKey(tx.date) >= today)
+        .forEach((tx: any) => agenda.push(txAgendaItem(tx, false, accountNames)));
+      monthInvoices.filter((inv: any) => String(inv.due_date).slice(0, 10) >= today).forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
+    } else if (isFuture) {
+      accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, false, accountNames)));
+      monthInvoices.forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
+    } else {
+      accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, true, accountNames)));
+      monthInvoices.forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, true)));
+    }
+    agendaItems.value = agenda;
+
+    // Resultado do mês e gastos por categoria.
+    const isExcludedAccount = (tx: any) => !tx.credit_card_id && excluded.has(tx.account_id);
+    const flows = (rows: any[]) => {
+      let income = 0;
+      let expense = 0;
+      rows.forEach((tx: any) => {
+        if (isCardPaymentLeg(tx) || isExcludedAccount(tx)) return;
+        if (tx.type === 'income' && !tx.credit_card_id) income += Math.abs(Number(tx.amount) || 0) - Math.abs(Number(tx.fees) || 0);
+        else if (tx.type === 'income') expense -= Math.abs(Number(tx.amount) || 0);
+        else if (tx.type === 'expense') expense += Math.abs(Number(tx.amount) || 0) + Math.abs(Number(tx.fees) || 0);
+      });
+      return { income, expense };
+    };
+    const current = flows(monthTx);
+    monthIncome.value = current.income;
+    monthExpense.value = current.expense;
+    const previous = flows(prevTxRes.data || []);
+    previousResult.value = previous.income - previous.expense;
+
+    const totals: Record<string, { id: string; name: string; color: string; value: number }> = {};
+    monthTx.forEach((tx: any) => {
+      if (tx.type !== 'expense' || isCardPaymentLeg(tx) || isExcludedAccount(tx)) return;
+      const id = tx.category_id || 'sem-categoria';
+      if (!totals[id]) totals[id] = { id, name: tx.categories?.name || 'Sem categoria', color: tx.categories?.color || OTHER_COLOR, value: 0 };
+      totals[id].value += Math.abs(Number(tx.amount) || 0) + Math.abs(Number(tx.fees) || 0);
     });
-    accounts.value.forEach(acc => {
-      if (previsto[acc.id] === undefined) previsto[acc.id] = balances[acc.id]?.saldo_atual || 0;
-    });
-    accountPrevisto.value = previsto;
+    categoryTotals.value = Object.values(totals).filter((c) => c.value > 0);
 
-    // Ranking categorias: RPC devolve total só da category_id do lançamento (sem rollup pai←filho).
-    const categoriesById: Record<string, any> = {};
-    (categoriesRes.data || []).forEach((c: any) => { categoriesById[c.id] = c; });
-    const ranking = (categorySpendingRes.data || [])
-      .map((item: any) => {
-        const cat = categoriesById[item.category_id];
-        if (!cat || cat.type === 'income') return null;
-        return { name: cat.name, color: cat.color, total: Number(item.total_amount || 0) };
-      })
-      .filter((c: any) => c && c.total > 0)
-      .sort((a: any, b: any) => b.total - a.total)
-      .slice(0, 5);
-    categoryRanking.value = ranking as any;
+    const budgets: Record<string, number> = {};
+    (budgetsRes.data || []).forEach((b: any) => { budgets[b.category_id] = (budgets[b.category_id] || 0) + (Number(b.amount_limit) || 0); });
+    budgetByCategory.value = budgets;
 
-    // Gasto por categoria (mesmo mapa da ranking; chave = category_id exata) e por tag, pro mês selecionado.
-    const categorySpendingById: Record<string, number> = {};
-    (categorySpendingRes.data || []).forEach((item: any) => { categorySpendingById[item.category_id] = Number(item.total_amount || 0); });
-    const tagSpendingById: Record<string, number> = {};
-    (tagSpendingRes.data || []).forEach((row: any) => {
-      const amount = Number(row.transactions?.amount || 0);
-      tagSpendingById[row.tag_id] = (tagSpendingById[row.tag_id] || 0) + amount;
-    });
+    // Cartões: faturas que vencem no mês + limite livre.
+    const statusOf = (inv: any) => {
+      const due = inv.due_date ? String(inv.due_date).slice(0, 10) : '';
+      if (inv.status === 'paid') return { statusText: 'paga', statusClass: 'text-emerald-600 dark:text-emerald-400' };
+      if (due && due < today) return { statusText: `venceu ${dayMonth(due)}`, statusClass: 'text-red-600 dark:text-red-400' };
+      if (inv.status === 'closed') return { statusText: due ? `fechada · ${dayMonth(due)}` : 'fechada', statusClass: 'text-amber-600 dark:text-amber-300' };
+      return { statusText: due ? `aberta · vence ${dayMonth(due)}` : 'aberta', statusClass: 'text-gray-400 dark:text-gray-500' };
+    };
+    cardInvoices.value = (monthInvRes.data || [])
+      .filter((inv: any) => !inv.credit_cards?.archived)
+      .map((inv: any) => ({
+        id: inv.id,
+        cardId: inv.credit_card_id,
+        cardName: inv.credit_cards?.name || 'Cartão',
+        amount: Number(inv.total_amount) || 0,
+        ...statusOf(inv),
+      }));
+    cardsLimitTotal.value = (cardsRes.data || []).reduce((s: number, c: any) => s + (Number(c.limit_amount) || 0), 0);
+    cardsUnpaidTotal.value = unpaid.reduce((s: number, inv: any) => s + Number(inv.total_amount), 0);
 
-    // Orçamentos: top 4 por % de uso. get_budget_status trava o gasto no mês corrente (view usa now()),
-    // então recalcula aqui a partir dos mapas acima pra respeitar o mês selecionado no carrossel.
-    budgets.value = (budgetsRes.data || [])
-      .map((b: any) => ({
-        budget_id: b.id,
-        name: b.categories?.name || b.tags?.name || 'Orçamento',
-        icon: b.icon_slug || b.categories?.icon_slug || null,
-        color: b.color || b.categories?.color || b.tags?.color || null,
-        amount_limit: Number(b.amount_limit) || 0,
-        current_spent: b.category_id ? (categorySpendingById[b.category_id] || 0) : (tagSpendingById[b.tag_id] || 0)
-      }))
-      .sort((a: any, b: any) => budgetUsagePercentage(b) - budgetUsagePercentage(a))
-      .slice(0, 4);
-
-    // Total recebido/gasto do mês + classificação por recorrência — uma query só reaproveitada nos 2.
-    let recebido = 0;
-    let gasto = 0;
-    const recurrence = { fixa: 0, parcelada: 0, variavel: 0 };
-
-    (currentTxRes.data || []).forEach((tx: any) => {
-      const amount = Number(tx.amount) || 0;
-      if (tx.type === 'income') {
-        recebido += amount;
-      } else if (tx.type === 'expense') {
-        gasto += amount;
-        if (tx.installment_group_id) recurrence.parcelada += amount;
-        else if (tx.subscription_id || tx.recurrence_id) recurrence.fixa += amount; // assinatura ou fixa mensal
-        else recurrence.variavel += amount;
-      }
-    });
-    totalRecebido.value = recebido;
-    totalGasto.value = gasto;
-    recurrenceTotals.value = recurrence;
-
-    let recebidoPrev = 0;
-    let gastoPrev = 0;
-    (prevTxRes.data || []).forEach((tx: any) => {
-      const amount = Number(tx.amount) || 0;
-      if (tx.type === 'income') recebidoPrev += amount;
-      else if (tx.type === 'expense') gastoPrev += amount;
-    });
-    totalRecebidoPrev.value = recebidoPrev;
-    totalGastoPrev.value = gastoPrev;
-
-    totalFaturas.value = (invoicesRes.data || []).reduce((sum: number, inv: any) => sum + Number(inv.total_amount || 0), 0);
-    totalFaturasPrev.value = (prevInvoicesRes.data || []).reduce((sum: number, inv: any) => sum + Number(inv.total_amount || 0), 0);
-
-    creditCards.value = creditCardsRes.data || [];
-    cardsLimitTotal.value = creditCards.value.reduce((sum: number, c: any) => sum + (Number(c.limit_amount) || 0), 0);
-
-    balancoTransferencia.value = (transfersRes.data || []).reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0);
+    goals.value = goalRows;
+    loaded.value = true;
   } catch (err) {
     console.error('Erro ao carregar resumo:', err);
   } finally {
@@ -984,15 +835,3 @@ watch(selectedMonth, () => {
   fetchAll();
 });
 </script>
-
-<style>
-/* src/assets/main.css força .apexcharts-text pra dark:!fill-gray-400 (!important) globalmente,
-   deixando o texto do centro do donut com pouco contraste no card escuro. Sobrescreve só aqui
-   com especificidade maior (classe repetida) pra vencer independente da ordem de carga do CSS. */
-.recurrence-donut.recurrence-donut .apexcharts-text {
-  fill: #374151 !important;
-}
-.dark .recurrence-donut.recurrence-donut .apexcharts-text {
-  fill: #f3f4f6 !important;
-}
-</style>
