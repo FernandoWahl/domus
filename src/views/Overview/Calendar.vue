@@ -1,469 +1,796 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb pageTitle="Calendário" />
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+      <!-- Lateral (desktop): novo, mês pequeno e camadas -->
+      <aside class="hidden flex-col gap-6 lg:flex">
+        <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg bg-brand-500 text-sm font-semibold text-gray-900 transition-colors hover:bg-brand-600 justify-center" @click="openNewEvent(selected)"><ActionIcon name="plus" size="sm" />
+          Novo evento
+        </button>
 
-    <div class="flex flex-col lg:flex-row gap-3 lg:gap-4 items-start">
-      <div class="calendar-compact flex-1 min-w-0 w-full rounded-2xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-white/[0.03]">
-        <!-- Toggle de "Visão" (mesmo layout do toggle Despesas/Receitas de
-             Categories.vue) — hoje só existe a financeira, mas o calendário
-             é pensado pra futuramente ganhar outras visões (ex: Eventos)
-             sem trocar de tela. Adicionar uma nova visão = só empilhar em
-             `calendarViews` e ramificar o conteúdo renderizado
-             (dayCellContent/DayDetailPanel) conforme `activeView`. -->
-        <div class="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl w-fit mb-3">
-          <button
-            v-for="view in calendarViews"
-            :key="view.id"
-            type="button"
-            @click="activeView = view.id"
-            class="px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200"
-            :class="activeView === view.id ? 'bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm' : 'text-gray-500 hover:text-gray-700 dark:text-gray-400'"
-          >
-            {{ view.label }}
-          </button>
-          <button
-            type="button"
-            disabled
-            class="px-4 py-2 text-sm font-medium rounded-lg text-gray-400 dark:text-gray-600 cursor-not-allowed"
-          >
-            Eventos <span class="text-xs">(Em breve)</span>
-          </button>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between text-sm font-semibold text-gray-900 dark:text-white">
+            <span>{{ monthYearLabel(miniMonth) }}</span>
+            <span class="flex gap-1">
+              <button type="button" class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.05] dark:hover:text-gray-200" aria-label="Mês anterior" @click="miniMonth = addMonths(miniMonth, -1)">‹</button>
+              <button type="button" class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-white/[0.05] dark:hover:text-gray-200" aria-label="Próximo mês" @click="miniMonth = addMonths(miniMonth, 1)">›</button>
+            </span>
+          </div>
+          <div class="grid grid-cols-7 gap-0.5 text-center text-[11px]">
+            <span v-for="name in WEEKDAY_HEADERS" :key="name" class="py-1 text-gray-400 dark:text-gray-500">{{ name.charAt(0) }}</span>
+            <template v-for="(week, w) in miniWeeks" :key="w">
+              <button
+                v-for="(day, d) in week"
+                :key="`${w}-${d}`"
+                type="button"
+                :disabled="!day"
+                class="h-7 rounded-full tabular-nums transition-colors"
+                :class="miniDayClass(day)"
+                :aria-label="day ? dayMonthLong(day) : undefined"
+                @click="day && selectDay(day)"
+              >{{ day ? Number(day.slice(8, 10)) : '' }}</button>
+            </template>
+          </div>
         </div>
 
-        <FullCalendar ref="calendarRef" :options="calendarOptions">
-          <template #dayCellContent="arg">
-            <div class="flex flex-col items-center gap-0.5 py-0.5">
-              <span>{{ arg.dayNumberText.replace('.', '') }}</span>
-              <div v-if="daySummaries[isoDate(arg.date)]" class="flex gap-0.5">
-                <span v-if="daySummaries[isoDate(arg.date)].receitas > 0" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span v-if="daySummaries[isoDate(arg.date)].despesas > 0" class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
-                <span v-if="daySummaries[isoDate(arg.date)].cartoes > 0" class="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-              </div>
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">Domus</span>
+          <LayerToggle
+            v-for="cal in localCalendars"
+            :key="cal.id"
+            :model-value="!hiddenCalendars.includes(cal.id)"
+            :label="cal.name"
+            :color="cal.color"
+            @update:model-value="toggleCalendar(cal.id)"
+          />
+        </div>
+
+        <div v-for="account in agenda.googleAccounts.value" :key="account.id" class="flex flex-col gap-1.5">
+          <span class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+            <span class="truncate normal-case tracking-normal" :title="account.google_email">{{ account.google_email }}</span>
+            <span v-if="account.status === 'error'" class="shrink-0 rounded bg-red-50 px-1 text-[10px] text-red-600 dark:bg-red-500/[0.12] dark:text-red-400" :title="account.last_error || ''">reconectar</span>
+          </span>
+          <LayerToggle
+            v-for="cal in googleCalendarsOf(account.id)"
+            :key="cal.id"
+            :model-value="!hiddenCalendars.includes(cal.id)"
+            :label="cal.name"
+            :color="cal.color"
+            @update:model-value="toggleCalendar(cal.id)"
+          />
+          <span v-if="!googleCalendarsOf(account.id).length" class="text-xs text-gray-400 dark:text-gray-500">Nenhuma agenda escolhida</span>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <button type="button" class="inline-flex items-center gap-1.5 self-start text-xs font-medium text-brand-600 hover:underline dark:text-brand-400" @click="showCalendarsModal = true"><ActionIcon name="settings" size="sm" />Gerenciar agendas e Google</button>
+          <button
+            v-if="agenda.googleAccounts.value.length"
+            type="button"
+            class="self-start text-xs text-gray-500 hover:text-gray-800 disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-200"
+            :disabled="syncingGoogle"
+            @click="syncGoogleNow"
+          >{{ syncingGoogle ? 'Sincronizando…' : 'Sincronizar Google agora' }}</button>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">Financeiro</span>
+          <LayerToggle
+            v-for="layer in LAYERS"
+            :key="layer.id"
+            v-model="layers[layer.id]"
+            :label="layer.label"
+            :color="layerColors[layer.id]"
+          />
+        </div>
+      </aside>
+
+      <section class="flex min-w-0 flex-col gap-4">
+        <!-- Barra: navegação + visão -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <h2 class="mr-1 text-xl font-semibold text-gray-800 dark:text-white/90">Calendário</h2>
+          <div class="flex h-10 items-center rounded-lg border border-gray-300 dark:border-white/[0.1]">
+            <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" :aria-label="`${stepLabel} anterior`" @click="step(-1)">‹</button>
+            <span class="min-w-[9.5rem] px-1 text-center text-sm font-semibold text-gray-900 dark:text-white">{{ periodLabel }}</span>
+            <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" :aria-label="`Próximo ${stepLabel.toLowerCase()}`" @click="step(1)">›</button>
+          </div>
+          <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-300 dark:hover:bg-white/[0.04] justify-center" @click="selectDay(today)"><ActionIcon name="today" size="sm" />Hoje</button>
+          <span class="flex-1"></span>
+          <button
+            v-if="!showBalances"
+            type="button"
+            class="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-400 dark:hover:bg-white/[0.04]"
+            :title="revealed ? 'Ocultar valores' : 'Mostrar valores'"
+            :aria-pressed="revealed"
+            @click="revealed = !revealed"
+          >
+            <VIcon :name="revealed ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
+          </button>
+          <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg bg-brand-500 px-3 text-sm font-semibold text-gray-900 hover:bg-brand-600 lg:hidden justify-center" @click="openNewEvent(selected)"><ActionIcon name="plus" size="sm" />Evento</button>
+          <div role="tablist" aria-label="Visão" class="flex w-full gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-white/[0.07] dark:bg-white/[0.03] sm:w-auto">
+            <button
+              v-for="option in VIEWS"
+              :key="option.id"
+              type="button"
+              role="tab"
+              :aria-selected="view === option.id"
+              class="h-8 flex-1 rounded-md px-3 text-sm transition-colors sm:flex-none"
+              :class="view === option.id ? 'bg-white font-semibold text-gray-900 shadow-sm dark:bg-white/[0.1] dark:text-white' : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
+              @click="view = option.id"
+            >{{ option.label }}</button>
+          </div>
+        </div>
+
+        <!-- Camadas (celular) -->
+        <div class="-mt-1 flex flex-wrap gap-2 lg:hidden">
+          <LayerToggle
+            v-for="cal in shownCalendars"
+            :key="cal.id"
+            variant="pill"
+            :model-value="!hiddenCalendars.includes(cal.id)"
+            :label="cal.name"
+            :color="cal.color"
+            @update:model-value="toggleCalendar(cal.id)"
+          />
+          <LayerToggle
+            v-for="layer in LAYERS"
+            :key="layer.id"
+            v-model="layers[layer.id]"
+            variant="pill"
+            :label="layer.label"
+            :color="layerColors[layer.id]"
+          />
+          <button type="button" class="inline-flex items-center gap-1.5 h-8 px-2 text-xs font-medium text-brand-600 dark:text-brand-400" @click="showCalendarsModal = true"><ActionIcon name="settings" size="sm" />Agendas…</button>
+        </div>
+
+        <!-- Faixa do período -->
+        <section aria-label="Resumo do período" class="grid grid-cols-2 border-y border-gray-200 dark:border-white/[0.07] sm:grid-cols-4">
+          <div v-for="(stat, i) in stats" :key="stat.label" class="flex flex-col gap-0.5 py-3" :class="statCellClass(i)">
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ stat.label }}</span>
+            <span class="text-base font-semibold tabular-nums sm:text-lg" :class="stat.tone">{{ stat.value }}</span>
+          </div>
+        </section>
+
+        <p v-if="loadError" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/[0.1] dark:text-red-300">
+          {{ loadError }}
+          <button type="button" class="inline-flex items-center gap-1.5 ml-2 font-semibold underline" @click="reloadAll"><ActionIcon name="sync" size="sm" />Tentar de novo</button>
+        </p>
+
+        <div v-if="!timeline.data.value && timeline.loading.value" class="h-96 animate-pulse rounded-xl bg-gray-100 dark:bg-white/[0.03]" aria-busy="true" aria-label="Carregando calendário"></div>
+
+        <div v-else-if="timeline.data.value" :class="{ 'opacity-60 transition-opacity': timeline.loading.value || agenda.loading.value }">
+          <!-- Agenda -->
+          <CalendarDayList
+            v-if="view === 'agenda'"
+            :days="visibleDays"
+            :items-by-day="itemsByDay"
+            :events-by-day="eventsByDay"
+            :calendars-by-id="calendarsById"
+                :layer-colors="layerColors"
+            :balances="balances"
+            :today="today"
+            :visible="visible"
+            :overdue="visibleDays.includes(today) ? overdueItems : []"
+            :busy-id="busyId"
+            @mark-done="markDone"
+            @select="openDay"
+            @open-event="openEvent"
+          />
+
+          <!-- Semana: grade de horas no computador, lista no celular -->
+          <template v-else-if="view === 'week'">
+            <div class="hidden lg:block">
+              <CalendarWeekGrid
+                :days="visibleDays"
+                :items-by-day="itemsByDay"
+                :events-by-day="eventsByDay"
+                :calendars-by-id="calendarsById"
+                :layer-colors="layerColors"
+                :balances="balances"
+                :today="today"
+                :visible="visible"
+                @select="openDay"
+                @open-event="openEvent"
+                @create="openNewEvent"
+              />
+            </div>
+            <div class="lg:hidden">
+              <CalendarDayList
+                show-empty
+                :days="visibleDays"
+                :items-by-day="itemsByDay"
+                :events-by-day="eventsByDay"
+                :calendars-by-id="calendarsById"
+                :layer-colors="layerColors"
+                :balances="balances"
+                :today="today"
+                :visible="visible"
+                :overdue="visibleDays.includes(today) ? overdueItems : []"
+                :busy-id="busyId"
+                @mark-done="markDone"
+                @select="openDay"
+                @open-event="openEvent"
+              />
             </div>
           </template>
-        </FullCalendar>
 
-        <!-- Tooltip do mapa de calor — segue o mouse. `title` nativo não é
-             confiável (delay do SO, não aparece em automação/alguns setups),
-             então renderiza a própria caixa. -->
-        <Teleport to="body">
-          <div
-            v-if="heatTooltip.visible"
-            class="fixed z-[9999] pointer-events-none px-2.5 py-1.5 rounded-lg text-xs font-medium text-white bg-gray-900 dark:bg-gray-700 shadow-lg whitespace-nowrap"
-            :style="{ left: `${heatTooltip.x + 12}px`, top: `${heatTooltip.y + 12}px` }"
-          >
-            {{ heatTooltip.text }}
+          <!-- Mês e Calor: grade + painel do dia -->
+          <div v-else class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+            <div class="flex min-w-0 flex-col gap-3">
+              <CalendarMonthGrid
+                :selected="selected"
+                :today="today"
+                :heat="view === 'heat'"
+                :items-by-day="itemsByDay"
+                :events-by-day="eventsByDay"
+                :calendar-colors="calendarColors"
+                :layer-colors="layerColors"
+                :heat-values="heatValues"
+                :heat-unit="heatMetric === 'eventos' ? 'count' : 'money'"
+                :heat-max="heatMax"
+                :visible="visible"
+                @select="selected = $event"
+              />
+              <div v-if="view === 'heat'" class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-gray-500 dark:text-gray-400">
+                <span>{{ heatMetric === 'eventos' ? 'Eventos no dia' : 'Gasto no dia' }}</span>
+                <span class="flex gap-0.5" aria-hidden="true">
+                  <span v-for="color in HEAT_RAMP" :key="color" class="h-2.5 w-5 rounded-sm" :style="{ background: color }"></span>
+                </span>
+                <span class="tabular-nums">até {{ heatMaxLabel }}</span>
+                <span class="flex-1"></span>
+                <template v-if="heatMetric === 'gasto'">
+                  <span>Escala</span>
+                  <div class="flex gap-1 rounded-md border border-gray-200 bg-gray-50 p-0.5 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                    <button
+                      v-for="option in HEAT_SCALES"
+                      :key="option.id"
+                      type="button"
+                      :aria-pressed="heatScale === option.id"
+                      class="h-7 rounded px-2.5"
+                      :class="heatScale === option.id ? 'bg-white font-semibold text-gray-900 shadow-sm dark:bg-white/[0.1] dark:text-white' : 'hover:text-gray-800 dark:hover:text-gray-200'"
+                      @click="heatScale = option.id"
+                    >{{ option.label }}</button>
+                  </div>
+                </template>
+                <div class="flex gap-1 rounded-md border border-gray-200 bg-gray-50 p-0.5 dark:border-white/[0.07] dark:bg-white/[0.03]">
+                  <button
+                    v-for="option in HEAT_METRICS"
+                    :key="option.id"
+                    type="button"
+                    :aria-pressed="heatMetric === option.id"
+                    class="h-7 rounded px-2.5"
+                    :class="heatMetric === option.id ? 'bg-white font-semibold text-gray-900 shadow-sm dark:bg-white/[0.1] dark:text-white' : 'hover:text-gray-800 dark:hover:text-gray-200'"
+                    @click="heatMetric = option.id"
+                  >{{ option.label }}</button>
+                </div>
+              </div>
+              <p v-else class="text-xs text-gray-400 dark:text-gray-500">No canto do dia: quanto entra ou sai (sublinhado tracejado = tem pendente). Etiquetas coloridas: eventos.</p>
+            </div>
+
+            <!-- Painel do dia -->
+            <aside class="flex flex-col gap-3" aria-live="polite">
+              <div class="flex flex-col">
+                <span class="text-sm capitalize text-gray-500 dark:text-gray-400">{{ weekdayLong(selected) }}</span>
+                <span class="text-xl font-semibold text-gray-900 dark:text-white">{{ dayMonthLong(selected) }}</span>
+                <span class="text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ selectedSubtitle }}</span>
+              </div>
+              <div v-if="(eventsByDay[selected] || []).length" class="flex flex-col">
+                <CalendarEventItem
+                  v-for="o in eventsByDay[selected]"
+                  :key="o.key"
+                  :occurrence="o"
+                  :color="calendarsById[o.event.calendar_id]?.color || '#a1a1aa'"
+                  :calendar-name="calendarsById[o.event.calendar_id]?.name || ''"
+                  @open="openEvent"
+                />
+              </div>
+              <div v-if="selected === today && overdueItems.length" class="flex flex-col">
+                <span class="text-xs font-semibold text-red-600 dark:text-red-400">Atrasadas</span>
+                <CalendarItemRow v-for="item in overdueItems" :key="item.key" :item="item" :color="layerColors[item.layer]" :visible="visible" :busy="busyId === item.txId" @mark-done="markDone" />
+              </div>
+              <div class="flex flex-col divide-y divide-gray-100 dark:divide-white/[0.06]">
+                <CalendarItemRow v-for="item in itemsByDay[selected] || []" :key="item.key" :item="item" :color="layerColors[item.layer]" :visible="visible" :busy="busyId === item.txId" @mark-done="markDone" />
+              </div>
+              <p v-if="!(itemsByDay[selected] || []).length && !(eventsByDay[selected] || []).length" class="text-sm text-gray-500 dark:text-gray-400">Nada neste dia.</p>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" :class="PANEL_BUTTON" @click="openNewEvent(selected)"><ActionIcon name="plus" size="sm" />Evento</button>
+                <button type="button" :class="PANEL_BUTTON" @click="openNew('expense')"><ActionIcon name="plus" size="sm" />Despesa</button>
+                <button type="button" :class="PANEL_BUTTON" @click="openNew('income')"><ActionIcon name="plus" size="sm" />Receita</button>
+              </div>
+            </aside>
           </div>
-        </Teleport>
-      </div>
-
-      <DayDetailPanel
-        :date="selectedDate"
-        :summary="selectedSummary"
-        :loading="loading"
-        :min-expense="minExpense"
-        :max-expense="maxExpense"
-      />
+        </div>
+      </section>
     </div>
   </AdminLayout>
+
+  <Teleport to="body">
+    <TransactionModal
+      :is-open="showTransactionModal"
+      :initial-type="newType"
+      :initial-date="selected"
+      :allowed-methods="['account']"
+      @close="showTransactionModal = false"
+      @save="onTransactionSaved"
+    />
+    <EventModal
+      :show="showEventModal"
+      :calendars="agenda.calendars.value"
+      :event="editingEvent"
+      :initial-day="eventDay"
+      :initial-time="eventTime"
+      :google-accounts="agenda.googleAccounts.value"
+      :occurrence-day="editingEvent ? eventDay : null"
+      @close="showEventModal = false"
+      @saved="onEventSaved"
+    />
+    <CalendarsModal
+      :show="showCalendarsModal"
+      :calendars="agenda.calendars.value"
+      :save-calendar="saveCalendar"
+      :delete-calendar="deleteCalendar"
+      :layers="LAYERS"
+      :layer-colors="layerColors"
+      :google-accounts="agenda.googleAccounts.value"
+      :embedded="isEmbedded"
+      :connect-google="connectGoogle"
+      :sync-google="syncGoogleAccount"
+      :disconnect-google="disconnectGoogle"
+      :set-calendar-enabled="agenda.setCalendarEnabled"
+      :set-calendar-writable="agenda.setCalendarWritable"
+      @update:layer-colors="layerColors = $event"
+      @close="showCalendarsModal = false"
+    />
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from "vue";
-import AdminLayout from "@/components/layout/AdminLayout.vue";
-import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
-import DayDetailPanel from "@/components/calendar/DayDetailPanel.vue";
-import FullCalendar from "@fullcalendar/vue3";
-import dayGridPlugin from "@fullcalendar/daygrid";
-import interactionPlugin from "@fullcalendar/interaction";
-import ptBrLocale from "@fullcalendar/core/locales/pt-br";
-import { useWorkspaceStore } from "@/stores/workspace";
-import { storeToRefs } from "pinia";
-import { supabase } from "@/lib/supabase";
+import ActionIcon from '@/components/ui/ActionIcon.vue';
+// Calendário: eventos do Domus + linha do tempo financeira em quatro visões
+// (Agenda, Semana, Mês e Calor). Visão, camadas, agendas ocultas e escala do
+// calor ficam guardadas no navegador.
+import { ref, computed, watch, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { storeToRefs } from 'pinia';
+import AdminLayout from '@/components/layout/AdminLayout.vue';
+import CalendarMonthGrid from '@/components/calendar/CalendarMonthGrid.vue';
+import CalendarDayList from '@/components/calendar/CalendarDayList.vue';
+import CalendarWeekGrid from '@/components/calendar/CalendarWeekGrid.vue';
+import CalendarItemRow from '@/components/calendar/CalendarItemRow.vue';
+import CalendarEventItem from '@/components/calendar/CalendarEventItem.vue';
+import EventModal from '@/components/calendar/EventModal.vue';
+import CalendarsModal from '@/components/calendar/CalendarsModal.vue';
+import LayerToggle from '@/components/calendar/LayerToggle.vue';
+import TransactionModal from '@/components/financial/TransactionModal.vue';
+import { useWorkspaceStore } from '@/stores/workspace';
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import { useFinanceTimeline, DEFAULT_LAYER_COLORS, type TimelineItem, type TimelineLayer } from '@/composables/useFinanceTimeline';
+import { useCalendarEvents } from '@/composables/useCalendarEvents';
+import { useToast } from '@/composables/useToast';
+import { useEmbedded } from '@/composables/useEmbedded';
+import { supabase } from '@/lib/supabase';
+import { toDayKey } from '@/utils/dateRange';
+import { dayKeysBetween } from '@/utils/dashboardProjection';
+import { formatBRL } from '@/utils/transactionDisplay';
+import { HEAT_RAMP } from '@/utils/chartTheme';
+import { expandOccurrences, type CalendarEventRow, type CalendarRow, type EventOccurrence } from '@/utils/calendarEvents';
+import {
+  addDays, addMonths, monthStartKey, monthEndKey, weekStartKey, monthGridWeeks, monthYearLabel,
+  rangeLabel, weekdayLong, dayMonthLong, WEEKDAY_HEADERS,
+} from '@/utils/calendarDates';
+
+type View = 'agenda' | 'week' | 'month' | 'heat';
+type HeatScale = 'mes' | 'hist';
+type HeatMetric = 'gasto' | 'eventos';
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'agenda', label: 'Agenda' },
+  { id: 'week', label: 'Semana' },
+  { id: 'month', label: 'Mês' },
+  { id: 'heat', label: 'Calor' },
+];
+const LAYERS: { id: TimelineLayer; label: string }[] = [
+  { id: 'conta', label: 'Contas e receitas' },
+  { id: 'cartao', label: 'Compras no cartão' },
+  { id: 'fatura', label: 'Faturas' },
+];
+const HEAT_SCALES: { id: HeatScale; label: string }[] = [
+  { id: 'mes', label: 'Mês' },
+  { id: 'hist', label: 'Histórico' },
+];
+const HEAT_METRICS: { id: HeatMetric; label: string }[] = [
+  { id: 'gasto', label: 'Gastos' },
+  { id: 'eventos', label: 'Eventos' },
+];
+const AGENDA_DAYS = 14;
+const STORAGE_KEY = 'domus.calendar.prefs';
+const PANEL_BUTTON = 'flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-200 dark:hover:bg-white/[0.04]';
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
+const { showBalances } = useBalanceVisibility();
+const toast = useToast();
+const timeline = useFinanceTimeline();
+const agenda = useCalendarEvents();
+const { isEmbedded } = useEmbedded();
+const route = useRoute();
+const router = useRouter();
 
-// height:auto — a altura vem do min-height das células (aspectRatio sozinho
-// não sobe as linhas quando height é auto).
-const isNarrow = ref(typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches);
-let narrowMq: MediaQueryList | null = null;
-const syncNarrow = () => {
-  isNarrow.value = !!narrowMq?.matches;
-  nextTick(() => calendarRef.value?.getApi()?.updateSize());
-};
-onMounted(() => {
-  narrowMq = window.matchMedia("(max-width: 1023px)");
-  syncNarrow();
-  narrowMq.addEventListener("change", syncNarrow);
-});
-onUnmounted(() => {
-  narrowMq?.removeEventListener("change", syncNarrow);
-});
-
-// Visões do calendário — só "financeiro" existe por enquanto. Uma futura
-// visão de "Eventos" (ou outra) entra aqui como mais um item da lista; o
-// resto da tela (bolinhas do dia, painel lateral) passaria a checar
-// `activeView.value` pra decidir o que buscar/renderizar.
-const calendarViews = [{ id: "financeiro", label: "Financeiro" }];
-const activeView = ref(calendarViews[0].id);
-
-interface DaySummary {
-  receitas: number;
-  despesas: number;
-  cartoes: number;
-  balanco: number;
-  transferencias: number;
-  hasRealTransactions: boolean;
-  // Só soma expense (conta+cartão) direto de `transactions`, sem os extras
-  // de invoices/subscriptions que entram em `cartoes` — mantém a métrica
-  // do mapa de calor consistente com o que get_daily_expense_minmax calcula.
-  gastoTotal: number;
-}
-
-const emptySummary: DaySummary = { receitas: 0, despesas: 0, cartoes: 0, balanco: 0, transferencias: 0, hasRealTransactions: false, gastoTotal: 0 };
-
-const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-const daySummaries = ref<Record<string, DaySummary>>({});
-const loading = ref(false);
-const selectedDate = ref<Date>(new Date());
-const calendarRef = ref();
-
-const selectedSummary = computed<DaySummary>(() => daySummaries.value[isoDate(selectedDate.value)] || emptySummary);
-
-// Regras do resumo do dia — não existe um campo genérico de "agendado" em
-// transactions (due_date só é usado internamente pra parcelamento de
-// cartão, sempre igual a date). Vencimento futuro de verdade só existe em
-// invoices.due_date (fatura) e subscriptions.next_due_date (assinatura).
-// Cartão de crédito = compra no cartão no dia + fatura vencendo + assinatura
-// no cartão vencendo. Transferência conta só a perna de saída (amount<0)
-// pra não dobrar o valor (cada transferência é 2 linhas em transactions).
-const fetchMonthData = async (rangeStart: Date, rangeEnd: Date) => {
-  if (!currentWorkspace.value) return;
-  loading.value = true;
-
-  const from = isoDate(rangeStart);
-  const to = isoDate(rangeEnd);
-  const summaries: Record<string, DaySummary> = {};
-
-  const ensure = (key: string): DaySummary => {
-    if (!summaries[key]) summaries[key] = { receitas: 0, despesas: 0, cartoes: 0, balanco: 0, transferencias: 0, hasRealTransactions: false, gastoTotal: 0 };
-    return summaries[key];
-  };
-
+// ─── Preferências (navegador) ───────────────────────────────────────────────
+const readPrefs = () => {
   try {
-    const [txResult, invoicesResult, subsResult] = await Promise.all([
-      supabase
-        .from("transactions")
-        .select("date, type, amount, account_id, credit_card_id")
-        .eq("workspace_id", currentWorkspace.value.id)
-        .gte("date", from)
-        .lte("date", to),
-      supabase
-        .from("invoices")
-        .select("due_date, total_amount")
-        .eq("workspace_id", currentWorkspace.value.id)
-        .gte("due_date", from)
-        .lte("due_date", to),
-      supabase
-        .from("subscriptions")
-        .select("next_due_date, amount, credit_card_id")
-        .eq("workspace_id", currentWorkspace.value.id)
-        .eq("active", true)
-        .gte("next_due_date", from)
-        .lte("next_due_date", to),
-    ]);
-
-    (txResult.data || []).forEach((tx: any) => {
-      const day = String(tx.date).split("T")[0];
-      const s = ensure(day);
-      const amount = Math.abs(Number(tx.amount) || 0);
-      if (tx.type === "income") {
-        s.receitas += amount;
-        s.hasRealTransactions = true;
-      } else if (tx.type === "expense") {
-        if (tx.credit_card_id) {
-          s.cartoes += amount;
-        } else {
-          s.despesas += amount;
-        }
-        s.gastoTotal += amount;
-        s.hasRealTransactions = true;
-      } else if (tx.type === "transfer" && Number(tx.amount) < 0) {
-        s.transferencias += amount;
-        s.hasRealTransactions = true;
-      } else if (tx.type === "transfer") {
-        // perna de entrada — não soma no total, mas ainda conta como
-        // transação existente pro botão "Visualizar" aparecer.
-        s.hasRealTransactions = true;
-      }
-    });
-
-    (invoicesResult.data || []).forEach((inv: any) => {
-      const day = String(inv.due_date).split("T")[0];
-      ensure(day).cartoes += Number(inv.total_amount) || 0;
-    });
-
-    (subsResult.data || []).forEach((sub: any) => {
-      if (!sub.credit_card_id) return;
-      const day = String(sub.next_due_date).split("T")[0];
-      ensure(day).cartoes += Number(sub.amount) || 0;
-    });
-
-    Object.values(summaries).forEach((s) => {
-      s.balanco = s.receitas - s.despesas;
-    });
-
-    daySummaries.value = summaries;
-  } catch (error) {
-    console.error("Erro ao carregar dados do calendário:", error);
-  } finally {
-    loading.value = false;
-    nextTick(applyHeatmap);
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  } catch {
+    return {};
   }
 };
+const prefs = readPrefs();
+const view = ref<View>(VIEWS.some((v) => v.id === prefs.view) ? prefs.view : 'month');
+const layers = ref<Record<TimelineLayer, boolean>>({ conta: true, cartao: true, fatura: true, ...(prefs.layers || {}) });
+const heatScale = ref<HeatScale>(prefs.heatScale === 'hist' ? 'hist' : 'mes');
+const heatMetric = ref<HeatMetric>(prefs.heatMetric === 'eventos' ? 'eventos' : 'gasto');
+const hiddenCalendars = ref<string[]>(Array.isArray(prefs.hiddenCalendars) ? prefs.hiddenCalendars : []);
+// Cores das camadas do Financeiro (as das agendas ficam no banco).
+const layerColors = ref<Record<TimelineLayer, string>>({ ...DEFAULT_LAYER_COLORS, ...(prefs.layerColors || {}) });
+watch([view, layers, heatScale, heatMetric, hiddenCalendars, layerColors], () => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      view: view.value, layers: layers.value, heatScale: heatScale.value, heatMetric: heatMetric.value,
+      hiddenCalendars: hiddenCalendars.value, layerColors: layerColors.value,
+    }));
+  } catch {
+    // Navegador sem storage (aba privada): só não lembra a escolha.
+  }
+}, { deep: true });
 
-// Mapa de calor — escala calculada sobre o histórico geral do workspace
-// (todos os meses), não só o mês visível, via RPC que já agrega no banco.
-const minExpense = ref(0);
-const maxExpense = ref(0);
+const toggleCalendar = (id: string) => {
+  hiddenCalendars.value = hiddenCalendars.value.includes(id)
+    ? hiddenCalendars.value.filter((c) => c !== id)
+    : [...hiddenCalendars.value, id];
+};
 
-const fetchExpenseRange = async () => {
+// ─── Valores ocultos ────────────────────────────────────────────────────────
+const revealed = ref(false);
+const visible = computed(() => showBalances.value || revealed.value);
+const mask = (value: number) => (visible.value ? formatBRL(value) : '••••••');
+
+// ─── Datas ──────────────────────────────────────────────────────────────────
+const today = ref(toDayKey(new Date()));
+const selected = ref(today.value);
+const miniMonth = ref(today.value);
+watch(selected, (day) => { miniMonth.value = day; });
+
+const range = computed(() => {
+  if (view.value === 'week') {
+    const start = weekStartKey(selected.value);
+    return { start, end: addDays(start, 6) };
+  }
+  if (view.value === 'agenda') return { start: selected.value, end: addDays(selected.value, AGENDA_DAYS - 1) };
+  return { start: monthStartKey(selected.value), end: monthEndKey(selected.value) };
+});
+const visibleDays = computed(() => dayKeysBetween(range.value.start, range.value.end));
+
+const periodLabel = computed(() => {
+  if (view.value === 'month' || view.value === 'heat') return monthYearLabel(selected.value);
+  return rangeLabel(range.value.start, range.value.end);
+});
+const stepLabel = computed(() => (view.value === 'week' ? 'Semana' : view.value === 'agenda' ? 'Período' : 'Mês'));
+
+const step = (direction: 1 | -1) => {
+  if (view.value === 'week') selected.value = addDays(selected.value, 7 * direction);
+  else if (view.value === 'agenda') selected.value = addDays(selected.value, AGENDA_DAYS * direction);
+  else selected.value = addMonths(selected.value, direction);
+};
+
+const selectDay = (day: string) => {
+  today.value = toDayKey(new Date());
+  selected.value = day;
+};
+
+// Clicar num dia na Agenda/Semana abre o dia no Mês.
+const openDay = (day: string) => {
+  selected.value = day;
+  view.value = 'month';
+};
+
+const miniWeeks = computed(() => monthGridWeeks(miniMonth.value));
+const miniDayClass = (day: string | null) => {
+  if (!day) return '';
+  if (day === today.value) return 'bg-brand-500 font-bold text-gray-900';
+  const inRange = day >= range.value.start && day <= range.value.end;
+  if (day === selected.value) return 'bg-gray-200 font-semibold text-gray-900 dark:bg-white/[0.12] dark:text-white';
+  return inRange ? 'text-gray-900 hover:bg-gray-100 dark:text-gray-100 dark:hover:bg-white/[0.06]' : 'text-gray-400 hover:bg-gray-100 dark:text-gray-500 dark:hover:bg-white/[0.06]';
+};
+
+// ─── Dados ──────────────────────────────────────────────────────────────────
+// Dinheiro recarrega só quando muda o conjunto de meses (carregado por meses
+// inteiros); eventos, a cada período visível.
+const spanKey = computed(() => `${monthStartKey(range.value.start)}|${monthStartKey(range.value.end)}`);
+const eventsError = ref<string | null>(null);
+const loadError = computed(() => timeline.error.value || eventsError.value);
+
+const reloadMoney = () => {
+  if (!currentWorkspace.value) return;
+  today.value = toDayKey(new Date());
+  timeline.load(currentWorkspace.value.id, range.value.start, range.value.end, today.value);
+};
+const reloadEvents = async () => {
+  if (!currentWorkspace.value) return;
+  eventsError.value = null;
+  try {
+    await agenda.loadEvents(currentWorkspace.value.id, range.value.start, range.value.end);
+  } catch (err: any) {
+    console.error('Erro ao carregar eventos:', err);
+    eventsError.value = err?.message || 'Não deu pra carregar os eventos.';
+  }
+};
+const loadCalendars = async () => {
   if (!currentWorkspace.value) return;
   try {
-    const { data, error } = await supabase
-      .rpc("get_daily_expense_minmax", { p_workspace_id: currentWorkspace.value.id })
-      .single();
-    if (error) throw error;
-    minExpense.value = Number((data as any)?.min_total) || 0;
-    maxExpense.value = Number((data as any)?.max_total) || 0;
-  } catch (error) {
-    console.error("Erro ao carregar faixa de gastos do calendário:", error);
-  } finally {
-    nextTick(applyHeatmap);
+    await agenda.loadCalendars(currentWorkspace.value.id);
+    syncIfStale();
+  } catch (err: any) {
+    console.error('Erro ao carregar agendas:', err);
+    eventsError.value = err?.message || 'Não deu pra carregar as agendas.';
   }
 };
-
-const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
-
-const currencyFmt = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-
-// Interpolação linear em RGB entre vermelho claro (baixo, --color-error-200)
-// e vermelho forte (alto, --color-error-700) — mesma paleta usada no resto
-// do app. `percent` vai de 1 a 100 (não 0) pra exibir no tooltip.
-const heatInfo = (value: number): { color: string; percent: number } | null => {
-  if (value <= 0 || maxExpense.value <= minExpense.value) return null;
-  // sqrt em vez de linear — sem isso, um único dia bem acima da mediana vira
-  // o "máximo" e empurra quase todo o resto pra perto do claro.
-  const t = Math.sqrt(clamp01((value - minExpense.value) / (maxExpense.value - minExpense.value)));
-  const low = [253, 164, 175]; // --color-error-200 (mais leve)
-  const high = [190, 18, 60]; // --color-error-700 (mais forte)
-  const r = Math.round(low[0] + (high[0] - low[0]) * t);
-  const g = Math.round(low[1] + (high[1] - low[1]) * t);
-  const b = Math.round(low[2] + (high[2] - low[2]) * t);
-  return { color: `rgba(${r}, ${g}, ${b}, 0.8)`, percent: Math.round(1 + t * 99) };
+const reloadAll = () => {
+  loadCalendars();
+  reloadMoney();
+  reloadEvents();
 };
 
-// Tooltip customizado do mapa de calor — `title` nativo tem delay do SO e
-// não é confiável em todo setup, então segue o mouse via listeners.
-const heatTooltip = ref({ visible: false, x: 0, y: 0, text: "" });
+watch([spanKey, () => currentWorkspace.value?.id], reloadMoney, { immediate: true });
+watch([() => range.value.start, () => range.value.end, () => currentWorkspace.value?.id], reloadEvents, { immediate: true });
+watch(() => currentWorkspace.value?.id, loadCalendars, { immediate: true });
 
-const showHeatTooltip = (evt: MouseEvent, date: string) => {
-  const summary = daySummaries.value[date];
-  const info = summary ? heatInfo(summary.gastoTotal) : null;
-  if (!summary || !info) {
-    heatTooltip.value.visible = false;
-    return;
-  }
-  heatTooltip.value = {
-    visible: true,
-    x: evt.clientX,
-    y: evt.clientY,
-    text: `${currencyFmt.format(summary.gastoTotal)} gastos (${info.percent}% do maior gasto do histórico)`,
-  };
-};
-const moveHeatTooltip = (evt: MouseEvent) => {
-  if (!heatTooltip.value.visible) return;
-  heatTooltip.value.x = evt.clientX;
-  heatTooltip.value.y = evt.clientY;
-};
-const hideHeatTooltip = () => {
-  heatTooltip.value.visible = false;
-};
+const localCalendars = computed(() => agenda.calendars.value.filter((c) => c.source === 'local'));
+const googleCalendarsOf = (accountId: string) => agenda.calendars.value.filter((c) => c.google_account_id === accountId && c.enabled);
+// Agendas que podem aparecer: do Domus + do Google ligadas.
+const shownCalendars = computed(() => agenda.calendars.value.filter((c) => c.source === 'local' || c.enabled));
 
-// Fallback de toque (F11 da auditoria mobile) — mouseenter/mousemove/
-// mouseleave não disparam em touch, então o resumo do dia (heatmap) ficava
-// invisível no mobile. Um toque no dia mostra o tooltip na posição tocada
-// e ele some sozinho depois de um tempo ou no próximo toque em outro lugar.
-let heatTooltipTimer: ReturnType<typeof setTimeout> | null = null;
-const showHeatTooltipTouch = (evt: TouchEvent, date: string) => {
-  const touch = evt.touches[0] ?? evt.changedTouches[0];
-  if (!touch) return;
-  showHeatTooltip({ clientX: touch.clientX, clientY: touch.clientY } as MouseEvent, date);
-  if (heatTooltipTimer) clearTimeout(heatTooltipTimer);
-  heatTooltipTimer = setTimeout(hideHeatTooltip, 2500);
-};
+const calendarsById = computed(() => {
+  const map: Record<string, CalendarRow> = {};
+  agenda.calendars.value.forEach((c) => { map[c.id] = c; });
+  return map;
+});
+const calendarColors = computed(() => {
+  const map: Record<string, string> = {};
+  agenda.calendars.value.forEach((c) => { map[c.id] = c.color; });
+  return map;
+});
 
-// Tinge o fundo real da célula do dia via DOM direto — o slot
-// #dayCellContent só preenche uma área interna, não a .fc-daygrid-day-frame
-// inteira, então não dá pra fazer isso só com template/CSS. Também liga os
-// listeners do tooltip (1x por célula, via dataset flag — a mesma célula
-// DOM é reaproveitada pelo FullCalendar entre atualizações do mesmo mês).
-const applyHeatmap = () => {
-  const api = calendarRef.value?.getApi();
-  if (!api) return;
-  api.el.querySelectorAll(".fc-daygrid-day").forEach((cell: Element) => {
-    const date = cell.getAttribute("data-date");
-    const frame = cell.querySelector(".fc-daygrid-day-frame") as HTMLElement | null;
-    if (!frame) return;
-    const summary = date ? daySummaries.value[date] : undefined;
-    const info = summary ? heatInfo(summary.gastoTotal) : null;
-    frame.style.backgroundColor = info?.color || "";
-
-    if (!frame.dataset.heatBound) {
-      frame.dataset.heatBound = "1";
-      frame.addEventListener("mouseenter", (e) => showHeatTooltip(e as MouseEvent, date || ""));
-      frame.addEventListener("mousemove", (e) => moveHeatTooltip(e as MouseEvent));
-      frame.addEventListener("mouseleave", hideHeatTooltip);
-      frame.addEventListener("touchstart", (e) => showHeatTooltipTouch(e as TouchEvent, date || ""), { passive: true });
-    }
+const eventsByDay = computed(() => {
+  const map: Record<string, EventOccurrence[]> = {};
+  const enabled = new Set(shownCalendars.value.map((c) => c.id));
+  const shown = agenda.events.value.filter((e) => enabled.has(e.calendar_id) && !hiddenCalendars.value.includes(e.calendar_id));
+  expandOccurrences(shown, range.value.start, range.value.end).forEach((o) => {
+    (map[o.day] ||= []).push(o);
   });
+  return map;
+});
+
+const itemsByDay = computed(() => {
+  const map: Record<string, TimelineItem[]> = {};
+  (timeline.data.value?.items || []).forEach((item) => {
+    if (!layers.value[item.layer]) return;
+    (map[item.day] ||= []).push(item);
+  });
+  Object.values(map).forEach((list) => list.sort((a, b) => Number(a.done) - Number(b.done) || a.value - b.value));
+  return map;
+});
+
+const overdueItems = computed(() => (timeline.data.value?.overdue || []).filter((i) => layers.value[i.layer]));
+
+const balances = computed(() => {
+  const data = timeline.data.value;
+  const map: Record<string, number | null> = {};
+  if (!data) return map;
+  data.days.forEach((day, i) => {
+    map[day] = day <= today.value ? data.series.actual[i] : data.series.projected[i];
+  });
+  return map;
+});
+
+const spendByDay = computed(() => {
+  const map: Record<string, number> = {};
+  Object.entries(timeline.data.value?.spend || {}).forEach(([day, s]) => {
+    map[day] = (layers.value.conta ? s.conta : 0) + (layers.value.cartao ? s.cartao : 0);
+  });
+  return map;
+});
+
+// ─── Mapa de calor ──────────────────────────────────────────────────────────
+const historyMax = ref(0);
+const loadHistoryMax = async () => {
+  if (!currentWorkspace.value) return;
+  try {
+    const { data, error } = await supabase.rpc('get_daily_expense_minmax', { p_workspace_id: currentWorkspace.value.id }).single();
+    if (error) throw error;
+    historyMax.value = Number((data as any)?.max_total) || 0;
+  } catch (err) {
+    console.error('Erro ao carregar escala histórica do calendário:', err);
+  }
+};
+watch(() => currentWorkspace.value?.id, loadHistoryMax, { immediate: true });
+
+const heatValues = computed(() => {
+  if (heatMetric.value === 'gasto') return spendByDay.value;
+  const map: Record<string, number> = {};
+  Object.entries(eventsByDay.value).forEach(([day, list]) => { map[day] = list.length; });
+  return map;
+});
+
+const heatMax = computed(() => {
+  if (heatMetric.value === 'gasto' && heatScale.value === 'hist' && historyMax.value > 0) return historyMax.value;
+  const month = selected.value.slice(0, 7);
+  return Object.entries(heatValues.value).reduce((max, [day, v]) => (day.startsWith(month) ? Math.max(max, v) : max), 0);
+});
+
+const heatMaxLabel = computed(() => {
+  if (heatMetric.value === 'eventos') return `${heatMax.value} ${heatMax.value === 1 ? 'evento' : 'eventos'}`;
+  return `${mask(heatMax.value)}${heatScale.value === 'hist' ? ' (95% dos dias)' : ''}`;
+});
+
+// ─── Faixa do período ───────────────────────────────────────────────────────
+const stats = computed(() => {
+  const days = visibleDays.value;
+  const withBalance = days.filter((d) => balances.value[d] !== null && balances.value[d] !== undefined);
+  const includesToday = days.includes(today.value);
+  const balanceDay = includesToday ? today.value : withBalance[withBalance.length - 1];
+  const balance = balanceDay ? balances.value[balanceDay] ?? 0 : 0;
+  let min = { value: Infinity, day: '' };
+  withBalance.forEach((d) => {
+    const v = balances.value[d] as number;
+    if (v < min.value) min = { value: v, day: d };
+  });
+  const spend = days.reduce((sum, d) => sum + (spendByDay.value[d] || 0), 0);
+  const events = days.reduce((sum, d) => sum + (eventsByDay.value[d] || []).length, 0);
+  const redIf = (v: number) => (v < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white');
+  return [
+    { label: includesToday ? 'Saldo hoje' : `Saldo em ${balanceDay ? balanceDay.slice(8, 10) + '/' + balanceDay.slice(5, 7) : '—'}`, value: mask(balance), tone: redIf(balance) },
+    { label: 'Menor saldo', value: min.day ? `${mask(min.value)} · ${min.day.slice(8, 10)}/${min.day.slice(5, 7)}` : '—', tone: min.value < 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-300' },
+    { label: 'Gasto no período', value: mask(spend), tone: 'text-gray-900 dark:text-white' },
+    { label: 'Eventos no período', value: String(events), tone: 'text-gray-900 dark:text-white' },
+  ];
+});
+const statCellClass = (i: number) => [
+  i % 2 === 1 ? 'border-l border-gray-200 pl-4 dark:border-white/[0.07]' : 'pr-4',
+  i >= 2 ? 'border-t border-gray-200 dark:border-white/[0.07] sm:border-t-0' : '',
+  i === 2 ? 'sm:border-l sm:pl-4' : '',
+];
+
+const selectedSubtitle = computed(() => {
+  const parts: string[] = [];
+  const balance = balances.value[selected.value];
+  if (balance !== null && balance !== undefined) parts.push(`${selected.value > today.value ? 'Saldo previsto' : 'Saldo'} ${mask(balance)}`);
+  const spend = spendByDay.value[selected.value] || 0;
+  if (spend > 0) parts.push(`gasto ${mask(spend)}`);
+  return parts.join(' · ');
+});
+
+// ─── Ações: dinheiro ────────────────────────────────────────────────────────
+const busyId = ref<string | null>(null);
+const markDone = async (item: TimelineItem) => {
+  if (!item.txId || busyId.value) return;
+  busyId.value = item.txId;
+  try {
+    await timeline.markDone(item.txId);
+    toast.success(item.value > 0 ? 'Receita marcada como recebida hoje.' : 'Despesa marcada como paga hoje.');
+    reloadMoney();
+  } catch (err: any) {
+    toast.error(err?.message || 'Não foi possível efetivar.');
+  } finally {
+    busyId.value = null;
+  }
 };
 
-// computed (não objeto fixo) pra que dayCellClassNames seja reavaliado
-// quando selectedDate muda — o wrapper @fullcalendar/vue3 observa `options`
-// e chama resetOptions() sozinho, atualizando a classe da célula sem precisar
-// mexer no DOM na mão.
-const calendarOptions = computed(() => ({
-  plugins: [dayGridPlugin, interactionPlugin],
-  initialView: "dayGridMonth",
-  locale: ptBrLocale,
-  headerToolbar: {
-    left: "prev,next",
-    center: "title",
-    right: isNarrow.value ? "" : "today",
-  },
-  height: "auto",
-  handleWindowResize: true,
-  events: [],
-  dayCellClassNames: (arg: any) => (isoDate(arg.date) === isoDate(selectedDate.value) ? ["cato-selected-day"] : []),
-  dateClick: (info: any) => {
-    selectedDate.value = info.date;
-    // dayCellClassNames não é reaplicado automaticamente pelo resetOptions
-    // do wrapper vue3 pra células já renderizadas — força recalcular.
-    calendarRef.value?.getApi()?.render();
-    nextTick(applyHeatmap);
-  },
-  datesSet: (arg: any) => {
-    fetchMonthData(arg.start, arg.end);
-  },
-}));
+const showTransactionModal = ref(false);
+const newType = ref<'income' | 'expense'>('expense');
+const openNew = (type: 'income' | 'expense') => {
+  newType.value = type;
+  showTransactionModal.value = true;
+};
+const onTransactionSaved = () => {
+  showTransactionModal.value = false;
+  reloadMoney();
+};
 
-watch(
-  currentWorkspace,
-  () => {
-    fetchExpenseRange();
-    const api = calendarRef.value?.getApi();
-    if (api) fetchMonthData(api.view.activeStart, api.view.activeEnd);
-  },
-  { immediate: true },
-);
+// ─── Ações: eventos e agendas ───────────────────────────────────────────────
+const showEventModal = ref(false);
+const editingEvent = ref<CalendarEventRow | null>(null);
+const eventDay = ref(today.value);
+const eventTime = ref<string | null>(null);
+
+const openNewEvent = (day: string, time: string | null = null) => {
+  editingEvent.value = null;
+  eventDay.value = day;
+  eventTime.value = time;
+  showEventModal.value = true;
+};
+const openEvent = (occurrence: EventOccurrence) => {
+  editingEvent.value = occurrence.event;
+  eventDay.value = occurrence.day;
+  eventTime.value = null;
+  showEventModal.value = true;
+};
+const onEventSaved = () => {
+  showEventModal.value = false;
+  reloadEvents();
+  reloadMoney();
+};
+
+const showCalendarsModal = ref(false);
+const saveCalendar = async (calendar: { id?: string; name: string; color: string }) => {
+  if (!currentWorkspace.value) return;
+  await agenda.saveCalendar(currentWorkspace.value.id, calendar);
+};
+// ─── Google Agenda ──────────────────────────────────────────────────────────
+const SYNC_STALE_MINUTES = 15;
+const syncingGoogle = ref(false);
+
+const connectGoogle = async () => {
+  if (!currentWorkspace.value) return;
+  await agenda.connectGoogle(currentWorkspace.value.id, '/calendar');
+};
+
+const syncGoogleAccount = async (accountId?: string) => {
+  if (!currentWorkspace.value) return;
+  const { results } = await agenda.syncGoogle(currentWorkspace.value.id, accountId);
+  await agenda.loadCalendars(currentWorkspace.value.id);
+  await reloadEvents();
+  const failed = (results || []).find((r) => !r.ok);
+  if (failed) throw new Error(failed.error || 'Falha ao sincronizar com o Google.');
+};
+
+const syncGoogleNow = async () => {
+  syncingGoogle.value = true;
+  try {
+    await syncGoogleAccount();
+    toast.success('Google Agenda sincronizado.');
+  } catch (err: any) {
+    toast.error(err?.message || 'Não foi possível sincronizar com o Google.');
+  } finally {
+    syncingGoogle.value = false;
+  }
+};
+
+const disconnectGoogle = async (accountId: string) => {
+  if (!currentWorkspace.value) return;
+  await agenda.disconnectGoogle(currentWorkspace.value.id, accountId);
+  await reloadEvents();
+  toast.success('Conta Google desconectada.');
+};
+
+// Ao abrir: sincroniza em segundo plano se a última vez foi há mais de 15 min.
+const syncIfStale = async () => {
+  const stale = agenda.googleAccounts.value.some((a) =>
+    a.status === 'active' && (!a.last_synced_at || Date.now() - new Date(a.last_synced_at).getTime() > SYNC_STALE_MINUTES * 60_000));
+  if (!stale || syncingGoogle.value) return;
+  syncingGoogle.value = true;
+  try {
+    await syncGoogleAccount();
+  } catch (err) {
+    console.error('Sincronização automática do Google falhou:', err);
+  } finally {
+    syncingGoogle.value = false;
+  }
+};
+
+// Volta do consentimento do Google: ?google=connected|cancelled|error.
+onMounted(() => {
+  const result = route.query.google;
+  if (!result) return;
+  if (result === 'connected') toast.success('Conta Google conectada. As agendas já aparecem aqui.');
+  else if (result === 'cancelled') toast.warning('Conexão com o Google cancelada.');
+  else toast.error('Não foi possível conectar a conta Google. Tente de novo.');
+  const query = { ...route.query };
+  delete query.google;
+  router.replace({ query });
+});
+
+const deleteCalendar = async (id: string) => {
+  if (!currentWorkspace.value) return;
+  await agenda.deleteCalendar(currentWorkspace.value.id, id);
+  hiddenCalendars.value = hiddenCalendars.value.filter((c) => c !== id);
+  reloadEvents();
+};
 </script>
-
-<style scoped>
-/* Desktop: tamanhos originais (células 60px). Mobile: compacta largura/altura
-   pra caber sem scroll-x (min-w 718px foi removido no main.css). */
-.calendar-compact {
-  overflow-x: hidden;
-  max-width: 100%;
-}
-.calendar-compact :deep(.fc) {
-  font-size: 0.8125rem;
-  width: 100% !important;
-  max-width: 100%;
-}
-.calendar-compact :deep(.fc .fc-view-harness),
-.calendar-compact :deep(.fc .fc-scrollgrid),
-.calendar-compact :deep(.fc-dayGridMonth-view) {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100%;
-}
-.calendar-compact :deep(.fc .fc-toolbar) {
-  margin-bottom: 0.75rem;
-}
-.calendar-compact :deep(.fc .fc-toolbar-title) {
-  font-size: 1rem;
-  font-weight: 600;
-}
-.calendar-compact :deep(.fc .fc-button) {
-  padding: 0.25rem 0.6rem;
-  font-size: 0.8125rem;
-}
-.calendar-compact :deep(.fc .fc-daygrid-day-number) {
-  padding: 0.25rem;
-}
-.calendar-compact :deep(.fc .fc-col-header-cell) {
-  padding: 0.35rem 0;
-}
-.calendar-compact :deep(.fc .fc-daygrid-day-frame) {
-  min-height: 60px;
-  border-radius: 0.5rem;
-  cursor: pointer;
-  transition: background-color 0.1s ease-in-out;
-}
-.calendar-compact :deep(.fc .fc-daygrid-body-natural .fc-daygrid-day-events) {
-  margin-bottom: 0;
-}
-@media (max-width: 1023px) {
-  .calendar-compact :deep(.fc .fc-toolbar) {
-    margin-bottom: 0.35rem;
-    gap: 0.35rem !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-    padding-top: 0 !important;
-  }
-  .calendar-compact :deep(.fc .fc-toolbar-title) {
-    font-size: 0.875rem !important;
-  }
-  .calendar-compact :deep(.fc .fc-button-group .fc-button) {
-    height: 2rem !important;
-    width: 2rem !important;
-  }
-  .calendar-compact :deep(.fc .fc-col-header-cell-cushion) {
-    padding: 0.25rem 0.1rem !important;
-    font-size: 0.65rem !important;
-  }
-  .calendar-compact :deep(.fc .fc-daygrid-day) {
-    padding: 0.15rem !important;
-  }
-  .calendar-compact :deep(.fc .fc-daygrid-day-frame) {
-    min-height: 48px;
-  }
-  .calendar-compact :deep(.fc .fc-daygrid-day-number) {
-    padding: 0.15rem !important;
-    font-size: 0.75rem !important;
-  }
-  .calendar-compact :deep(.fc .fc-daygrid-body-natural .fc-daygrid-day-events) {
-    min-height: 0 !important;
-  }
-}
-/* box-shadow em vez de background-color — um bg sólido some por trás da
-   cor inline do mapa de calor (que cobre quase todo dia com gasto); um
-   contorno sempre pinta por cima, independente do que já tá no fundo. */
-.calendar-compact :deep(.fc .fc-daygrid-day:hover .fc-daygrid-day-frame) {
-  box-shadow: inset 0 0 0 2px rgba(125, 125, 125, 0.6);
-  border-radius: 0.5rem;
-}
-/* Marca o dia atual só com um contorno (não preenche o quadrado inteiro) —
-   um preenchimento sólido escondia/distorcia a cor do mapa de calor daquele
-   dia. */
-.calendar-compact :deep(.fc .fc-day-today) {
-  background-color: transparent !important;
-}
-.calendar-compact :deep(.fc .fc-day-today .fc-daygrid-day-frame) {
-  border-radius: 0.5rem;
-  box-shadow: inset 0 0 0 2px var(--color-brand-500, #f59e0b);
-}
-</style>

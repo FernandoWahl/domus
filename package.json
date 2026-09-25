@@ -1,6 +1,6 @@
 {
   "name": "domus",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
@@ -20,12 +20,6 @@
     "deploy:prod": "npm run db:push && npm run functions:deploy"
   },
   "dependencies": {
-    "@fullcalendar/core": "^6.1.15",
-    "@fullcalendar/daygrid": "^6.1.15",
-    "@fullcalendar/interaction": "^6.1.15",
-    "@fullcalendar/list": "^6.1.15",
-    "@fullcalendar/timegrid": "^6.1.15",
-    "@fullcalendar/vue3": "^6.1.15",
     "@headlessui/vue": "^1.7.23",
     "@supabase/supabase-js": "^2.88.0",
     "@tailwindcss/forms": "^0.5.10",

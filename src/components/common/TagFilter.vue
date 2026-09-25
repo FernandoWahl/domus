@@ -57,8 +57,8 @@
         <button
           type="button"
           @click="emit('update:modelValue', [])"
-          class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"
-        >
+          class="inline-flex items-center gap-1.5 w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"
+        ><ActionIcon name="filter" size="sm" />
           Limpar Filtros
         </button>
       </div>
@@ -67,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Único filtro de tags do app (dropdown com busca + multi-seleção) — usado
 // em toda tela que filtra lista por tag, em vez de cada uma ter seu próprio
 // dropdown (Transactions.vue, Statement.vue e Items.vue tinham o mesmo

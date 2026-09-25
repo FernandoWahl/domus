@@ -414,6 +414,12 @@ verify_jwt = false
 # TELEGRAM_NOTIFY_WEBHOOK_SECRET checado dentro da function (ver index.ts).
 verify_jwt = false
 
+[functions.google-calendar]
+# Retorno do OAuth do Google (redirect do navegador, sem JWT) e cron (bearer
+# GOOGLE_CALENDAR_CRON_SECRET). As ações de usuário validam o JWT e a
+# participação no workspace dentro da function (ver index.ts).
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

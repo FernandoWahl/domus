@@ -70,7 +70,7 @@
 
       <p class="text-sm text-gray-500 dark:text-gray-400">
         Só quer parar daqui para frente?
-        <button type="button" class="font-medium text-brand-600 hover:underline dark:text-brand-400" @click="backToForward">Excluir esta e as próximas</button>
+        <button type="button" class="inline-flex items-center gap-1.5 font-medium text-brand-600 hover:underline dark:text-brand-400" @click="backToForward"><ActionIcon name="delete" size="sm" />Excluir esta e as próximas</button>
         — o passado fica como está.
       </p>
 
@@ -101,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Exclusão de transação que faz parte de uma recorrência: só esta, esta e as
 // próximas, ou a série inteira (com aviso do impacto no passado). Exclusões em
 // lote nunca apagam parcela de fatura fechada/paga — o banco pula e devolve

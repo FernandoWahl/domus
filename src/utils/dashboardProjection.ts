@@ -58,14 +58,28 @@ export const projectionMode = (monthStart: string, daysInMonth: number, today: s
   return 'current';
 };
 
-export const buildProjection = (input: ProjectionInput): Projection => {
-  const { monthStart, daysInMonth: n, today, base, events, overdueBeforeMonth } = input;
-  const mode = projectionMode(monthStart, n, today);
+export interface BalanceSeriesInput {
+  /** Dias consecutivos YYYY-MM-DD, em ordem. */
+  days: string[];
+  today: string;
+  /** Saldo antes do primeiro dia (efetivadas; se todos os dias são futuros, já com o previsto). */
+  base: number;
+  events: BalanceEvent[];
+  /** Pendentes vencidas antes do primeiro dia (só contam quando hoje está no período). */
+  overdueBefore: number;
+}
+
+/** Curva real/prevista sobre qualquer sequência de dias (mês, semana, quinzena). */
+export const buildBalanceSeries = (input: BalanceSeriesInput): Projection => {
+  const { days, today, base, events, overdueBefore } = input;
+  const n = days.length;
+  const indexOf = new Map(days.map((d, i) => [d, i]));
+  const mode: ProjectionMode = today < days[0] ? 'future' : today > days[n - 1] ? 'past' : 'current';
   const done = new Array<number>(n).fill(0);
   const pending = new Array<number>(n).fill(0);
   events.forEach((e) => {
-    const index = Number(e.day.slice(8, 10)) - 1;
-    if (index < 0 || index >= n || !Number.isFinite(e.effect)) return;
+    const index = indexOf.get(e.day);
+    if (index === undefined || !Number.isFinite(e.effect)) return;
     if (e.done) done[index] += e.effect;
     else pending[index] += e.effect;
   });
@@ -97,9 +111,9 @@ export const buildProjection = (input: ProjectionInput): Projection => {
     }
     endBalance = running;
   } else {
-    todayIndex = Number(today.slice(8, 10)) - 1;
+    todayIndex = indexOf.get(today) as number;
     // Pendente com data até hoje não aconteceu: entra na previsão amanhã.
-    let carry = overdueBeforeMonth;
+    let carry = overdueBefore;
     for (let i = 0; i <= todayIndex; i++) {
       running = round2(running + done[i]);
       actual[i] = running;
@@ -120,4 +134,27 @@ export const buildProjection = (input: ProjectionInput): Projection => {
   const todayBalance = mode === 'future' ? base : (actual[todayIndex] as number);
   if (!Number.isFinite(min.value)) min = { value: endBalance, index: n - 1 };
   return { mode, actual, projected, todayIndex, startBalance: base, todayBalance, endBalance, min };
+};
+
+/** Dias YYYY-MM-DD de `start` a `end` (inclusive). */
+export const dayKeysBetween = (start: string, end: string): string[] => {
+  const keys: string[] = [];
+  const cursor = new Date(`${start}T12:00:00`);
+  const last = new Date(`${end}T12:00:00`);
+  while (cursor <= last) {
+    keys.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`);
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return keys;
+};
+
+export const buildProjection = (input: ProjectionInput): Projection => {
+  const monthEnd = `${input.monthStart.slice(0, 8)}${String(input.daysInMonth).padStart(2, '0')}`;
+  return buildBalanceSeries({
+    days: dayKeysBetween(input.monthStart, monthEnd),
+    today: input.today,
+    base: input.base,
+    events: input.events,
+    overdueBefore: input.overdueBeforeMonth,
+  });
 };

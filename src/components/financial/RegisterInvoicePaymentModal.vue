@@ -80,13 +80,13 @@
 
         <template #footer>
           <div class="flex items-center justify-between gap-3">
-            <button type="button" @click="goToInstallmentPlan" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">Parcelar fatura</button>
+            <button type="button" @click="goToInstallmentPlan" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline"><ActionIcon name="pay" size="sm" />Parcelar fatura</button>
             <div v-if="step === 1" class="flex gap-2">
               <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-              <Button variant="primary" size="sm" :disabled="!amount || amount <= 0" :on-click="() => (step = 2)">Continuar</Button>
+              <Button variant="primary" size="sm" :disabled="!amount || amount <= 0" :on-click="() => (step = 2)" icon="next">Continuar</Button>
             </div>
             <div v-else class="flex gap-2">
-              <Button variant="outline" size="sm" :disabled="loading" :on-click="() => (step = 1)">Voltar</Button>
+              <Button variant="outline" size="sm" :disabled="loading" :on-click="() => (step = 1)" icon="back">Voltar</Button>
               <Button variant="primary" size="sm" :disabled="loading || !accountId" :on-click="handlePay">
                 {{ loading ? 'Pagando...' : 'Pagar' }}
               </Button>
@@ -97,6 +97,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch } from 'vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';

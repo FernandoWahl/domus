@@ -31,9 +31,9 @@
         <div class="flex items-center gap-3">
           <button
             v-if="notifications.length > 0"
-            class="text-theme-xs font-medium text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 whitespace-nowrap"
+            class="inline-flex items-center gap-1.5 text-theme-xs font-medium text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 whitespace-nowrap"
             @click="dismissAll"
-          >
+          ><ActionIcon name="delete" size="sm" />
             Apagar todas
           </button>
           <button @click="closeDropdown" class="text-gray-500 dark:text-gray-400">
@@ -91,6 +91,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'

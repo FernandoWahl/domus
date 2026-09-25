@@ -93,7 +93,7 @@
           </div>
           <p v-if="siblingTransaction" class="text-xs text-gray-500 dark:text-gray-400">
             Você está vendo a {{ Number(transaction.amount) < 0 ? 'saída' : 'entrada' }}.
-            <button type="button" class="text-brand-600 dark:text-brand-400 hover:underline" @click="switchToSibling">
+            <button type="button" class="inline-flex items-center gap-1.5 text-brand-600 dark:text-brand-400 hover:underline" @click="switchToSibling"><ActionIcon name="external" size="sm" />
               Abrir a {{ Number(transaction.amount) < 0 ? 'entrada' : 'saída' }}
             </button>
           </p>
@@ -274,9 +274,9 @@
             <button
               v-if="insight && !insightLoading && hasOpenRouterKey !== false"
               type="button"
-              class="text-xs text-brand-600 dark:text-brand-400 hover:underline"
+              class="inline-flex items-center gap-1.5 text-xs text-brand-600 dark:text-brand-400 hover:underline"
               @click="requestInsight(true)"
-            >
+            ><ActionIcon name="sync" size="sm" />
               Gerar de novo
             </button>
           </div>
@@ -321,13 +321,13 @@
 
     <template #footer>
       <div v-if="readonly" class="flex justify-end">
-        <Button v-if="transactionPath" variant="primary" size="sm" :on-click="goToTransaction">Abrir no extrato →</Button>
+        <Button v-if="transactionPath" variant="primary" size="sm" :on-click="goToTransaction" icon="external">Abrir no extrato →</Button>
       </div>
       <div v-else class="flex flex-wrap items-center justify-between gap-3">
         <Button variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete', transaction)">Excluir</Button>
         <div class="flex gap-3">
-          <Button v-if="showDuplicate" variant="outline" size="sm" :on-click="() => $emit('duplicate', transaction)">Duplicar</Button>
-          <Button v-if="transaction && !transaction.done" variant="outline" size="sm" :disabled="togglingDone" :on-click="toggleDone">Efetivar</Button>
+          <Button v-if="showDuplicate" variant="outline" size="sm" :on-click="() => $emit('duplicate', transaction)" icon="plus">Duplicar</Button>
+          <Button v-if="transaction && !transaction.done" variant="outline" size="sm" :disabled="togglingDone" :on-click="toggleDone" icon="save">Efetivar</Button>
           <Button variant="primary" size="sm" icon="edit" :on-click="() => $emit('edit', transaction)">Editar</Button>
         </div>
       </div>
@@ -336,6 +336,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Detalhe da transação — layout no padrão EntityDetailModal (cabeçalho com
 // ícone/título/subtítulo, abas e rodapé de ações), em BaseModal próprio porque
 // o rodapé muda por contexto (somente leitura / Duplicar / Efetivar).

@@ -73,12 +73,6 @@
     "packageJson": {
       "dependencies": [
         "npm:@faker-js/faker@^10.6.0",
-        "npm:@fullcalendar/core@^6.1.15",
-        "npm:@fullcalendar/daygrid@^6.1.15",
-        "npm:@fullcalendar/interaction@^6.1.15",
-        "npm:@fullcalendar/list@^6.1.15",
-        "npm:@fullcalendar/timegrid@^6.1.15",
-        "npm:@fullcalendar/vue3@^6.1.15",
         "npm:@headlessui/vue@^1.7.23",
         "npm:@supabase/supabase-js@^2.88.0",
         "npm:@tailwindcss/forms@~0.5.10",

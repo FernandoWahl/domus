@@ -75,13 +75,16 @@
       <div v-if="card.hasInvoice" class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:py-4 sm:pl-6">
         <span class="hidden text-sm text-gray-500 dark:text-gray-400 sm:block">Ações da fatura</span>
         <div class="flex gap-2">
-          <button type="button" class="h-11 flex-1 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 hover:bg-brand-600 sm:h-10 sm:flex-none" @click="emit('pay')">
+          <button type="button" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 hover:bg-brand-600 sm:h-10 sm:flex-none" @click="emit('pay')">
+            <VIcon name="fa-hand-holding-usd" class="h-4 w-4" aria-hidden="true" />
             Pagar fatura
           </button>
-          <button type="button" class="hidden h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 sm:block" @click="emit('adjust')">
+          <button type="button" class="hidden h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 sm:flex" @click="emit('adjust')">
+            <VIcon name="fa-sync-alt" class="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
             Reajustar
           </button>
-          <button type="button" class="hidden h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 sm:block" @click="emit('installments')">
+          <button type="button" class="hidden h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 sm:flex" @click="emit('installments')">
+            <VIcon name="fa-calculator" class="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />
             Parcelar
           </button>
           <DropdownMenu

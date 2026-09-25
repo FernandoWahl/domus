@@ -1400,7 +1400,7 @@ const fetchAccounts = async () => {
         .filter(id => id !== null);
     
     // Fetch transactions if any
-    let transactionsMap: Record<string, any> = {};
+    const transactionsMap: Record<string, any> = {};
     if (transactionIds.length > 0) {
         const { data: transactionsData, error: transactionsError } = await supabase
             .from('transactions')

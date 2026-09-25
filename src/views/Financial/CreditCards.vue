@@ -180,12 +180,12 @@
             <button
               v-if="!card.archived && invoiceStatusOf(card) !== 'paid' && (card.invoices?.[0]?.total_amount || 0) > 0"
               type="button"
-              class="h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors"
+              class="inline-flex items-center gap-2 h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors justify-center"
               :class="invoiceStatusOf(card) === 'closed'
                 ? 'bg-brand-500 text-gray-900 hover:bg-brand-600'
                 : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800'"
               @click="openRegisterPayment(card.id)"
-            >
+            ><ActionIcon name="pay" size="sm" />
               Pagar
             </button>
             <span v-else-if="!card.archived && invoiceStatusOf(card) === 'paid'" class="flex h-9 items-center px-2 text-sm font-medium text-gray-500 dark:text-gray-400">Paga ✓</span>
@@ -772,6 +772,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';

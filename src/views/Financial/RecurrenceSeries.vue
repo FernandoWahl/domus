@@ -45,8 +45,7 @@
             v-if="series.kind === 'fixed' && series.active"
             variant="outline"
             size="sm"
-            :on-click="() => (confirmEnd = true)"
-          >
+            :on-click="() => (confirmEnd = true)" icon="stop">
             Encerrar recorrência
           </Button>
         </div>
@@ -60,16 +59,16 @@
             {{ selectedIds.length }} {{ selectedIds.length === 1 ? 'selecionada' : 'selecionadas' }} · {{ formatBRL(selectedTotal) }}
           </span>
           <div class="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" :on-click="clearSelection">Limpar</Button>
-            <Button variant="outline" size="sm" :disabled="!selectedPending.length || working" :on-click="markSelectedDone">
+            <Button variant="outline" size="sm" :on-click="clearSelection" icon="cancel">Limpar</Button>
+            <Button variant="outline" size="sm" :disabled="!selectedPending.length || working" :on-click="markSelectedDone" icon="save">
               Marcar como efetivadas
             </Button>
             <button
               type="button"
-              class="h-9 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              class="inline-flex items-center gap-2 h-9 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50 justify-center"
               :disabled="working"
               @click="confirmDelete = true"
-            >
+            ><ActionIcon name="delete" size="sm" />
               Excluir selecionadas
             </button>
           </div>
@@ -162,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Série de transações vinculadas (recurrences): visão geral, seleção múltipla
 // para excluir/efetivar e "Encerrar recorrência" na fixa mensal. Parcelas em
 // fatura fechada/paga não entram em lote (o banco também pula): só uma a uma.

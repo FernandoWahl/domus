@@ -1,302 +1,491 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
-    <PageCard bare>
-      <!-- Header com informações do cartão -->
-      <div class="mb-6 space-y-4">
-        <div v-if="loading" class="animate-pulse">
-          <div class="h-6 bg-gray-200 rounded w-1/3 mb-2"></div>
-          <div class="h-4 bg-gray-200 rounded w-1/4"></div>
-        </div>
-        <div v-else-if="creditCard" class="flex items-center justify-between">
-          <div>
-            <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
-              {{ creditCard.name }}
-            </h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-              Limite: {{ formatCurrency(creditCard.limit_amount) }}
-            </p>
-          </div>
-          <div class="flex items-center gap-3">
-            <span
-              v-if="creditCard.is_main"
-              class="px-2 py-1 text-xs font-medium text-green-700 bg-green-100 rounded-full dark:text-green-400 dark:bg-green-900/20"
-            >
-              Principal
-            </span>
-          </div>
-        </div>
+    <!-- Controles -->
+    <div class="mb-5 flex flex-wrap items-center gap-3">
+      <button type="button" class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/[0.05]" aria-label="Voltar para cartões" @click="router.push('/credit-cards')">‹</button>
+      <span
+        class="flex h-9 w-14 shrink-0 items-end justify-end rounded-md px-1.5 py-1 text-[10px] font-bold text-white"
+        :style="{ background: card?.color || '#3f3f46' }"
+        aria-hidden="true"
+      >{{ cardInitials }}</span>
+      <div class="flex min-w-0 flex-col">
+        <h2 class="truncate text-xl font-semibold text-gray-800 dark:text-white/90">{{ card?.name || 'Cartão' }}</h2>
+        <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ cardSubtitle }}</span>
       </div>
-
-      <!-- Filtro de Ano -->
-      <div class="mb-6">
-        <YearCarousel v-model="selectedYear" full-width bordered />
+      <div class="flex h-10 items-center rounded-lg border border-gray-300 dark:border-white/[0.1]" role="group" aria-label="Ano">
+        <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" aria-label="Ano anterior" @click="selectedYear--">‹</button>
+        <span class="min-w-[4rem] text-center text-sm font-semibold tabular-nums text-gray-900 dark:text-white">{{ selectedYear }}</span>
+        <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" aria-label="Próximo ano" @click="selectedYear++">›</button>
       </div>
+      <span class="flex-1"></span>
+      <button type="button" :class="OUTLINE_BUTTON" @click="router.push(`/credit-cards/${cardId}/statement`)">
+        <VIcon name="fa-receipt" class="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />Extrato
+      </button>
+      <button type="button" :class="OUTLINE_BUTTON" @click="router.push(`/credit-cards/edit/${cardId}`)">
+        <VIcon name="md-edit" class="h-4 w-4 text-gray-400" aria-hidden="true" />Editar cartão
+      </button>
+      <button type="button" class="flex h-10 items-center gap-2 rounded-lg bg-brand-500 px-3.5 text-sm font-semibold text-gray-900 hover:bg-brand-600" @click="showExpenseModal = true">
+        <VIcon name="fa-plus" class="h-3.5 w-3.5" aria-hidden="true" />Despesa
+      </button>
+    </div>
 
-      <!-- Loading -->
-      <LoadingSpinner v-if="loadingInvoices" />
+    <div v-if="loading && !card" class="space-y-4" aria-busy="true" aria-label="Carregando faturas">
+      <span class="block h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-white/[0.03]"></span>
+      <span class="block h-44 animate-pulse rounded-xl bg-gray-100 dark:bg-white/[0.03]"></span>
+      <span class="block h-64 animate-pulse rounded-xl bg-gray-100 dark:bg-white/[0.03]"></span>
+    </div>
 
-      <!-- Lista de Faturas (sempre os 12 meses do ano escolhido) -->
-      <div v-else-if="filteredInvoices.length > 0" class="bg-gray-50 dark:bg-white/[0.02] rounded-xl border border-gray-100 dark:border-gray-800">
+    <EmptyState v-else-if="!card" title="Cartão não encontrado" description="Ele pode ter sido excluído ou ser de outro workspace." />
+
+    <template v-else>
+      <!-- Resumo -->
+      <section aria-label="Resumo do cartão" class="mb-6 grid grid-cols-1 border-y border-gray-200 dark:border-white/[0.07] sm:grid-cols-[1.2fr_1fr_1fr]">
+        <div class="flex flex-col gap-1 py-3 sm:gap-1.5 sm:py-4 sm:pr-6">
+          <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">{{ currentInvoice ? `Fatura atual · ${monthName(currentInvoice.month).toLowerCase()}` : 'Fatura atual' }}</span>
+          <span class="text-[22px] font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white sm:text-2xl">{{ mask(currentInvoice ? remainingOf(currentInvoice) : 0) }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{ currentInvoiceHint }}</span>
+        </div>
+        <div class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+          <div class="flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
+            <span>Limite usado <strong class="text-gray-900 dark:text-white">{{ limitPct }}%</strong></span>
+            <span>Livre <strong class="tabular-nums text-gray-900 dark:text-white">{{ mask(limitFree) }}</strong></span>
+          </div>
+          <span class="flex h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08] sm:h-2" role="img" :aria-label="`${limitPct}% do limite usado`">
+            <span :class="limitPct >= 90 ? 'bg-red-500' : 'bg-gray-500 dark:bg-gray-300'" :style="{ width: `${Math.min(limitPct, 100)}%` }"></span>
+          </span>
+          <span class="text-xs text-gray-400">de {{ mask(limit) }} · inclui fatura fechada e parcelas futuras</span>
+        </div>
+        <div class="flex flex-col justify-center gap-1 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:py-4 sm:pl-6">
+          <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Gasto em {{ selectedYear }}</span>
+          <span class="text-lg font-semibold tabular-nums text-gray-900 dark:text-white sm:text-xl">{{ mask(yearTotal) }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">{{ yearHint }}</span>
+        </div>
+      </section>
+
+      <!-- Barras do ano -->
+      <section aria-label="Faturas do ano" class="mb-6 flex flex-col gap-2">
+        <div class="flex h-44 items-end gap-1 border-b border-gray-300 px-1 dark:border-white/[0.12] sm:gap-2.5">
+          <button
+            v-for="bar in bars"
+            :key="bar.month"
+            type="button"
+            class="group flex h-full min-w-0 flex-1 flex-col items-stretch justify-end gap-1 rounded-t-md px-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:px-1"
+            :class="bar.month === focusedMonth ? 'bg-brand-500/[0.08]' : 'hover:bg-gray-100 dark:hover:bg-white/[0.03]'"
+            :aria-label="bar.label"
+            :aria-pressed="bar.month === focusedMonth"
+            :title="bar.label"
+            @click="focusMonth(bar.month)"
+          >
+            <span class="hidden truncate text-center text-[11px] tabular-nums text-gray-500 dark:text-gray-400 sm:block">{{ bar.short }}</span>
+            <span class="rounded-t" :style="bar.style"></span>
+          </button>
+        </div>
+        <div class="flex gap-1 px-1 sm:gap-2.5">
+          <span
+            v-for="bar in bars"
+            :key="bar.month"
+            class="min-w-0 flex-1 text-center text-[11px] sm:text-xs"
+            :class="bar.month === focusedMonth ? 'font-bold text-brand-600 dark:text-brand-400' : 'text-gray-500 dark:text-gray-400'"
+          >{{ MONTH_SHORT[bar.month - 1] }}</span>
+        </div>
+        <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 dark:text-gray-500">
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-3 rounded-sm" :style="{ background: BAR_COLOR }"></span>paga</span>
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-3 rounded-sm" :style="{ background: `${BAR_COLOR}73` }"></span>fechada</span>
+          <span class="flex items-center gap-1.5"><span class="h-2.5 w-3 rounded-sm border-2" :style="{ borderColor: BAR_COLOR }"></span>aberta ou futura</span>
+          <span>Clique num mês para ver a fatura.</span>
+        </p>
+      </section>
+
+      <!-- Lista -->
+      <section aria-label="Faturas" class="flex flex-col">
+        <div class="hidden grid-cols-[9rem_1.3fr_1fr_1fr_8rem_7rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
+          <span>Fatura</span><span>Situação</span><span class="text-right">Valor</span><span class="text-right">Pago / estornos</span><span class="text-right">Falta pagar</span><span></span>
+        </div>
+
+        <div v-if="loading" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400" aria-busy="true">Carregando…</div>
+
         <div
-          v-for="invoice in filteredInvoices"
-          :key="invoice.id || `${invoice.year}-${invoice.month}`"
-          class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 p-4 border-b last:border-0 border-gray-100 dark:border-gray-800"
+          v-for="row in visibleRows"
+          v-else
+          :id="`fatura-${row.month}`"
+          :key="row.month"
+          role="button"
+          tabindex="0"
+          :aria-label="`Fatura de ${monthName(row.month)}`"
+          class="grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-gray-100 px-1 py-3 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[9rem_1.3fr_1fr_1fr_8rem_7rem] lg:gap-4"
+          :class="[row.month === focusedMonth ? 'bg-brand-50 dark:bg-brand-500/[0.07]' : '', row.isCurrent && row.month !== focusedMonth ? 'bg-blue-50/60 dark:bg-blue-500/[0.05]' : '', !row.invoice ? 'opacity-60' : '']"
+          @click="openStatement(row)"
+          @keydown.enter="openStatement(row)"
         >
-          <div class="flex flex-wrap items-center gap-2 sm:gap-4 min-w-0">
-            <div class="shrink-0 whitespace-nowrap font-medium text-gray-900 dark:text-white">
-              {{ getInvoiceTitle(invoice) }}
-            </div>
-            <span
-              v-if="invoice.status !== 'none'"
-              :class="getStatusBadgeClass(invoice.status)"
-              class="px-2 py-1 text-xs font-medium rounded-full shrink-0"
-            >
-              {{ getStatusLabel(invoice.status) }}
-            </span>
-            <span class="text-sm text-gray-500 dark:text-gray-400 shrink-0">
-              {{ isPastDue(invoice.due_date) ? 'Venceu' : 'Vence' }}: {{ invoice.due_date ? formatDate(invoice.due_date) : '—' }}
-            </span>
-          </div>
-
-          <div class="flex items-center justify-between sm:justify-end gap-4 shrink-0">
-            <div class="flex flex-col items-end gap-0.5">
-              <span class="font-semibold text-gray-900 dark:text-white">
-                {{ formatCurrency(invoice.total_amount) }}
-              </span>
-              <span v-if="getBreakdown(invoice).refunded > 0.005" class="text-xs text-amber-600 dark:text-amber-400">
-                Estornos: {{ formatCurrency(getBreakdown(invoice).refunded) }}
-              </span>
-              <span v-if="getBreakdown(invoice).paid > 0.005" class="text-xs text-emerald-600 dark:text-emerald-400">
-                Pago: {{ formatCurrency(getBreakdown(invoice).paid) }}
-              </span>
-            </div>
+          <span class="flex flex-col">
+            <span class="text-sm font-semibold text-gray-900 dark:text-white">{{ monthName(row.month) }}</span>
+            <span class="text-xs text-gray-400 dark:text-gray-500">{{ row.dueText }}</span>
+          </span>
+          <span class="col-start-1 flex items-center gap-2 text-[13px] lg:col-start-auto">
+            <span class="h-2 w-2 shrink-0 rounded-full" :style="{ background: row.dotColor }" aria-hidden="true"></span>
+            <span :class="row.urgent ? 'font-medium text-amber-600 dark:text-amber-300' : 'text-gray-600 dark:text-gray-300'">{{ row.statusText }}</span>
+          </span>
+          <span class="col-start-2 row-start-1 text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-white lg:col-start-auto lg:row-start-auto">{{ row.invoice ? mask(row.value) : '—' }}</span>
+          <span class="hidden text-right text-xs tabular-nums text-gray-500 dark:text-gray-400 lg:block">{{ row.paidText }}</span>
+          <span class="col-start-2 text-right text-sm font-semibold tabular-nums lg:col-start-auto" :class="row.remaining > 0.005 ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-500'">
+            <span class="text-xs font-normal text-gray-400 lg:hidden">falta </span>{{ row.remaining > 0.005 ? mask(row.remaining) : '—' }}
+          </span>
+          <span class="col-span-2 flex justify-end lg:col-span-1">
             <button
-              @click="viewTransactions(invoice)"
-              :disabled="!invoice.id"
-              class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-600 bg-brand-50 rounded-lg hover:bg-brand-100 dark:text-brand-400 dark:bg-brand-900/20 dark:hover:bg-brand-900/30 transition-colors whitespace-nowrap disabled:opacity-40 disabled:pointer-events-none shrink-0"
+              v-if="row.action"
+              type="button"
+              class="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-colors"
+              :class="row.action === 'Pagar' ? 'bg-brand-500 text-gray-900 hover:bg-brand-600' : 'border border-gray-300 text-gray-800 hover:bg-gray-50 dark:border-white/[0.12] dark:text-gray-100 dark:hover:bg-white/[0.04]'"
+              @click.stop="openPayment(row)"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-              </svg>
-              Ver Transações
+              <VIcon name="fa-hand-holding-usd" class="h-3.5 w-3.5" aria-hidden="true" />{{ row.action }}
             </button>
-          </div>
+          </span>
         </div>
-      </div>
 
-      <!-- Empty State -->
-      <EmptyState v-else title="Nenhuma fatura encontrada" description="Este cartão ainda não possui faturas" />
-    </PageCard>
+        <button
+          v-if="!loading && hiddenEmptyCount > 0"
+          type="button"
+          class="mt-2 self-start py-1 text-[13px] text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
+          @click="showEmpty = !showEmpty"
+        >{{ showEmpty ? 'Esconder meses sem gastos' : `Mostrar ${hiddenEmptyCount} ${hiddenEmptyCount === 1 ? 'mês' : 'meses'} sem gastos` }}</button>
+        <p v-if="!loading && !visibleRows.length && !hiddenEmptyCount" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400">Nenhuma fatura em {{ selectedYear }}.</p>
+      </section>
+    </template>
   </AdminLayout>
+
+  <Teleport to="body">
+    <RegisterInvoicePaymentModal
+      :show="payment.show"
+      :card="card"
+      :invoice="payment.invoice"
+      @close="payment.show = false"
+      @save="onChanged"
+      @parcelar="openParcelar"
+    />
+    <ParcelarFaturaModal
+      :show="parcelar.show"
+      :card="card"
+      :invoice="parcelar.invoice"
+      @close="parcelar.show = false"
+      @save="onChanged"
+    />
+    <CardTransactionModal
+      :is-open="showExpenseModal"
+      initial-type="expense"
+      :preset-credit-card-id="cardId"
+      @close="showExpenseModal = false"
+      @save="onExpenseSaved"
+    />
+  </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import AdminLayout from "@/components/layout/AdminLayout.vue";
-import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
-import YearCarousel from "@/components/common/YearCarousel.vue";
-import PageCard from "@/components/ui/PageCard.vue";
-import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
-import EmptyState from "@/components/ui/EmptyState.vue";
+// Faturas de um cartão, no padrão de Contas/Cartões: resumo (fatura atual,
+// limite, gasto no ano), barras dos 12 meses e lista com Pagar/Adiantar.
+//
+// Valores: invoices.total_amount é o que FALTA pagar (o pagamento abate).
+// Valor da fatura = falta pagar + pago; estorno já vem descontado do total.
+// Pagamento e estorno são income no cartão; o que separa é o pagamento ter
+// perna em transfers (RegisterInvoicePaymentModal).
+import { ref, computed, watch, nextTick } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { storeToRefs } from 'pinia';
+import AdminLayout from '@/components/layout/AdminLayout.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import RegisterInvoicePaymentModal from '@/components/financial/RegisterInvoicePaymentModal.vue';
+import ParcelarFaturaModal from '@/components/financial/ParcelarFaturaModal.vue';
+import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
-import { storeToRefs } from 'pinia';
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import { formatBRL } from '@/utils/transactionDisplay';
+import { toDayKey } from '@/utils/dateRange';
+import { SERIES_COLORS } from '@/utils/chartTheme';
+
+interface InvoiceRow {
+  id: string;
+  month: number;
+  year: number;
+  status: 'open' | 'closed' | 'paid';
+  due_date: string | null;
+  total_amount: number;
+}
+
+const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const MONTH_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const BAR_COLOR = SERIES_COLORS[0];
+const OUTLINE_BUTTON = 'flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3.5 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-200 dark:hover:bg-white/[0.04]';
+
 const route = useRoute();
 const router = useRouter();
-const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
-// Tela sempre mostra um ano fechado (12 meses) — nada de "Todos os anos",
-// nada de filtro por mês. Começa no ano atual.
-const selectedYear = ref(new Date().getFullYear());
-
-const currentPageTitle = ref("Faturas do Cartão");
-const loading = ref(false);
-const loadingInvoices = ref(false);
-const creditCard = ref<any>(null);
-const invoices = ref<any[]>([]);
+const { currentWorkspace } = storeToRefs(useWorkspaceStore());
+const { showBalances } = useBalanceVisibility();
+const mask = (value: number) => (showBalances.value ? formatBRL(value) : '••••••');
 
 const cardId = route.params.id as string;
+const selectedYear = ref(new Date().getFullYear());
+const loading = ref(false);
+const card = ref<any>(null);
+const paymentAccountName = ref('');
+const invoices = ref<InvoiceRow[]>([]);
+const breakdown = ref<Record<string, { paid: number; refunded: number }>>({});
+const showEmpty = ref(false);
+const focusedMonth = ref<number | null>(null);
+const today = toDayKey(new Date());
 
-// Computed
+const monthName = (month: number) => MONTHS[month - 1];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const dayMonth = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
+const daysUntil = (key: string) => Math.round((new Date(`${key}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000);
 
-// Sempre os 12 meses do ano escolhido — usa a fatura real quando existe,
-// senão sintetiza: mês futuro (ou o atual) ainda não tem fatura gerada, mas
-// conta como "Aberta" (é o mesmo que vai acontecer quando a fatura de
-// verdade for criada). Mês passado sem fatura real vira "Fechada" zerada —
-// o ciclo já passou sem gasto nenhum, mesmo resultado de uma fatura real
-// fechada em R$0 (vale mesmo pra mês anterior à criação do cartão).
-const yearInvoices = computed(() => {
-  const realByMonth = new Map(
-    invoices.value.filter(inv => inv.year === selectedYear.value).map(inv => [inv.month, inv])
-  );
-
-  const today = new Date();
-  const currentYear = today.getFullYear();
-  const currentMonth = today.getMonth() + 1;
-
-  const months12 = [];
-  for (let month = 12; month >= 1; month--) {
-    const isFutureOrCurrent = (selectedYear.value as number) > currentYear
-      || ((selectedYear.value as number) === currentYear && month >= currentMonth);
-    months12.push(realByMonth.get(month) || {
-      id: null,
-      month,
-      year: selectedYear.value,
-      status: isFutureOrCurrent ? 'open' : 'closed',
-      total_amount: 0,
-      due_date: null,
-      credit_card_id: cardId,
-    });
-  }
-  return months12;
-});
-
-const filteredInvoices = computed(() => yearInvoices.value);
-
-// Methods
-const formatCurrency = (value: number) => {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  }).format(value);
-};
-
-const formatDate = (dateString: string) => {
-  return new Date(dateString).toLocaleDateString('pt-BR');
-};
-
-const isPastDue = (dateString: string | null) => {
-  if (!dateString) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return new Date(dateString) < today;
-};
-
-const getInvoiceTitle = (invoice: any) => {
-  const monthNames = [
-    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-  ];
-  return `${monthNames[invoice.month - 1]} ${invoice.year}`;
-};
-
-const getStatusLabel = (status: string) => {
-  const labels: Record<string, string> = {
-    open: 'Aberta',
-    closed: 'Fechada',
-    paid: 'Paga',
-    none: 'Sem Fatura'
-  };
-  return labels[status] || status;
-};
-
-const getStatusBadgeClass = (status: string) => {
-  const classes: Record<string, string> = {
-    open: 'text-blue-700 bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20',
-    closed: 'text-yellow-700 bg-yellow-100 dark:text-yellow-400 dark:bg-yellow-900/20',
-    paid: 'text-green-700 bg-green-100 dark:text-green-400 dark:bg-green-900/20',
-    none: 'text-gray-500 bg-gray-100 dark:text-gray-400 dark:bg-gray-800'
-  };
-  return classes[status] || 'text-gray-700 bg-gray-100 dark:text-gray-400 dark:bg-gray-900/20';
-};
-
-const fetchCreditCard = async () => {
+// ─── Carga ──────────────────────────────────────────────────────────────────
+const load = async () => {
   if (!currentWorkspace.value) return;
-  
   loading.value = true;
   try {
-    const { data, error } = await supabase
-      .from('credit_cards')
-      .select('*')
-      .eq('id', cardId)
-      .eq('workspace_id', currentWorkspace.value.id)
-      .single();
+    const [cardRes, invoicesRes] = await Promise.all([
+      supabase.from('credit_cards').select('*').eq('id', cardId).eq('workspace_id', currentWorkspace.value.id).maybeSingle(),
+      supabase.from('invoices').select('id, month, year, status, due_date, total_amount').eq('credit_card_id', cardId).eq('workspace_id', currentWorkspace.value.id),
+    ]);
+    if (cardRes.error) throw cardRes.error;
+    if (invoicesRes.error) throw invoicesRes.error;
+    card.value = cardRes.data;
+    invoices.value = ((invoicesRes.data || []) as any[]).map((i) => ({ ...i, total_amount: Number(i.total_amount) || 0 }));
 
-    if (error) throw error;
-    creditCard.value = data;
-  } catch (error) {
-    console.error('Erro ao buscar cartão:', error);
+    if (card.value?.default_payment_account_id) {
+      const { data } = await supabase.from('accounts').select('name').eq('id', card.value.default_payment_account_id).maybeSingle();
+      paymentAccountName.value = data?.name || '';
+    }
+    await loadBreakdown();
+  } catch (err) {
+    console.error('Erro ao carregar faturas:', err);
   } finally {
     loading.value = false;
   }
 };
 
-const fetchInvoices = async () => {
-  if (!currentWorkspace.value) return;
-  
-  loadingInvoices.value = true;
-  try {
-    const { data, error } = await supabase
-      .from('invoices')
-      .select('*')
+const loadBreakdown = async () => {
+  const ids = invoices.value.map((i) => i.id);
+  const result: Record<string, { paid: number; refunded: number }> = {};
+  if (ids.length) {
+    const { data: credits, error } = await supabase
+      .from('transactions')
+      .select('id, invoice_id, amount')
       .eq('credit_card_id', cardId)
-      .eq('workspace_id', currentWorkspace.value.id)
-      .order('year', { ascending: false })
-      .order('month', { ascending: false });
-
+      .eq('type', 'income')
+      .in('invoice_id', ids);
     if (error) throw error;
-    invoices.value = data || [];
-    await fetchInvoiceBreakdowns();
-  } catch (error) {
-    console.error('Erro ao buscar faturas:', error);
-  } finally {
-    loadingInvoices.value = false;
+    const creditIds = (credits || []).map((c: any) => c.id);
+    const { data: transfers, error: transfersError } = creditIds.length
+      ? await supabase.from('transfers').select('destination_transaction_id').in('destination_transaction_id', creditIds)
+      : { data: [], error: null };
+    if (transfersError) throw transfersError;
+    const paidIds = new Set((transfers || []).map((t: any) => t.destination_transaction_id));
+    (credits || []).forEach((c: any) => {
+      const entry = (result[c.invoice_id] ||= { paid: 0, refunded: 0 });
+      entry[paidIds.has(c.id) ? 'paid' : 'refunded'] += Math.abs(Number(c.amount) || 0);
+    });
   }
+  breakdown.value = result;
 };
 
-// Estorno e pagamento são a mesma "forma" no banco (type='income',
-// credit_card_id+invoice_id — CardTransactionModal.vue/
-// RegisterInvoicePaymentModal.vue) — o que diferencia é só o pagamento estar
-// linkado em "transfers" (perna de uma conta pagando a fatura). Sem esse
-// link, é estorno de compra.
-const invoiceBreakdown = ref<Record<string, { paid: number; refunded: number }>>({});
+watch(() => currentWorkspace.value?.id, load, { immediate: true });
 
-const fetchInvoiceBreakdowns = async () => {
-  invoiceBreakdown.value = {};
-  const invoiceIds = invoices.value.map((inv: any) => inv.id).filter(Boolean);
-  if (!invoiceIds.length) return;
+// ─── Valores por fatura ─────────────────────────────────────────────────────
+const paidOf = (inv: InvoiceRow) => breakdown.value[inv.id]?.paid || 0;
+const refundedOf = (inv: InvoiceRow) => breakdown.value[inv.id]?.refunded || 0;
+const remainingOf = (inv: InvoiceRow) => (inv.status === 'paid' ? 0 : Math.max(0, inv.total_amount));
+const valueOf = (inv: InvoiceRow) => remainingOf(inv) + paidOf(inv);
 
-  const { data: credits, error: creditsErr } = await supabase
-    .from('transactions')
-    .select('id, invoice_id, amount')
-    .eq('credit_card_id', cardId)
-    .eq('type', 'income')
-    .in('invoice_id', invoiceIds);
-  if (creditsErr || !credits?.length) return;
-
-  const creditIds = credits.map((c: any) => c.id);
-  const { data: transfers } = await supabase
-    .from('transfers')
-    .select('destination_transaction_id')
-    .in('destination_transaction_id', creditIds);
-  const paidTxIds = new Set((transfers || []).map((t: any) => t.destination_transaction_id));
-
-  const breakdown: Record<string, { paid: number; refunded: number }> = {};
-  for (const c of credits) {
-    if (!breakdown[c.invoice_id]) breakdown[c.invoice_id] = { paid: 0, refunded: 0 };
-    if (paidTxIds.has(c.id)) {
-      breakdown[c.invoice_id].paid += Number(c.amount);
-    } else {
-      breakdown[c.invoice_id].refunded += Number(c.amount);
-    }
+// Data de fechamento: dinâmica (N dias antes do vencimento) ou dia fixo; se o
+// dia de fechamento é depois do de vencimento, fecha no mês anterior.
+const closingKeyOf = (inv: InvoiceRow) => {
+  const c = card.value;
+  if (!c) return null;
+  const due = inv.due_date ? inv.due_date.slice(0, 10) : `${inv.year}-${pad2(inv.month)}-${pad2(c.due_day || 1)}`;
+  if (c.is_closing_date_dynamic && c.closing_days_buffer) {
+    const d = new Date(`${due}T12:00:00`);
+    d.setDate(d.getDate() - Number(c.closing_days_buffer));
+    return toDayKey(d);
   }
-  invoiceBreakdown.value = breakdown;
+  const closingDay = Number(c.closing_day) || 1;
+  const dueMonth = new Date(`${due}T12:00:00`);
+  const monthOffset = closingDay >= Number(c.due_day || 1) ? -1 : 0;
+  const closing = new Date(dueMonth.getFullYear(), dueMonth.getMonth() + monthOffset, 1, 12);
+  const lastDay = new Date(closing.getFullYear(), closing.getMonth() + 1, 0).getDate();
+  closing.setDate(Math.min(closingDay, lastDay));
+  return toDayKey(closing);
 };
 
-const getBreakdown = (invoice: any) => invoiceBreakdown.value[invoice.id] || { paid: 0, refunded: 0 };
+// Fatura atual = a aberta mais antiga (as seguintes são parcelas futuras).
+const currentInvoice = computed(() =>
+  invoices.value
+    .filter((i) => i.status === 'open')
+    .sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month))[0] || null);
 
-const viewTransactions = (invoice: any) => {
-  // Fatura sintética ("Sem Fatura") não tem id — botão já vem disabled.
-  if (!invoice?.id) return;
-  router.push(`/credit-cards/${cardId}/statement?invoice=${invoice.id}`);
-};
-
-onMounted(() => {
-  if (currentWorkspace.value) {
-    fetchCreditCard();
-    fetchInvoices();
+const currentInvoiceHint = computed(() => {
+  const inv = currentInvoice.value;
+  if (!inv) return 'Nenhuma fatura aberta.';
+  const closing = closingKeyOf(inv);
+  const parts = ['Aberta'];
+  if (closing) {
+    const days = daysUntil(closing);
+    parts.push(days > 1 ? `fecha em ${days} dias (${dayMonth(closing)})` : days === 1 ? 'fecha amanhã' : days === 0 ? 'fecha hoje' : `fechou ${dayMonth(closing)}`);
   }
+  if (inv.due_date) parts.push(`vence ${dayMonth(inv.due_date)}`);
+  return parts.join(' · ');
 });
+
+// ─── Resumo ─────────────────────────────────────────────────────────────────
+const limit = computed(() => Number(card.value?.limit_amount) || 0);
+const limitUsed = computed(() => invoices.value.filter((i) => i.status !== 'paid').reduce((s, i) => s + Math.max(0, i.total_amount), 0));
+const limitFree = computed(() => limit.value - limitUsed.value);
+const limitPct = computed(() => (limit.value > 0 ? Math.round((limitUsed.value / limit.value) * 100) : 0));
+
+const yearInvoices = computed(() => invoices.value.filter((i) => i.year === selectedYear.value));
+const yearTotal = computed(() => yearInvoices.value.reduce((s, i) => s + valueOf(i), 0));
+const yearHint = computed(() => {
+  const withValue = yearInvoices.value.filter((i) => valueOf(i) > 0.005);
+  if (!withValue.length) return 'Nenhum gasto no ano.';
+  const top = withValue.reduce((a, b) => (valueOf(b) > valueOf(a) ? b : a));
+  return `média ${mask(yearTotal.value / withValue.length)}/mês · maior: ${monthName(top.month).toLowerCase()}`;
+});
+
+const cardInitials = computed(() => (card.value?.name || '').split(/\s+/).map((w: string) => w[0]).join('').slice(0, 3).toUpperCase());
+const cardSubtitle = computed(() => {
+  const c = card.value;
+  if (!c) return '';
+  const closing = c.is_closing_date_dynamic && c.closing_days_buffer ? `fecha ${c.closing_days_buffer} dias antes` : `fecha dia ${c.closing_day}`;
+  return [closing, `vence dia ${c.due_day}`, paymentAccountName.value ? `paga pela ${paymentAccountName.value}` : ''].filter(Boolean).join(' · ');
+});
+
+// ─── Linhas (12 meses, do mais novo ao mais antigo) ─────────────────────────
+interface MonthRow {
+  month: number;
+  invoice: InvoiceRow | null;
+  value: number;
+  remaining: number;
+  paidText: string;
+  dueText: string;
+  statusText: string;
+  dotColor: string;
+  urgent: boolean;
+  isCurrent: boolean;
+  action: '' | 'Pagar' | 'Adiantar';
+}
+
+const rows = computed<MonthRow[]>(() => {
+  const byMonth = new Map(yearInvoices.value.map((i) => [i.month, i]));
+  const list: MonthRow[] = [];
+  for (let month = 12; month >= 1; month--) {
+    const inv = byMonth.get(month) || null;
+    if (!inv || (valueOf(inv) <= 0.005 && refundedOf(inv) <= 0.005)) {
+      list.push({ month, invoice: null, value: 0, remaining: 0, paidText: '', dueText: '', statusText: 'Sem gastos', dotColor: '#71717a', urgent: false, isCurrent: false, action: '' });
+      continue;
+    }
+    const remaining = remainingOf(inv);
+    const due = inv.due_date?.slice(0, 10) || null;
+    const isCurrent = inv.id === currentInvoice.value?.id;
+    const days = due ? daysUntil(due) : null;
+    let statusText = 'Paga';
+    let dotColor = '#10b981';
+    let urgent = false;
+    if (inv.status === 'closed') {
+      urgent = days !== null && days <= 3;
+      statusText = days === null ? 'Fechada' : days < 0 ? `Fechada · venceu há ${-days} ${-days === 1 ? 'dia' : 'dias'}` : days === 0 ? 'Fechada · vence hoje' : days === 1 ? 'Fechada · vence amanhã' : 'Fechada';
+      dotColor = '#f59e0b';
+    } else if (inv.status === 'open') {
+      const closing = closingKeyOf(inv);
+      const closeDays = closing ? daysUntil(closing) : null;
+      statusText = isCurrent
+        ? (closeDays !== null && closeDays >= 0 ? `Aberta · fecha em ${closeDays} ${closeDays === 1 ? 'dia' : 'dias'}` : 'Aberta')
+        : 'Futura · parcelas';
+      dotColor = isCurrent ? BAR_COLOR : '#71717a';
+    }
+    const parts = [];
+    if (paidOf(inv) > 0.005) parts.push(`pago ${mask(paidOf(inv))}`);
+    if (refundedOf(inv) > 0.005) parts.push(`estorno ${mask(refundedOf(inv))}`);
+    list.push({
+      month,
+      invoice: inv,
+      value: valueOf(inv),
+      remaining,
+      paidText: parts.join(' · ') || '—',
+      dueText: due ? `${days !== null && days < 0 ? 'venceu' : 'vence'} ${dayMonth(due)}` : '',
+      statusText,
+      dotColor,
+      urgent,
+      isCurrent,
+      action: remaining > 0.005 ? (inv.status === 'closed' ? 'Pagar' : 'Adiantar') : '',
+    });
+  }
+  return list;
+});
+
+const hiddenEmptyCount = computed(() => rows.value.filter((r) => !r.invoice).length);
+const visibleRows = computed(() => rows.value.filter((r) => r.invoice || showEmpty.value || r.month === focusedMonth.value));
+
+// ─── Barras ─────────────────────────────────────────────────────────────────
+const bars = computed(() => {
+  const byMonth = new Map(rows.value.map((r) => [r.month, r]));
+  const max = Math.max(1, ...rows.value.map((r) => r.value));
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = i + 1;
+    const row = byMonth.get(month)!;
+    const inv = row.invoice;
+    const height = row.value > 0 ? Math.max(4, (row.value / max) * 140) : 2;
+    const style = !inv
+      ? { height: '2px', background: 'rgba(128,128,128,0.25)' }
+      : inv.status === 'paid'
+        ? { height: `${height}px`, background: BAR_COLOR }
+        : inv.status === 'closed'
+          ? { height: `${height}px`, background: `${BAR_COLOR}73` }
+          : { height: `${height}px`, border: `2px solid ${BAR_COLOR}`, borderBottom: 'none' };
+    const short = row.value > 0 ? (row.value >= 1000 ? `${(row.value / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : row.value.toLocaleString('pt-BR', { maximumFractionDigits: 0 })) : '';
+    return {
+      month,
+      style,
+      short: showBalances.value ? short : '',
+      label: `${monthName(month)}: ${inv ? `${mask(row.value)}, ${row.statusText.toLowerCase()}` : 'sem gastos'}`,
+    };
+  });
+});
+
+const focusMonth = async (month: number) => {
+  focusedMonth.value = focusedMonth.value === month ? null : month;
+  if (focusedMonth.value === null) return;
+  await nextTick();
+  document.getElementById(`fatura-${month}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
+watch(selectedYear, () => { focusedMonth.value = null; });
+
+// ─── Ações ──────────────────────────────────────────────────────────────────
+const openStatement = (row: MonthRow) => {
+  if (!row.invoice) return;
+  router.push(`/credit-cards/${cardId}/statement?invoice=${row.invoice.id}`);
+};
+
+const payment = ref<{ show: boolean; invoice: InvoiceRow | null }>({ show: false, invoice: null });
+const parcelar = ref<{ show: boolean; invoice: InvoiceRow | null }>({ show: false, invoice: null });
+const showExpenseModal = ref(false);
+
+const openPayment = (row: MonthRow) => {
+  if (!row.invoice) return;
+  payment.value = { show: true, invoice: row.invoice };
+};
+const openParcelar = () => {
+  parcelar.value = { show: true, invoice: payment.value.invoice };
+  payment.value.show = false;
+};
+const onChanged = () => {
+  payment.value.show = false;
+  parcelar.value.show = false;
+  load();
+};
+const onExpenseSaved = () => {
+  showExpenseModal.value = false;
+  load();
+};
 </script>

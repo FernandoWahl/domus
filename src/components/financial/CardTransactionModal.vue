@@ -225,7 +225,7 @@
                        >
                            <div class="flex items-center justify-between">
                                <span class="text-sm text-gray-600 dark:text-gray-300">Recibo anexado</span>
-                               <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="removeExistingReceipt = true">Remover</button>
+                               <button type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="removeExistingReceipt = true"><ActionIcon name="delete" size="sm" />Remover</button>
                            </div>
                            <a
                              v-if="receiptSignedUrl && !isReceiptPdf"
@@ -249,7 +249,7 @@
                          class="flex flex-1 items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
                        >
                            <span class="text-sm text-gray-600 dark:text-gray-300 truncate">{{ selectedReceiptFile.name }}</span>
-                           <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline shrink-0 ml-3" @click="clearSelectedReceiptFile">Remover</button>
+                           <button type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:underline shrink-0 ml-3" @click="clearSelectedReceiptFile"><ActionIcon name="delete" size="sm" />Remover</button>
                        </div>
 
                        <!-- Dropzone (arrastar e soltar ou clicar) -->
@@ -296,7 +296,7 @@
                       </svg>
                       Cancelar
                     </button>
-                    <button type="button" @click="confirmClosedInvoiceAndSubmit" class="px-3 py-1 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700">Sim, lançar</button>
+                    <button type="button" @click="confirmClosedInvoiceAndSubmit" class="inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700"><ActionIcon name="save" size="sm" />Sim, lançar</button>
                   </div>
                 </div>
 
@@ -346,6 +346,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onMounted } from 'vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'

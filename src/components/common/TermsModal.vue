@@ -51,8 +51,8 @@
         >
           <button
             @click="$emit('close')"
-            class="px-4 h-11 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 shadow-theme-xs"
-          >
+            class="inline-flex items-center gap-2 px-4 h-11 text-sm font-medium text-white bg-brand-500 rounded-lg hover:bg-brand-600 shadow-theme-xs justify-center"
+          ><ActionIcon name="save" size="sm" />
             Entendi
           </button>
         </div>
@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { computed } from 'vue'
 import { TERMS_SECTIONS, PRIVACY_SECTIONS, LEGAL_LAST_UPDATED } from '@/data/legalContent'
 

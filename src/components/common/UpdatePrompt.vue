@@ -28,9 +28,9 @@
         <button
           v-if="needRefresh"
           type="button"
-          class="flex h-11 shrink-0 items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600"
+          class="flex h-11 shrink-0 items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600 gap-1.5"
           @click="updateServiceWorker()"
-        >
+        ><ActionIcon name="sync" size="sm" />
           Atualizar
         </button>
         <button
@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Prompt de atualização de Service Worker (skipWaiting/reload) — cobre o
 // achado F6 da auditoria PWA/mobile: sem isso, um deploy novo nunca chega
 // pra quem já tem a app aberta/instalada até um refresh manual "duro".

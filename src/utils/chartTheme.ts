@@ -6,6 +6,9 @@
 
 export const SERIES_COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181'];
 export const OTHER_COLOR = '#52525b';
+// Mapa de calor (sequencial, um matiz só: escuro = pouco, laranja = muito).
+export const HEAT_RAMP = ['#3b2a1c', '#5c331b', '#8a3f1c', '#bb4f20', '#e8703a'];
+
 // Status "acima do limite" (sempre com rótulo, nunca só a cor).
 export const CRITICAL_COLOR = '#e66767';
 

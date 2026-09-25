@@ -37,10 +37,10 @@
             <button
               v-if="isViewingOtherInvoice"
               type="button"
-              class="h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10"
+              class="inline-flex items-center gap-2 h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10 justify-center"
               title="Voltar pra fatura atual"
               @click="goToCurrentInvoice"
-            >
+            ><ActionIcon name="today" size="sm" />
               Atual
             </button>
           </template>
@@ -145,20 +145,29 @@
             <button
               v-if="activeFiltersCount > 0"
               @click="clearAllFilters"
-              class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
-            >
+              class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors gap-1.5"
+            ><ActionIcon name="filter" size="sm" />
               Limpar Filtros
             </button>
         </div>
       </BaseModal>
 
       <!-- Cartão: identificação curta (limite e ações ficam no resumo) -->
-      <p v-if="isCardStatement && currentCard" class="mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+      <div v-if="isCardStatement && currentCard" class="mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
         <img v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" alt="" class="h-6 w-6 rounded-md object-cover" />
         <CardBrandIcon v-else :brand="currentCard.brand" class="h-6 w-6" />
         <span class="font-semibold text-gray-900 dark:text-white">{{ currentCard.name }}</span>
         <span v-if="currentCard.last_4_digits" class="text-gray-500">•••• {{ currentCard.last_4_digits }}</span>
-      </p>
+        <span class="flex-1"></span>
+        <router-link
+          :to="`/credit-cards/${currentCard.id}/invoices`"
+          class="flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800"
+        >
+          <VIcon name="md-history" class="h-4 w-4 text-gray-400" aria-hidden="true" />
+          <span class="hidden sm:inline">Histórico de faturas</span>
+          <span class="sm:hidden">Faturas</span>
+        </router-link>
+      </div>
 
       <StatementSummary
         v-if="!loading"
@@ -186,7 +195,7 @@
       <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
         <p class="text-base font-semibold text-gray-900 dark:text-white">{{ statementEmptyTitle }}</p>
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ statementEmptyText }}</p>
-        <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800" @click="clearAllFilters">
+        <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="inline-flex items-center gap-2 mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800 justify-center" @click="clearAllFilters"><ActionIcon name="filter" size="sm" />
           Limpar filtros
         </button>
       </div>
@@ -355,7 +364,7 @@
       <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
         <p class="text-base font-semibold text-gray-900 dark:text-white">{{ statementEmptyTitle }}</p>
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ statementEmptyText }}</p>
-        <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800" @click="clearAllFilters">
+        <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="inline-flex items-center gap-2 mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800 justify-center" @click="clearAllFilters"><ActionIcon name="filter" size="sm" />
           Limpar filtros
         </button>
       </div>
@@ -502,6 +511,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onMounted } from 'vue';
 
 defineOptions({
@@ -591,10 +601,14 @@ const fetchCurrentCard = async () => {
   }
   const { data } = await supabase
     .from('credit_cards')
-    .select('id, name, brand, last_4_digits, color, limit_amount, closing_day, due_day, institutions (name, logo_base64)')
+    .select('id, name, brand, last_4_digits, color, limit_amount, closing_day, due_day, institutions (name, logo_base64), payment_account:accounts!credit_cards_default_payment_account_id_fkey (institutions (name, logo_base64))')
     .eq('id', effectiveCreditCardId.value)
     .maybeSingle();
-  currentCard.value = data as any;
+  // Mesma regra da lista de Cartões: o logo é o da instituição da conta que
+  // paga a fatura. credit_cards.institution_id é uma cópia feita ao salvar e
+  // fica velha quando a conta de pagamento muda.
+  const paymentInstitution = (data as any)?.payment_account?.institutions;
+  currentCard.value = data ? ({ ...(data as any), institutions: paymentInstitution || (data as any).institutions } as any) : null;
 };
 
 // Fatura ativa no extrato do cartão (resolvida por ?invoice= ou ?month=&year=).

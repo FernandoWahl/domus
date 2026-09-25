@@ -15,8 +15,8 @@
             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Client ID: {{ clientId }}</p>
           </div>
           <div class="flex gap-3">
-            <Button variant="outline" size="sm" :on-click="() => (editing = true)">Reconfigurar</Button>
-            <Button variant="outline" size="sm" :on-click="() => (confirmRemove = true)">Remover</Button>
+            <Button variant="outline" size="sm" :on-click="() => (editing = true)" icon="edit">Reconfigurar</Button>
+            <Button variant="outline" size="sm" :on-click="() => (confirmRemove = true)" icon="delete">Remover</Button>
           </div>
         </div>
 
@@ -97,7 +97,7 @@
               <Button variant="primary" size="sm" :disabled="syncingItemId === item.id" :on-click="() => syncItem(item.pluggy_item_id, item.id)">
                 {{ syncingItemId === item.id ? 'Sincronizando...' : 'Sincronizar agora' }}
               </Button>
-              <Button variant="outline" size="sm" :on-click="() => (confirmDisconnectItem = item)">Desconectar</Button>
+              <Button variant="outline" size="sm" :on-click="() => (confirmDisconnectItem = item)" icon="unlink">Desconectar</Button>
             </div>
           </div>
 

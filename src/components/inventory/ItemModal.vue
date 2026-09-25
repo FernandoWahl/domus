@@ -157,7 +157,7 @@
           </span>
           <div class="flex gap-3 shrink-0">
             <label for="item-photo-input" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline cursor-pointer">Trocar</label>
-            <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="handleRemovePhoto">Remover</button>
+            <button type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="handleRemovePhoto"><ActionIcon name="delete" size="sm" />Remover</button>
           </div>
         </div>
 
@@ -217,6 +217,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, watch, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import BaseModal from '@/components/ui/BaseModal.vue';

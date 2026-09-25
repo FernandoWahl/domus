@@ -121,8 +121,8 @@
             <button
               v-if="activeFiltersCount > 0"
               @click="clearAllFilters"
-              class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
-            >
+              class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors gap-1.5"
+            ><ActionIcon name="filter" size="sm" />
               Limpar Filtros
             </button>
         </div>
@@ -178,7 +178,7 @@
       <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
         <p class="text-base font-semibold text-gray-900 dark:text-white">Nada com esses filtros em {{ monthName(selectedMonth).toLowerCase() }}</p>
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ countLabel }} no mês ficaram de fora.</p>
-        <button type="button" class="mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800" @click="clearAllFilters">
+        <button type="button" class="inline-flex items-center gap-2 mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800 justify-center" @click="clearAllFilters"><ActionIcon name="filter" size="sm" />
           Limpar filtros
         </button>
       </div>
@@ -346,6 +346,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { supabase } from "@/lib/supabase";

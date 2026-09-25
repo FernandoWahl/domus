@@ -24,7 +24,7 @@
                   :class="link.notify_enabled ? 'bg-brand-500 after:translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
                 ></span>
               </label>
-              <Button variant="outline" size="sm" :on-click="() => (unlinkTarget = link)">Desvincular</Button>
+              <Button variant="outline" size="sm" :on-click="() => (unlinkTarget = link)" icon="unlink">Desvincular</Button>
             </div>
           </div>
         </div>
@@ -65,7 +65,7 @@
             Se não tiver o botão acima, procure o bot do Domus no Telegram e mande <code>/start {{ pairing.code }}</code> pra ele.
           </p>
 
-          <Button variant="outline" size="sm" :on-click="() => (pairing = null)">Fechar</Button>
+          <Button variant="outline" size="sm" :on-click="() => (pairing = null)" icon="cancel">Fechar</Button>
         </div>
       </PageCard>
 

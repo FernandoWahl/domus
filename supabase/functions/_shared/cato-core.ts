@@ -1018,7 +1018,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
     },
 
     get_spending_total: async (args: any) => {
-      let query = supabase.from('transactions').select('amount').eq('workspace_id', workspaceId);
+      const query = supabase.from('transactions').select('amount').eq('workspace_id', workspaceId);
       const applied = await applyCommonTransactionFilters(supabase, workspaceId, args, query);
       if (applied.empty) return { total_amount: 0, count: 0, note: applied.note };
       const { data, error } = await applied.query.limit(5000);
@@ -1197,7 +1197,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
         if (cats?.length) { category_id = cats[0].id; categoryLabel = cats[0].name; }
       }
 
-      let tag_ids: string[] = [], tagLabels: string[] = [];
+      const tag_ids: string[] = [], tagLabels: string[] = [];
       if (args.tag_names?.length) {
         const { data: tags } = await supabase.from('tags').select('id, name').eq('workspace_id', workspaceId);
         for (const wanted of args.tag_names) {

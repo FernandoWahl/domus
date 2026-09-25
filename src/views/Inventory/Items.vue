@@ -92,7 +92,7 @@
                 </div>
 
                 <div v-if="selectedBrands.length > 0" class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <button @click="selectedBrands = []" class="w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center">Limpar Filtros</button>
+                  <button @click="selectedBrands = []" class="inline-flex items-center gap-1.5 w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"><ActionIcon name="filter" size="sm" />Limpar Filtros</button>
                 </div>
               </div>
             </div>
@@ -136,8 +136,8 @@
           <button
             v-if="activeFiltersCount > 0 || searchQuery"
             @click="clearAllFilters"
-            class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors"
-          >
+            class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors gap-1.5"
+          ><ActionIcon name="filter" size="sm" />
             Limpar Filtros
           </button>
         </div>
@@ -585,6 +585,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';

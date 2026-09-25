@@ -13,9 +13,9 @@
         />
         <button
           v-if="notifications.length > 0"
-          class="text-theme-sm font-medium text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 whitespace-nowrap"
+          class="inline-flex items-center gap-1.5 text-theme-sm font-medium text-gray-500 hover:text-red-500 dark:text-gray-400 dark:hover:text-red-400 whitespace-nowrap"
           @click="dismissAll"
-        >
+        ><ActionIcon name="delete" size="sm" />
           Apagar todas
         </button>
       </div>
@@ -58,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';

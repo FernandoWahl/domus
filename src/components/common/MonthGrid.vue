@@ -32,16 +32,17 @@
     </div>
     <button
       type="button"
-      class="w-full rounded-lg bg-brand-500/10 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400"
+      class="inline-flex items-center gap-2 w-full rounded-lg bg-brand-500/10 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 justify-center"
       :class="compact ? 'h-9' : 'h-12 text-[15px]'"
       @click="$emit('today')"
-    >
+    ><ActionIcon name="today" size="sm" />
       Ir para o mês atual
     </button>
   </div>
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Grade de 12 meses + troca de ano, usada pelo seletor de mês (MonthCarousel).
 import { computed } from 'vue';
 

@@ -29,9 +29,9 @@
         </div>
         <button
           type="button"
-          class="h-9 shrink-0 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
+          class="inline-flex items-center gap-2 h-9 shrink-0 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-white dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800 justify-center"
           @click="configOpen = true"
-        >
+        ><ActionIcon name="settings" size="sm" />
           Configurar
         </button>
       </div>
@@ -85,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Campo "Recorrência" do formulário de transação (conta, cartão e
 // transferência): Não recorrente / Fixa mensal / Parcelar ou repetir, com
 // prévia das ocorrências que o Salvar vai lançar.

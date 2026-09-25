@@ -32,10 +32,10 @@
     <button
       v-if="!isCurrentMonthSelected"
       type="button"
-      class="h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10"
+      class="inline-flex items-center gap-2 h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10 justify-center"
       :title="`Voltar para ${currentMonthLabel}`"
       @click="goToCurrentMonth"
-    >
+    ><ActionIcon name="today" size="sm" />
       Hoje
     </button>
 
@@ -86,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 // Seletor de mês compacto: ‹ Setembro 2026 ▾ ›. As setas trocam de mês; o
 // nome abre a grade dos 12 meses (popover no desktop, folha no celular).
 // "Hoje" aparece quando o mês escolhido não é o atual. Mesma API do antigo

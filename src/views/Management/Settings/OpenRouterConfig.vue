@@ -26,8 +26,8 @@
                 ✓ Chave configurada{{ openRouter.updatedAt ? ` desde ${formatDate(openRouter.updatedAt)}` : '' }}
               </span>
               <div v-if="canManage" class="flex gap-2">
-                <Button variant="outline" size="sm" :on-click="() => (editingKey = true)">Trocar chave</Button>
-                <Button variant="outline" size="sm" :on-click="() => (confirmRemoveKey = true)">Remover</Button>
+                <Button variant="outline" size="sm" :on-click="() => (editingKey = true)" icon="edit">Trocar chave</Button>
+                <Button variant="outline" size="sm" :on-click="() => (confirmRemoveKey = true)" icon="delete">Remover</Button>
               </div>
             </div>
             <form v-else-if="canManage" class="space-y-3" @submit.prevent="saveKey">
@@ -73,13 +73,13 @@
                   ✓ {{ modelOptions.length }} modelos · {{ comboOptions.length }} combos
                 </span>
                 <div v-if="canManage" class="flex gap-2">
-                  <Button variant="outline" size="sm" :on-click="() => (showConnect = true)">Editar conexão</Button>
-                  <Button variant="outline" size="sm" :on-click="() => (confirmRemoveRouter = true)">Desconectar</Button>
+                  <Button variant="outline" size="sm" :on-click="() => (showConnect = true)" icon="edit">Editar conexão</Button>
+                  <Button variant="outline" size="sm" :on-click="() => (confirmRemoveRouter = true)" icon="unlink">Desconectar</Button>
                 </div>
               </div>
               <p class="truncate text-xs text-gray-400">{{ router.baseUrl }}<template v-if="router.checkedAt"> · lista de {{ formatDateTime(router.checkedAt) }}</template></p>
             </template>
-            <Button v-else-if="canManage" variant="outline" size="sm" class="self-start" :on-click="() => (showConnect = true)">Conectar meu 9Router</Button>
+            <Button v-else-if="canManage" variant="outline" size="sm" class="self-start" :on-click="() => (showConnect = true)" icon="link">Conectar meu 9Router</Button>
           </div>
         </div>
       </PageCard>

@@ -65,10 +65,10 @@
         <template #footer>
           <div v-if="step === 1" class="flex justify-end gap-2">
             <Button variant="outline" size="sm" icon="cancel" :on-click="() => $emit('close')">Cancelar</Button>
-            <Button variant="primary" size="sm" :disabled="!canReview" :on-click="() => (step = 2)">Continuar</Button>
+            <Button variant="primary" size="sm" :disabled="!canReview" :on-click="() => (step = 2)" icon="next">Continuar</Button>
           </div>
           <div v-else class="flex justify-end gap-2">
-            <Button variant="outline" size="sm" :disabled="loading" :on-click="() => (step = 1)">Voltar</Button>
+            <Button variant="outline" size="sm" :disabled="loading" :on-click="() => (step = 1)" icon="back">Voltar</Button>
             <Button variant="primary" size="sm" :disabled="loading" :on-click="handleConfirm">
               {{ loading ? 'Registrando...' : 'Registrar pagamento' }}
             </Button>

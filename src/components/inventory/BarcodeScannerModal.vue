@@ -43,14 +43,14 @@
             <VIcon name="md-videocamoff-round" class="w-14 h-14 text-red-500" />
             <h3 class="text-white text-lg font-bold">Sem acesso à câmera</h3>
             <p class="text-white/60 text-sm">{{ permissionErrorMessage || 'Pra ler o código de barras o app precisa da câmera. Você pode liberar agora ou digitar o código na mão.' }}</p>
-            <Button variant="primary" size="sm" class="w-full" :on-click="startCamera">Permitir acesso à câmera</Button>
+            <Button variant="primary" size="sm" class="w-full" :on-click="startCamera" icon="camera">Permitir acesso à câmera</Button>
             <form @submit.prevent="submitManualCode" class="w-full flex gap-2">
               <input
                 v-model="manualCode"
                 type="text" inputmode="numeric" placeholder="Ou digite o código"
                 class="flex-1 px-3 py-2 rounded-lg border border-white/30 bg-white/10 text-white placeholder-white/40 focus:ring-2 focus:ring-red-500 focus:border-red-500"
               />
-              <Button type="submit" variant="outline" size="sm" class="!text-white !border-white/30" :disabled="!manualCode.trim()">Buscar</Button>
+              <Button type="submit" variant="outline" size="sm" class="!text-white !border-white/30" :disabled="!manualCode.trim()" icon="search">Buscar</Button>
             </form>
             <p class="text-white/40 text-xs">Se já tiver negado antes, o navegador não pergunta de novo: libere em Ajustes → Safari/Chrome → Câmera.</p>
           </div>
@@ -84,7 +84,7 @@
                 type="text" inputmode="numeric" placeholder="Ou digite o código"
                 class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
               />
-              <Button type="submit" variant="outline" size="sm" :disabled="!manualCode.trim()">Buscar</Button>
+              <Button type="submit" variant="outline" size="sm" :disabled="!manualCode.trim()" icon="search">Buscar</Button>
               <button
                 @click="toggleTorch"
                 v-if="torchAvailable"
@@ -108,7 +108,7 @@
                   {{ entry.name }} <span class="text-emerald-600 dark:text-emerald-400 font-medium">+{{ entry.quantity }} {{ unitLabel(entry.unit) }}</span>
                 </li>
               </ul>
-              <Button variant="outline" size="sm" class="w-full" :on-click="handleClose">Concluir e voltar pra Itens</Button>
+              <Button variant="outline" size="sm" class="w-full" :on-click="handleClose" icon="save">Concluir e voltar pra Itens</Button>
             </div>
           </template>
         </div>
@@ -207,7 +207,7 @@
 
         <div class="p-4 border-t border-gray-100 dark:border-gray-800 shrink-0 space-y-2">
           <Button variant="primary" size="sm" icon="plus" class="w-full" :on-click="openNewLoteForFound">Criar lote novo</Button>
-          <button @click="resumeScanning" class="w-full text-center text-sm text-brand-600 dark:text-brand-400 hover:underline py-1">Escanear outro</button>
+          <button @click="resumeScanning" class="inline-flex items-center gap-1.5 w-full text-center text-sm text-brand-600 dark:text-brand-400 hover:underline py-1"><ActionIcon name="sync" size="sm" />Escanear outro</button>
         </div>
 
         <LoteModal
@@ -228,6 +228,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import { BrowserMultiFormatReader } from '@zxing/browser';

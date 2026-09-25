@@ -41,7 +41,7 @@
 
           <div v-if="selectedFile" class="flex items-center justify-between px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl max-w-md">
             <span class="text-sm text-gray-600 dark:text-gray-300 truncate">{{ selectedFile.name }}</span>
-            <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline shrink-0 ml-3" @click="clearFile">
+            <button type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:underline shrink-0 ml-3" @click="clearFile"><ActionIcon name="delete" size="sm" />
               Remover
             </button>
           </div>
@@ -291,6 +291,7 @@
 </template>
 
 <script setup lang="ts">
+import ActionIcon from '@/components/ui/ActionIcon.vue';
 defineOptions({
   name: 'TransactionsImport'
 })
