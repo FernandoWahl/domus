@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
 
 // Categoriza por IA, em lote, TODAS as transações pendentes (category_id
@@ -69,12 +70,8 @@ serve(async (req) => {
       .select('id, name, type, ai_instructions')
       .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) {
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('classification')) {
       return notConfiguredResponse(corsHeaders)
     }
 
@@ -106,8 +103,7 @@ serve(async (req) => {
       const suggestions = await suggestCategoriesForRows(
         pendingRows.map((row) => ({ rowNumber: row.rowNumber, description: row.description, amount: row.amount, type: row.type, notes: row.notes })),
         categoryHints,
-        openRouterKey,
-        workspaceId,
+        ai,
         'categorize-pending-transactions',
       )
 
@@ -123,7 +119,7 @@ serve(async (req) => {
         const group = toApply.slice(i, i + UPDATE_CONCURRENCY)
         const results = await Promise.all(
           group.map(({ id, categoryId }) =>
-            supabaseClient.from('transactions').update({ category_id: categoryId }).eq('id', id).is('category_id', null),
+            supabaseClient.from('transactions').update({ category_id: categoryId, category_source: 'ai' }).eq('id', id).is('category_id', null),
           ),
         )
         categorized += results.filter((r) => !r.error).length

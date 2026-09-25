@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { resolveOrCreateTags, suggestTagsForRows, type NewTagBudget } from '../_shared/ai-tags.ts'
 
 // Sugere tags por IA pra 1 transação avulsa — botão "IA" por linha na coluna
@@ -73,12 +74,8 @@ serve(async (req) => {
       .eq('workspace_id', workspaceId)
     const tagList = tags ?? []
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) {
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('classification')) {
       return notConfiguredResponse(corsHeaders)
     }
 
@@ -87,8 +84,7 @@ serve(async (req) => {
     const suggestions = await suggestTagsForRows(
       [{ rowNumber: 1, description, amount, type, notes }],
       tagHints,
-      openRouterKey,
-      workspaceId,
+      ai,
       'suggest-transaction-tags',
     )
 

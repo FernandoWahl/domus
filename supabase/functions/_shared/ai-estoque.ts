@@ -1,4 +1,4 @@
-import { logAIUsage, extractUsage } from './openrouter.ts'
+import { aiChat, type WorkspaceAi } from './ai-client.ts'
 import { normalize } from './ai-categorize.ts'
 import { resolveOrCreateTags, type NewTagBudget, type Tag } from './ai-tags.ts'
 
@@ -32,8 +32,7 @@ export interface EstoqueItemRow {
   notes: string
 }
 
-// Trio escolhido em 14/09/2026 por preço + track record — ver ai-categorize.ts.
-const OPENROUTER_MODELS = ['mistralai/mistral-small-24b-instruct-2501', 'mistralai/mistral-nemo', 'meta-llama/llama-3.1-8b-instruct']
+// Modelos: tarefa 'classification' do _shared/ai-client.ts.
 const BATCH_SIZE = 40
 const CONCURRENCY = 6
 
@@ -42,7 +41,7 @@ const itemLine = (r: EstoqueItemRow) => `${r.rowNumber}. ${r.name}${r.brand ? ` 
 export async function suggestEstoqueCategoriesForBatch(
   batch: EstoqueItemRow[],
   categories: EstoqueCategoryHint[],
-  apiKey: string,
+  ai: WorkspaceAi,
   workspaceId: string,
   source: string,
 ): Promise<Map<number, string>> {
@@ -63,16 +62,7 @@ export async function suggestEstoqueCategoriesForBatch(
   ].join('\n')
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': 'Domus Estoque',
-      },
-      body: JSON.stringify({
-        models: OPENROUTER_MODELS,
+    const aiResult = await aiChat(ai, 'classification', {
         messages: [{ role: 'user', content: prompt }],
         temperature: 0,
         response_format: {
@@ -98,20 +88,15 @@ export async function suggestEstoqueCategoriesForBatch(
             },
           },
         },
-        usage: { include: true },
-      }),
-    })
+    }, { source: source, title: 'Domus Estoque' })
+    const response = { ok: aiResult.ok, status: aiResult.ok ? 200 : aiResult.status, text: async () => (aiResult.ok ? '' : aiResult.error) }
 
     if (!response.ok) {
       console.error(`Erro OpenRouter categorização estoque (${response.status}):`, await response.text())
       return suggestions
     }
 
-    const data = await response.json()
-    const usage = extractUsage(data)
-    if (usage) {
-      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { workspaceId, source, ...usage })
-    }
+    const data = (aiResult.ok ? aiResult.data : null)
 
     const content = data.choices?.[0]?.message?.content
     if (!content) return suggestions
@@ -130,11 +115,11 @@ export async function suggestEstoqueCategoriesForBatch(
 export async function suggestEstoqueCategoriesForRows(
   rows: EstoqueItemRow[],
   categories: EstoqueCategoryHint[],
-  apiKey: string | null,
+  ai: WorkspaceAi | null,
   workspaceId: string,
   source: string,
 ): Promise<Map<number, string>> {
-  if (!apiKey || rows.length === 0 || categories.length === 0) return new Map()
+  if (!ai?.configured('classification') || rows.length === 0 || categories.length === 0) return new Map()
 
   const batches: EstoqueItemRow[][] = []
   for (let i = 0; i < rows.length; i += BATCH_SIZE) batches.push(rows.slice(i, i + BATCH_SIZE))
@@ -142,7 +127,7 @@ export async function suggestEstoqueCategoriesForRows(
   const merged = new Map<number, string>()
   for (let i = 0; i < batches.length; i += CONCURRENCY) {
     const group = batches.slice(i, i + CONCURRENCY)
-    const results = await Promise.all(group.map((batch) => suggestEstoqueCategoriesForBatch(batch, categories, apiKey, workspaceId, source)))
+    const results = await Promise.all(group.map((batch) => suggestEstoqueCategoriesForBatch(batch, categories, ai, workspaceId, source)))
     for (const result of results) for (const [rowNumber, category] of result) merged.set(rowNumber, category)
   }
   return merged
@@ -151,7 +136,7 @@ export async function suggestEstoqueCategoriesForRows(
 export async function suggestEstoqueLocationForBatch(
   batch: EstoqueItemRow[],
   locations: EstoqueLocationHint[],
-  apiKey: string,
+  ai: WorkspaceAi,
   workspaceId: string,
   source: string,
 ): Promise<Map<number, string>> {
@@ -171,16 +156,7 @@ export async function suggestEstoqueLocationForBatch(
   ].join('\n')
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': 'Domus Estoque',
-      },
-      body: JSON.stringify({
-        models: OPENROUTER_MODELS,
+    const aiResult = await aiChat(ai, 'classification', {
         messages: [{ role: 'user', content: prompt }],
         temperature: 0,
         response_format: {
@@ -206,20 +182,15 @@ export async function suggestEstoqueLocationForBatch(
             },
           },
         },
-        usage: { include: true },
-      }),
-    })
+    }, { source: source, title: 'Domus Estoque' })
+    const response = { ok: aiResult.ok, status: aiResult.ok ? 200 : aiResult.status, text: async () => (aiResult.ok ? '' : aiResult.error) }
 
     if (!response.ok) {
       console.error(`Erro OpenRouter localização estoque (${response.status}):`, await response.text())
       return suggestions
     }
 
-    const data = await response.json()
-    const usage = extractUsage(data)
-    if (usage) {
-      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { workspaceId, source, ...usage })
-    }
+    const data = (aiResult.ok ? aiResult.data : null)
 
     const content = data.choices?.[0]?.message?.content
     if (!content) return suggestions
@@ -238,7 +209,7 @@ export async function suggestEstoqueLocationForBatch(
 export async function suggestEstoqueTagsForBatch(
   batch: EstoqueItemRow[],
   tags: EstoqueTagHint[],
-  apiKey: string,
+  ai: WorkspaceAi,
   workspaceId: string,
   source: string,
 ): Promise<Map<number, string[]>> {
@@ -260,16 +231,7 @@ export async function suggestEstoqueTagsForBatch(
   ].join('\n')
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': 'Domus Estoque',
-      },
-      body: JSON.stringify({
-        models: OPENROUTER_MODELS,
+    const aiResult = await aiChat(ai, 'classification', {
         messages: [{ role: 'user', content: prompt }],
         temperature: 0,
         response_format: {
@@ -295,20 +257,15 @@ export async function suggestEstoqueTagsForBatch(
             },
           },
         },
-        usage: { include: true },
-      }),
-    })
+    }, { source: source, title: 'Domus Estoque' })
+    const response = { ok: aiResult.ok, status: aiResult.ok ? 200 : aiResult.status, text: async () => (aiResult.ok ? '' : aiResult.error) }
 
     if (!response.ok) {
       console.error(`Erro OpenRouter tags estoque (${response.status}):`, await response.text())
       return suggestions
     }
 
-    const data = await response.json()
-    const usage = extractUsage(data)
-    if (usage) {
-      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { workspaceId, source, ...usage })
-    }
+    const data = (aiResult.ok ? aiResult.data : null)
 
     const content = data.choices?.[0]?.message?.content
     if (!content) return suggestions
@@ -327,11 +284,11 @@ export async function suggestEstoqueTagsForBatch(
 export async function suggestEstoqueTagsForRows(
   rows: EstoqueItemRow[],
   tags: EstoqueTagHint[],
-  apiKey: string | null,
+  ai: WorkspaceAi | null,
   workspaceId: string,
   source: string,
 ): Promise<Map<number, string[]>> {
-  if (!apiKey || rows.length === 0) return new Map()
+  if (!ai?.configured('classification') || rows.length === 0) return new Map()
 
   const batches: EstoqueItemRow[][] = []
   for (let i = 0; i < rows.length; i += BATCH_SIZE) batches.push(rows.slice(i, i + BATCH_SIZE))
@@ -339,7 +296,7 @@ export async function suggestEstoqueTagsForRows(
   const merged = new Map<number, string[]>()
   for (let i = 0; i < batches.length; i += CONCURRENCY) {
     const group = batches.slice(i, i + CONCURRENCY)
-    const results = await Promise.all(group.map((batch) => suggestEstoqueTagsForBatch(batch, tags, apiKey, workspaceId, source)))
+    const results = await Promise.all(group.map((batch) => suggestEstoqueTagsForBatch(batch, tags, ai, workspaceId, source)))
     for (const result of results) for (const [rowNumber, tagNames] of result) merged.set(rowNumber, tagNames)
   }
   return merged

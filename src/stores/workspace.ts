@@ -21,6 +21,18 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       hasOpenRouterKey.value = false
       return
     }
+    // "IA disponível": OpenRouter com chave OU 9Router conectado e escolhido
+    // (Configurações → IA). O nome ficou por compatibilidade com os gates.
+    try {
+      const status = await callEdgeFunction('ai-provider-settings', {
+        action: 'status',
+        workspaceId: currentWorkspace.value.id,
+      })
+      hasOpenRouterKey.value = !!status.openrouter?.configured || (status.provider === '9router' && !!status.router?.configured)
+      return
+    } catch (err) {
+      console.error('Erro ao checar configuração de IA (ai-provider-settings) — tentando só OpenRouter:', err)
+    }
     try {
       const result = await callEdgeFunction('openrouter-credentials', {
         action: 'status',

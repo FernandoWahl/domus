@@ -7,6 +7,20 @@
     </div>
 
     <div v-else class="space-y-5">
+      <!-- Resumo por provedor (período selecionado) -->
+      <div v-if="providerSummary.router.calls > 0" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="rounded-xl bg-gray-50 p-3.5 dark:bg-gray-800/50">
+          <p class="text-xs text-gray-500 dark:text-gray-400">OpenRouter</p>
+          <p class="mt-1 text-xl font-bold text-gray-800 dark:text-white">{{ formatUSD(providerSummary.openrouter.cost) }}</p>
+          <p class="text-xs text-gray-400">{{ providerSummary.openrouter.calls }} chamadas · {{ formatTokens(providerSummary.openrouter.tokens) }} tokens</p>
+        </div>
+        <div class="rounded-xl bg-gray-50 p-3.5 dark:bg-gray-800/50">
+          <p class="text-xs text-gray-500 dark:text-gray-400">9Router</p>
+          <p class="mt-1 text-xl font-bold text-gray-800 dark:text-white">{{ formatTokens(providerSummary.router.tokens) }} tokens</p>
+          <p class="text-xs text-gray-400">{{ providerSummary.router.calls }} chamadas · custo no painel do 9Router</p>
+        </div>
+      </div>
+
       <!-- Total lifetime + seletor de período -->
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -80,7 +94,7 @@
               </g>
               <circle :cx="hub.x" :cy="hub.y" r="42" fill="#f59e0b" fill-opacity="0.15" stroke="#f59e0b" stroke-width="2" />
               <circle :cx="hub.x" :cy="hub.y" r="26" fill="#f59e0b" />
-              <text :x="hub.x" :y="hub.y + 56" text-anchor="middle" class="fill-gray-700 dark:fill-gray-200" font-size="12" font-weight="700">Chave de IA</text>
+              <text :x="hub.x" :y="hub.y + 56" text-anchor="middle" class="fill-gray-700 dark:fill-gray-200" font-size="12" font-weight="700">IA</text>
             </svg>
             <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-gray-400 dark:text-gray-500 text-sm">
               <div class="w-14 h-14 rounded-full bg-brand-500/15 border-2 border-brand-500 flex items-center justify-center text-brand-500 font-bold">IA</div>
@@ -139,6 +153,7 @@ const props = defineProps<{ workspaceId: string | null | undefined }>();
 
 interface UsageRow {
   source: string
+  provider: string | null
   model: string | null
   cost_usd: number
   prompt_tokens: number | null
@@ -167,6 +182,9 @@ const SOURCE_LABELS: Record<string, string> = {
   chat: 'Cato',
   'import-transactions': 'Importação',
   'dashboard-insights': 'Insights',
+  'transaction-insight': 'Análise da transação',
+  'embed-data': 'Busca por significado',
+  'ai-settings-test': 'Teste de IA (configuração)',
   'learn-memory': 'Memória (Cato)',
   'categorize-pending-transactions': 'Categorizar pendentes',
   'suggest-tags-pending-transactions': 'Sugerir tags',
@@ -192,7 +210,7 @@ const fetchUsage = async () => {
   try {
     const { data, error } = await supabase
       .from('ai_usage_log')
-      .select('source, model, cost_usd, prompt_tokens, completion_tokens, cached_tokens, created_at')
+      .select('source, provider, model, cost_usd, prompt_tokens, completion_tokens, cached_tokens, created_at')
       .eq('workspace_id', props.workspaceId)
       .order('created_at', { ascending: true });
     if (error) throw error;
@@ -225,6 +243,24 @@ const rangeStart = computed(() => {
 const filteredRows = computed(() => rows.value.filter((r) => new Date(r.created_at) >= rangeStart.value));
 
 const lifetimeTotalCost = computed(() => rows.value.reduce((sum, r) => sum + Number(r.cost_usd), 0));
+
+// Resumo por provedor no período: OpenRouter tem custo real; 9Router só tokens
+// (o custo fica no painel do próprio 9Router).
+const providerSummary = computed(() => {
+  const summary = { openrouter: { calls: 0, cost: 0, tokens: 0 }, router: { calls: 0, tokens: 0 } };
+  for (const r of filteredRows.value) {
+    const tokens = (r.prompt_tokens ?? 0) + (r.completion_tokens ?? 0);
+    if (r.provider === '9router') {
+      summary.router.calls += 1;
+      summary.router.tokens += tokens;
+    } else {
+      summary.openrouter.calls += 1;
+      summary.openrouter.cost += Number(r.cost_usd) || 0;
+      summary.openrouter.tokens += tokens;
+    }
+  }
+  return summary;
+});
 
 const formatUSD = (value: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);

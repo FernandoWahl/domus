@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from "../_shared/openrouter.ts"
 
 console.log("Embed-data function started");
 
@@ -62,7 +63,7 @@ serve(async (req) => {
     console.log(`Gerando embedding para [${table}:${record.id}]: "${textToEmbed.substring(0, 50)}..."`);
 
     // 4. Gerar Embedding (Via OpenRouter)
-    const embeddingVector = await generateEmbedding(textToEmbed);
+    const embeddingVector = await generateEmbedding(textToEmbed, record.workspace_id ?? null);
 
     if (!embeddingVector) {
       throw new Error('Falha ao gerar vetor via OpenRouter');
@@ -109,9 +110,20 @@ serve(async (req) => {
 const EMBEDDING_MODELS = ['qwen/qwen3-embedding-8b', 'openai/text-embedding-3-small']
 const EMBEDDING_DIMENSIONS = 1536
 
-async function generateEmbedding(text: string): Promise<number[] | null> {
+// Embeddings ficam SEMPRE no OpenRouter (decisão de produto: o vetor precisa
+// de 1536 dimensões e trocar de modelo exigiria recalcular todos). Usa a chave
+// do workspace do registro; a global (OPENROUTER_API_KEY) só como fallback para
+// workspaces sem chave, como era antes.
+async function generateEmbedding(text: string, workspaceId: string | null): Promise<number[] | null> {
   const cleanText = text.replace(/\n/g, ' ').trim()
-  const apiKey = Deno.env.get('OPENROUTER_API_KEY')
+  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  const workspaceKey = workspaceId ? await getWorkspaceOpenRouterKey(supabaseUrl, serviceRoleKey, workspaceId) : null
+  const apiKey = workspaceKey ?? Deno.env.get('OPENROUTER_API_KEY')
+  if (!apiKey) {
+    console.error('Sem chave OpenRouter para embeddings (workspace nem global).')
+    return null
+  }
 
   for (const model of EMBEDDING_MODELS) {
     try {
@@ -127,6 +139,7 @@ async function generateEmbedding(text: string): Promise<number[] | null> {
           model,
           input: cleanText,
           dimensions: EMBEDDING_DIMENSIONS,
+          usage: { include: true },
         })
       })
 
@@ -137,7 +150,14 @@ async function generateEmbedding(text: string): Promise<number[] | null> {
 
       const data = await response.json()
       const embedding = data?.data?.[0]?.embedding
-      if (embedding?.length === EMBEDDING_DIMENSIONS) return embedding
+      if (embedding?.length === EMBEDDING_DIMENSIONS) {
+        // Só registra quando a chave é do workspace (a global não é cobrada dele).
+        const usage = workspaceKey && workspaceId ? extractUsage(data) : null
+        if (usage) {
+          await logAIUsage(supabaseUrl, serviceRoleKey, { workspaceId: workspaceId!, source: 'embed-data', ...usage, model: usage.model ?? model })
+        }
+        return embedding
+      }
 
       console.error(`Formato/dimensão inesperada do OpenRouter (${model}):`, JSON.stringify(data).slice(0, 300))
     } catch (e) {

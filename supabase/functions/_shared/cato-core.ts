@@ -1,4 +1,4 @@
-import { logAIUsage, extractUsage } from './openrouter.ts'
+import { aiChat, type WorkspaceAi } from './ai-client.ts'
 import { normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
 import { unitLabel } from './units.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
@@ -11,10 +11,8 @@ import { lookupProduct, type OffNutrition } from './productLookup.ts'
 // persistência em chat_conversations/chat_messages) — só o que é comum aos
 // dois canais mora aqui.
 
-// Qwen primeiro (mais barato, providers mais estáveis), GLM como fallback
-// nativo da OpenRouter (campo "models", tentado em ordem) se o Qwen falhar
-// ou não seguir bem o tool-calling numa conversa mais complexa.
-const MODELS = ['qwen/qwen3.5-9b', 'z-ai/glm-5.3-flash'];
+// Modelos: tarefa 'chat' do _shared/ai-client.ts (Padrão do Domus: qwen →
+// glm, ou o modelo escolhido no 9Router; OPENROUTER_MODEL ainda sobrescreve).
 
 // ============================================================================
 // CONTEXTO ESTÁTICO — dado barato e quase sempre relevante, mandado em toda
@@ -949,7 +947,9 @@ async function resolveOrCreateEstoqueBrand(supabase: any, workspaceId: string, r
   return created?.id || null;
 }
 
-export function buildToolExecutors(supabase: any, workspaceId: string, openRouterKey: string): Record<string, (args: any) => Promise<any>> {
+// ai: null em contextos sem IA (comandos diretos do Telegram) — só a sugestão
+// de categoria de item novo de estoque depende dela.
+export function buildToolExecutors(supabase: any, workspaceId: string, ai: WorkspaceAi | null): Record<string, (args: any) => Promise<any>> {
   return {
     list_categories: async () => {
       const { data, error } = await supabase
@@ -1541,12 +1541,12 @@ export function buildToolExecutors(supabase: any, workspaceId: string, openRoute
       let categoryId: string | null = null;
       try {
         const { data: categories } = await supabase.from('categories').select('id, name, ai_instructions').eq('type', 'estoque').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`);
-        if (categories?.length) {
+        if (categories?.length && ai) {
           const brandName = brandId ? (await supabase.from('estoque_brands').select('name').eq('id', brandId).maybeSingle()).data?.name || '' : '';
           const hints = categories.map((c: any) => ({ name: c.name, aiInstructions: c.ai_instructions }));
           const suggestions = await suggestEstoqueCategoriesForBatch(
             [{ rowNumber: 1, id: 'x', name, brand: brandName, notes: args.notes || '' }],
-            hints, openRouterKey, workspaceId, 'cato-estoque-entry',
+            hints, ai, workspaceId, 'cato-estoque-entry',
           );
           const suggestedName = suggestions.get(1);
           if (suggestedName) {
@@ -1664,6 +1664,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         category_id: payload.category_id,
         done: true,
         created_by: userId,
+        source: 'cato',
+        category_source: payload.category_id ? 'cato' : null,
       }).select('id').single();
       if (txErr) throw new Error(txErr.message);
 
@@ -1873,8 +1875,7 @@ export async function generateCatoResponseAI(
   userMessage: any,
   tools: any[],
   toolExecutors: Record<string, (args: any) => Promise<any>>,
-  apiKey: string,
-  workspaceId: string,
+  ai: WorkspaceAi,
 ): Promise<CatoResult> {
   const messages: any[] = [
     { role: 'system', content: systemPrompt },
@@ -1891,50 +1892,26 @@ export async function generateCatoResponseAI(
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://domus.fwahl.me',
-          'X-Title': 'Cato AI',
-        },
-        body: JSON.stringify({
-          models: Deno.env.get('OPENROUTER_MODEL') ? [Deno.env.get('OPENROUTER_MODEL')!] : MODELS,
-          messages,
-          tools,
-          tool_choice: round < MAX_TOOL_ROUNDS ? 'auto' : 'none',
-          temperature: 0.2,
-          max_tokens: 1200,
-          // O modelo tem reasoning obrigatório (não dá pra desabilitar — a API
-          // rejeita com "Reasoning is mandatory"). Sem capar o effort, análise
-          // de anexo (recibo/PDF) às vezes gasta os 700 tokens todo em
-          // reasoning e sobra "content" vazio (finish_reason "length"), caindo
-          // no fallback "Não consegui gerar uma resposta". effort:'low' zera
-          // isso e garante espaço pro texto final.
-          reasoning: { effort: 'low' },
-          usage: { include: true },
-        })
-      });
+      const aiResult = await aiChat(ai, 'chat', {
+        messages,
+        tools,
+        tool_choice: round < MAX_TOOL_ROUNDS ? 'auto' : 'none',
+        temperature: 0.2,
+        max_tokens: 1200,
+        // O modelo padrão tem reasoning obrigatório (não dá pra desabilitar — a
+        // API rejeita com "Reasoning is mandatory"). Sem capar o effort, análise
+        // de anexo (recibo/PDF) às vezes gasta os tokens todos em reasoning e
+        // sobra "content" vazio. effort:'low' garante espaço pro texto final.
+        // (Campo exclusivo do OpenRouter — o ai-client tira no 9Router.)
+        reasoning: { effort: 'low' },
+      }, { source: 'chat', title: 'Cato AI', timeoutMs: 90_000 });
 
-      if (!response.ok) {
-        console.error(`Erro OpenRouter Chat (${response.status}):`, await response.text());
+      if (!aiResult.ok) {
+        console.error(`Erro IA Chat (${aiResult.status}):`, aiResult.error);
         return { text: "Estou temporariamente incapaz de acessar a rede neural. Tente novamente em instantes.", pendingAction: null, uiBlocks: [] };
       }
 
-      const data = await response.json();
-
-      const usage = extractUsage(data)
-      if (usage) {
-        // await (não fire-and-forget de verdade): sem waitUntil no runtime
-        // local, um insert disparado sem esperar corre risco de ser
-        // cortado quando a function termina de responder.
-        await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
-          workspaceId,
-          source: 'chat',
-          ...usage,
-        })
-      }
+      const data = aiResult.data;
 
       const choice = data.choices?.[0];
       const msg = choice?.message;

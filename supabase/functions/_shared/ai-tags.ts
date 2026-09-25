@@ -1,11 +1,10 @@
-import { logAIUsage, extractUsage } from './openrouter.ts'
+import { aiChat, type WorkspaceAi } from './ai-client.ts'
 import { normalize } from './ai-categorize.ts'
 
 // Mesmo padrão de ai-categorize.ts, adaptado pra multi-label: uma transação
 // pode ganhar 0, 1 ou mais tags (categoria é sempre 0 ou 1).
 
-// Trio escolhido em 14/09/2026 por preço + track record — ver ai-categorize.ts.
-const AI_TAG_MODELS = ['mistralai/mistral-small-24b-instruct-2501', 'mistralai/mistral-nemo', 'meta-llama/llama-3.1-8b-instruct']
+// Modelos: tarefa 'classification' do _shared/ai-client.ts.
 const AI_TAG_BATCH_SIZE = 40
 const AI_TAG_CONCURRENCY = 6
 
@@ -121,8 +120,7 @@ export async function resolveOrCreateTags(
 async function suggestTagsForBatch(
   batch: { rowNumber: number; description: string; amount: number; type: 'income' | 'expense'; notes: string }[],
   tags: TagHint[],
-  apiKey: string,
-  workspaceId: string,
+  ai: WorkspaceAi,
   source: string,
 ): Promise<Map<number, string[]>> {
   const suggestions = new Map<number, string[]>()
@@ -144,16 +142,7 @@ async function suggestTagsForBatch(
   ].join('\n')
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': 'Domus Tags',
-      },
-      body: JSON.stringify({
-        models: AI_TAG_MODELS,
+    const aiResult = await aiChat(ai, 'classification', {
         messages: [{ role: 'user', content: prompt }],
         temperature: 0,
         response_format: {
@@ -182,25 +171,16 @@ async function suggestTagsForBatch(
             },
           },
         },
-        usage: { include: true },
-      }),
-    })
+    }, { source: source, title: 'Domus Tags' })
+    const response = { ok: aiResult.ok, status: aiResult.ok ? 200 : aiResult.status, text: async () => (aiResult.ok ? '' : aiResult.error) }
 
     if (!response.ok) {
       console.error(`Erro OpenRouter tags (${response.status}):`, await response.text())
       return suggestions
     }
 
-    const data = await response.json()
+    const data = (aiResult.ok ? aiResult.data : null)
 
-    const usage = extractUsage(data)
-    if (usage) {
-      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
-        workspaceId,
-        source,
-        ...usage,
-      })
-    }
 
     const content = data.choices?.[0]?.message?.content
     if (!content) return suggestions
@@ -219,11 +199,10 @@ async function suggestTagsForBatch(
 export async function suggestTagsForRows(
   rows: { rowNumber: number; description: string; amount: number; type: 'income' | 'expense'; notes: string }[],
   tags: TagHint[],
-  apiKey: string | null,
-  workspaceId: string,
+  ai: WorkspaceAi | null,
   source: string,
 ): Promise<Map<number, string[]>> {
-  if (!apiKey || rows.length === 0) return new Map()
+  if (!ai?.configured('classification') || rows.length === 0) return new Map()
 
   const batches: typeof rows[number][][] = []
   for (let i = 0; i < rows.length; i += AI_TAG_BATCH_SIZE) {
@@ -233,7 +212,7 @@ export async function suggestTagsForRows(
   const merged = new Map<number, string[]>()
   for (let i = 0; i < batches.length; i += AI_TAG_CONCURRENCY) {
     const group = batches.slice(i, i + AI_TAG_CONCURRENCY)
-    const results = await Promise.all(group.map((batch) => suggestTagsForBatch(batch, tags, apiKey, workspaceId, source)))
+    const results = await Promise.all(group.map((batch) => suggestTagsForBatch(batch, tags, ai, source)))
     for (const result of results) {
       for (const [rowNumber, tagNames] of result) merged.set(rowNumber, tagNames)
     }

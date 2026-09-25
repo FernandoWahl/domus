@@ -466,7 +466,7 @@ const router = createRouter({
       path: '/settings/openrouter',
       name: 'SettingsOpenRouter',
       component: () => import('../views/Management/Settings/OpenRouterConfig.vue'),
-      meta: { title: 'Chave de IA', requiresAuth: true, parent: 'Configurações' }
+      meta: { title: 'Inteligência Artificial', requiresAuth: true, parent: 'Configurações' }
     },
     {
       path: '/settings/telegram',

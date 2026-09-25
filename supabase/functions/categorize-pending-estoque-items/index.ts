@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { normalize, suggestEstoqueCategoriesForRows, type EstoqueItemRow } from '../_shared/ai-estoque.ts'
 
 // Categoriza por IA, em lote, TODOS os itens de estoque pendentes
@@ -66,12 +67,8 @@ serve(async (req) => {
       .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
     const categoryList = categories ?? []
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) return notConfiguredResponse(corsHeaders)
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('classification')) return notConfiguredResponse(corsHeaders)
 
     const { data: pending } = await supabaseClient
       .from('estoque_items')
@@ -103,7 +100,7 @@ serve(async (req) => {
       const suggestions = await suggestEstoqueCategoriesForRows(
         pendingRows,
         categoryHints,
-        openRouterKey,
+        ai,
         workspaceId,
         'categorize-pending-estoque-items',
       )

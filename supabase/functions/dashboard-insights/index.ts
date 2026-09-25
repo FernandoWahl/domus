@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from '../_shared/openrouter.ts'
+import { aiChat, getWorkspaceAi, type WorkspaceAi } from '../_shared/ai-client.ts'
 
 // Insights do Dashboard — sem cron, sem calendário. A cada "list", detecta
 // fatos novos (SQL puro, function detect_dashboard_insight_candidates) e só
@@ -28,18 +28,14 @@ interface Candidate {
   metrics: Record<string, unknown>
 }
 
-// Free primeiro, fallback pago só se o free falhar (rate-limit do pool
-// compartilhado, provider fora do ar etc) — campo "models" da OpenRouter,
-// tentado em ordem até um responder.
-// Trio escolhido em 14/09/2026 por preço + track record — ver ai-categorize.ts.
-const OPENROUTER_MODELS = ['mistralai/mistral-small-24b-instruct-2501', 'mistralai/mistral-nemo', 'meta-llama/llama-3.1-8b-instruct']
+// Modelos: tarefa 'classification' do _shared/ai-client.ts.
 
 // Reescreve os hints (já corretos, calculados em SQL) num tom mais natural.
 // A IA NUNCA recalcula número — só reescreve o texto. Falha de rede/API key
 // ausente/JSON malformado só faz cair no fallback (hint cru), nunca quebra.
-async function rephraseCandidates(candidates: Candidate[], apiKey: string | null, workspaceId: string): Promise<Map<string, string>> {
+async function rephraseCandidates(candidates: Candidate[], ai: WorkspaceAi): Promise<Map<string, string>> {
   const result = new Map<string, string>()
-  if (!apiKey || candidates.length === 0) return result
+  if (!ai.configured('classification') || candidates.length === 0) return result
 
   const prompt = [
     'Você escreve insights financeiros curtos e naturais em português do Brasil, pra um card de dashboard.',
@@ -51,16 +47,7 @@ async function rephraseCandidates(candidates: Candidate[], apiKey: string | null
   ].join('\n')
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': 'Domus Dashboard Insights',
-      },
-      body: JSON.stringify({
-        models: OPENROUTER_MODELS,
+    const aiResult = await aiChat(ai, 'classification', {
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.3,
         response_format: {
@@ -89,25 +76,16 @@ async function rephraseCandidates(candidates: Candidate[], apiKey: string | null
             },
           },
         },
-        usage: { include: true },
-      }),
-    })
+    }, { source: 'dashboard-insights', title: 'Domus Dashboard Insights' })
+    const response = { ok: aiResult.ok, status: aiResult.ok ? 200 : aiResult.status, text: async () => (aiResult.ok ? '' : aiResult.error) }
 
     if (!response.ok) {
       console.error(`Erro OpenRouter insights (${response.status}):`, await response.text())
       return result
     }
 
-    const data = await response.json()
+    const data = (aiResult.ok ? aiResult.data : null)
 
-    const usage = extractUsage(data)
-    if (usage) {
-      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
-        workspaceId,
-        source: 'dashboard-insights',
-        ...usage,
-      })
-    }
 
     const content = data.choices?.[0]?.message?.content
     if (!content) return result
@@ -184,14 +162,10 @@ serve(async (req) => {
 
       const newCandidates = (candidates ?? []) as Candidate[]
 
-      const openRouterKey = await getWorkspaceOpenRouterKey(
-        Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-        workspaceId,
-      )
+      const ai = await getWorkspaceAi(workspaceId)
 
       if (newCandidates.length > 0) {
-        const rewrites = await rephraseCandidates(newCandidates, openRouterKey, workspaceId)
+        const rewrites = await rephraseCandidates(newCandidates, ai)
         const rows = newCandidates.map((c) => ({
           workspace_id: workspaceId,
           fingerprint: c.fingerprint,
@@ -217,7 +191,7 @@ serve(async (req) => {
         .limit(5)
 
       if (listError) throw listError
-      return jsonResponse({ insights: insights ?? [], openrouterConfigured: !!openRouterKey })
+      return jsonResponse({ insights: insights ?? [], openrouterConfigured: ai.configured('classification') })
     }
 
     return jsonResponse({ error: 'action deve ser "list" ou "dismiss"' }, 400)

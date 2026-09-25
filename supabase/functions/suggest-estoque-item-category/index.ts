@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { normalize, suggestEstoqueCategoriesForBatch } from '../_shared/ai-estoque.ts'
 
 // Sugere categoria por IA pra 1 item de estoque — botão "IA" ao lado do
@@ -69,18 +70,14 @@ serve(async (req) => {
     const categoryList = categories ?? []
     if (categoryList.length === 0) return jsonResponse({ categoryId: null, categoryName: null })
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) return notConfiguredResponse(corsHeaders)
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('classification')) return notConfiguredResponse(corsHeaders)
 
     const categoryHints = categoryList.map((c) => ({ name: c.name, aiInstructions: c.ai_instructions }))
     const suggestions = await suggestEstoqueCategoriesForBatch(
       [{ rowNumber: 1, id: 'single', name, brand, notes }],
       categoryHints,
-      openRouterKey,
+      ai,
       workspaceId,
       'suggest-estoque-item-category',
     )

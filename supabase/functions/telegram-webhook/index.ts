@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI } from "../_shared/cato-core.ts"
-import { getWorkspaceOpenRouterKey } from "../_shared/openrouter.ts"
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
 import decodeJpeg from "https://esm.sh/@jsquash/jpeg@1.4.0/decode"
 import encodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/encode"
@@ -275,13 +275,9 @@ const attachReceiptToTransaction = async (supabase: any, workspaceId: string, tr
 const runCatoFlow = async (supabase: any, chatId: number | string, link: ChannelLink, userContent: any, savedText: string, photoFileId?: string) => {
   const stopTyping = startTyping(chatId)
   try {
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      link.workspace_id,
-    )
-    if (!openRouterKey) {
-      await sendTelegramMessage(chatId, '🤖 <b>IA não configurada</b>\n\nPeça pra quem administra configurar em Configurações → Chave de IA no app.')
+    const ai = await getWorkspaceAi(link.workspace_id)
+    if (!ai.configured('chat')) {
+      await sendTelegramMessage(chatId, '🤖 <b>IA não configurada</b>\n\nPeça pra quem administra configurar em Configurações → IA no app.')
       return
     }
 
@@ -312,9 +308,9 @@ const runCatoFlow = async (supabase: any, chatId: number | string, link: Channel
 
     const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory)
     const tools = buildToolDefinitions()
-    const toolExecutors = buildToolExecutors(supabase, link.workspace_id, openRouterKey)
+    const toolExecutors = buildToolExecutors(supabase, link.workspace_id, ai)
 
-    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, openRouterKey, link.workspace_id)
+    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai)
     const choicesBlock = uiBlocks?.find((b: any) => b?.type === 'choices' && Array.isArray(b.options) && b.options.length)
 
     if (link.conversation_id) {

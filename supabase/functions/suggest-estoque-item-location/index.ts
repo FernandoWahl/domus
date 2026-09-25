@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { normalize, suggestEstoqueLocationForBatch } from '../_shared/ai-estoque.ts'
 
 // Sugere localização por IA pra 1 item de estoque — mesmo espírito de
@@ -65,18 +66,14 @@ serve(async (req) => {
     const locationList = locations ?? []
     if (locationList.length === 0) return jsonResponse({ locationId: null, locationName: null })
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) return notConfiguredResponse(corsHeaders)
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('classification')) return notConfiguredResponse(corsHeaders)
 
     const locationHints = locationList.map((l) => ({ name: l.name }))
     const suggestions = await suggestEstoqueLocationForBatch(
       [{ rowNumber: 1, id: 'single', name, brand, notes }],
       locationHints,
-      openRouterKey,
+      ai,
       workspaceId,
       'suggest-estoque-item-location',
     )

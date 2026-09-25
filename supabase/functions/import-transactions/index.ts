@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as XLSX from 'npm:xlsx@0.18.5'
-import { getWorkspaceOpenRouterKey } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
 import { sanitizeImportRow } from '../_shared/import-row-guard.ts'
 
@@ -57,7 +57,8 @@ interface ValidatedRow {
   type: 'income' | 'expense'
   categoryId: string | null
   categoryName: string | null
-  categorySource: 'manual' | 'ai' | null
+  // 'import' = veio da planilha, 'ai' = sugestão da IA, 'manual' = escolhida no preview
+  categorySource: 'manual' | 'ai' | 'import' | null
   tagIds: string[]
   paid: boolean
   installments: number
@@ -227,7 +228,7 @@ function validateRow(
     type: row.type,
     categoryId,
     categoryName,
-    categorySource: categoryId ? 'manual' : null,
+    categorySource: categoryId ? 'import' : null,
     tagIds,
     paid: row.paid,
     installments: row.installments,
@@ -378,11 +379,7 @@ serve(async (req) => {
         .filter((r) => r.status !== 'error' && r.categoryId === null)
         .map((r) => ({ rowNumber: r.rowNumber, description: r.description, amount: r.amount ?? 0, type: r.type, notes: r.notes }))
 
-      const openRouterKey = await getWorkspaceOpenRouterKey(
-        Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-        workspaceId,
-      )
+      const ai = await getWorkspaceAi(workspaceId)
 
       // Limite contra o teto de execução da própria plataforma (edge
       // function): em ~2000 linhas / batch 40 / concorrência 6 são ~9 rounds
@@ -396,7 +393,7 @@ serve(async (req) => {
       const buildDoneEvent = () => ({
         type: 'done',
         rows: results,
-        categorizationAvailable: !!openRouterKey,
+        categorizationAvailable: ai.configured('classification'),
         categorizationSkipped,
         categorizationSkippedCount: categorizationSkipped ? rowsNeedingCategory.length : 0,
         summary: {
@@ -413,7 +410,7 @@ serve(async (req) => {
       // já sabe que vai categorizar na mão ou em lote depois.
       const useAiCategorization = formData.get('useAiCategorization')?.toString() !== 'false'
 
-      log('linhas totais:', results.length, '— precisam de categoria:', rowsNeedingCategory.length, '— openRouterKey configurada:', !!openRouterKey, '— categorizationSkipped:', categorizationSkipped, '— useAiCategorization:', useAiCategorization)
+      log('linhas totais:', results.length, '— precisam de categoria:', rowsNeedingCategory.length, '— IA configurada:', ai.configured('classification'), '— categorizationSkipped:', categorizationSkipped, '— useAiCategorization:', useAiCategorization)
 
       // Nada pra rodar de IA (sem chave, sem categoria faltando, pulado por
       // volume, ou o usuário desligou) — devolve reto, sem precisar de stream.
@@ -453,8 +450,7 @@ serve(async (req) => {
         const suggestions = await suggestCategoriesForRows(
           rowsNeedingCategory,
           categoryHints,
-          openRouterKey,
-          workspaceId,
+          ai,
           'import-transactions',
           (processed, total) => sendProgress(processed, total),
         )
@@ -539,6 +535,12 @@ serve(async (req) => {
           }
 
           const { categoryId, tagIds } = sanitizeImportRow(row, validCategoryIds, validTagIds)
+          // Campos da aba "Sistema" do detalhe (transactions.source/category_source/original_description).
+          const systemFields = {
+            source: 'import',
+            category_source: categoryId ? (row.categorySource ?? 'import') : null,
+            original_description: row.description,
+          }
 
           let transactionIds: string[] = []
 
@@ -548,6 +550,7 @@ serve(async (req) => {
               .insert({
                 workspace_id: workspaceId,
                 created_by: user.id,
+                ...systemFields,
                 account_id: targetId,
                 category_id: categoryId,
                 amount: row.amount,
@@ -585,6 +588,14 @@ serve(async (req) => {
               .select('id')
               .eq('installment_group_id', groupId)
             transactionIds = (installmentTxs ?? []).map((t) => t.id)
+            // A RPC não recebe autor/origem — completa nas parcelas criadas.
+            if (transactionIds.length) {
+              const { error: fieldsError } = await supabaseClient
+                .from('transactions')
+                .update({ created_by: user.id, ...systemFields })
+                .in('id', transactionIds)
+              if (fieldsError) throw fieldsError
+            }
           } else {
             // À vista — despesa (compra) ou receita (estorno/reembolso).
             // Fatura forçada pela planilha (MM/AAAA) ou resolvida pela Data
@@ -602,6 +613,7 @@ serve(async (req) => {
               .insert({
                 workspace_id: workspaceId,
                 created_by: user.id,
+                ...systemFields,
                 credit_card_id: targetId,
                 invoice_id: invoiceId,
                 category_id: categoryId,

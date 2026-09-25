@@ -61,7 +61,7 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
   help: async () => HELP_TEXT,
 
   saldo: async ({ supabase, workspaceId }) => {
-    const executors = buildToolExecutors(supabase, workspaceId, '')
+    const executors = buildToolExecutors(supabase, workspaceId, null)
     const result = await executors.get_account_monthly_summary({})
     if (result.error) return `⚠️ Erro ao buscar saldo: ${escapeHtml(result.error)}`
     if (!result.accounts?.length) return '💰 Nenhuma conta cadastrada ainda.'
@@ -72,7 +72,7 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
   },
 
   fatura: async ({ supabase, workspaceId, argsText }) => {
-    const executors = buildToolExecutors(supabase, workspaceId, '')
+    const executors = buildToolExecutors(supabase, workspaceId, null)
     const result = await executors.get_credit_card_invoices({ card_name: argsText || undefined })
     if (result.error) return `⚠️ Erro ao buscar fatura: ${escapeHtml(result.error)}`
     if (!result.invoices?.length) return argsText ? `💳 Nenhum cartão parecido com "${escapeHtml(argsText)}".` : '💳 Nenhum cartão cadastrado ainda.'
@@ -87,7 +87,7 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
 
   extrato: async ({ supabase, workspaceId, argsText }) => {
     const limit = Math.min(Math.max(parseInt(argsText, 10) || 10, 1), 20)
-    const executors = buildToolExecutors(supabase, workspaceId, '')
+    const executors = buildToolExecutors(supabase, workspaceId, null)
     const result = await executors.query_transactions({ limit, order_by: 'date_desc' })
     if (result.error) return `⚠️ Erro ao buscar extrato: ${escapeHtml(result.error)}`
     if (!result.transactions?.length) return '🧾 Nenhuma transação encontrada.'
@@ -195,7 +195,7 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
   },
 
   categorias: async ({ supabase, workspaceId, argsText }) => {
-    const executors = buildToolExecutors(supabase, workspaceId, '')
+    const executors = buildToolExecutors(supabase, workspaceId, null)
     const result = await executors.list_categories({})
     if (result.error) return `⚠️ Erro ao buscar categorias: ${escapeHtml(result.error)}`
     let categories = result.categories || []

@@ -1,0 +1,43 @@
+import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts'
+import { parseCompletionBody } from './ai-client.ts'
+
+const completion = {
+  id: 'gen-1',
+  model: 'mistralai/mistral-small-24b-instruct-2501',
+  choices: [{ index: 0, finish_reason: 'stop', message: { role: 'assistant', content: '{"ok":true}' } }],
+  usage: { prompt_tokens: 10, completion_tokens: 2 },
+}
+
+Deno.test('JSON puro', () => {
+  assertEquals(parseCompletionBody(JSON.stringify(completion)), completion)
+})
+
+Deno.test('SSE do 9Router: keepalive + objeto completo + [DONE]', () => {
+  const body = `\n         \n${JSON.stringify(completion)}\n\ndata: [DONE]\n\n`
+  assertEquals(parseCompletionBody(body).choices[0].message.content, '{"ok":true}')
+})
+
+Deno.test('SSE com prefixo data: e objeto completo', () => {
+  const body = `: keepalive\n\ndata: ${JSON.stringify(completion)}\n\ndata: [DONE]\n`
+  assertEquals(parseCompletionBody(body).usage.prompt_tokens, 10)
+})
+
+Deno.test('SSE em chunks: junta texto, tool_calls e usage', () => {
+  const chunks = [
+    { id: 'c1', model: 'm', choices: [{ index: 0, delta: { role: 'assistant', content: 'Ol' } }] },
+    { id: 'c1', model: 'm', choices: [{ index: 0, delta: { content: 'á' } }] },
+    { id: 'c1', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 't1', function: { name: 'get_balance', arguments: '{"acc' } }] } }] },
+    { id: 'c1', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: 'ount":"Nubank"}' } }] }, finish_reason: 'tool_calls' }] },
+    { id: 'c1', model: 'm', choices: [], usage: { prompt_tokens: 5, completion_tokens: 3 } },
+  ]
+  const body = chunks.map((c) => `data: ${JSON.stringify(c)}`).join('\n\n') + '\n\ndata: [DONE]\n\n'
+  const parsed = parseCompletionBody(body)
+  assertEquals(parsed.choices[0].message.content, 'Olá')
+  assertEquals(parsed.choices[0].message.tool_calls[0].function, { name: 'get_balance', arguments: '{"account":"Nubank"}' })
+  assertEquals(parsed.choices[0].finish_reason, 'tool_calls')
+  assertEquals(parsed.usage.completion_tokens, 3)
+})
+
+Deno.test('corpo sem JSON lança erro legível', () => {
+  assertThrows(() => parseCompletionBody('<html>503</html>'), Error, 'Resposta da IA não é JSON')
+})

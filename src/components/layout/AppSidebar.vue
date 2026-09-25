@@ -462,7 +462,7 @@ const menuGroups = [
           { name: "Notificações", path: "/settings/notifications", icon: BellIcon },
           { name: "Membros", path: "/settings/members", icon: UserGroupIcon, group: "Workspace" },
           { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
-          { name: "Chave de IA", path: "/settings/openrouter", icon: PlugInIcon, group: "Integrações" },
+          { name: "Inteligência Artificial", path: "/settings/openrouter", icon: PlugInIcon, group: "Integrações" },
           { name: "Telegram", path: "/settings/telegram", icon: PlugInIcon },
           // { name: "Open Finance", path: "/settings/pluggy", icon: PlugInIcon },
           // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },

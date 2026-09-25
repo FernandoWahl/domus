@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { resolveCategory, suggestCategoriesForBatch, type Category } from '../_shared/ai-categorize.ts'
 
 // Sugere categoria por IA pra 1 transação avulsa — botão "IA" por linha na
@@ -74,12 +75,8 @@ serve(async (req) => {
       .select('id, name, type, ai_instructions')
       .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) {
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('classification')) {
       return notConfiguredResponse(corsHeaders)
     }
 
@@ -93,8 +90,7 @@ serve(async (req) => {
     const suggestions = await suggestCategoriesForBatch(
       [{ rowNumber: 1, description, amount, type, notes }],
       categoryHints,
-      openRouterKey,
-      workspaceId,
+      ai,
       'suggest-transaction-category',
     )
 

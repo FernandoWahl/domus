@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse, logAIUsage, extractUsage } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { aiChat, getWorkspaceAi } from '../_shared/ai-client.ts'
 import { resolveNlFilters } from '../_shared/transaction-filters.ts'
 
 // Busca em linguagem natural pra tela de Extrato — 1 chamada de IA (tool
@@ -25,8 +26,7 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   })
 
-// Mesmos modelos usados pelo tool-calling do chat/index.ts (MODELS).
-const SEARCH_NL_MODELS = ['qwen/qwen3.5-9b', 'z-ai/glm-5.3-flash']
+// Modelos: tarefa 'search' do _shared/ai-client.ts.
 
 const dateProp = { type: 'string', description: 'Data no formato YYYY-MM-DD' }
 
@@ -93,27 +93,14 @@ serve(async (req) => {
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
     }
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) {
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('search')) {
       return notConfiguredResponse(corsHeaders)
     }
 
     const today = new Date().toISOString().split('T')[0]
 
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openRouterKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': 'Domus Busca NL',
-      },
-      body: JSON.stringify({
-        models: SEARCH_NL_MODELS,
+    const aiResult = await aiChat(ai, 'search', {
         messages: [
           { role: 'system', content: `Hoje é ${today}. Extraia filtros de busca de transações financeiras a partir da pergunta do usuário, usando a tool extract_filters. Datas relativas ("mês passado", "últimos 3 meses") devem ser convertidas pra start_date/end_date absolutos com base em hoje.` },
           { role: 'user', content: question },
@@ -121,25 +108,16 @@ serve(async (req) => {
         tools: [EXTRACT_FILTERS_TOOL],
         tool_choice: { type: 'function', function: { name: 'extract_filters' } },
         temperature: 0,
-        usage: { include: true },
-      }),
-    })
+    }, { source: 'search-transactions-nl', title: 'Domus Busca NL' })
+    const response = { ok: aiResult.ok, status: aiResult.ok ? 200 : aiResult.status, text: async () => (aiResult.ok ? '' : aiResult.error) }
 
     if (!response.ok) {
       console.error(`Erro OpenRouter busca NL (${response.status}):`, await response.text())
       return jsonResponse({ filters: { categoryIds: [], tagIds: [] }, note: 'Erro ao processar a busca.' })
     }
 
-    const data = await response.json()
+    const data = (aiResult.ok ? aiResult.data : null)
 
-    const usage = extractUsage(data)
-    if (usage) {
-      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
-        workspaceId,
-        source: 'search-transactions-nl',
-        ...usage,
-      })
-    }
 
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0]
     if (!toolCall?.function?.arguments) {

@@ -40,6 +40,8 @@ interface LogAIUsageParams {
   completionTokens?: number
   cachedTokens?: number
   costUsd: number
+  // 'openrouter' (padrão) | '9router' — ver _shared/ai-client.ts
+  provider?: string
 }
 
 // Registra 1 linha de uso/custo real. Fire-and-forget por design: uma
@@ -59,6 +61,7 @@ export async function logAIUsage(
       completion_tokens: params.completionTokens ?? null,
       cached_tokens: params.cachedTokens ?? null,
       cost_usd: params.costUsd,
+      provider: params.provider ?? 'openrouter',
     })
   } catch (err) {
     console.error('Erro ao gravar ai_usage_log:', err)

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { resolveOrCreateTags, suggestEstoqueTagsForBatch, type NewTagBudget, type Tag } from '../_shared/ai-estoque.ts'
 
 // Sugere tags por IA pra 1 item de estoque — botão "IA" ao lado do
@@ -65,18 +66,14 @@ serve(async (req) => {
       .eq('workspace_id', workspaceId)
     const tagList: (Tag & { ai_instructions?: string | null })[] = tags ?? []
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) return notConfiguredResponse(corsHeaders)
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('classification')) return notConfiguredResponse(corsHeaders)
 
     const tagHints = tagList.map((t) => ({ name: t.name, aiInstructions: t.ai_instructions }))
     const suggestions = await suggestEstoqueTagsForBatch(
       [{ rowNumber: 1, id: 'single', name, brand, notes }],
       tagHints,
-      openRouterKey,
+      ai,
       workspaceId,
       'suggest-estoque-item-tags',
     )

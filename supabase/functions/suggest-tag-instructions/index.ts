@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceOpenRouterKey, notConfiguredResponse, logAIUsage, extractUsage } from '../_shared/openrouter.ts'
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { aiChat, getWorkspaceAi } from '../_shared/ai-client.ts'
 
 // Mesmo espírito de suggest-category-instructions, pra tags — botão "Gerar
 // com IA" no form de Management > Tags. Não salva nada, só devolve o texto
@@ -61,12 +62,8 @@ serve(async (req) => {
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
     }
 
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) {
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('short_text')) {
       return notConfiguredResponse(corsHeaders)
     }
 
@@ -80,37 +77,19 @@ serve(async (req) => {
       'corrido, sem introdução, sem aspas, sem markdown.',
     ].join('\n')
 
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openRouterKey}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': 'Domus Tags',
-      },
-      body: JSON.stringify({
-        models: MODELS,
+    const aiResult = await aiChat(ai, 'short_text', {
         messages: [{ role: 'user', content: prompt }],
         temperature: 0.3,
-        usage: { include: true },
-      }),
-    })
+    }, { source: 'suggest-tag-instructions', title: 'Domus Tags' })
+    const response = { ok: aiResult.ok, status: aiResult.ok ? 200 : aiResult.status, text: async () => (aiResult.ok ? '' : aiResult.error) }
 
     if (!response.ok) {
       console.error(`Erro OpenRouter instruções de tag (${response.status}):`, await response.text())
       return jsonResponse({ error: 'Não foi possível gerar as instruções agora.' }, 502)
     }
 
-    const data = await response.json()
+    const data = (aiResult.ok ? aiResult.data : null)
 
-    const usage = extractUsage(data)
-    if (usage) {
-      await logAIUsage(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
-        workspaceId,
-        source: 'suggest-tag-instructions',
-        ...usage,
-      })
-    }
 
     const instructions = (data.choices?.[0]?.message?.content ?? '').trim()
     return jsonResponse({ instructions })

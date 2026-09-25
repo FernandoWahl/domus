@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
-import { getWorkspaceOpenRouterKey, notConfiguredResponse } from "../_shared/openrouter.ts"
+import { notConfiguredResponse } from '../_shared/openrouter.ts'
+import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import {
   buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI,
 } from "../_shared/cato-core.ts"
@@ -180,12 +181,8 @@ serve(async (req) => {
     // Cato é 100% dependente de IA — sem chave configurada pro workspace,
     // nem tenta montar contexto/prompt. Front trata esse erro como "bloqueado,
     // configure sua chave" (ver workspaceStore.hasOpenRouterKey).
-    const openRouterKey = await getWorkspaceOpenRouterKey(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      workspaceId,
-    )
-    if (!openRouterKey) {
+    const ai = await getWorkspaceAi(workspaceId)
+    if (!ai.configured('chat')) {
       return notConfiguredResponse(corsHeaders)
     }
 
@@ -324,8 +321,8 @@ serve(async (req) => {
 
     // 8. GERAÇÃO DA RESPOSTA (LLM via OpenRouter, com tool calling)
     const tools = buildToolDefinitions();
-    const toolExecutors = buildToolExecutors(supabase, workspaceId, openRouterKey);
-    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, openRouterKey, workspaceId);
+    const toolExecutors = buildToolExecutors(supabase, workspaceId, ai);
+    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai);
 
     // Carrega o anexo (se imagem) até a etapa de confirmação — mesmo padrão
     // do telegramPhotoFileId em channel_links.pending_action (telegram-webhook).
