@@ -24,283 +24,281 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full h-dvh rounded-none border-0 sm:w-[960px] sm:max-w-[90vw] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col transform overflow-hidden bg-white dark:bg-gray-900 p-4 sm:p-6 text-left align-middle shadow-xl transition-all border-gray-200 dark:border-gray-800">
+            <DialogPanel class="w-full h-dvh rounded-none border-0 sm:w-[960px] sm:max-w-[90vw] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col transform overflow-hidden bg-white dark:bg-gray-900 text-left align-middle shadow-xl transition-all border-gray-200 dark:border-gray-800">
+              <DialogTitle as="h3" class="sr-only">{{ modalTitle }}</DialogTitle>
 
-              <!-- Header -->
-              <div
-                class="flex items-center justify-between mb-4 shrink-0"
-                style="padding-top: env(safe-area-inset-top, 0px)"
-              >
-                <DialogTitle as="h3" class="text-lg font-semibold text-gray-800 dark:text-white/90">
-                  {{ isEditing ? 'Editar Transação' : 'Nova Transação' }}
-                </DialogTitle>
-                <button @click="closeModal" class="flex items-center justify-center w-11 h-11 -m-2.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <!-- Type Toggle -->
-              <div class="mb-6">
-                <PillTabs
-                  full-width
-                  :model-value="form.type"
-                  @update:model-value="(v) => (form.type = v as 'income' | 'expense' | 'transfer')"
-                  :options="[
-                    { value: 'income', label: 'Receita', activeColor: 'text-green-600' },
-                    { value: 'expense', label: 'Despesa', activeColor: 'text-red-500' },
-                    { value: 'transfer', label: 'Transferência', activeColor: 'text-blue-500' },
-                  ]"
-                />
-              </div>
-
-              <!-- Form -->
-              <form @submit.prevent="handleSubmit" class="flex-1 flex flex-col min-h-0 space-y-4">
-                <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar -mr-2">
-                  <div class="flex flex-col gap-4">
-                <!-- Grupo: Método de Pagamento / Conta / Cartão / Conta de Destino -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                     <!-- Payment Method -->
-                    <div v-if="allowedMethods.length > 1 && form.type !== 'transfer'" :class="paymentMethod ? '' : 'sm:col-span-2'">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Método de Pagamento</label>
-                      <select
-                        v-model="paymentMethod"
-                        @change="handlePaymentMethodChange"
-                        required
-                        class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+              <form @submit.prevent="handleSubmit" class="flex-1 flex flex-col min-h-0">
+                <!-- Topo: tipo + valor em destaque (cor do tipo) -->
+                <div
+                  class="shrink-0 border-b border-gray-200 dark:border-gray-800 px-2 pb-4 sm:px-5 sm:pt-3 transition-colors"
+                  :class="typeTheme.tint"
+                  style="padding-top: max(env(safe-area-inset-top, 0px), 0.375rem)"
+                >
+                  <div class="flex items-center gap-1.5 sm:gap-3">
+                    <button type="button" aria-label="Fechar" @click="closeModal" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 sm:order-last">
+                      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
+                    <div role="tablist" aria-label="Tipo de transação" class="grid flex-1 grid-cols-3 gap-0.5 rounded-lg bg-white/70 p-[3px] dark:bg-gray-950/60 sm:flex sm:flex-none">
+                      <button
+                        v-for="option in typeOptions"
+                        :key="option.value"
+                        type="button"
+                        role="tab"
+                        :aria-selected="form.type === option.value"
+                        class="h-8 rounded-md px-3 text-[13px] transition-colors sm:px-4"
+                        :class="form.type === option.value ? `bg-white font-semibold shadow-sm dark:bg-gray-800 ${option.color}` : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+                        @click="form.type = option.value"
                       >
-                        <option value="">Selecione o método</option>
-                        <option value="account" v-if="allowedMethods.includes('account')">Conta Bancária</option>
-                        <option value="credit_card" v-if="form.type === 'expense' && allowedMethods.includes('credit_card')">Cartão de Crédito</option>
-                      </select>
+                        <span class="sm:hidden">{{ option.short }}</span><span class="hidden sm:inline">{{ option.label }}</span>
+                      </button>
                     </div>
-
-                    <!-- Source Account -->
-                    <div
-                      v-if="(paymentMethod === 'account' || form.type === 'transfer') && !initialAccountId"
-                      :class="form.type === 'transfer' || allowedMethods.length > 1 ? '' : 'sm:col-span-2'"
+                    <span class="hidden flex-1 sm:block"></span>
+                    <button
+                      type="submit"
+                      :disabled="loading"
+                      class="h-9 shrink-0 rounded-full bg-brand-500 px-4 text-sm font-semibold text-gray-900 disabled:opacity-50 sm:hidden"
                     >
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ form.type === 'transfer' ? 'Conta de Origem' : 'Conta' }}</label>
-                        <AccountPicker v-model="form.account_id" :accounts="accounts" />
-                    </div>
+                      Salvar
+                    </button>
+                  </div>
 
-                    <!-- Destination Account (Only for Transfer) -->
-                    <div v-if="form.type === 'transfer'">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta de Destino</label>
-                        <AccountPicker v-model="form.destination_account_id" :accounts="destinationAccountOptions" />
+                  <div class="mt-3 grid grid-cols-1 gap-3 px-2 sm:mt-4 sm:grid-cols-[280px_1fr] sm:gap-6 sm:px-0">
+                    <div>
+                      <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Valor</span>
+                      <CurrencyInput
+                        ref="amountInput"
+                        v-model="form.amount"
+                        variant="hero"
+                        required
+                        :accent-text-class="typeTheme.text"
+                        :accent-border-class="typeTheme.border"
+                      />
                     </div>
-
-                    <!-- Credit Card Selection -->
-                    <div v-if="paymentMethod === 'credit_card'" :class="allowedMethods.length > 1 ? '' : 'sm:col-span-2'">
-                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</label>
-                        <CreditCardPicker v-model="form.credit_card_id" :cards="creditCards" />
-                    </div>
-                </div>
-
-                <!-- Grupo: Valor / Descrição / Categoria -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <!-- Amount -->
-                    <div class="col-span-1">
-                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
-                       <CurrencyInput ref="amountInput" v-model="form.amount" required />
-                    </div>
-
-                    <!-- Description -->
-                    <div class="col-span-1 sm:col-span-2">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Descrição</label>
+                    <div>
+                      <label for="transaction-description" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Descrição</label>
                       <input
+                        id="transaction-description"
                         v-model="form.description"
                         type="text"
                         :required="form.type !== 'transfer'"
-                        placeholder="Ex: Supermercado, Salário..."
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                        :placeholder="form.type === 'transfer' ? 'Opcional' : 'Ex: Supermercado, Salário...'"
+                        class="h-12 w-full border-0 border-b border-gray-300 bg-transparent px-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-hidden focus:ring-0 dark:border-gray-600 dark:text-white sm:text-lg"
                       />
                     </div>
+                  </div>
                 </div>
 
-                <!-- Grupo: Vencimento / Categoria / Juros -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4" v-if="form.type !== 'transfer'">
-                    <!-- Due Date -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vencimento</label>
-                        <DateInput v-model="form.due_date" />
+                <!-- Corpo -->
+                <div class="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 sm:px-5">
+                  <div class="flex flex-col gap-4">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <!-- Método (quando a tela permite conta e cartão) -->
+                      <div v-if="allowedMethods.length > 1 && form.type !== 'transfer'">
+                        <label :class="fieldLabel">Método de pagamento</label>
+                        <select
+                          v-model="paymentMethod"
+                          @change="handlePaymentMethodChange"
+                          required
+                          class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                        >
+                          <option value="">Selecione o método</option>
+                          <option value="account" v-if="allowedMethods.includes('account')">Conta Bancária</option>
+                          <option value="credit_card" v-if="form.type === 'expense' && allowedMethods.includes('credit_card')">Cartão de Crédito</option>
+                        </select>
+                      </div>
+
+                      <div v-if="(paymentMethod === 'account' || form.type === 'transfer') && !initialAccountId">
+                        <label :class="fieldLabel">{{ form.type === 'transfer' ? 'Conta de origem' : 'Conta' }}</label>
+                        <AccountPicker v-model="form.account_id" :accounts="accounts" />
+                      </div>
+
+                      <div v-if="paymentMethod === 'credit_card' && form.type !== 'transfer'">
+                        <label :class="fieldLabel">Cartão de crédito</label>
+                        <CreditCardPicker v-model="form.credit_card_id" :cards="creditCards" />
+                      </div>
+
+                      <div v-if="form.type === 'transfer'">
+                        <label :class="fieldLabel">Conta de destino</label>
+                        <AccountPicker v-model="form.destination_account_id" :accounts="destinationAccountOptions" />
+                      </div>
+                      <div v-else>
+                        <label :class="fieldLabel">Categoria</label>
+                        <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="categoryType" allow-create @created="(c) => categories.push(c as Category)" />
+                      </div>
+
+                      <!-- Vencimento (transferência: data) + Efetivada -->
+                      <div>
+                        <label :class="fieldLabel">{{ form.type === 'transfer' ? 'Data' : 'Vencimento' }}</label>
+                        <div class="flex gap-2">
+                          <div class="min-w-0 flex-1">
+                            <DateInput v-if="form.type === 'transfer'" v-model="form.date" />
+                            <DateInput v-else v-model="form.due_date" />
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            :aria-checked="form.done"
+                            class="h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold transition-colors"
+                            :class="form.done
+                              ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800'"
+                            @click="toggleDone"
+                          >
+                            {{ form.done ? '✓ Efetivada' : 'Pendente' }}
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
-                    <!-- Category -->
-                    <div class="col-span-1">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
-                      <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type as 'income' | 'expense'" allow-create @created="(c) => categories.push(c as Category)" />
-                    </div>
-
-                    <!-- Fees -->
-                    <div class="col-span-1">
-                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Juros / Multa</label>
-                       <CurrencyInput v-model="form.fees" />
-                    </div>
-                </div>
-
-                <!-- Recorrência (criação) / série da transação (edição) -->
-                <div class="mt-4">
-                    <RecurrenceField
-                      v-if="!isEditing"
-                      v-model="recurrence"
-                      :amount="form.amount"
-                      :first-date="recurrenceFirstDate"
-                      :is-card="paymentMethod === 'credit_card'"
-                    />
-                    <div
-                      v-else-if="transactionToEdit?.recurrence_id"
-                      class="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5"
-                    >
-                      <VIcon name="fa-sync-alt" class="w-4 h-4 text-brand-500 shrink-0" />
-                      <p class="flex-1 text-sm text-gray-700 dark:text-gray-300">
-                        Faz parte de uma série
-                        <span v-if="transactionToEdit.installment_number" class="font-semibold">({{ occurrenceLabel(transactionToEdit.installment_number, transactionToEdit.installment_total) }})</span>.
-                        Ao salvar você escolhe se muda só esta ou também as próximas.
-                      </p>
-                    </div>
-                </div>
-
-
-                <!-- Tags -->
-                <div class="mt-4">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags</label>
-                    <TagMultiSelect
-                        v-model="form.tags"
-                        :options="availableTags"
-                        allow-create
-                        @created="(t) => availableTags.push(t)"
-                    />
-                </div>
-
-                <!-- Status / Data Efetivação / Data de Lançamento -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.35fr] gap-4">
-                    <!-- Status (Done) -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">&nbsp;</label>
-                        <div class="flex items-center justify-between bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-300 dark:border-gray-600 h-11">
-                            <span class="text-sm font-medium text-gray-900 dark:text-gray-300">
-                                {{ form.done ? 'Efetivada' : 'Pendente' }}
-                            </span>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" v-model="form.done" @change="onDoneToggle" class="sr-only peer">
-                                <div
-                                    class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
-                                    :class="form.done ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
-                                ></div>
-                            </label>
+                    <!-- Recorrência (criação) / série da transação (edição) -->
+                    <div v-if="!isEditing || transactionToEdit?.recurrence_id">
+                        <RecurrenceField
+                          v-if="!isEditing"
+                          v-model="recurrence"
+                          :amount="form.amount"
+                          :first-date="recurrenceFirstDate"
+                          :is-card="paymentMethod === 'credit_card'"
+                        />
+                        <div
+                          v-else-if="transactionToEdit?.recurrence_id"
+                          class="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5"
+                        >
+                          <VIcon name="fa-sync-alt" class="w-4 h-4 text-brand-500 shrink-0" />
+                          <p class="flex-1 text-sm text-gray-700 dark:text-gray-300">
+                            Faz parte de uma série
+                            <span v-if="transactionToEdit.installment_number" class="font-semibold">({{ occurrenceLabel(transactionToEdit.installment_number, transactionToEdit.installment_total) }})</span>.
+                            Ao salvar você escolhe se muda só esta ou também as próximas.
+                          </p>
                         </div>
                     </div>
 
-                    <!-- Effective Date — só editável quando Efetivada. Quem
-                         dispara a efetivação é o Vencimento (due_date), não
-                         esse campo: ao ligar o toggle na mão, o valor
-                         default é o Vencimento (onDoneToggle); no save
-                         automático e no cron (effectuate_due_transactions),
-                         quando o Vencimento chega, esse campo também é
-                         setado igual ao Vencimento. -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
-                        <DateInput v-model="form.date" :disabled="!form.done" />
-                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
+
+
+                    <div class="grid grid-cols-1 gap-3" :class="form.type !== 'transfer' ? 'sm:grid-cols-[2fr_1fr]' : ''">
+                      <div>
+                        <label :class="fieldLabel">Tags</label>
+                        <TagMultiSelect
+                          v-model="form.tags"
+                          :options="availableTags"
+                          allow-create
+                          @created="(t) => availableTags.push(t)"
+                        />
+                      </div>
+                      <div v-if="form.type !== 'transfer'">
+                        <label :class="fieldLabel">Juros / Multa</label>
+                        <CurrencyInput v-model="form.fees" />
+                      </div>
                     </div>
 
-                     <!-- Data de Lançamento (created_at) — dia + hora, em todos os tipos -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data de Lançamento</label>
-                        <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
-                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
-                    </div>
-                </div>
+                    <!-- Mais detalhes (recolhido; abre sozinho na edição quando há conteúdo) -->
+                    <button
+                      type="button"
+                      class="self-start text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
+                      :aria-expanded="showMoreDetails"
+                      @click="showMoreDetails = !showMoreDetails"
+                    >
+                      {{ showMoreDetails ? '− Menos detalhes' : '+ Mais detalhes (datas, comprovante, observações)' }}
+                    </button>
 
-                <!-- Observações + Recibo -->
-                <div class="mt-4 grid grid-cols-1 gap-4" :class="form.type !== 'transfer' ? 'sm:grid-cols-2' : ''">
-                    <div class="flex flex-col">
-                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
-                       <textarea
-                         v-model="form.notes"
-                         rows="3"
-                         class="w-full flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white resize-none"
-                         placeholder="Detalhes adicionais..."
-                       ></textarea>
-                    </div>
+                    <div v-if="showMoreDetails" class="flex flex-col gap-4">
+                      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <!-- Data Efetivação só editável quando Efetivada (o Vencimento é quem dispara a efetivação). -->
+                        <div v-if="form.type !== 'transfer'">
+                          <label :class="fieldLabel">Data de efetivação</label>
+                          <DateInput v-model="form.date" :disabled="!form.done" />
+                          <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
+                        </div>
+                        <div>
+                          <label :class="fieldLabel">Data de lançamento</label>
+                          <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
+                          <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
+                        </div>
+                      </div>
 
-                    <div v-if="form.type !== 'transfer'" class="flex flex-col">
-                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Recibo / Comprovante</label>
+                      <div class="grid grid-cols-1 gap-4" :class="form.type !== 'transfer' ? 'sm:grid-cols-2' : ''">
+                        <div class="flex flex-col">
+                          <label :class="fieldLabel">Observações</label>
+                          <textarea
+                            v-model="form.notes"
+                            rows="3"
+                            class="w-full flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white resize-none"
+                            placeholder="Detalhes adicionais..."
+                          ></textarea>
+                        </div>
 
-                       <!-- Recibo já existente (edição) -->
-                       <div
-                         v-if="form.receipt_url && !removeExistingReceipt"
-                         class="flex flex-1 flex-col gap-2 px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
-                       >
-                           <div class="flex items-center justify-between">
-                               <span class="text-sm text-gray-600 dark:text-gray-300">Recibo anexado</span>
-                               <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="removeExistingReceipt = true">Remover</button>
-                           </div>
-                           <a
-                             v-if="receiptSignedUrl && !isReceiptPdf"
-                             :href="receiptSignedUrl"
-                             target="_blank"
-                             rel="noopener noreferrer"
-                             class="block rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
+                        <div v-if="form.type !== 'transfer'" class="flex flex-col">
+                          <label :class="fieldLabel">Comprovante</label>
+                           <!-- Recibo já existente (edição) -->
+                           <div
+                             v-if="form.receipt_url && !removeExistingReceipt"
+                             class="flex flex-1 flex-col gap-2 px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
                            >
-                               <img :src="receiptSignedUrl" alt="Comprovante" class="w-full max-h-56 object-contain" />
-                           </a>
-                           <iframe
-                             v-else-if="receiptSignedUrl && isReceiptPdf"
-                             :src="receiptSignedUrl"
-                             class="w-full h-56 rounded-lg border border-gray-200 dark:border-gray-700"
-                           ></iframe>
-                       </div>
+                               <div class="flex items-center justify-between">
+                                   <span class="text-sm text-gray-600 dark:text-gray-300">Recibo anexado</span>
+                                   <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline" @click="removeExistingReceipt = true">Remover</button>
+                               </div>
+                               <a
+                                 v-if="receiptSignedUrl && !isReceiptPdf"
+                                 :href="receiptSignedUrl"
+                                 target="_blank"
+                                 rel="noopener noreferrer"
+                                 class="block rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
+                               >
+                                   <img :src="receiptSignedUrl" alt="Comprovante" class="w-full max-h-56 object-contain" />
+                               </a>
+                               <iframe
+                                 v-else-if="receiptSignedUrl && isReceiptPdf"
+                                 :src="receiptSignedUrl"
+                                 class="w-full h-56 rounded-lg border border-gray-200 dark:border-gray-700"
+                               ></iframe>
+                           </div>
 
-                       <!-- Arquivo novo já selecionado -->
-                       <div
-                         v-else-if="selectedReceiptFile"
-                         class="flex flex-1 items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
-                       >
-                           <span class="text-sm text-gray-600 dark:text-gray-300 truncate">{{ selectedReceiptFile.name }}</span>
-                           <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline shrink-0 ml-3" @click="clearSelectedReceiptFile">Remover</button>
-                       </div>
+                           <!-- Arquivo novo já selecionado -->
+                           <div
+                             v-else-if="selectedReceiptFile"
+                             class="flex flex-1 items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl"
+                           >
+                               <span class="text-sm text-gray-600 dark:text-gray-300 truncate">{{ selectedReceiptFile.name }}</span>
+                               <button type="button" class="text-sm font-medium text-red-600 hover:text-red-700 hover:underline shrink-0 ml-3" @click="clearSelectedReceiptFile">Remover</button>
+                           </div>
 
-                       <!-- Dropzone (arrastar e soltar ou clicar) -->
-                       <label
-                         v-else
-                         for="receipt-file-input"
-                         class="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-2 border-2 border-dashed rounded-xl cursor-pointer transition-colors"
-                         :class="isDraggingReceipt ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-brand-400 dark:hover:border-brand-500'"
-                         @dragover.prevent="isDraggingReceipt = true"
-                         @dragleave.prevent="isDraggingReceipt = false"
-                         @drop.prevent="onReceiptDrop"
-                       >
-                           <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-1-7.874A5 5 0 0115.9 6L16 6a5 5 0 011 9.9M12 12v9m0-9l-3 3m3-3l3 3" />
-                           </svg>
-                           <span class="text-sm text-gray-600 dark:text-gray-300 text-center">
-                               Arraste um arquivo aqui ou <span class="text-brand-600 dark:text-brand-400 font-medium">clique para selecionar</span>
-                           </span>
-                           <input
-                             id="receipt-file-input"
-                             ref="receiptFileInputRef"
-                             type="file"
-                             accept="image/jpeg,image/png,image/webp,application/pdf"
-                             class="hidden"
-                             @change="onReceiptFileSelected"
-                           />
-                       </label>
-                       <p class="text-xs text-gray-500 mt-1">Imagem (JPG, PNG, WEBP) ou PDF, até 10MB.</p>
+                           <!-- Dropzone (arrastar e soltar ou clicar) -->
+                           <label
+                             v-else
+                             for="receipt-file-input"
+                             class="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-2 border-2 border-dashed rounded-xl cursor-pointer transition-colors"
+                             :class="isDraggingReceipt ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10' : 'border-gray-300 dark:border-gray-600 hover:border-brand-400 dark:hover:border-brand-500'"
+                             @dragover.prevent="isDraggingReceipt = true"
+                             @dragleave.prevent="isDraggingReceipt = false"
+                             @drop.prevent="onReceiptDrop"
+                           >
+                               <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-1-7.874A5 5 0 0115.9 6L16 6a5 5 0 011 9.9M12 12v9m0-9l-3 3m3-3l3 3" />
+                               </svg>
+                               <span class="text-sm text-gray-600 dark:text-gray-300 text-center">
+                                   Arraste um arquivo aqui ou <span class="text-brand-600 dark:text-brand-400 font-medium">clique para selecionar</span>
+                               </span>
+                               <input
+                                 id="receipt-file-input"
+                                 ref="receiptFileInputRef"
+                                 type="file"
+                                 accept="image/jpeg,image/png,image/webp,application/pdf"
+                                 class="hidden"
+                                 @change="onReceiptFileSelected"
+                               />
+                           </label>
+                           <p class="text-xs text-gray-500 mt-1">Imagem (JPG, PNG, WEBP) ou PDF, até 10MB.</p>
+                        </div>
+                      </div>
                     </div>
+                  </div>
                 </div>
-                </div>
-                </div>
-                <!-- Footer Actions -->
-                <div
-                  class="mt-1 flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800 shrink-0"
-                  style="padding-bottom: env(safe-area-inset-bottom, 0px)"
-                >
+
+                <!-- Rodapé (desktop; no celular o Salvar fica no topo) -->
+                <div class="hidden shrink-0 justify-end gap-2 border-t border-gray-100 px-5 py-3 dark:border-gray-800 sm:flex">
                   <button
                     type="button"
-                    class="flex items-center gap-2 px-3 h-11 sm:py-1.5 sm:h-auto text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
                     @click="closeModal"
                     :disabled="loading"
                   >
@@ -311,7 +309,7 @@
                   </button>
                   <button
                     type="submit"
-                    class="flex items-center gap-2 px-3 h-11 sm:py-1.5 sm:h-auto text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="loading"
                   >
                     <svg v-if="!loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -351,7 +349,6 @@ import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
 import AccountPicker from '@/components/financial/AccountPicker.vue';
 import CreditCardPicker from '@/components/financial/CreditCardPicker.vue';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
-import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
@@ -638,6 +635,40 @@ const onDoneToggle = () => {
         form.value.date = form.value.due_date || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
     }
 };
+
+const toggleDone = () => {
+    form.value.done = !form.value.done;
+    onDoneToggle();
+};
+
+// ─── Layout (topo na cor do tipo) ─────────────────────────────────────────────
+type TransactionType = 'income' | 'expense' | 'transfer';
+
+const typeOptions: { value: TransactionType; label: string; short: string; color: string }[] = [
+    { value: 'income', label: 'Receita', short: 'Receita', color: 'text-green-600 dark:text-green-400' },
+    { value: 'expense', label: 'Despesa', short: 'Despesa', color: 'text-red-500 dark:text-red-400' },
+    { value: 'transfer', label: 'Transferência', short: 'Transf.', color: 'text-blue-500 dark:text-blue-400' },
+];
+
+const TYPE_THEMES: Record<TransactionType, { tint: string; text: string; border: string }> = {
+    income: { tint: 'bg-green-500/[0.07]', text: 'text-green-600 dark:text-green-400', border: 'border-green-500' },
+    expense: { tint: 'bg-red-500/[0.07]', text: 'text-red-500 dark:text-red-400', border: 'border-red-500' },
+    transfer: { tint: 'bg-blue-500/[0.07]', text: 'text-blue-500 dark:text-blue-400', border: 'border-blue-500' },
+};
+const typeTheme = computed(() => TYPE_THEMES[form.value.type]);
+
+const modalTitle = computed(() => {
+    const noun = { income: 'receita', expense: 'despesa', transfer: 'transferência' }[form.value.type];
+    return `${isEditing.value ? 'Editar' : 'Nova'} ${noun}`;
+});
+
+const categoryType = computed(() => (form.value.type === 'income' ? 'income' : 'expense'));
+
+const fieldLabel = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5';
+
+// Datas, comprovante e observações ficam recolhidos; abrem sozinhos na
+// edição quando já há conteúdo neles.
+const showMoreDetails = ref(false);
 
 // ─── Recorrência ─────────────────────────────────────────────────────────────
 const recurrence = ref<RecurrenceValue>(defaultRecurrence());
@@ -992,6 +1023,7 @@ watch(() => props.isOpen, (newVal) => {
         recurrence.value = defaultRecurrence();
         editScope.value = null;
         editScopeOpen.value = false;
+        showMoreDetails.value = !!(props.transactionToEdit && (props.transactionToEdit.notes || props.transactionToEdit.receipt_url));
         if (props.transactionToEdit) {
             const tx = props.transactionToEdit;
 

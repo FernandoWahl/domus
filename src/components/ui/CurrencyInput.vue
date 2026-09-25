@@ -1,5 +1,29 @@
 <template>
-  <div class="relative">
+  <!-- hero: valor grande em destaque (topo do formulário de transação) -->
+  <div v-if="variant === 'hero'" class="relative flex items-end gap-2 border-b-2" :class="accentBorderClass">
+    <span class="pb-2 text-lg font-semibold" :class="accentTextClass">R$</span>
+    <input
+      ref="inputRef"
+      type="text"
+      inputmode="numeric"
+      :value="formatted"
+      @input="handleInput"
+      :placeholder="placeholder"
+      :required="required"
+      :aria-label="ariaLabel"
+      class="h-12 min-w-0 flex-1 border-0 bg-transparent p-0 font-outfit text-3xl font-semibold tabular-nums placeholder:text-gray-400/60 focus:outline-hidden focus:ring-0 sm:text-4xl"
+      :class="accentTextClass"
+    />
+    <button
+      type="button"
+      aria-label="Calculadora"
+      @click="showCalculator = true"
+      class="mb-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-black/5 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-200"
+    >
+      <VIcon name="fa-calculator" class="w-4 h-4" />
+    </button>
+  </div>
+  <div v-else class="relative">
     <span class="absolute left-0 top-1/2 -translate-y-1/2 border-r border-gray-200 px-3.5 py-3 text-gray-500 dark:border-gray-800 dark:text-gray-400">R$</span>
     <input
       ref="inputRef"
@@ -30,10 +54,19 @@ const props = withDefaults(
     modelValue: number;
     placeholder?: string;
     required?: boolean;
+    variant?: "default" | "hero";
+    // Só na variante hero: classes de cor do texto/linha (cor do tipo de transação).
+    accentTextClass?: string;
+    accentBorderClass?: string;
+    ariaLabel?: string;
   }>(),
   {
     placeholder: "0,00",
     required: false,
+    variant: "default",
+    accentTextClass: "text-gray-900 dark:text-white",
+    accentBorderClass: "border-gray-300 dark:border-gray-600",
+    ariaLabel: "Valor",
   }
 );
 
