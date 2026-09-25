@@ -1,7 +1,8 @@
 <template>
   <AdminLayout>
-    <div class="mb-6">
-      <MonthCarousel v-model="selectedMonth" full-width bordered />
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h2 class="text-xl font-semibold text-gray-800 dark:text-white/90">Resumo</h2>
+      <MonthCarousel v-model="selectedMonth" full-width />
     </div>
 
     <DashboardInsights class="mb-6" />

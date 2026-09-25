@@ -1,276 +1,191 @@
 <template>
-  <div 
-    class="relative w-full mx-auto py-2 transition-all duration-300"
-    :class="[
-      fullWidth ? 'max-w-none' : 'max-w-7xl',
-      bordered ? 'border border-gray-200 dark:border-gray-800 rounded-2xl bg-gray-50/50 dark:bg-white/[0.02] px-4' : ''
-    ]"
-  >
-    <!-- Navigation Buttons -->
-    <button
-      class="custom-prev-button absolute left-3 top-1/2 -translate-y-1/2 z-10 text-gray-500 hover:text-brand-600 dark:hover:text-brand-400 focus:outline-none disabled:opacity-50"
-      @click="swiper?.slidePrev()"
-    >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        class="h-5 w-5"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-      >
-        <path
-          fill-rule="evenodd"
-          d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-          clip-rule="evenodd"
-        />
-      </svg>
-    </button>
-
-    <button
-      class="custom-next-button absolute right-3 top-1/2 -translate-y-1/2 z-10 text-gray-500 hover:text-brand-600 dark:hover:text-brand-400 focus:outline-none disabled:opacity-50"
-      @click="swiper?.slideNext()"
-    >
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        class="h-5 w-5"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-      >
-        <path
-          fill-rule="evenodd"
-          d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-          clip-rule="evenodd"
-        />
-      </svg>
-    </button>
-
-    <!-- Swiper -->
-    <swiper-container
-      ref="swiperRef"
-      slides-per-view="auto"
-      :space-between="0"
-      :centered-slides="true"
-      :center-insufficient-slides="true"
-      :loop="false"
-      :initial-slide="initialSlideIndex"
-      class="w-full px-10"
-      :class="{ 'max-w-5xl mx-auto': fullWidth }"
-      @swiperslidechange="onSlideChange"
-    >
-      <swiper-slide
-        v-for="(monthDate, index) in monthsList"
-        :key="monthDate.getTime()"
-        class="flex items-center justify-center h-full py-2 cursor-pointer transition-all duration-300 w-auto !w-auto px-6"
-        :class="{
-          'scale-110 opacity-100': currentIndex === index,
-          'scale-90 opacity-50': currentIndex !== index,
-          'text-brand-600 dark:text-brand-400 font-bold': isSelected(monthDate),
-          'text-gray-900 dark:text-white': !isSelected(monthDate) && currentIndex === index,
-          'text-gray-500': !isSelected(monthDate) && currentIndex !== index
-        }"
-        @click="selectDate(monthDate)"
-      >
-        <div class="flex flex-col items-center justify-center">
-          <!-- Top Line for Symmetry -->
-          <div 
-            class="h-0.5 w-6 rounded-full bg-brand-500 mb-1 transition-opacity duration-300 shrink-0"
-            :class="{ 'opacity-0': !isSelected(monthDate) }"
-          ></div>
-          
-          <span class="text-sm select-none whitespace-nowrap">
-            {{ formatDate(monthDate) }}
-          </span>
-          <div 
-            class="h-0.5 w-6 rounded-full bg-brand-500 mt-1 transition-opacity duration-300 shrink-0"
-            :class="{ 'opacity-0': !isSelected(monthDate) }"
-          ></div>
-        </div>
-      </swiper-slide>
-    </swiper-container>
-
-    <!-- Reset to Current Month Button -->
-    <div 
-      v-if="!isCurrentMonthSelected"
-      class="absolute -bottom-6 left-1/2 transform -translate-x-1/2"
-    >
+  <div ref="rootRef" class="relative flex items-center gap-2" :class="fullWidth ? 'w-full sm:w-auto' : ''">
+    <div class="flex h-11 min-w-0 flex-1 items-center rounded-[10px] border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-900 sm:h-10 sm:flex-none">
       <button
-        @click="goToCurrentMonth"
-        class="text-xs text-brand-500 hover:text-brand-600 font-medium flex items-center gap-1 bg-white/80 dark:bg-gray-900/80 px-2 py-1 rounded-full backdrop-blur-sm shadow-sm border border-gray-100 dark:border-gray-800"
+        type="button"
+        aria-label="Mês anterior"
+        class="flex h-full w-11 shrink-0 items-center justify-center rounded-l-[10px] text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white sm:w-9"
+        @click="shift(-1)"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-          <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
-        </svg>
-        Voltar para {{ currentMonthName }}
+        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
+      </button>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        :aria-expanded="open"
+        class="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[15px] font-semibold text-gray-900 hover:bg-gray-50 dark:text-white dark:hover:bg-gray-800 sm:min-w-[150px] sm:text-sm"
+        @click="toggle"
+      >
+        <span class="truncate">{{ label }}</span>
+        <svg class="h-3 w-3 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <button
+        type="button"
+        aria-label="Próximo mês"
+        class="flex h-full w-11 shrink-0 items-center justify-center rounded-r-[10px] text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white sm:w-9"
+        @click="shift(1)"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
       </button>
     </div>
+
+    <button
+      v-if="!isCurrentMonthSelected"
+      type="button"
+      class="h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10"
+      :title="`Voltar para ${currentMonthLabel}`"
+      @click="goToCurrentMonth"
+    >
+      Hoje
+    </button>
+
+    <!-- Desktop: popover abaixo do seletor -->
+    <div
+      v-if="open"
+      role="dialog"
+      aria-label="Escolher mês"
+      :class="alignRight ? 'right-0' : 'left-0'"
+      class="absolute top-full z-50 mt-2 hidden w-[300px] rounded-2xl border border-gray-200 bg-white p-3 shadow-xl dark:border-gray-700 dark:bg-gray-900 sm:block"
+    >
+      <MonthGrid
+        :view-year="viewYear"
+        :selected="selected"
+        :today="today"
+        compact
+        @prev-year="viewYear--"
+        @next-year="viewYear++"
+        @pick="pick"
+        @today="goToCurrentMonth"
+      />
+    </div>
+
+    <!-- Celular: folha de baixo para cima -->
+    <Teleport to="body">
+      <div v-if="open" class="fixed inset-0 z-[100030] flex flex-col justify-end sm:hidden">
+        <div class="absolute inset-0 bg-black/60" aria-hidden="true" @click="open = false"></div>
+        <div
+          role="dialog"
+          aria-label="Escolher mês"
+          class="relative rounded-t-2xl border-t border-gray-200 bg-white px-4 pt-2.5 dark:border-gray-700 dark:bg-gray-900"
+          style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)"
+        >
+          <span class="mx-auto mb-3 block h-1 w-10 rounded-full bg-gray-300 dark:bg-gray-600"></span>
+          <MonthGrid
+            :view-year="viewYear"
+            :selected="selected"
+            :today="today"
+            @prev-year="viewYear--"
+            @next-year="viewYear++"
+            @pick="pick"
+            @today="goToCurrentMonth"
+          />
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
-import { register } from 'swiper/element/bundle';
-
-// Register Swiper custom elements
-register();
+// Seletor de mês compacto: ‹ Setembro 2026 ▾ ›. As setas trocam de mês; o
+// nome abre a grade dos 12 meses (popover no desktop, folha no celular).
+// "Hoje" aparece quando o mês escolhido não é o atual. Mesma API do antigo
+// carrossel (v-model = Date no dia 1 do mês); fullWidth estica no celular.
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import MonthGrid from '@/components/common/MonthGrid.vue';
 
 const props = withDefaults(defineProps<{
   modelValue: Date;
   fullWidth?: boolean;
+  // Mantido por compatibilidade com o carrossel antigo; sem efeito visual.
   bordered?: boolean;
 }>(), {
   fullWidth: false,
-  bordered: false
+  bordered: false,
 });
 
-const emit = defineEmits<{
-  (e: 'update:modelValue', value: Date): void;
-}>();
+const emit = defineEmits<{ (e: 'update:modelValue', value: Date): void }>();
 
-const swiperRef = ref<any>(null);
-const swiper = computed(() => swiperRef.value?.swiper);
-const currentIndex = ref(0);
+const rootRef = ref<HTMLElement | null>(null);
+const open = ref(false);
 
-// Configuration
-const MONTHS_BEFORE = 60; // 5 years back
-const MONTHS_AFTER = 60;  // 5 years forward
+const monthIndex = (date: Date) => date.getFullYear() * 12 + date.getMonth();
+const fromIndex = (index: number) => new Date(Math.floor(index / 12), index % 12, 1);
 
-
-// Generate list of months
-const monthsList = computed(() => {
-  const centerDate = new Date(); // Today
-  centerDate.setDate(1); // Normalize to first of month
-  const list = [];
-  
-  for (let i = -MONTHS_BEFORE; i <= MONTHS_AFTER; i++) {
-    const d = new Date(centerDate);
-    d.setMonth(centerDate.getMonth() + i);
-    list.push(d);
-  }
-  return list;
+const selected = computed(() => {
+  const d = new Date(props.modelValue);
+  return { year: d.getFullYear(), month: d.getMonth() };
 });
-
-// Initial slide is the one corresponding to 'today' (which is at index MONTHS_BEFORE)
-// But we need to find the index corresponding to props.modelValue if it's passed
-const initialSlideIndex = computed(() => {
-  const targetDate = new Date(props.modelValue);
-  targetDate.setDate(1);
-  targetDate.setHours(0,0,0,0);
-  
-  const index = monthsList.value.findIndex(d => {
-    return d.getMonth() === targetDate.getMonth() && 
-           d.getFullYear() === targetDate.getFullYear();
-  });
-  
-  return index !== -1 ? index : MONTHS_BEFORE;
+const today = computed(() => {
+  const d = new Date();
+  return { year: d.getFullYear(), month: d.getMonth() };
 });
+const viewYear = ref(selected.value.year);
 
-// Update current index when mounted to sync with initial slide
-onMounted(() => {
-  currentIndex.value = initialSlideIndex.value;
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const label = computed(() => {
+  const d = new Date(selected.value.year, selected.value.month, 1);
+  return `${capitalize(d.toLocaleString('pt-BR', { month: 'long' }))} ${selected.value.year}`;
 });
+const currentMonthLabel = computed(() => new Date().toLocaleString('pt-BR', { month: 'long' }));
 
-// Format date based on requirements
-const formatDate = (date: Date) => {
-  const today = new Date();
-  const isCurrentYear = date.getFullYear() === today.getFullYear();
-  
-  const monthName = date.toLocaleString('pt-BR', { month: 'long' });
-  const capitalizedMonth = monthName.charAt(0).toUpperCase() + monthName.slice(1);
-  
-  if (isCurrentYear) {
-    return capitalizedMonth;
-  } else {
-    // For other years: Month/Year (e.g. jan./2024 -> actually user asked for Month/Year)
-    // Let's use short month for compact view alongside year: "Jan/2024" or "Janeiro 2024"?
-    // User request: "mes/ano". Let's try "Jan/2024" which is standard short.
-    // Or "Janeiro/2024". The prompt said "mes/ano". 
-    // Let's stick to "jan./2024" style or "Jan/2024".
-    // Vue's standard date format usually gives "janeiro", let's use short month to fit carrousel.
-    const shortMonth = date.toLocaleString('pt-BR', { month: 'short' });
-    // remove . if present and capitalize
-    const cleanMonth = shortMonth.replace('.', '').charAt(0).toUpperCase() + shortMonth.replace('.', '').slice(1);
-    return `${cleanMonth}/${date.getFullYear()}`;
-  }
+const isCurrentMonthSelected = computed(() =>
+  selected.value.year === today.value.year && selected.value.month === today.value.month
+);
+
+const select = (year: number, month: number) => {
+  emit('update:modelValue', new Date(year, month, 1));
 };
 
-const currentMonthName = computed(() => {
-    const today = new Date();
-    return today.toLocaleString('pt-BR', { month: 'long' });
-});
-
-const isCurrentMonthSelected = computed(() => {
-    // Check if the SELECTED month (modelValue) is Today
-    const selected = new Date(props.modelValue);
-    const today = new Date();
-    return selected.getMonth() === today.getMonth() && 
-           selected.getFullYear() === today.getFullYear();
-});
-
-const isSelected = (date: Date) => {
-  const model = new Date(props.modelValue);
-  return date.getMonth() === model.getMonth() && 
-         date.getFullYear() === model.getFullYear();
+const shift = (delta: number) => {
+  const next = fromIndex(monthIndex(new Date(selected.value.year, selected.value.month, 1)) + delta);
+  select(next.getFullYear(), next.getMonth());
 };
 
-const onSlideChange = (e: any) => {
-  const swiperInstance = e.detail[0];
-  const activeIndex = swiperInstance.activeIndex;
-  currentIndex.value = activeIndex;
-  // No longer emits update:modelValue here
-};
-
-const selectDate = (date: Date) => {
-  emit('update:modelValue', date);
-  
-  // Also slide to this date if it's not centered (optional, but good UX)
-  const index = monthsList.value.findIndex(d => d.getTime() === date.getTime());
-  if (index !== -1 && swiper.value) {
-    swiper.value.slideTo(index);
-  }
+const pick = (month: number) => {
+  select(viewYear.value, month);
+  open.value = false;
 };
 
 const goToCurrentMonth = () => {
-    // Find index of current month (today)
-    const today = new Date();
-    const index = monthsList.value.findIndex(d => 
-        d.getMonth() === today.getMonth() && 
-        d.getFullYear() === today.getFullYear()
-    );
-    
-    if (index !== -1 && swiper.value) {
-        swiper.value.slideTo(index);
-    }
+  select(today.value.year, today.value.month);
+  open.value = false;
 };
 
-// Watch prop change to update slide if changed externally
-watch(() => props.modelValue, (newVal) => {
-    const targetDate = new Date(newVal); 
-    const currentSelected = monthsList.value[currentIndex.value];
-    
-    // If current selected in swiper is different from new prop, slide to it
-    if (currentSelected && (
-        currentSelected.getMonth() !== targetDate.getMonth() ||
-        currentSelected.getFullYear() !== targetDate.getFullYear()
-    )) {
-        const index = monthsList.value.findIndex(d => 
-            d.getMonth() === targetDate.getMonth() && 
-            d.getFullYear() === targetDate.getFullYear()
-        );
-        if (index !== -1 && swiper.value) {
-            swiper.value.slideTo(index);
-        }
-    }
+// Popover tem 300px: abre para a esquerda quando não cabe à direita do seletor.
+const POPOVER_WIDTH = 300;
+const alignRight = ref(false);
+
+const toggle = () => {
+  viewYear.value = selected.value.year;
+  const rect = rootRef.value?.getBoundingClientRect();
+  alignRight.value = !!rect && rect.left + POPOVER_WIDTH > window.innerWidth - 8;
+  open.value = !open.value;
+};
+
+// Fecha no clique fora (desktop) e no Esc.
+const onDocumentPointer = (event: PointerEvent) => {
+  const target = event.target as Node | null;
+  if (target && rootRef.value?.contains(target)) return;
+  // A folha do celular fica no body (Teleport) e fecha pelo próprio backdrop.
+  if (target instanceof Element && target.closest('[role="dialog"]')) return;
+  open.value = false;
+};
+const onKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') open.value = false;
+};
+
+watch(open, (isOpen) => {
+  if (isOpen) {
+    document.addEventListener('pointerdown', onDocumentPointer);
+    document.addEventListener('keydown', onKeydown);
+  } else {
+    document.removeEventListener('pointerdown', onDocumentPointer);
+    document.removeEventListener('keydown', onKeydown);
+  }
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', onDocumentPointer);
+  document.removeEventListener('keydown', onKeydown);
 });
 </script>
-
-<style scoped>
-.swiper-slide {
-  transition: all 0.3s ease;
-  opacity: 0.4;
-  transform: scale(0.8);
-}
-
-.swiper-slide-active {
-  opacity: 1;
-  transform: scale(1);
-}
-</style>

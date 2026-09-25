@@ -40,15 +40,14 @@
         </div>
       </div>
 
-      <!-- Mês Carousel — sem sentido pra categoria de estoque/objetivo (não
+      <!-- Mês + total — sem sentido pra categoria de estoque/objetivo (não
            tem "gasto do mês", é só um dicionário de nome/ícone/cor). -->
-      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-4">
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
-      </div>
-
-      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="flex items-baseline justify-between mb-3">
-        <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Total do mês</span>
-        <span class="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{{ formatCurrency(typeTotal) }}</span>
+      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <MonthCarousel v-model="selectedMonth" full-width />
+        <div class="flex items-baseline justify-between gap-3 sm:justify-end">
+          <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Total do mês</span>
+          <span class="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{{ formatCurrency(typeTotal) }}</span>
+        </div>
       </div>
 
       <LoadingSpinner v-if="loading" />

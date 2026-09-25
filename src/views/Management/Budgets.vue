@@ -8,17 +8,17 @@
           Defina metas de gasto ou de recebimento e acompanhe o quanto já foi usado em cada período.
         </p>
 
-        <FilterPillSelector
-          v-model="typeTab"
-          sheet-title="Tipo de orçamento"
-          :options="[
-            { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: expenseBudgets.length },
-            { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: incomeBudgets.length },
-          ]"
-        />
-
-        <!-- Mês (linha própria — o carrossel é sempre w-full internamente) -->
-        <MonthCarousel v-model="selectedMonth" full-width bordered />
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <FilterPillSelector
+            v-model="typeTab"
+            sheet-title="Tipo de orçamento"
+            :options="[
+              { value: 'expense', label: 'Despesas', activeColor: 'text-red-500', count: expenseBudgets.length },
+              { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: incomeBudgets.length },
+            ]"
+          />
+          <MonthCarousel v-model="selectedMonth" full-width class="shrink-0" />
+        </div>
       </div>
 
       <LoadingSpinner v-if="loading" />
