@@ -255,6 +255,8 @@
       @close="closeToList"
       @edit="handleEdit"
       @delete="handleDelete"
+      :show-duplicate="selectedTransaction?.type !== 'transfer'"
+      @duplicate="handleDuplicate"
       @toggle-done="fetchTransactions"
       @switch-transaction="handleSwitchTransaction"
     />

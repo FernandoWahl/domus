@@ -352,7 +352,7 @@ interface ValidatedRow {
   type: 'income' | 'expense'
   categoryId: string | null
   categoryName: string | null
-  categorySource: 'manual' | 'ai' | null
+  categorySource: 'manual' | 'ai' | 'import' | null
   tagIds: string[]
   paid: boolean
   installments: number

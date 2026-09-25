@@ -306,6 +306,8 @@ serve(async (req) => {
               type: 'expense',
               date: tx.date,
               merchant_name: merchantNameOf(tx),
+              source: 'open_finance',
+              original_description: tx.description ?? null,
               done: tx.status === 'POSTED',
               pluggy_transaction_id: tx.id
             }, { onConflict: 'pluggy_transaction_id', ignoreDuplicates: true })
@@ -404,6 +406,7 @@ serve(async (req) => {
           .insert({
             workspace_id: workspaceId,
             created_by: user.id,
+            source: 'open_finance',
             account_id: accountId,
             amount: 0,
             type: 'income',
@@ -442,6 +445,8 @@ serve(async (req) => {
             type,
             date: tx.date,
             merchant_name: merchantNameOf(tx),
+            source: 'open_finance',
+            original_description: tx.description ?? null,
             done: tx.status === 'POSTED',
             pluggy_transaction_id: tx.id
           }, { onConflict: 'pluggy_transaction_id', ignoreDuplicates: true })

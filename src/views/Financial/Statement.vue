@@ -320,231 +320,18 @@
 
     </PageCard>
 
-     <!-- Details Modal -->
-      <!-- Details Modal -->
-      <Teleport to="body">
-        <div
-            v-if="isDetailsModalOpen"
-            class="fixed inset-0 flex items-stretch justify-center sm:items-center sm:overflow-y-auto z-[99999]"
-            style="--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)"
-        >
-            <!-- Backdrop — no mobile começa abaixo do appbar, pra não cobri-lo -->
-            <div
-            class="fixed inset-x-0 bottom-0 top-[var(--mobile-modal-top)] sm:top-0 bg-black/70 backdrop-blur-sm"
-            @click="closeToList"
-            ></div>
-            <!-- Faixa do appbar — fica visível, mas precisa bloquear clique
-                 (sem isso o appbar por trás continua interativo). -->
-            <div
-              class="fixed inset-x-0 top-0 h-[var(--mobile-modal-top)] sm:hidden"
-              @click="closeToList"
-            ></div>
-
-            <!-- Modal Content — full page abaixo de sm (começando após o appbar), cartão centralizado a partir dali -->
-            <div
-                class="relative w-full rounded-none border-0 mt-[var(--mobile-modal-top)] h-[calc(100dvh-var(--mobile-modal-top))] sm:mt-0 sm:w-full sm:max-w-md sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col overflow-y-auto bg-white p-4 sm:p-6 shadow-xl dark:bg-gray-900 border-gray-200 dark:border-gray-800 z-10"
-                style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
-                @click.stop
-            >
-                <!-- Header -->
-                <div class="flex flex-col items-center mb-6 pt-2">
-                    <div 
-                    class="w-16 h-16 rounded-full flex items-center justify-center shadow-sm mb-4"
-                    :style="getIconStyle(selectedTransaction)"
-                    >
-                    <VIcon v-if="selectedTransaction?.categories?.icon_slug" :name="selectedTransaction.categories.icon_slug" class="w-8 h-8 text-white" />
-                    <svg v-else class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    </div>
-                    <!-- Category Name -->
-                    <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-widest mb-1">
-                    {{ selectedTransaction?.categories?.name || 'Sem categoria' }}
-                    </h3>
-                    <h2 class="text-2xl font-bold text-gray-900 dark:text-white text-center leading-tight mb-1">
-                    {{ selectedTransaction?.merchant_name || selectedTransaction?.description || 'Sem descrição' }}
-                    </h2>
-                    <div class="text-3xl font-bold mt-2 text-center" :class="getAmountColor(selectedTransaction)">
-                    {{ formatAmount(selectedTransaction) }}
-                        <div v-if="selectedTransaction?.fees" class="text-xs text-red-500 font-medium mt-1">
-                            + {{ new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(selectedTransaction.fees) }} de encargos
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Details List -->
-                <div class="border-t border-gray-100 dark:border-gray-700 py-4 space-y-4 flex-1 overflow-y-auto custom-scrollbar">
-                    
-                    <!-- Section: Basic Info -->
-                    <div class="space-y-3">
-                        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Informações Gerais</h4>
-                        
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm text-gray-500">Data Efetiva</span>
-                            <span class="text-sm font-medium text-gray-900 dark:text-white">
-                                {{ formatDateHeader(selectedTransaction?.date || '') }}
-                            </span>
-                        </div>
-
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.due_date">
-                            <span class="text-sm text-gray-500">Vencimento</span>
-                            <span class="text-sm font-medium text-gray-900 dark:text-white">
-                                {{ formatDateHeader(selectedTransaction.due_date) }}
-                            </span>
-                        </div>
-
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm text-gray-500">Efetivada</span>
-                            <span 
-                                class="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider"
-                                :class="selectedTransaction?.done ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'"
-                            >
-                                {{ selectedTransaction?.done ? 'Sim' : 'Não' }}
-                            </span>
-                        </div>
-
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.merchant_name">
-                            <span class="text-sm text-gray-500">Descrição</span>
-                            <span class="text-sm font-medium text-gray-900 dark:text-white truncate max-w-[200px]">
-                                {{ selectedTransaction.merchant_name }}
-                            </span>
-                        </div>
-
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.receipt_url">
-                            <span class="text-sm text-gray-500">Comprovante</span>
-                            <button type="button" @click="viewReceipt(selectedTransaction.receipt_url)" class="text-sm font-medium text-brand-600 hover:text-brand-700 hover:underline">
-                                Visualizar Recibo
-                            </button>
-                        </div>
-
-                        <div class="flex justify-between items-center gap-3" v-if="selectedTransaction">
-                          <span class="text-sm text-gray-500 shrink-0">Criada por</span>
-                          <span class="text-sm font-medium text-gray-900 dark:text-white min-w-0"><TransactionCreator :user-id="selectedTransaction.created_by" /></span>
-                        </div>
-
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.created_at">
-                            <span class="text-sm text-gray-500">Lançada em</span>
-                            <span class="text-sm font-medium text-gray-900 dark:text-white">
-                                {{ new Date(selectedTransaction.created_at).toLocaleDateString('pt-BR') }} 
-                                <span class="text-xs text-gray-400">
-                                    {{ new Date(selectedTransaction.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) }}
-                                </span>
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Section: Source (Account or Credit Card) -->
-                    <div class="space-y-3 pt-2">
-                        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Origem</h4>
-
-                        <!-- Debit Account -->
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.accounts">
-                            <span class="text-sm text-gray-500">Conta</span>
-                            <span class="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-2">
-                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
-                                {{ selectedTransaction.accounts.name }}
-                            </span>
-                        </div>
-
-                        <!-- Credit Card -->
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.credit_cards">
-                            <span class="text-sm text-gray-500">Cartão de Crédito</span>
-                            <div class="flex items-center gap-2">
-                                <span class="text-sm font-medium text-gray-900 dark:text-white">
-                                    {{ selectedTransaction.credit_cards.name }}
-                                </span>
-                                <span v-if="selectedTransaction.credit_cards.last_4_digits" class="text-xs text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
-                                    •••• {{ selectedTransaction.credit_cards.last_4_digits }}
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Invoice Info -->
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.invoices">
-                            <span class="text-sm text-gray-500">Fatura</span>
-                            <span class="text-sm font-medium text-gray-900 dark:text-white capitalize">
-                                {{ new Date(selectedTransaction.invoices.year, selectedTransaction.invoices.month - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Section: Installments -->
-                    <div class="space-y-3 pt-2" v-if="selectedTransaction?.installment_number">
-                        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Parcelamento</h4>
-                        <div class="flex justify-between items-center">
-                            <span class="text-sm text-gray-500">Parcela</span>
-                            <span class="text-sm font-medium text-gray-900 dark:text-white">
-                                {{ selectedTransaction.installment_number }} de {{ selectedTransaction.installment_total || '?' }}
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Section: AI & Metadata -->
-                    <div class="space-y-3 pt-2">
-                        <h4 class="text-xs font-semibold text-gray-400 uppercase tracking-widest">Detalhes do Sistema</h4>
-                        
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.search_text">
-                            <span class="text-sm text-gray-500">Identificação (IA)</span>
-                            <span class="text-xs text-gray-600 dark:text-gray-400 italic truncate max-w-[200px]" :title="selectedTransaction.search_text">
-                                "{{ selectedTransaction.search_text }}"
-                            </span>
-                        </div>
-                        <div class="flex flex-col gap-1" v-if="selectedTransaction?.cato_comment">
-                            <span class="text-sm text-gray-500">Comentário do Cato</span>
-                            <div class="bg-gray-50 dark:bg-gray-800 p-2 rounded-lg text-sm text-gray-700 dark:text-gray-300 italic border-l-2 border-brand-500">
-                                "{{ selectedTransaction.cato_comment }}"
-                            </div>
-                        </div>
-
-                        <div class="flex flex-col gap-1" v-if="selectedTransaction?.notes">
-                            <span class="text-sm text-gray-500">Observações</span>
-                            <div class="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg text-sm text-gray-700 dark:text-gray-300">
-                                {{ selectedTransaction.notes }}
-                            </div>
-                        </div>
-                        
-                        <div class="flex justify-between items-center" v-if="selectedTransaction?.subscription_id">
-                            <span class="text-sm text-gray-500">Assinatura</span>
-                            <span class="text-xs font-mono bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 px-2 py-1 rounded">
-                                Recorrente
-                            </span>
-                        </div>
-
-                        <div class="flex flex-col gap-1" v-if="selectedTransaction?.transaction_tags && selectedTransaction.transaction_tags.length">
-                            <span class="text-sm text-gray-500">Tags</span>
-                            <div class="flex flex-wrap gap-1">
-                                    <span 
-                                    v-for="tagRel in selectedTransaction.transaction_tags" 
-                                    :key="tagRel.tags.id"
-                                    class="px-2 py-0.5 rounded text-xs font-medium text-white shadow-sm"
-                                    :style="{ backgroundColor: tagRel.tags.color || '#64748b' }"
-                                >
-                                    #{{ tagRel.tags.name }}
-                                </span>
-                            </div>
-                        </div>
-
-                    </div>
-
-                </div>
-
-                <!-- Footer Actions -->
-                <div class="mt-6 flex gap-3">
-                    <Button variant="outline" class="w-full justify-center" @click="handleEdit(selectedTransaction)">
-                        <VIcon name="md-edit" class="mr-2 w-4 h-4" />
-                        Editar
-                    </Button>
-                    <Button variant="danger" class="w-full justify-center" @click="handleDelete(selectedTransaction)">
-                        <VIcon name="md-delete" class="mr-2 w-4 h-4" />
-                        Excluir
-                    </Button>
-                </div>
-
-                <!-- Fechar — nem Editar nem Excluir fecham o modal -->
-                <Button variant="outline" icon="cancel" class="w-full justify-center mt-3" @click="closeToList">Fechar</Button>
-            </div>
-        </div>
-      </Teleport>
+      <!-- Detalhe da transação — mesmo modal do resto do app -->
+      <TransactionDetailsModal
+        :show="isDetailsModalOpen"
+        :transaction="selectedTransaction"
+        :show-duplicate="selectedTransaction?.type !== 'transfer'"
+        @close="closeToList"
+        @edit="handleEdit"
+        @delete="handleDelete"
+        @duplicate="handleDuplicate"
+        @toggle-done="fetchTransactions"
+        @switch-transaction="openDetails"
+      />
 
     <!-- Floating Action Menu (não aparece no Extrato de um cartão específico —
          criar transação de cartão fica pra outra hora) -->
@@ -829,7 +616,7 @@ import { useEmbedded } from "@/composables/useEmbedded";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
-import TransactionCreator from '@/components/financial/TransactionCreator.vue';
+import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
 import { dayRange, effectiveDayKey, monthRange } from '@/utils/dateRange';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import Button from '@/components/ui/Button.vue';
@@ -1606,15 +1393,6 @@ const closeDeleteModal = () => {
 
 // Bucket "receipts" é privado — precisa de signed URL gerada na hora do
 // clique, não dá pra usar o path guardado como href fixo.
-const viewReceipt = async (path: string) => {
-  const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 60);
-  if (error || !data) {
-    toast.error('Não foi possível abrir o recibo.');
-    return;
-  }
-  window.open(data.signedUrl, '_blank');
-};
-
 const confirmDeleteTransaction = async () => {
   const tx = deleteModal.value.transaction;
   if (!tx) return;
