@@ -272,6 +272,16 @@
                     Reajustar Fatura
                   </button>
                   <button
+                    v-if="isBenefitCard(card)"
+                    @click.stop="adjustBenefitBalance(card.id)"
+                    class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Reajustar Saldo
+                  </button>
+                  <button
                     v-if="!isBenefitCard(card)"
                     @click.stop="installInvoice(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -845,6 +855,21 @@
     @save="handleAdjustInvoiceSave"
   />
 
+  <!-- Reajustar Saldo (cartão de benefício) -->
+  <BalanceAdjustmentModal
+    :show="adjustBenefitBalanceModal.show"
+    title="Reajustar Saldo"
+    :entity-name="adjustBenefitBalanceModal.card?.name || ''"
+    entity-subtitle="Saldo disponível"
+    :current-balance="adjustBenefitBalanceCurrent"
+    :loading="adjustBenefitBalanceLoading"
+    balance-label="Saldo disponível"
+    :show-transfer-option="false"
+    :show-initial-option="false"
+    @close="closeAdjustBenefitBalanceModal"
+    @save="handleAdjustBenefitBalanceSave"
+  />
+
   <!-- Registrar Pagamento -->
   <RegisterInvoicePaymentModal
     :show="registerPaymentModal.show"
@@ -937,6 +962,13 @@ const cardTransactionPrefilledDescription = ref<string | undefined>(undefined);
 const adjustInvoiceModal = ref<{ show: boolean; card: any }>({ show: false, card: null });
 const adjustInvoiceLoading = ref(false);
 const adjustInvoiceCurrent = computed(() => adjustInvoiceModal.value.card?.invoices?.[0]?.total_amount || 0);
+
+// Reajustar Saldo (benefício): saldo disponível, não fatura — sem opção de
+// transferência/saldo inicial (o cartão não tem conta nem "saldo inicial"
+// separado do primeiro crédito).
+const adjustBenefitBalanceModal = ref<{ show: boolean; card: CardRow | null }>({ show: false, card: null });
+const adjustBenefitBalanceLoading = ref(false);
+const adjustBenefitBalanceCurrent = computed(() => adjustBenefitBalanceModal.value.card ? benefitBalanceOf(adjustBenefitBalanceModal.value.card) : 0);
 
 // Registrar Pagamento / Parcelar Fatura
 const registerPaymentModal = ref<{ show: boolean; card: any; invoice: any }>({ show: false, card: null, invoice: null });
@@ -1717,6 +1749,83 @@ const handleCardTransactionSaved = () => {
   cardTransactionPrefilledAmount.value = undefined;
   cardTransactionPrefilledDescription.value = undefined;
   fetchCards();
+};
+
+const adjustBenefitBalance = (cardId: string) => {
+  activeActionsDropdown.value = null;
+  const card = (cards.value as CardRow[]).find((c) => c.id === cardId);
+  if (!card) return;
+  adjustBenefitBalanceModal.value = { show: true, card };
+};
+
+const closeAdjustBenefitBalanceModal = () => {
+  adjustBenefitBalanceModal.value = { show: false, card: null };
+};
+
+const handleAdjustBenefitBalanceSave = async ({ option, diff: rawDiff }: BalanceAdjustmentPayload) => {
+  const card = adjustBenefitBalanceModal.value.card;
+  if (!card || !currentWorkspace.value) return;
+  const diff = Math.round(rawDiff * 100) / 100;
+
+  if (option === 'manual') {
+    cardTransactionPresetId.value = card.id;
+    cardTransactionPrefilledAmount.value = Math.abs(diff);
+    cardTransactionPrefilledDescription.value = 'Ajuste de Saldo';
+    cardTransactionType.value = diff >= 0 ? 'income' : 'expense';
+    showCardTransactionModal.value = true;
+    closeAdjustBenefitBalanceModal();
+    return;
+  }
+
+  if (Math.abs(diff) < 0.005) {
+    closeAdjustBenefitBalanceModal();
+    return;
+  }
+
+  adjustBenefitBalanceLoading.value = true;
+  try {
+    // Saldo maior do que o calculado = faltou lançar um crédito/estorno
+    // (income); saldo menor = faltou lançar uma despesa (expense) — a
+    // trava do banco recusa se isso deixar o saldo negativo.
+    const adjustType = diff >= 0 ? 'income' : 'expense';
+    const { data: invoiceId, error: invErr } = await supabase.rpc('get_or_create_invoice_for_card', {
+      p_card_id: card.id,
+      p_date: new Date().toISOString().split('T')[0],
+    });
+    if (invErr) throw invErr;
+    const { data: adjustCategory } = await supabase
+      .from('categories')
+      .select('id')
+      .is('workspace_id', null)
+      .eq('type', adjustType)
+      .eq('name', 'Ajuste de Saldo')
+      .maybeSingle();
+    const { error } = await supabase.from('transactions').insert({
+      workspace_id: currentWorkspace.value.id,
+      credit_card_id: card.id,
+      invoice_id: invoiceId,
+      amount: Math.abs(diff),
+      type: adjustType,
+      category_id: adjustCategory?.id || null,
+      merchant_name: 'Ajuste de Saldo',
+      date: new Date().toISOString(),
+      done: true,
+    });
+    if (error) throw error;
+    // Fatura soma despesa sem sinal e abate income (mesma regra do resto do
+    // app) — despesa de ajuste soma, income de ajuste abate.
+    const { data: currentInvoice } = await supabase.from('invoices').select('total_amount').eq('id', invoiceId).single();
+    const invoiceDelta = adjustType === 'expense' ? Math.abs(diff) : -Math.abs(diff);
+    await supabase.from('invoices').update({ total_amount: (Number(currentInvoice?.total_amount) || 0) + invoiceDelta }).eq('id', invoiceId);
+    toastSuccess('Saldo reajustado com sucesso!');
+    closeAdjustBenefitBalanceModal();
+    fetchCards();
+    fetchBenefitBalances();
+  } catch (err: unknown) {
+    toastError(err instanceof Error ? err.message : 'Erro ao reajustar saldo.');
+  } finally {
+    adjustBenefitBalanceLoading.value = false;
+  }
 };
 
 const adjustInvoice = (cardId: string) => {
