@@ -1626,7 +1626,13 @@ const resolveCardInvoice = async () => {
   cardInvoice.value = data;
 };
 
+// Chamadas sobrepostas (salvar + watchers) disputavam transactions.value — a
+// mais antiga podia acrescentar os créditos de benefício por cima da nova e
+// duplicar linha. Só a chamada mais recente grava.
+let fetchTransactionsSeq = 0;
+
 const fetchTransactions = async () => {
+  const seq = ++fetchTransactionsSeq;
   if (!currentWorkspace.value) return;
 
   loading.value = true;
@@ -1644,7 +1650,7 @@ const fetchTransactions = async () => {
     if (isCardStatement.value) {
       await resolveCardInvoice();
       if (!cardInvoice.value?.id) {
-        transactions.value = [];
+        if (seq === fetchTransactionsSeq) transactions.value = [];
         return;
       }
     }
@@ -1690,7 +1696,7 @@ const fetchTransactions = async () => {
     const { data, error } = await query;
 
     if (error) throw error;
-    transactions.value = data || [];
+    let rows: { id: string; date: string }[] = data || [];
 
     // Benefício: o crédito mensal não tem fatura — entra no extrato da fatura
     // cujo ciclo contém a data dele.
@@ -1706,10 +1712,12 @@ const fetchTransactions = async () => {
           .select(`*, categories (id, name, color, icon_slug, parent_id), credit_cards (id, name, brand, last_4_digits), transaction_tags ( tags ( id, name, color ) )`)
           .in('id', ids);
         if (creditsError) throw creditsError;
-        transactions.value = [...transactions.value, ...(credits || [])]
+        const seen = new Set(rows.map((r) => r.id));
+        rows = [...rows, ...(credits || []).filter((c) => !seen.has(c.id))]
           .sort((a, b) => String(b.date).localeCompare(String(a.date)));
       }
     }
+    if (seq === fetchTransactionsSeq) transactions.value = rows;
   } catch (error) {
     console.error('Error fetching transactions:', error);
   } finally {
