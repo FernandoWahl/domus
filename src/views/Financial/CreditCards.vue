@@ -63,6 +63,10 @@
             <span class="font-semibold" :class="invoicesDelta > 0 ? 'text-red-500 dark:text-red-400' : 'text-green-600 dark:text-green-400'">{{ invoicesDelta > 0 ? '↑' : '↓' }} {{ Math.abs(invoicesDelta) }}%</span>
             vs mês anterior ({{ formatCurrency(previousInvoicesTotal) }})
           </span>
+          <span v-if="activeBenefitCards.length" class="text-xs text-gray-500 dark:text-gray-400">
+            Saldo em benefícios
+            <strong class="tabular-nums text-teal-700 dark:text-teal-300">{{ isBalanceRevealed('total') ? formatCurrency(benefitBalancesTotal) : '••••••' }}</strong>
+          </span>
         </div>
 
         <div class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
@@ -73,7 +77,7 @@
           <span class="flex h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08] sm:h-2" role="img" :aria-label="`${totalLimitPct}% do limite usado`">
             <span class="bg-gray-500 dark:bg-gray-300" :style="{ width: `${totalLimitPct}%` }"></span>
           </span>
-          <span class="hidden text-xs text-gray-400 sm:block">de {{ formatCurrency(totalLimit) }} somando {{ activeCards.length }} {{ activeCards.length === 1 ? 'cartão' : 'cartões' }}</span>
+          <span class="hidden text-xs text-gray-400 sm:block">de {{ formatCurrency(totalLimit) }} somando {{ activeCreditCards.length }} {{ activeCreditCards.length === 1 ? 'cartão' : 'cartões' }}</span>
         </div>
 
         <div class="hidden flex-col justify-center gap-1.5 border-l border-gray-200 py-4 pl-6 text-sm dark:border-white/[0.07] sm:flex">
@@ -97,7 +101,7 @@
       <!-- Lista de cartões -->
       <div v-else-if="filteredCards.length > 0">
         <div class="hidden grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
-          <span></span><span>Cartão</span><span>Fatura</span><span>Limite</span><span class="text-right">Valor da fatura</span><span></span>
+          <span></span><span>Cartão</span><span>Fatura</span><span>{{ activeBenefitCards.length ? 'Limite / saldo' : 'Limite' }}</span><span class="text-right">Valor da fatura</span><span></span>
         </div>
         <div
           v-for="card in filteredCards"
@@ -128,10 +132,12 @@
             <p class="flex min-w-0 items-center gap-2">
               <span class="truncate text-[15px] font-semibold text-gray-900 dark:text-white">{{ card.name }}</span>
               <span v-if="card.is_main" class="shrink-0 rounded-full bg-brand-500/10 px-2 py-px text-[11px] font-semibold text-brand-700 dark:text-brand-300">Principal</span>
+              <span v-if="isBenefitCard(card)" class="shrink-0 rounded-full bg-teal-500/15 px-2 py-px text-[11px] font-semibold text-teal-700 dark:text-teal-300">Benefício</span>
             </p>
             <p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
               <template v-if="card.last_4_digits">•••• {{ card.last_4_digits }} · </template>
               <template v-if="card.archived">arquivado em {{ formatArchivedDate(card.archived_at) }}</template>
+              <template v-else-if="isBenefitCard(card)">crédito automático dia {{ card.benefit_day }}</template>
               <template v-else>paga com {{ getAccountName(card.default_payment_account_id) || 'conta a definir' }}</template>
             </p>
             <!-- Celular: status + datas na mesma coluna -->
@@ -146,7 +152,16 @@
           </div>
           <div v-else class="hidden lg:block"></div>
 
-          <div v-if="!card.archived" class="col-span-3 flex items-center gap-2 lg:col-span-1 lg:flex-col lg:items-stretch lg:gap-1.5">
+          <!-- Benefício: saldo disponível no lugar do limite -->
+          <div v-if="!card.archived && isBenefitCard(card)" class="col-span-3 flex items-center gap-2 lg:col-span-1 lg:flex-col lg:items-stretch lg:gap-1.5">
+            <span class="flex h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08]" role="img" :aria-label="`${benefitUsedPct(card)}% do saldo usado no mês`">
+              <span class="bg-teal-500" :style="{ width: `${benefitUsedPct(card)}%` }"></span>
+            </span>
+            <span class="shrink-0 text-xs font-semibold text-teal-700 dark:text-teal-300">
+              Saldo {{ isBalanceRevealed(card.id) ? formatCurrency(benefitBalanceOf(card)) : '••••••' }}
+            </span>
+          </div>
+          <div v-else-if="!card.archived" class="col-span-3 flex items-center gap-2 lg:col-span-1 lg:flex-col lg:items-stretch lg:gap-1.5">
             <span class="flex h-1.5 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08]" role="img" :aria-label="`${getLimitUsagePercentage(card)}% do limite usado`">
               <span class="bg-gray-500 dark:bg-gray-300" :style="{ width: `${Math.min(100, getLimitUsagePercentage(card))}%` }"></span>
             </span>
@@ -178,7 +193,7 @@
 
           <span class="col-span-3 flex justify-end gap-1 lg:col-span-1" @click.stop>
             <button
-              v-if="!card.archived && invoiceStatusOf(card) !== 'paid' && (card.invoices?.[0]?.total_amount || 0) > 0"
+              v-if="!card.archived && !isBenefitCard(card) && invoiceStatusOf(card) !== 'paid' && (card.invoices?.[0]?.total_amount || 0) > 0"
               type="button"
               class="inline-flex items-center gap-2 h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors justify-center"
               :class="invoiceStatusOf(card) === 'closed'
@@ -188,7 +203,7 @@
             ><ActionIcon name="pay" size="sm" />
               Pagar
             </button>
-            <span v-else-if="!card.archived && invoiceStatusOf(card) === 'paid'" class="flex h-9 items-center px-2 text-sm font-medium text-gray-500 dark:text-gray-400">Paga ✓</span>
+            <span v-else-if="!card.archived && !isBenefitCard(card) && invoiceStatusOf(card) === 'paid'" class="flex h-9 items-center px-2 text-sm font-medium text-gray-500 dark:text-gray-400">Paga ✓</span>
               <DropdownMenu
                 button-class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
                 menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
@@ -238,6 +253,7 @@
                   <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
                   <template v-if="!card.archived">
                   <button
+                    v-if="!isBenefitCard(card)"
                     @click.stop="openRegisterPayment(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -247,6 +263,7 @@
                     Registrar Pagamento
                   </button>
                   <button
+                    v-if="!isBenefitCard(card)"
                     @click.stop="adjustInvoice(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -256,6 +273,7 @@
                     Reajustar Fatura
                   </button>
                   <button
+                    v-if="!isBenefitCard(card)"
                     @click.stop="installInvoice(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -337,7 +355,28 @@
     <BaseModal :show="modal.show" size="lg" :title="modal.isEdit ? 'Editar Cartão' : 'Novo Cartão'" @close="closeModal" :footer-close="false">
 
         <form id="credit-card-form" @submit.prevent="saveCard" class="space-y-4">
-          <div>
+          <!-- Tipo: escolhido só na criação (o banco não deixa trocar depois) -->
+          <div v-if="!modal.isEdit">
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</span>
+            <PillTabs
+              full-width
+              :model-value="modal.form.card_type"
+              @update:model-value="(v) => (modal.form.card_type = v as CardType)"
+              :options="[
+                { value: 'standard', label: 'Crédito' },
+                { value: 'benefit', label: 'Benefício / pré-pago', activeColor: 'text-teal-600 dark:text-teal-400' },
+              ]"
+            />
+            <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+              {{ isBenefitForm ? 'VR, VA e afins: crédito automático todo mês, sem limite e sem conta de pagamento.' : 'Limite e fatura paga por uma conta.' }}
+            </p>
+          </div>
+          <p v-else-if="isBenefitForm" class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+            <span class="rounded-full bg-teal-500/15 px-2 py-px text-[11px] font-semibold text-teal-700 dark:text-teal-300">Benefício</span>
+            Cartão de benefício / pré-pago
+          </p>
+
+          <div v-if="!isBenefitForm">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta para Pagamento</label>
             <AccountPicker v-model="modal.form.default_payment_account_id" :accounts="accounts" />
           </div>
@@ -391,14 +430,44 @@
             </div>
           </div>
 
-          <div>
+          <div v-if="!isBenefitForm">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite</label>
             <CurrencyInput v-model="modal.form.limit_amount" required />
           </div>
 
+          <!-- Benefício: crédito automático mensal -->
+          <div v-else class="space-y-4 rounded-xl border border-teal-500/30 bg-teal-500/[0.04] p-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Crédito mensal</label>
+                <CurrencyInput v-model="modal.form.benefit_amount" required />
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Pode mudar depois (reajuste).</p>
+              </div>
+              <div>
+                <label for="benefit_day" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dia do crédito</label>
+                <input
+                  id="benefit_day"
+                  v-model.number="modal.form.benefit_day"
+                  type="number"
+                  min="1"
+                  max="31"
+                  required
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                />
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Dia 31 cai no último dia do mês.</p>
+              </div>
+            </div>
+            <CheckboxSingle
+              v-model="modal.form.benefit_adjust_to_business_day"
+              id="benefit_adjust"
+              label="Adiantar para o dia útil anterior (fim de semana ou feriado nacional)"
+            />
+          </div>
+
           <div v-if="!modal.isEdit">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Saldo Inicial da Fatura</label>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ isBenefitForm ? 'Saldo inicial disponível' : 'Saldo Inicial da Fatura' }}</label>
             <CurrencyInput v-model="modal.form.initial_balance" />
+            <p v-if="isBenefitForm" class="mt-1 text-xs text-gray-500 dark:text-gray-400">O que já tem no cartão hoje — entra como primeiro crédito.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -532,13 +601,23 @@
               <span v-if="viewModal.card.is_main" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
                 Principal
               </span>
+              <span v-if="isBenefitCard(viewModal.card)" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                Benefício
+              </span>
             </div>
           </div>
         </div>
 
         <!-- Grid de Informações Financeiras — um card só, com divisores internos -->
         <div class="grid grid-cols-2 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/30">
-          <div class="border-b border-r border-gray-100 dark:border-gray-800 p-3">
+          <!-- Benefício: saldo disponível e crédito mensal no lugar do limite -->
+          <div v-if="isBenefitCard(viewModal.card)" class="border-b border-r border-gray-100 dark:border-gray-800 p-3">
+            <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Saldo disponível</p>
+            <p class="text-base font-bold text-teal-700 dark:text-teal-300">
+              {{ isBalanceRevealed(viewModal.card.id) ? formatCurrency(benefitBalanceOf(viewModal.card)) : '••••••' }}
+            </p>
+          </div>
+          <div v-else class="border-b border-r border-gray-100 dark:border-gray-800 p-3">
             <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Limite</p>
             <p class="text-base font-bold text-gray-900 dark:text-white">
               {{ formatCurrency(viewModal.card.limit_amount || 0) }}
@@ -560,21 +639,35 @@
               </button>
             </div>
           </div>
-          <div class="border-r border-gray-100 dark:border-gray-800 p-3">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Disponível</p>
-            <p class="text-sm font-semibold text-green-500">
-              {{ formatCurrency((viewModal.card.limit_amount || 0) - (viewModal.card.invoices?.[0]?.total_amount || 0)) }}
-            </p>
-          </div>
-          <div class="p-3">
-            <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Uso do Limite</p>
-            <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ getLimitUsagePercentage(viewModal.card) }}%</p>
-          </div>
+          <template v-if="isBenefitCard(viewModal.card)">
+            <div class="border-r border-gray-100 dark:border-gray-800 p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Crédito mensal</p>
+              <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ formatCurrency(Number(viewModal.card.benefit_amount) || 0) }}</p>
+            </div>
+            <div class="p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Dia do crédito</p>
+              <p class="text-sm font-semibold text-gray-900 dark:text-white">
+                Dia {{ viewModal.card.benefit_day }}<span v-if="viewModal.card.benefit_adjust_to_business_day" class="font-normal text-gray-500 dark:text-gray-400"> · dia útil anterior</span>
+              </p>
+            </div>
+          </template>
+          <template v-else>
+            <div class="border-r border-gray-100 dark:border-gray-800 p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Disponível</p>
+              <p class="text-sm font-semibold text-green-500">
+                {{ formatCurrency((viewModal.card.limit_amount || 0) - (viewModal.card.invoices?.[0]?.total_amount || 0)) }}
+              </p>
+            </div>
+            <div class="p-3">
+              <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Uso do Limite</p>
+              <p class="text-sm font-semibold text-gray-900 dark:text-white">{{ getLimitUsagePercentage(viewModal.card) }}%</p>
+            </div>
+          </template>
         </div>
 
         <!-- Detalhes Adicionais -->
         <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
-          <div class="flex justify-between items-center px-3 py-2.5">
+          <div v-if="!isBenefitCard(viewModal.card)" class="flex justify-between items-center px-3 py-2.5">
             <span class="text-sm text-gray-500 dark:text-gray-400">Conta de Pagamento</span>
             <button
               v-if="getAccountName(viewModal.card.default_payment_account_id)"
@@ -786,6 +879,7 @@ import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import Button from '@/components/ui/Button.vue';
 import CardBrandIcon from '@/components/financial/CardBrandIcon.vue';
 import AccountPicker from '@/components/financial/AccountPicker.vue';
+import PillTabs from '@/components/ui/PillTabs.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -903,7 +997,34 @@ interface CreditCardForm {
   is_closing_date_dynamic: boolean;
   closing_days_buffer: number | null;
   initial_balance: number;
+  card_type: CardType;
+  benefit_amount: number;
+  benefit_day: number;
+  benefit_adjust_to_business_day: boolean;
 }
+
+type CardType = 'standard' | 'benefit';
+
+const isBenefitCard = (card: { card_type?: string | null } | null | undefined) => card?.card_type === 'benefit';
+
+const emptyBenefitFields = () => ({
+  card_type: 'standard' as CardType,
+  benefit_amount: 0,
+  benefit_day: 1,
+  benefit_adjust_to_business_day: true,
+});
+
+const benefitFieldsFromCard = (card: {
+  card_type?: string | null;
+  benefit_amount?: number | string | null;
+  benefit_day?: number | null;
+  benefit_adjust_to_business_day?: boolean | null;
+}) => ({
+  card_type: (card.card_type || 'standard') as CardType,
+  benefit_amount: Number(card.benefit_amount) || 0,
+  benefit_day: card.benefit_day || 1,
+  benefit_adjust_to_business_day: card.benefit_adjust_to_business_day ?? true,
+});
 
 const modal = ref<{
   show: boolean;
@@ -930,9 +1051,12 @@ const modal = ref<{
     adjust_due_date_to_business_day: true,
     is_closing_date_dynamic: false,
     closing_days_buffer: null,
-    initial_balance: 0
+    initial_balance: 0,
+    ...emptyBenefitFields()
   }
 });
+
+const isBenefitForm = computed(() => modal.value.form.card_type === 'benefit');
 
 // Estados para dropdown customizado de bandeiras
 const showBrandDropdown = ref(false);
@@ -1050,6 +1174,7 @@ const fetchCards = async () => {
     if (error) throw error;
     cards.value = data || [];
     fetchPreviousInvoicesTotal();
+    fetchBenefitBalances();
     await fetchInvoiceBreakdowns(cards.value.map((c: any) => c.invoices?.[0]?.id).filter(Boolean));
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
@@ -1222,6 +1347,8 @@ interface CardRow {
   id: string;
   name: string;
   archived?: boolean;
+  card_type?: 'standard' | 'benefit' | null;
+  benefit_day?: number | null;
   limit_amount?: number | null;
   due_day: number;
   closing_day: number;
@@ -1231,6 +1358,34 @@ interface CardRow {
 }
 
 const activeCards = computed(() => (filteredCards.value as CardRow[]).filter((c) => !c.archived));
+// Resumo de faturas/limite/vencimentos: só cartões de crédito (benefício não
+// tem dívida nem limite — aparece à parte, como saldo).
+const activeCreditCards = computed(() => activeCards.value.filter((c) => !isBenefitCard(c)));
+const activeBenefitCards = computed(() => activeCards.value.filter((c) => isBenefitCard(c)));
+
+// Saldo dos cartões de benefício (créditos + estornos − despesas).
+const benefitBalances = ref<Record<string, number>>({});
+const fetchBenefitBalances = async () => {
+  if (!currentWorkspace.value) return;
+  const { data, error } = await supabase.rpc('get_benefit_card_balances', { p_workspace_id: currentWorkspace.value.id });
+  if (error) {
+    console.error('Erro ao buscar saldo dos cartões de benefício:', error);
+    return;
+  }
+  benefitBalances.value = Object.fromEntries(
+    ((data || []) as { credit_card_id: string; balance: number }[]).map((r) => [r.credit_card_id, Number(r.balance) || 0])
+  );
+};
+const benefitBalanceOf = (card: CardRow) => benefitBalances.value[card.id] ?? 0;
+const benefitBalancesTotal = computed(() =>
+  activeBenefitCards.value.reduce((sum, c) => sum + benefitBalanceOf(c), 0)
+);
+// Barra: quanto do disponível do mês já foi gasto (gasto da fatura ÷ gasto + saldo).
+const benefitUsedPct = (card: CardRow) => {
+  const spent = Math.max(0, Number(card.invoices?.[0]?.total_amount) || 0);
+  const available = spent + Math.max(0, benefitBalanceOf(card));
+  return available > 0 ? Math.min(100, Math.round((spent / available) * 100)) : 0;
+};
 
 const invoiceStatusOf = (card: CardRow) => card.invoices?.[0]?.status || fallbackInvoiceStatus();
 
@@ -1262,17 +1417,17 @@ const invoiceDates = (card: CardRow) => {
 const selectedMonthName = computed(() => selectedMonth.value.toLocaleString('pt-BR', { month: 'long' }));
 
 const invoicesTotal = computed(() =>
-  activeCards.value.reduce((sum: number, c) => sum + (Number(c.invoices?.[0]?.total_amount) || 0), 0)
+  activeCreditCards.value.reduce((sum: number, c) => sum + (Number(c.invoices?.[0]?.total_amount) || 0), 0)
 );
 const totalLimit = computed(() =>
-  activeCards.value.reduce((sum: number, c) => sum + (Number(c.limit_amount) || 0), 0)
+  activeCreditCards.value.reduce((sum: number, c) => sum + (Number(c.limit_amount) || 0), 0)
 );
 const totalLimitPct = computed(() =>
   totalLimit.value > 0 ? Math.max(0, Math.min(100, Math.round((invoicesTotal.value / totalLimit.value) * 100))) : 0
 );
 
 const upcomingDues = computed(() =>
-  activeCards.value
+  activeCreditCards.value
     .map((c) => {
       const due = c.invoices?.[0]?.due_date ?? undefined;
       const sortKey = due ?? `9999-${pad2(c.due_day)}`;
@@ -1290,7 +1445,7 @@ const invoicesDelta = computed(() => {
   return Math.round(((invoicesTotal.value - previousInvoicesTotal.value) / previousInvoicesTotal.value) * 100);
 });
 const fetchPreviousInvoicesTotal = async () => {
-  const ids = activeCards.value.map((c) => c.id);
+  const ids = activeCreditCards.value.map((c) => c.id);
   if (!ids.length) {
     previousInvoicesTotal.value = null;
     return;
@@ -1386,7 +1541,8 @@ const saveCard = async () => {
 
   try {
     const formData = modal.value.form;
-    const selectedAccount = getSelectedAccount(formData.default_payment_account_id ?? null);
+    const isBenefit = formData.card_type === 'benefit';
+    const selectedAccount = isBenefit ? null : getSelectedAccount(formData.default_payment_account_id ?? null);
     const derivedInstitutionId = selectedAccount?.institution_id || null;
 
     // Objeto comum com os novos campos (para evitar repetição)
@@ -1407,14 +1563,46 @@ const saveCard = async () => {
       closing_days_buffer: formData.closing_days_buffer
     };
 
+    // Benefício: sem limite e sem conta de pagamento; crédito automático mensal.
+    const benefitFields = {
+      limit_amount: 0,
+      default_payment_account_id: null,
+      benefit_amount: formData.benefit_amount || 0,
+      benefit_day: formData.benefit_day,
+      benefit_adjust_to_business_day: formData.benefit_adjust_to_business_day,
+    };
+
     if (modal.value.isEdit) {
       // ===========================================
       // EDIÇÃO: Update direto
       // ===========================================
       const { error } = await supabase
         .from('credit_cards')
-        .update(commonFields) // Usa o objeto criado acima
+        .update(isBenefit ? { ...commonFields, ...benefitFields } : commonFields)
         .eq('id', modal.value.cardId);
+
+      if (error) throw error;
+
+    } else if (isBenefit) {
+      const { error } = await supabase.rpc('create_benefit_credit_card', {
+        p: {
+          workspace_id: currentWorkspace.value.id,
+          name: commonFields.name,
+          brand: commonFields.brand || 'outros',
+          color: commonFields.color || '#000000',
+          closing_day: commonFields.closing_day,
+          due_day: commonFields.due_day,
+          adjust_due_date_to_business_day: commonFields.adjust_due_date_to_business_day || false,
+          is_closing_date_dynamic: commonFields.is_closing_date_dynamic || false,
+          closing_days_buffer: commonFields.closing_days_buffer || null,
+          is_main: commonFields.is_main || false,
+          last_4_digits: commonFields.last_4_digits,
+          benefit_amount: benefitFields.benefit_amount,
+          benefit_day: benefitFields.benefit_day,
+          benefit_adjust_to_business_day: benefitFields.benefit_adjust_to_business_day,
+          initial_balance: formData.initial_balance || 0,
+        },
+      });
 
       if (error) throw error;
 
@@ -1797,7 +1985,8 @@ onMounted(() => {
         adjust_due_date_to_business_day: true,
         is_closing_date_dynamic: false,
         closing_days_buffer: null,
-        initial_balance: 0
+        initial_balance: 0,
+        ...emptyBenefitFields()
       }
     };
   } else if (route.path.startsWith('/credit-cards/edit/')) {
@@ -1837,7 +2026,8 @@ onMounted(() => {
               adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
               is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
               closing_days_buffer: card.closing_days_buffer || null,
-              initial_balance: 0
+              initial_balance: 0,
+              ...benefitFieldsFromCard(card)
             }
           };
         }
@@ -1885,7 +2075,8 @@ watch(() => route.path, (newPath) => {
         adjust_due_date_to_business_day: true,
         is_closing_date_dynamic: false,
         closing_days_buffer: null,
-        initial_balance: 0
+        initial_balance: 0,
+        ...emptyBenefitFields()
       }
     };
   } else if (newPath.startsWith('/credit-cards/edit/')) {
@@ -1916,7 +2107,8 @@ watch(() => route.path, (newPath) => {
             adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
             is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
             closing_days_buffer: card.closing_days_buffer || null,
-            initial_balance: 0
+            initial_balance: 0,
+            ...benefitFieldsFromCard(card)
           }
         };
       }
@@ -1966,7 +2158,8 @@ watch(cards, async () => {
             adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
             is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
             closing_days_buffer: card.closing_days_buffer || null,
-            initial_balance: 0
+            initial_balance: 0,
+            ...benefitFieldsFromCard(card)
           }
         };
       }

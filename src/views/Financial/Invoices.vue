@@ -42,10 +42,16 @@
       <section aria-label="Resumo do cartão" class="mb-6 grid grid-cols-1 border-y border-gray-200 dark:border-white/[0.07] sm:grid-cols-[1.2fr_1fr_1fr]">
         <div class="flex flex-col gap-1 py-3 sm:gap-1.5 sm:py-4 sm:pr-6">
           <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">{{ currentInvoice ? `Fatura atual · ${monthName(currentInvoice.month).toLowerCase()}` : 'Fatura atual' }}</span>
-          <span class="text-[22px] font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white sm:text-2xl">{{ mask(currentInvoice ? remainingOf(currentInvoice) : 0) }}</span>
+          <span class="text-[22px] font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white sm:text-2xl">{{ mask(currentInvoice ? (isBenefit ? valueOf(currentInvoice) : remainingOf(currentInvoice)) : 0) }}</span>
           <span class="text-xs text-gray-500 dark:text-gray-400">{{ currentInvoiceHint }}</span>
         </div>
-        <div class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+        <!-- Benefício: saldo disponível no lugar do limite -->
+        <div v-if="isBenefit" class="flex flex-col justify-center gap-1 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+          <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Saldo disponível</span>
+          <span class="text-lg font-semibold tabular-nums text-teal-700 dark:text-teal-300 sm:text-xl">{{ mask(benefitBalance) }}</span>
+          <span class="text-xs text-gray-500 dark:text-gray-400">créditos + estornos − gastos · sobra passa pro mês seguinte</span>
+        </div>
+        <div v-else class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
           <div class="flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
             <span>Limite usado <strong class="text-gray-900 dark:text-white">{{ limitPct }}%</strong></span>
             <span>Livre <strong class="tabular-nums text-gray-900 dark:text-white">{{ mask(limitFree) }}</strong></span>
@@ -99,7 +105,7 @@
       <!-- Lista -->
       <section aria-label="Faturas" class="flex flex-col">
         <div class="hidden grid-cols-[9rem_1.3fr_1fr_1fr_8rem_7rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
-          <span>Fatura</span><span>Situação</span><span class="text-right">Valor</span><span class="text-right">Pago / estornos</span><span class="text-right">Falta pagar</span><span></span>
+          <span>Fatura</span><span>Situação</span><span class="text-right">Valor</span><span class="text-right">{{ isBenefit ? 'Estornos' : 'Pago / estornos' }}</span><span class="text-right">{{ isBenefit ? '' : 'Falta pagar' }}</span><span></span>
         </div>
 
         <div v-if="loading" class="py-10 text-center text-sm text-gray-500 dark:text-gray-400" aria-busy="true">Carregando…</div>
@@ -240,6 +246,8 @@ const dayMonth = (key: string) => `${key.slice(8, 10)}/${key.slice(5, 7)}`;
 const daysUntil = (key: string) => Math.round((new Date(`${key}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86_400_000);
 
 // ─── Carga ──────────────────────────────────────────────────────────────────
+const benefitBalance = ref(0);
+
 const load = async () => {
   if (!currentWorkspace.value) return;
   loading.value = true;
@@ -252,6 +260,12 @@ const load = async () => {
     if (invoicesRes.error) throw invoicesRes.error;
     card.value = cardRes.data;
     invoices.value = ((invoicesRes.data || []) as any[]).map((i) => ({ ...i, total_amount: Number(i.total_amount) || 0 }));
+
+    if (card.value?.card_type === 'benefit') {
+      const { data, error } = await supabase.rpc('get_benefit_card_balances', { p_workspace_id: currentWorkspace.value.id });
+      if (error) console.error('Erro ao buscar saldo do cartão de benefício:', error);
+      benefitBalance.value = Number((data as { credit_card_id: string; balance: number }[] | null)?.find((r) => r.credit_card_id === cardId)?.balance) || 0;
+    }
 
     if (card.value?.default_payment_account_id) {
       const { data } = await supabase.from('accounts').select('name').eq('id', card.value.default_payment_account_id).maybeSingle();
@@ -295,8 +309,11 @@ watch(() => currentWorkspace.value?.id, load, { immediate: true });
 // ─── Valores por fatura ─────────────────────────────────────────────────────
 const paidOf = (inv: InvoiceRow) => breakdown.value[inv.id]?.paid || 0;
 const refundedOf = (inv: InvoiceRow) => breakdown.value[inv.id]?.refunded || 0;
-const remainingOf = (inv: InvoiceRow) => (inv.status === 'paid' ? 0 : Math.max(0, inv.total_amount));
-const valueOf = (inv: InvoiceRow) => remainingOf(inv) + paidOf(inv);
+// Cartão de benefício: não tem o que pagar (fatura fechada vira "paga" no
+// cron); o valor da fatura é o gasto líquido do ciclo.
+const isBenefit = computed(() => card.value?.card_type === 'benefit');
+const remainingOf = (inv: InvoiceRow) => (inv.status === 'paid' || isBenefit.value ? 0 : Math.max(0, inv.total_amount));
+const valueOf = (inv: InvoiceRow) => (isBenefit.value ? Math.max(0, inv.total_amount) : remainingOf(inv) + paidOf(inv));
 
 // Data de fechamento: dinâmica (N dias antes do vencimento) ou dia fixo; se o
 // dia de fechamento é depois do de vencimento, fecha no mês anterior.
@@ -333,7 +350,7 @@ const currentInvoiceHint = computed(() => {
     const days = daysUntil(closing);
     parts.push(days > 1 ? `fecha em ${days} dias (${dayMonth(closing)})` : days === 1 ? 'fecha amanhã' : days === 0 ? 'fecha hoje' : `fechou ${dayMonth(closing)}`);
   }
-  if (inv.due_date) parts.push(`vence ${dayMonth(inv.due_date)}`);
+  if (inv.due_date && !isBenefit.value) parts.push(`vence ${dayMonth(inv.due_date)}`);
   return parts.join(' · ');
 });
 
@@ -357,6 +374,9 @@ const cardSubtitle = computed(() => {
   const c = card.value;
   if (!c) return '';
   const closing = c.is_closing_date_dynamic && c.closing_days_buffer ? `fecha ${c.closing_days_buffer} dias antes` : `fecha dia ${c.closing_day}`;
+  if (c.card_type === 'benefit') {
+    return [`crédito de ${formatBRL(Number(c.benefit_amount) || 0)} todo dia ${c.benefit_day}`, c.benefit_adjust_to_business_day ? 'adianta pro dia útil anterior' : '', closing].filter(Boolean).join(' · ');
+  }
   return [closing, `vence dia ${c.due_day}`, paymentAccountName.value ? `paga pela ${paymentAccountName.value}` : ''].filter(Boolean).join(' · ');
 });
 
@@ -391,7 +411,10 @@ const rows = computed<MonthRow[]>(() => {
     let statusText = 'Paga';
     let dotColor = '#10b981';
     let urgent = false;
-    if (inv.status === 'closed') {
+    if (isBenefit.value && inv.status !== 'open') {
+      statusText = 'Fechada';
+      dotColor = '#14b8a6';
+    } else if (inv.status === 'closed') {
       urgent = days !== null && days <= 3;
       statusText = days === null ? 'Fechada' : days < 0 ? `Fechada · venceu há ${-days} ${-days === 1 ? 'dia' : 'dias'}` : days === 0 ? 'Fechada · vence hoje' : days === 1 ? 'Fechada · vence amanhã' : 'Fechada';
       dotColor = '#f59e0b';
@@ -412,12 +435,12 @@ const rows = computed<MonthRow[]>(() => {
       value: valueOf(inv),
       remaining,
       paidText: parts.join(' · ') || '—',
-      dueText: due ? `${days !== null && days < 0 ? 'venceu' : 'vence'} ${dayMonth(due)}` : '',
+      dueText: due && !isBenefit.value ? `${days !== null && days < 0 ? 'venceu' : 'vence'} ${dayMonth(due)}` : '',
       statusText,
       dotColor,
       urgent,
       isCurrent,
-      action: remaining > 0.005 ? (inv.status === 'closed' ? 'Pagar' : 'Adiantar') : '',
+      action: remaining > 0.005 && !isBenefit.value ? (inv.status === 'closed' ? 'Pagar' : 'Adiantar') : '',
     });
   }
   return list;

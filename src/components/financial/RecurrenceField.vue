@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-2">
     <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">Recorrência</span>
-    <div role="radiogroup" aria-label="Recorrência" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+    <div role="radiogroup" aria-label="Recorrência" class="grid grid-cols-1 gap-2" :class="options.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
       <button
         v-for="option in options"
         :key="option.value"
@@ -105,16 +105,22 @@ const props = defineProps<{
   amount: number;
   firstDate: string;
   isCard?: boolean;
+  /** Cartão de benefício: sem "Parcelar ou repetir". */
+  noInstallment?: boolean;
 }>();
 const emit = defineEmits<{ 'update:modelValue': [value: RecurrenceValue] }>();
 
 const configOpen = ref(false);
 
-const options = computed<{ value: RecurrenceKind; label: string; hint: string }[]>(() => [
-  { value: 'none', label: 'Não recorrente', hint: props.isCard ? 'À vista' : 'Lançamento único' },
-  { value: 'fixed', label: 'Fixa mensal', hint: 'Todo mês, no mesmo dia' },
-  { value: 'installment', label: 'Parcelar ou repetir', hint: 'Nº definido de vezes' },
-]);
+type RecurrenceOption = { value: RecurrenceKind; label: string; hint: string };
+const options = computed<RecurrenceOption[]>(() => {
+  const all: RecurrenceOption[] = [
+    { value: 'none', label: 'Não recorrente', hint: props.isCard ? 'À vista' : 'Lançamento único' },
+    { value: 'fixed', label: 'Fixa mensal', hint: 'Todo mês, no mesmo dia' },
+    { value: 'installment', label: 'Parcelar ou repetir', hint: 'Nº definido de vezes' },
+  ];
+  return props.noInstallment ? all.filter((o) => o.value !== 'installment') : all;
+});
 
 const valueModes: { value: RecurrenceValueMode; label: string }[] = [
   { value: 'total', label: 'Valor total' },

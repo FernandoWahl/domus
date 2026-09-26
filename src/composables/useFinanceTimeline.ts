@@ -145,8 +145,9 @@ export function useFinanceTimeline() {
         supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).eq('done', false)
           .is('credit_card_id', null).not('account_id', 'is', null).in('type', ['income', 'expense'])
           .lt('date', `${today}T00:00:00.000Z`).order('date', { ascending: true }).limit(200),
-        supabase.from('invoices').select('id, credit_card_id, due_date, total_amount, status, credit_cards (name)')
-          .eq('workspace_id', workspaceId).in('status', ['open', 'closed']),
+        // Cartão de benefício não tem fatura a pagar (saldo pré-pago) — fica de fora.
+        supabase.from('invoices').select('id, credit_card_id, due_date, total_amount, status, credit_cards!inner (name, card_type)')
+          .eq('workspace_id', workspaceId).in('status', ['open', 'closed']).neq('credit_cards.card_type', 'benefit'),
       ]);
       for (const res of [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes]) {
         if (res.error) throw res.error;

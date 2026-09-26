@@ -57,11 +57,18 @@
         <span class="text-[22px] font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white sm:text-2xl">{{ formatBRL(card.total) }}</span>
         <span class="text-xs text-gray-500 dark:text-gray-400">
           <template v-if="card.closingDay">Fecha dia <strong class="text-gray-900 dark:text-white">{{ card.closingDay }}</strong></template>
-          <template v-if="card.dueDate"> · vence <strong class="text-gray-900 dark:text-white">{{ shortDate(card.dueDate) }}</strong></template>
+          <template v-if="card.dueDate && !isBenefit"> · vence <strong class="text-gray-900 dark:text-white">{{ shortDate(card.dueDate) }}</strong></template>
         </span>
       </div>
 
-      <div class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+      <!-- Benefício: saldo disponível no lugar do limite; sem ações de pagamento -->
+      <div v-if="isBenefit" class="flex flex-col justify-center gap-1 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+        <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Saldo disponível</span>
+        <span class="text-lg font-semibold tabular-nums text-teal-700 dark:text-teal-300 sm:text-xl">{{ formatBRL(card.benefitBalance ?? 0) }}</span>
+        <span class="text-xs text-gray-400">créditos + estornos − gastos</span>
+      </div>
+
+      <div v-else class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
         <div class="flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
           <span>Limite usado <strong class="text-gray-900 dark:text-white">{{ limitPct }}%</strong></span>
           <span>Livre <strong class="tabular-nums text-gray-900 dark:text-white">{{ formatBRL(card.available) }}</strong></span>
@@ -72,7 +79,7 @@
         <span class="hidden text-xs text-gray-400 sm:block">de {{ formatBRL(card.limit) }}</span>
       </div>
 
-      <div v-if="card.hasInvoice" class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:py-4 sm:pl-6">
+      <div v-if="card.hasInvoice && !isBenefit" class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:py-4 sm:pl-6">
         <span class="hidden text-sm text-gray-500 dark:text-gray-400 sm:block">Ações da fatura</span>
         <div class="flex gap-2">
           <button type="button" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 hover:bg-brand-600 sm:h-10 sm:flex-none" @click="emit('pay')">
@@ -132,6 +139,8 @@ export interface CardSummaryData {
   dueDate: string | null;
   limit: number;
   available: number;
+  // Cartão de benefício: saldo disponível (null = cartão de crédito comum).
+  benefitBalance?: number | null;
 }
 
 const props = defineProps<{
@@ -140,6 +149,8 @@ const props = defineProps<{
   card?: CardSummaryData | null;
 }>();
 const emit = defineEmits<{ pay: []; adjust: []; installments: [] }>();
+
+const isBenefit = computed(() => props.card?.benefitBalance != null);
 
 const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 

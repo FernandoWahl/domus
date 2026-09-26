@@ -107,6 +107,7 @@
                       :amount="form.amount"
                       :first-date="recurrenceFirstDate"
                       is-card
+                      :no-installment="isBenefitCard"
                     />
                 </div>
                 <div
@@ -136,6 +137,23 @@
 
                      <!-- Busca (aberto pelo "+" geral — usuário escolhe o cartão) -->
                      <CreditCardPicker v-else :model-value="form.credit_card_id" @update:model-value="handleCreditCardSelect" :cards="creditCards" />
+
+                     <p v-if="isBenefitCard && selectedBenefitBalance !== null" class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                        Saldo disponível
+                        <strong class="tabular-nums text-teal-600 dark:text-teal-400">{{ formatCurrencyShort(selectedBenefitBalance) }}</strong>
+                     </p>
+
+                     <!-- Cartão de benefício: o banco recusa o que deixaria o saldo negativo -->
+                     <div
+                       v-if="balanceError"
+                       role="alert"
+                       class="mt-3 flex gap-2.5 rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm dark:border-red-500/40 dark:bg-red-500/10"
+                     >
+                        <svg class="mt-0.5 h-4 w-4 shrink-0 text-red-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                          <circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v4m0 4h.01" />
+                        </svg>
+                        <p class="text-red-700 dark:text-red-300">{{ balanceError }}</p>
+                     </div>
                 </div>
 
                 <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
@@ -429,6 +447,7 @@ interface CreditCard {
     name: string;
     brand?: string;
     archived?: boolean;
+    card_type?: 'standard' | 'benefit';
 }
 
 interface TransactionPayload {
@@ -608,6 +627,34 @@ const isEditing = computed(() => !!props.transactionToEdit);
 const getSelectedCreditCard = () => {
     return creditCards.value.find(c => c.id === form.value.credit_card_id);
 };
+
+// ─── Cartão de benefício ─────────────────────────────────────────────────────
+// Transação igual à de qualquer cartão; só não pode parcelar e não pode deixar
+// o saldo negativo (trigger check_benefit_card_balance recusa).
+const benefitBalances = ref<Record<string, number>>({});
+const balanceError = ref('');
+
+const isBenefitCard = computed(() => getSelectedCreditCard()?.card_type === 'benefit');
+
+const selectedBenefitBalance = computed(() => {
+    const cardId = form.value.credit_card_id;
+    if (!cardId || !(cardId in benefitBalances.value)) return null;
+    return benefitBalances.value[cardId];
+});
+
+const fetchBenefitBalances = async () => {
+    if (!currentWorkspace.value) return;
+    const { data, error } = await supabase.rpc('get_benefit_card_balances', { p_workspace_id: currentWorkspace.value.id });
+    if (error) {
+        console.error('Erro ao buscar saldo dos cartões de benefício:', error);
+        return;
+    }
+    benefitBalances.value = Object.fromEntries(
+        ((data || []) as { credit_card_id: string; balance: number }[]).map((r) => [r.credit_card_id, Number(r.balance) || 0])
+    );
+};
+
+const isInsufficientBalanceError = (message: string) => message.startsWith('Saldo insuficiente');
 
 const handleCreditCardSelect = (cardId: string | null) => {
     form.value.credit_card_id = cardId;
@@ -992,8 +1039,14 @@ const handleSubmit = async () => {
 
     } catch (err: unknown) {
         console.error('Error saving card transaction:', err);
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        showError('Erro ao salvar transação: ' + errorMessage);
+        const errorMessage = err instanceof Error
+            ? err.message
+            : (err as { message?: string } | null)?.message || String(err);
+        if (isInsufficientBalanceError(errorMessage)) {
+            balanceError.value = errorMessage;
+        } else {
+            showError('Erro ao salvar transação: ' + errorMessage);
+        }
     } finally {
         loading.value = false;
     }
@@ -1007,10 +1060,24 @@ const confirmClosedInvoiceAndSubmit = () => {
 
 onMounted(() => {
     fetchDependencies();
+    fetchBenefitBalances();
+});
+
+watch(() => [form.value.amount, form.value.fees, form.value.type, form.value.credit_card_id], () => {
+    balanceError.value = '';
+});
+
+// Trocou pra um cartão de benefício com "Parcelar" marcado: volta pra à vista.
+watch(isBenefitCard, (benefit) => {
+    if (benefit && recurrence.value.kind === 'installment') {
+        recurrence.value = { ...recurrence.value, kind: 'none' };
+    }
 });
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) {
+        balanceError.value = '';
+        fetchBenefitBalances();
         recurrence.value = defaultRecurrence();
         editScope.value = null;
         editScopeOpen.value = false;

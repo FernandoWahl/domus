@@ -39,7 +39,7 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
 
       supabase
         .from('credit_cards')
-        .select('id, name, limit_amount, is_main, closing_day, due_day, last_4_digits')
+        .select('id, name, limit_amount, is_main, closing_day, due_day, last_4_digits, card_type, benefit_amount, benefit_day')
         .eq('workspace_id', workspaceId)
         .eq('archived', false)
         .order('is_main', { ascending: false })
@@ -103,10 +103,23 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
         .order('year', { ascending: false })
         .order('month', { ascending: false });
 
+      // Cartão de benefício (VR/VA): sem limite — saldo pré-pago que nunca fica negativo.
+      const benefitBalances: Record<string, number> = {};
+      await Promise.all(cardsResult.data.filter((c: any) => c.card_type === 'benefit').map(async (c: any) => {
+        const { data, error } = await supabase.rpc('benefit_card_balance', { p_card_id: c.id });
+        if (error) console.error('Erro ao buscar saldo do cartão de benefício:', error);
+        benefitBalances[c.id] = Number(data) || 0;
+      }));
+      const brl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+
       cardsResult.data.forEach((card: any) => {
-        const limite = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(card.limit_amount);
+        const isBenefit = card.card_type === 'benefit';
         const principal = card.is_main ? ' (PRINCIPAL)' : '';
-        contextText += `- ${card.name}${principal}: Limite ${limite}\n`;
+        if (isBenefit) {
+          contextText += `- ${card.name}${principal}: CARTÃO DE BENEFÍCIO (pré-pago, sem limite e sem fatura a pagar) — saldo disponível ${brl(benefitBalances[card.id] || 0)}; crédito automático de ${brl(Number(card.benefit_amount) || 0)} todo dia ${card.benefit_day}; gasto acima do saldo é recusado; não aceita parcelado\n`;
+        } else {
+          contextText += `- ${card.name}${principal}: Limite ${brl(Number(card.limit_amount) || 0)}\n`;
+        }
         contextText += `  Fechamento: dia ${card.closing_day} | Vencimento: dia ${card.due_day}\n`;
         if (card.last_4_digits) contextText += `  Final: ****${card.last_4_digits}\n`;
 
@@ -115,7 +128,7 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
         if (current) {
           const total = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(current.total_amount);
           contextText += `  Fatura atual (${current.month}/${current.year}, ${current.status}): ${total}\n`;
-          if (current.status === 'open') totalOpenInvoices += Number(current.total_amount);
+          if (current.status === 'open' && !isBenefit) totalOpenInvoices += Number(current.total_amount);
 
           const nextMonth = current.month === 12 ? 1 : current.month + 1;
           const nextYear = current.month === 12 ? current.year + 1 : current.year;

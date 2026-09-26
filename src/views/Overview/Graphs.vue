@@ -832,7 +832,8 @@ const fetchCardsLimitUsage = async () => {
   try {
     const wsId = currentWorkspace.value.id;
     const [cardsRes, invoicesRes] = await Promise.all([
-      supabase.from("credit_cards").select("id, name, limit_amount").eq("workspace_id", wsId).eq("archived", false).order("name"),
+      // Cartão de benefício não tem limite (é saldo pré-pago) — fora do gráfico.
+      supabase.from("credit_cards").select("id, name, limit_amount").eq("workspace_id", wsId).eq("archived", false).neq("card_type", "benefit").order("name"),
       // Tudo que ainda não foi pago ocupa limite (inclusive faturas futuras de parcelas).
       supabase.from("invoices").select("credit_card_id, total_amount").eq("workspace_id", wsId).in("status", ["open", "closed"]),
     ]);

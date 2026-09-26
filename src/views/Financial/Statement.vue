@@ -608,8 +608,25 @@ const currentCard = ref<{
   limit_amount: number;
   closing_day: number;
   due_day: number;
+  card_type: 'standard' | 'benefit' | null;
   institutions: { name: string; logo_base64: string | null } | null;
 } | null>(null);
+
+// Cartão de benefício: sem pagar/reajustar/parcelar; resumo mostra saldo.
+const isBenefitCard = computed(() => currentCard.value?.card_type === 'benefit');
+const benefitBalance = ref<number | null>(null);
+
+const fetchBenefitBalance = async () => {
+  benefitBalance.value = null;
+  if (!isBenefitCard.value || !currentWorkspace.value) return;
+  const { data, error } = await supabase.rpc('get_benefit_card_balances', { p_workspace_id: currentWorkspace.value.id });
+  if (error) {
+    console.error('Erro ao buscar saldo do cartão de benefício:', error);
+    return;
+  }
+  const row = ((data || []) as { credit_card_id: string; balance: number }[]).find((r) => r.credit_card_id === currentCard.value?.id);
+  benefitBalance.value = row ? Number(row.balance) || 0 : 0;
+};
 
 const fetchCurrentCard = async () => {
   if (!isCardStatement.value || !effectiveCreditCardId.value) {
@@ -618,7 +635,7 @@ const fetchCurrentCard = async () => {
   }
   const { data } = await supabase
     .from('credit_cards')
-    .select('id, name, brand, last_4_digits, color, limit_amount, closing_day, due_day, institutions (name, logo_base64), payment_account:accounts!credit_cards_default_payment_account_id_fkey (institutions (name, logo_base64))')
+    .select('id, name, brand, last_4_digits, color, limit_amount, closing_day, due_day, card_type, institutions (name, logo_base64), payment_account:accounts!credit_cards_default_payment_account_id_fkey (institutions (name, logo_base64))')
     .eq('id', effectiveCreditCardId.value)
     .maybeSingle();
   // Mesma regra da lista de Cartões: o logo é o da instituição da conta que
@@ -626,6 +643,7 @@ const fetchCurrentCard = async () => {
   // fica velha quando a conta de pagamento muda.
   const paymentInstitution = (data as any)?.payment_account?.institutions;
   currentCard.value = data ? ({ ...(data as any), institutions: paymentInstitution || (data as any).institutions } as any) : null;
+  await fetchBenefitBalance();
 };
 
 // Fatura ativa no extrato do cartão (resolvida por ?invoice= ou ?month=&year=).
@@ -1092,6 +1110,7 @@ const cardSummary = computed<CardSummaryData | null>(() => {
     dueDate: cardInvoice.value?.due_date ?? null,
     limit: Number(currentCard.value?.limit_amount) || 0,
     available: availableCardLimit.value,
+    benefitBalance: isBenefitCard.value ? benefitBalance.value ?? 0 : null,
   };
 });
 
@@ -1670,6 +1689,25 @@ const fetchTransactions = async () => {
 
     if (error) throw error;
     transactions.value = data || [];
+
+    // Benefício: o crédito mensal não tem fatura — entra no extrato da fatura
+    // cujo ciclo contém a data dele.
+    // fetchCurrentCard roda em paralelo; sem o cartão não dá pra saber o tipo.
+    if (isCardStatement.value && currentCard.value?.id !== effectiveCreditCardId.value) await fetchCurrentCard();
+    if (isCardStatement.value && isBenefitCard.value && cardInvoice.value?.id) {
+      const { data: creditIds, error: creditIdsError } = await supabase.rpc('benefit_credits_for_invoice', { p_invoice_id: cardInvoice.value.id });
+      if (creditIdsError) throw creditIdsError;
+      const ids = ((creditIds || []) as string[]).filter(Boolean);
+      if (ids.length) {
+        const { data: credits, error: creditsError } = await supabase
+          .from('transactions')
+          .select(`*, categories (id, name, color, icon_slug, parent_id), credit_cards (id, name, brand, last_4_digits), transaction_tags ( tags ( id, name, color ) )`)
+          .in('id', ids);
+        if (creditsError) throw creditsError;
+        transactions.value = [...transactions.value, ...(credits || [])]
+          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      }
+    }
   } catch (error) {
     console.error('Error fetching transactions:', error);
   } finally {
