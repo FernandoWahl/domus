@@ -19,6 +19,7 @@
 //   link     Conectar          unlink    Desconectar, Desvincular
 //   search   Buscar            camera    Permitir câmera
 //   settings Gerenciar, Configurar
+//   star     Padrão, Tornar padrão
 //   pay      Pagar, Adiantar   stop      Encerrar
 import { computed } from 'vue';
 import { ACTION_ICON_PATHS, type ActionIconName } from './actionIcons';

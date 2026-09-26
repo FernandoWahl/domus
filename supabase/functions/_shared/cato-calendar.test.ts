@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { agendaSection, newStart, dayLabel, isDay, normalizeTime, occurrenceLine, reminderLabel, todayKey, validateEvent, type EventFields, type Occurrence } from './cato-calendar.ts';
+import { agendaSection, findCalendar, newStart, dayLabel, isDay, normalizeTime, occurrenceLine, reminderLabel, todayKey, validateEvent, type CalendarInfo, type EventFields, type Occurrence } from './cato-calendar.ts';
 
 const occ = (over: Partial<Occurrence> = {}): Occurrence => ({
   event_id: 'e1', occurrence_day: '2026-09-25', title: 'Dentista', calendar_id: 'c1', calendar_name: 'Casa',
@@ -65,4 +65,15 @@ Deno.test('data nova da edição conforme o alcance', () => {
   assertEquals(newStart(row, false, true, 'all', '2026-09-21', '2026-09-23'), '2026-09-09');
   assertEquals(newStart(row, false, false, 'all', undefined, '2026-10-01'), '2026-10-01');
   assertEquals(newStart(row, true, true, 'one', undefined, undefined), '2026-09-07');
+});
+
+Deno.test('agenda sem nome cai na padrão, senão na 1ª do Domus', () => {
+  const cals: CalendarInfo[] = [
+    { id: 'g1', name: 'Google', source: 'google', writable: true, isDefault: false },
+    { id: 'c1', name: 'Casa', source: 'local', writable: true, isDefault: false },
+    { id: 'f1', name: 'Família', source: 'local', writable: true, isDefault: true },
+  ];
+  assertEquals(findCalendar(cals, undefined).calendar?.id, 'f1');
+  assertEquals(findCalendar([cals[0], cals[1]], undefined).calendar?.id, 'c1');
+  assertEquals(findCalendar(cals, 'família').calendar?.id, 'f1');
 });

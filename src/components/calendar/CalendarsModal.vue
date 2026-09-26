@@ -49,6 +49,13 @@
             <div v-else class="flex min-h-11 items-center gap-3">
               <span class="h-4 w-4 shrink-0 rounded" :style="{ background: cal.color }" aria-hidden="true"></span>
               <span class="min-w-0 flex-1 truncate text-sm font-medium text-gray-800 dark:text-gray-100">{{ cal.name }}</span>
+              <button
+                type="button" :class="[ICON_BUTTON, cal.is_default ? 'text-amber-500 dark:text-amber-400' : '']"
+                :disabled="busy || cal.is_default" :aria-label="cal.is_default ? `${cal.name} é a agenda padrão` : `Tornar ${cal.name} a agenda padrão`"
+                @click="setDefault(cal.id)"
+              >
+                <ActionIcon name="star" /><span class="hidden sm:inline">{{ cal.is_default ? 'Padrão' : 'Tornar padrão' }}</span>
+              </button>
               <button type="button" :class="ICON_BUTTON" :aria-label="`Editar ${cal.name}`" @click="startEdit(cal)">
                 <ActionIcon name="edit" /><span class="hidden sm:inline">Editar</span>
               </button>
@@ -125,6 +132,14 @@
                     >{{ mode.label }}</button>
                   </div>
                 </div>
+                <button
+                  v-if="cal.enabled && cal.write_enabled && account.can_write"
+                  type="button" :class="[ICON_BUTTON, cal.is_default ? 'text-amber-500 dark:text-amber-400' : '']"
+                  :disabled="busy || cal.is_default" :aria-label="cal.is_default ? `${cal.name} é a agenda padrão` : `Tornar ${cal.name} a agenda padrão`"
+                  @click="setDefault(cal.id)"
+                >
+                  <ActionIcon name="star" /><span class="hidden sm:inline">{{ cal.is_default ? 'Padrão' : 'Tornar padrão' }}</span>
+                </button>
                 <button type="button" :class="ICON_BUTTON" :aria-label="`Cor de ${cal.name}`" :aria-expanded="openColor === cal.id" @click="openColor = openColor === cal.id ? null : cal.id">
                   <span class="h-4 w-4 rounded" :style="{ background: cal.color }" aria-hidden="true"></span><span class="hidden sm:inline">Cor</span>
                 </button>
@@ -160,7 +175,7 @@
 
       <!-- ─── Financeiro ────────────────────────────────────────── -->
       <section v-else class="flex flex-col gap-3" aria-label="Cores do Financeiro">
-        <p class="text-sm text-gray-500 dark:text-gray-400">Cor dos lançamentos no calendário. Fica guardada neste navegador.</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">Cor dos lançamentos no calendário. Vale para todo mundo do workspace.</p>
         <ul class="flex flex-col divide-y divide-gray-100 border-y border-gray-100 dark:divide-white/[0.06] dark:border-white/[0.06]">
           <li v-for="layer in layers" :key="layer.id" class="py-2">
             <div class="flex min-h-11 items-center gap-3">
@@ -225,6 +240,7 @@ const props = defineProps<{
   disconnectGoogle: (accountId: string) => Promise<void>;
   setCalendarEnabled: (calendarId: string, enabled: boolean) => Promise<void>;
   setCalendarWritable: (calendarId: string, writable: boolean) => Promise<void>;
+  setDefaultCalendar: (calendarId: string) => Promise<void>;
 }>();
 
 const WRITE_MODES = [
@@ -279,6 +295,8 @@ const setGoogleColor = (cal: CalendarRow, color: string | null) => {
   if (!color) return;
   run(() => props.saveCalendar({ id: cal.id, name: cal.name, color }));
 };
+
+const setDefault = (calendarId: string) => run(() => props.setDefaultCalendar(calendarId));
 
 // Próxima cor da paleta ainda não usada por outra agenda.
 const nextColor = () => PRESET_COLORS.find((c) => !props.calendars.some((cal) => cal.color.toLowerCase() === c)) || PRESET_COLORS[0];

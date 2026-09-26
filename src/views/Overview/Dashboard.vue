@@ -86,11 +86,13 @@
                 :to="item.to"
                 class="-mx-1.5 flex items-center gap-2.5 rounded-md px-1.5 py-0.5 text-sm transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.03]"
               >
+                <VIcon v-if="item.isEvent" name="fa-calendar-day" class="size-3 shrink-0 text-gray-400 dark:text-gray-500" />
                 <span class="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-100">
                   {{ item.name }}
                   <span v-if="item.meta" class="text-xs text-gray-400 dark:text-gray-500">· {{ item.meta }}</span>
                 </span>
-                <span class="shrink-0 font-semibold tabular-nums" :class="item.effect > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-white'">
+                <span v-if="item.isEvent" class="shrink-0 text-xs text-gray-400 dark:text-gray-500">{{ item.timeLabel }}</span>
+                <span v-else class="shrink-0 font-semibold tabular-nums" :class="item.effect > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-900 dark:text-white'">
                   {{ visible ? formatSigned(item.effect) : '••••••' }}
                 </span>
               </router-link>
@@ -395,6 +397,9 @@ interface AgendaItem {
   meta: string;
   effect: number;
   to: string;
+  /** Evento do calendário sem custo: mostra a hora em vez do valor. */
+  isEvent?: boolean;
+  timeLabel?: string;
 }
 
 const CARD_PAYMENT_CATEGORIES = new Set(['Pagamento Cartão', 'Pagamento Antecipado']);
@@ -668,6 +673,27 @@ const loadGoals = async (workspaceId: string) => {
     .slice(0, 3);
 };
 
+// Eventos do calendário sem custo (com custo já aparecem como lançamento —
+// a despesa ligada é uma transação normal, vem na query de cima). Resiliente
+// a erro pra não quebrar o resto do resumo.
+const loadEventOccurrences = async (workspaceId: string, from: string, to: string) => {
+  const { data, error } = await supabase.rpc('calendar_occurrences', { p_workspace_id: workspaceId, p_from: from, p_to: to });
+  if (error) throw error;
+  return (data || []) as { event_id: string; occurrence_day: string; title: string; calendar_name: string; start_time: string | null; transaction_id: string | null }[];
+};
+
+const eventAgendaItem = (o: { event_id: string; occurrence_day: string; title: string; calendar_name: string; start_time: string | null }): AgendaItem => ({
+  key: `ev-${o.event_id}-${o.occurrence_day}`,
+  day: o.occurrence_day,
+  overdue: false,
+  name: o.title,
+  meta: o.calendar_name,
+  effect: 0,
+  to: `/calendar?day=${o.occurrence_day}`,
+  isEvent: true,
+  timeLabel: o.start_time ? o.start_time.slice(0, 5) : 'dia todo',
+});
+
 const fetchAll = async () => {
   if (!currentWorkspace.value) return;
   const workspaceId = currentWorkspace.value.id;
@@ -682,7 +708,7 @@ const fetchAll = async () => {
 
   loading.value = true;
   try {
-    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows] = await Promise.all([
+    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows, eventOccurrences] = await Promise.all([
       supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevDate.getFullYear(), prevDate.getMonth()), p_workspace_id: workspaceId }),
       supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).gte('date', range.start).lte('date', range.end),
@@ -697,6 +723,10 @@ const fetchAll = async () => {
       loadGoals(workspaceId).catch((err) => {
         console.error('Erro ao carregar metas do resumo:', err);
         return [] as { id: string; name: string; pct: number }[];
+      }),
+      loadEventOccurrences(workspaceId, range.start, range.end).catch((err) => {
+        console.error('Erro ao carregar eventos do calendário no resumo:', err);
+        return [] as Awaited<ReturnType<typeof loadEventOccurrences>>;
       }),
     ]);
     for (const res of [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes]) {
@@ -753,9 +783,11 @@ const fetchAll = async () => {
         .filter((tx: any) => !tx.done && tx.type !== 'transfer' && effectiveDayKey(tx.date) >= today)
         .forEach((tx: any) => agenda.push(txAgendaItem(tx, false, accountNames)));
       monthInvoices.filter((inv: any) => String(inv.due_date).slice(0, 10) >= today).forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
+      eventOccurrences.filter((o) => !o.transaction_id && o.occurrence_day >= today).forEach((o) => agenda.push(eventAgendaItem(o)));
     } else if (isFuture) {
       accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, false, accountNames)));
       monthInvoices.forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
+      eventOccurrences.filter((o) => !o.transaction_id).forEach((o) => agenda.push(eventAgendaItem(o)));
     } else {
       accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, true, accountNames)));
       monthInvoices.forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, true)));

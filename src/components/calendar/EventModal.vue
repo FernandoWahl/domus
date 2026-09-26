@@ -349,7 +349,8 @@ const loadCost = async (transactionId: string) => {
 
 const reset = () => {
   const e = props.event;
-  form.calendar_id = e?.calendar_id || selectableCalendars.value[0]?.id || '';
+  const defaultCalendar = selectableCalendars.value.find((c) => c.is_default);
+  form.calendar_id = e?.calendar_id || defaultCalendar?.id || selectableCalendars.value[0]?.id || '';
   form.title = e?.title || '';
   // Série: a data mostrada é a da ocorrência clicada.
   form.starts_on = e && e.repeat !== 'none' && props.occurrenceDay ? props.occurrenceDay : e?.starts_on || props.initialDay;

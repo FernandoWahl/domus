@@ -18,6 +18,8 @@ export interface CalendarRow {
   /** Google: papel na agenda (owner/writer/reader) e se o Domus escreve nela. */
   access_role?: string | null;
   write_enabled?: boolean;
+  /** "Novo evento" e o Cato caem aqui quando ninguém escolhe agenda. */
+  is_default: boolean;
 }
 
 export interface GoogleAccountRow {

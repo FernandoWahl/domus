@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import { supabase } from '@/lib/supabase';
 import type { CalendarEventRow, CalendarRow, EditScope, EventRepeat, GoogleAccountRow } from '@/utils/calendarEvents';
+import { DEFAULT_LAYER_COLORS, type TimelineLayer } from '@/composables/useFinanceTimeline';
 
 export interface EventCostInput {
   amount: number;
@@ -56,11 +57,14 @@ export function useCalendarEvents() {
   const googleAccounts = ref<GoogleAccountRow[]>([]);
   const events = ref<CalendarEventRow[]>([]);
   const loading = ref(false);
+  // Cor das camadas do Financeiro (conta/cartão/fatura) — compartilhada no
+  // workspace (tabela workspace_calendar_prefs), não mais por navegador.
+  const layerColors = ref<Record<TimelineLayer, string>>({ ...DEFAULT_LAYER_COLORS });
 
   const loadCalendars = async (workspaceId: string) => {
     const { data, error } = await supabase
       .from('calendars')
-      .select('id, name, color, source, sort_order, google_account_id, enabled, access_role, write_enabled')
+      .select('id, name, color, source, sort_order, google_account_id, enabled, access_role, write_enabled, is_default')
       .eq('workspace_id', workspaceId)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true });
@@ -143,6 +147,26 @@ export function useCalendarEvents() {
     calendars.value = calendars.value.map((c) => (c.id === calendarId ? { ...c, write_enabled: writable } : c));
   };
 
+  /** Marca a agenda padrão do workspace ("Novo evento"/Cato caem nela). */
+  const setDefaultCalendar = async (calendarId: string) => {
+    const { error } = await supabase.rpc('set_default_calendar', { p_calendar_id: calendarId });
+    if (error) throw error;
+    calendars.value = calendars.value.map((c) => ({ ...c, is_default: c.id === calendarId }));
+  };
+
+  const loadLayerColors = async (workspaceId: string) => {
+    const { data, error } = await supabase.from('workspace_calendar_prefs').select('layer_colors').eq('workspace_id', workspaceId).maybeSingle();
+    if (error) throw error;
+    layerColors.value = { ...DEFAULT_LAYER_COLORS, ...(data?.layer_colors || {}) };
+  };
+
+  const saveLayerColors = async (workspaceId: string, colors: Record<TimelineLayer, string>) => {
+    layerColors.value = colors;
+    const { error } = await supabase.from('workspace_calendar_prefs')
+      .upsert({ workspace_id: workspaceId, layer_colors: colors, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  };
+
   /** Cria/edita evento numa agenda do Google (a function grava lá e ressincroniza). */
   const saveGoogleEvent = async (workspaceId: string, input: EventInput & { eventId?: string | null }) => {
     const { cost, calendar_id, scope, eventId, ...event } = input;
@@ -176,8 +200,9 @@ export function useCalendarEvents() {
   };
 
   return {
-    calendars, googleAccounts, events, loading,
+    calendars, googleAccounts, events, loading, layerColors,
     loadCalendars, loadEvents, saveEvent, deleteEvent, saveCalendar, deleteCalendar,
-    setCalendarEnabled, setCalendarWritable, saveGoogleEvent, deleteGoogleEvent, connectGoogle, syncGoogle, disconnectGoogle,
+    setCalendarEnabled, setCalendarWritable, setDefaultCalendar, saveGoogleEvent, deleteGoogleEvent, connectGoogle, syncGoogle, disconnectGoogle,
+    loadLayerColors, saveLayerColors,
   };
 }

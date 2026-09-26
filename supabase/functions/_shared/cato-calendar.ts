@@ -140,18 +140,18 @@ export const eventCardItems = (e: EventFields, calendarName: string, cost: { amo
 ]
 
 // ─── Banco ───────────────────────────────────────────────────────────────────
-interface CalendarInfo { id: string; name: string; source: string; writable: boolean }
+export interface CalendarInfo { id: string; name: string; source: string; writable: boolean; isDefault: boolean }
 
 const loadCalendars = async (supabase: any, workspaceId: string): Promise<CalendarInfo[]> => {
   const { data, error } = await supabase.from('calendars')
-    .select('id, name, source, enabled, write_enabled, google_calendar_accounts(can_write)')
+    .select('id, name, source, enabled, write_enabled, is_default, google_calendar_accounts(can_write)')
     .eq('workspace_id', workspaceId)
     .order('sort_order', { ascending: true })
   if (error) throw new Error(error.message)
   return (data || [])
     .filter((c: any) => c.enabled !== false)
     .map((c: any) => ({
-      id: c.id, name: c.name, source: c.source,
+      id: c.id, name: c.name, source: c.source, isDefault: !!c.is_default,
       writable: c.source !== 'google' || (!!c.write_enabled && !!c.google_calendar_accounts?.can_write),
     }))
 }
@@ -162,8 +162,8 @@ const loadOccurrences = async (supabase: any, workspaceId: string, from: string,
   return (data || []) as Occurrence[]
 }
 
-const findCalendar = (calendars: CalendarInfo[], name: string | undefined) => {
-  if (!name) return { calendar: calendars.find((c) => c.source !== 'google') || null }
+export const findCalendar = (calendars: CalendarInfo[], name: string | undefined) => {
+  if (!name) return { calendar: calendars.find((c) => c.isDefault) || calendars.find((c) => c.source !== 'google') || null }
   const wanted = name.trim().toLowerCase()
   const matches = calendars.filter((c) => c.name.toLowerCase().includes(wanted))
   const exact = matches.find((c) => c.name.toLowerCase() === wanted)

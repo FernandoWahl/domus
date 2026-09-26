@@ -336,7 +336,8 @@
       :disconnect-google="disconnectGoogle"
       :set-calendar-enabled="agenda.setCalendarEnabled"
       :set-calendar-writable="agenda.setCalendarWritable"
-      @update:layer-colors="layerColors = $event"
+      :set-default-calendar="agenda.setDefaultCalendar"
+      @update:layer-colors="setLayerColors"
       @close="showCalendarsModal = false"
     />
   </Teleport>
@@ -362,7 +363,7 @@ import LayerToggle from '@/components/calendar/LayerToggle.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
-import { useFinanceTimeline, DEFAULT_LAYER_COLORS, type TimelineItem, type TimelineLayer } from '@/composables/useFinanceTimeline';
+import { useFinanceTimeline, type TimelineItem, type TimelineLayer } from '@/composables/useFinanceTimeline';
 import { useCalendarEvents } from '@/composables/useCalendarEvents';
 import { useToast } from '@/composables/useToast';
 import { useEmbedded } from '@/composables/useEmbedded';
@@ -428,18 +429,27 @@ const layers = ref<Record<TimelineLayer, boolean>>({ conta: true, cartao: true, 
 const heatScale = ref<HeatScale>(prefs.heatScale === 'hist' ? 'hist' : 'mes');
 const heatMetric = ref<HeatMetric>(prefs.heatMetric === 'eventos' ? 'eventos' : 'gasto');
 const hiddenCalendars = ref<string[]>(Array.isArray(prefs.hiddenCalendars) ? prefs.hiddenCalendars : []);
-// Cores das camadas do Financeiro (as das agendas ficam no banco).
-const layerColors = ref<Record<TimelineLayer, string>>({ ...DEFAULT_LAYER_COLORS, ...(prefs.layerColors || {}) });
-watch([view, layers, heatScale, heatMetric, hiddenCalendars, layerColors], () => {
+watch([view, layers, heatScale, heatMetric, hiddenCalendars], () => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       view: view.value, layers: layers.value, heatScale: heatScale.value, heatMetric: heatMetric.value,
-      hiddenCalendars: hiddenCalendars.value, layerColors: layerColors.value,
+      hiddenCalendars: hiddenCalendars.value,
     }));
   } catch {
     // Navegador sem storage (aba privada): só não lembra a escolha.
   }
 }, { deep: true });
+// Cores das camadas do Financeiro: compartilhadas no workspace (tabela
+// workspace_calendar_prefs), não mais por navegador.
+const { layerColors } = agenda;
+const setLayerColors = async (colors: Record<TimelineLayer, string>) => {
+  if (!currentWorkspace.value) return;
+  try {
+    await agenda.saveLayerColors(currentWorkspace.value.id, colors);
+  } catch (err: any) {
+    toast.error(err?.message || 'Não foi possível salvar a cor.');
+  }
+};
 
 const toggleCalendar = (id: string) => {
   hiddenCalendars.value = hiddenCalendars.value.includes(id)
@@ -525,7 +535,7 @@ const reloadEvents = async () => {
 const loadCalendars = async () => {
   if (!currentWorkspace.value) return;
   try {
-    await agenda.loadCalendars(currentWorkspace.value.id);
+    await Promise.all([agenda.loadCalendars(currentWorkspace.value.id), agenda.loadLayerColors(currentWorkspace.value.id)]);
     syncIfStale();
   } catch (err: any) {
     console.error('Erro ao carregar agendas:', err);
@@ -774,6 +784,19 @@ const syncIfStale = async () => {
     syncingGoogle.value = false;
   }
 };
+
+// Link vindo de fora (ex.: "Próximos dias" do Resumo): ?day=YYYY-MM-DD abre a
+// Agenda naquele dia.
+onMounted(() => {
+  const day = route.query.day;
+  if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    selected.value = day;
+    view.value = 'agenda';
+    const query = { ...route.query };
+    delete query.day;
+    router.replace({ query });
+  }
+});
 
 // Volta do consentimento do Google: ?google=connected|cancelled|error.
 onMounted(() => {
