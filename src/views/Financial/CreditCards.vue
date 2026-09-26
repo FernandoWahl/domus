@@ -865,7 +865,9 @@
     :loading="adjustBenefitBalanceLoading"
     balance-label="Saldo disponível"
     :show-transfer-option="false"
-    :show-initial-option="false"
+    :show-initial-option="true"
+    initial-option-label="Alterar o saldo inicial"
+    initial-help-text="Corrige direto a transação de saldo inicial (crédito sem fatura), sem criar um ajuste novo."
     @close="closeAdjustBenefitBalanceModal"
     @save="handleAdjustBenefitBalanceSave"
   />
@@ -1774,6 +1776,73 @@ const handleAdjustBenefitBalanceSave = async ({ option, diff: rawDiff }: Balance
     cardTransactionType.value = diff >= 0 ? 'income' : 'expense';
     showCardTransactionModal.value = true;
     closeAdjustBenefitBalanceModal();
+    return;
+  }
+
+  if (option === 'initial') {
+    if (Math.abs(diff) < 0.005) {
+      closeAdjustBenefitBalanceModal();
+      return;
+    }
+    adjustBenefitBalanceLoading.value = true;
+    try {
+      // A "conta" do cartão de benefício não tem coluna de saldo inicial —
+      // o saldo inicial É a 1ª transação de crédito (income, sem fatura,
+      // categoria "Crédito de Benefício"/"Saldo inicial"). Corrige nela em
+      // vez de empilhar mais um ajuste.
+      const { data: initialTx, error: findErr } = await supabase
+        .from('transactions')
+        .select('id, amount')
+        .eq('credit_card_id', card.id)
+        .is('invoice_id', null)
+        .eq('type', 'income')
+        .eq('merchant_name', 'Saldo inicial')
+        .order('date', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (findErr) throw findErr;
+
+      if (initialTx) {
+        const newAmount = Math.round((Number(initialTx.amount) + diff) * 100) / 100;
+        if (newAmount < 0.005) {
+          toastError('O saldo inicial não pode ficar negativo — apague a transação "Saldo inicial" no extrato se quiser zerá-lo.');
+          return;
+        }
+        const { error } = await supabase.from('transactions').update({ amount: newAmount }).eq('id', initialTx.id);
+        if (error) throw error;
+      } else if (diff > 0) {
+        const { data: benefitCategory } = await supabase
+          .from('categories')
+          .select('id')
+          .is('workspace_id', null)
+          .eq('type', 'income')
+          .eq('name', 'Crédito de Benefício')
+          .maybeSingle();
+        const { error } = await supabase.from('transactions').insert({
+          workspace_id: currentWorkspace.value.id,
+          credit_card_id: card.id,
+          invoice_id: null,
+          amount: diff,
+          type: 'income',
+          category_id: benefitCategory?.id || null,
+          merchant_name: 'Saldo inicial',
+          date: new Date().toISOString(),
+          done: true,
+        });
+        if (error) throw error;
+      } else {
+        toastError('Este cartão não tem transação de saldo inicial pra reduzir.');
+        return;
+      }
+      toastSuccess('Saldo inicial atualizado!');
+      closeAdjustBenefitBalanceModal();
+      fetchCards();
+      fetchBenefitBalances();
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erro ao alterar saldo inicial.');
+    } finally {
+      adjustBenefitBalanceLoading.value = false;
+    }
     return;
   }
 
