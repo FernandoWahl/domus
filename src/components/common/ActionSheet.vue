@@ -8,7 +8,7 @@
     >
       <div
         v-if="show"
-        class="fixed inset-0 z-[9999] bg-black/60 sm:hidden"
+        class="fixed inset-0 z-[99999] bg-black/60 sm:hidden"
         @click="$emit('close')"
       ></div>
     </Transition>
@@ -20,7 +20,7 @@
     >
       <div
         v-if="show"
-        class="fixed inset-x-0 bottom-0 z-[10000] rounded-t-2xl border-t border-gray-200 bg-white pb-[calc(env(safe-area-inset-bottom,0px)+8px)] shadow-theme-lg dark:border-gray-800 dark:bg-gray-900 sm:hidden"
+        class="fixed inset-x-0 bottom-0 z-[100000] rounded-t-2xl border-t border-gray-200 bg-white pb-[calc(env(safe-area-inset-bottom,0px)+8px)] shadow-theme-lg dark:border-gray-800 dark:bg-gray-900 sm:hidden"
         @click.stop
       >
         <div class="mx-auto mt-2.5 h-1 w-10 rounded-full bg-gray-200 dark:bg-gray-700"></div>
