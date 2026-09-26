@@ -73,10 +73,10 @@
             </button>
             </div>
 
-            <!-- Abre modal com Categorias/Tags/Conta-Cartão/IA -->
+            <!-- Abre modal com Categorias/Tags/Conta ou cartão -->
             <button
                 type="button"
-                @click="isFiltersModalOpen = true"
+                @click="openFiltersModal()"
                 class="h-11 shrink-0 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
                 :class="{ 'border-brand-500 ring-1 ring-brand-500': activeFiltersCount > 0 }"
             >
@@ -86,31 +86,12 @@
                     {{ activeFiltersCount }}
                 </span>
             </button>
-        </div>
-      </div>
 
-      <!-- Modal de Filtros — Categorias/Tags/Conta-Cartão/IA empilhados
-           (largura cheia cada um), sem dropdown "escapando" de container
-           estreito — o modal já é a largura toda, então nunca estoura tela. -->
-      <BaseModal :show="isFiltersModalOpen" title="Filtros" size="sm" @close="isFiltersModalOpen = false">
-        <div class="space-y-4 pb-2">
-            <div class="grid grid-cols-1 gap-3">
-            <!-- Category Filter -->
-            <CategoryFilter v-model="selectedCategories" :categories="categoriesInView" />
-
-            <!-- Tag Filter -->
-            <TagFilter ref="tagFilterRef" v-model="selectedTags" :tags="tags" />
-            </div>
-
-            <div class="grid grid-cols-1 gap-3">
-            <!-- Account/Credit Card Filter (não aparece no Extrato de um cartão específico) -->
-            <AccountCardFilter v-if="!isCardStatement" v-model="accountCardFilter" class="w-full" />
-
-            <!-- IA — menu único agrupando as ações de IA (categorizar/tag pendentes em lote), separado dos filtros acima -->
+            <!-- IA — menu único agrupando as ações de IA (categorizar/tag pendentes em lote); não é filtro, fica fora do modal de Filtros -->
             <DropdownMenu
               v-if="hasOpenRouterKey !== false"
-              root-class="relative w-full"
-              buttonClass="h-11 w-full flex items-center justify-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              root-class="relative shrink-0"
+              buttonClass="h-11 flex items-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
               menuClass="absolute right-0 top-full mt-2 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
             >
               <template #icon>
@@ -139,18 +120,41 @@
                 </button>
               </template>
             </DropdownMenu>
-            </div>
-
-            <!-- Clear All Filters (só aparece com algum filtro ativo) -->
-            <button
-              v-if="activeFiltersCount > 0"
-              @click="clearAllFilters"
-              class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors gap-1.5"
-            ><ActionIcon name="filter" size="sm" />
-              Limpar Filtros
-            </button>
         </div>
-      </BaseModal>
+      </div>
+
+      <!-- Modal de Filtros — uma tela por filtro (Categorias/Tags/Conta ou
+           cartão, esta última fora do Extrato de um cartão específico), em
+           vez de dropdown empilhado dentro do modal. -->
+      <FiltersModal
+        :show="isFiltersModalOpen"
+        :sections="filterSections"
+        :has-active="activeFiltersCount > 0"
+        :initial-section="filterInitialSection"
+        @close="isFiltersModalOpen = false"
+        @clear="clearAllFilters"
+      >
+        <template #icon-category>
+          <svg class="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        </template>
+        <template #category>
+          <CategoryFilterList v-model="selectedCategories" :categories="categoriesInView" />
+        </template>
+
+        <template #icon-tags>
+          <svg class="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+        </template>
+        <template #tags>
+          <TagFilterList v-model="selectedTags" :tags="tags" />
+        </template>
+
+        <template v-if="!isCardStatement" #icon-account>
+          <svg class="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7zm0 3h18"/></svg>
+        </template>
+        <template v-if="!isCardStatement" #account>
+          <AccountFilterList v-model="accountCardFilter" :accounts="filterAccounts" />
+        </template>
+      </FiltersModal>
 
       <!-- Cartão: identificação curta (limite e ações ficam no resumo) -->
       <div v-if="isCardStatement && currentCard" class="mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
@@ -242,7 +246,7 @@
         @close="closeToList"
         @edit="handleEdit"
         @delete="handleDelete"
-        @duplicate="handleDuplicate"
+        @duplicate="openDuplicateModal"
         @toggle-done="fetchTransactions"
         @switch-transaction="openDetails"
       />
@@ -469,6 +473,18 @@
     @cancel="closeDeleteModal"
     @confirm="confirmDeleteTransaction"
   />
+  <!-- Modal de Duplicar -->
+  <ConfirmModal
+    :show="duplicateModal.show"
+    title="Duplicar Transação"
+    variant="default"
+    confirm-label="Duplicar"
+    confirming-label="Duplicando..."
+    :message="`Criar uma cópia de &quot;${duplicateModal.transaction?.merchant_name || duplicateModal.transaction?.description || 'Sem descrição'}&quot;, pendente, na mesma data?`"
+    :loading="duplicateModal.loading"
+    @cancel="closeDuplicateModal"
+    @confirm="confirmDuplicateTransaction"
+  />
   <DeleteRecurrenceModal
     :show="!!recurrenceDelete"
     :transaction="recurrenceDelete"
@@ -538,10 +554,11 @@ import RegisterInvoicePaymentModal from '@/components/financial/RegisterInvoiceP
 import ParcelarFaturaModal from '@/components/financial/ParcelarFaturaModal.vue';
 import CardBrandIcon from '@/components/financial/CardBrandIcon.vue';
 import Calculator from '@/components/common/Calculator.vue';
-import AccountCardFilter, { type AccountCardFilterValue } from '@/components/financial/AccountCardFilter.vue';
+import AccountFilterList, { type AccountCardFilterValue } from '@/components/financial/AccountFilterList.vue';
+import FiltersModal, { type FilterSection } from '@/components/common/FiltersModal.vue';
 import TransactionRow from '@/components/financial/TransactionRow.vue';
-import TagFilter from '@/components/common/TagFilter.vue';
-import CategoryFilter from '@/components/common/CategoryFilter.vue';
+import TagFilterList from '@/components/common/TagFilterList.vue';
+import CategoryFilterList from '@/components/common/CategoryFilterList.vue';
 import vClickOutside from '@/components/common/v-click-outside.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import StatementSummary, { type AccountSummaryData, type CardSummaryData } from '@/components/financial/StatementSummary.vue';
@@ -774,7 +791,7 @@ const searchQuery = ref('');
 
 // Tag Filter State
 const selectedTags = ref<string[]>([]);
-const tagFilterRef = ref<InstanceType<typeof TagFilter> | null>(null);
+const filterInitialSection = ref<string | null>(null);
 // Deep link vindo de Contas/Cartões (?account=<id> ou ?card=<id>) — ex:
 // CreditCards.vue já navega com ?card= pra cá.
 const initialAccountQuery = route.query.account as string | undefined;
@@ -1115,6 +1132,27 @@ const activeFiltersCount = computed(() => {
     return count;
 });
 
+const openFiltersModal = () => {
+  filterInitialSection.value = null;
+  isFiltersModalOpen.value = true;
+};
+
+const filterSections = computed<FilterSection[]>(() => {
+  const nCat = selectedCategories.value.length;
+  const nTag = selectedTags.value.length;
+  const sections: FilterSection[] = [
+    { id: 'category', label: 'Categorias', summary: nCat === 0 ? 'Todas' : `${nCat} ${nCat === 1 ? 'selecionada' : 'selecionadas'}` },
+    { id: 'tags', label: 'Tags', summary: nTag === 0 ? 'Todas' : `${nTag} ${nTag === 1 ? 'selecionada' : 'selecionadas'}` },
+  ];
+  if (!isCardStatement.value) {
+    const accountName = accountCardFilter.value.scope === 'account'
+      ? filterAccounts.value.find((a) => a.id === accountCardFilter.value.id)?.name
+      : null;
+    sections.push({ id: 'account', label: 'Conta ou cartão', summary: accountName || 'Todos' });
+  }
+  return sections;
+});
+
 const handleCategorizePending = async () => {
   if (!currentWorkspace.value) return;
   categorizingPending.value = true;
@@ -1363,11 +1401,25 @@ const confirmDeleteTransaction = async () => {
   }
 };
 
-const handleDuplicate = async (tx: any) => {
+const duplicateModal = ref<{ show: boolean; loading: boolean; transaction: any }>({ show: false, loading: false, transaction: null });
+
+const openDuplicateModal = (tx: any) => {
+  closeToList();
   if (tx.type === 'transfer') {
     toast.warning('Duplicar transferências não é suportado.');
     return;
   }
+  duplicateModal.value = { show: true, loading: false, transaction: tx };
+};
+
+const closeDuplicateModal = () => {
+  duplicateModal.value.show = false;
+};
+
+const confirmDuplicateTransaction = async () => {
+  const tx = duplicateModal.value.transaction;
+  if (!tx) return;
+  duplicateModal.value.loading = true;
   try {
     let invoiceId: string | null = null;
     if (tx.credit_card_id) {
@@ -1394,9 +1446,12 @@ const handleDuplicate = async (tx: any) => {
     });
     if (error) throw error;
     toast.success('Transação duplicada com sucesso!');
+    duplicateModal.value.show = false;
     fetchTransactions();
   } catch (err: any) {
     toast.error(err?.message || 'Erro ao duplicar transação.');
+  } finally {
+    duplicateModal.value.loading = false;
   }
 };
 
@@ -1490,7 +1545,7 @@ const GetTransactionActions = (tx: any) => [
   {
     label: 'Duplicar',
     icon: 'md-contentcopy',
-    onClick: () => handleDuplicate(tx)
+    onClick: () => openDuplicateModal(tx)
   },
   {
     label: 'Alterar Valor',
@@ -1577,7 +1632,7 @@ const fetchTransactions = async () => {
       .from('transactions')
       .select(`
         *,
-        categories (id, name, color, icon_slug),
+        categories (id, name, color, icon_slug, parent_id),
         accounts:accounts!transactions_account_id_fkey (id, name),
         credit_cards (id, name, brand, last_4_digits),
         invoices (id, month, year, status),
@@ -1621,6 +1676,23 @@ const fetchTransactions = async () => {
     loading.value = false;
   }
 };
+
+// Contas pro filtro "Conta ou cartão" (lista fixa do workspace, diferente de
+// `tags`/`categoriesInView` acima, que só mostram o que já apareceu nas
+// transações carregadas).
+const filterAccounts = ref<{ id: string; name: string }[]>([]);
+const fetchFilterAccounts = async () => {
+  if (!currentWorkspace.value) return;
+  const { data } = await supabase
+    .from('accounts')
+    .select('id, name, is_default')
+    .eq('workspace_id', currentWorkspace.value.id)
+    .eq('archived', false)
+    .order('is_default', { ascending: false })
+    .order('name');
+  filterAccounts.value = data || [];
+};
+watch(currentWorkspace, fetchFilterAccounts, { immediate: true });
 
 // Watches
 watch(
@@ -1710,7 +1782,7 @@ watch([() => route.query.tag, tags], ([newTagQuery, currentTags]) => {
         if (newSelectedIds.length > 0 && JSON.stringify(newSelectedIds.sort()) !== JSON.stringify(selectedTags.value.sort())) {
             selectedTags.value = newSelectedIds;
             isFiltersModalOpen.value = true;
-            tagFilterRef.value?.open();
+            filterInitialSection.value = 'tags';
         }
         
         lastProcessedTag.value = newQueryStr;

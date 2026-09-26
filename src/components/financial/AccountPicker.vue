@@ -1,5 +1,5 @@
 <template>
-  <div class="relative">
+  <div ref="triggerRef" class="relative">
     <span class="absolute left-0 top-1/2 -translate-y-1/2 px-2.5 py-2 text-gray-500 dark:text-gray-400">
       <div v-if="selectedAccount" class="w-4 h-4 rounded overflow-hidden flex items-center justify-center">
         <img v-if="selectedAccount.institutions?.logo_base64" :src="selectedAccount.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
@@ -30,40 +30,44 @@
       {{ balanceLabel(selectedAccount!.id) }}
     </span>
 
-    <div
-      v-if="showDropdown"
-      class="absolute z-50 w-full min-w-[200px] mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-    >
+    <Teleport to="body">
       <div
-        @mousedown="selectAccount(null)"
-        class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+        v-if="showDropdown"
+        ref="panelRef"
+        :style="panelStyle"
+        class="min-w-[200px] bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600 z-[100050]"
       >
-        <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-          <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-          </svg>
+        <div
+          @mousedown="selectAccount(null)"
+          class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+        >
+          <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+            </svg>
+          </div>
+          <span class="text-gray-500 dark:text-gray-400">Nenhuma conta</span>
         </div>
-        <span class="text-gray-500 dark:text-gray-400">Nenhuma conta</span>
-      </div>
-      <div
-        v-for="account in filteredAccounts"
-        :key="account.id"
-        @mousedown="selectAccount(account)"
-        class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-      >
-        <div class="w-6 h-6 rounded-lg overflow-hidden mr-3 shrink-0">
-          <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
-          <svg v-else class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-          </svg>
+        <div
+          v-for="account in filteredAccounts"
+          :key="account.id"
+          @mousedown="selectAccount(account)"
+          class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+        >
+          <div class="w-6 h-6 rounded-lg overflow-hidden mr-3 shrink-0">
+            <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
+            <svg v-else class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+            </svg>
+          </div>
+          <span class="text-gray-900 dark:text-white truncate">{{ account.name }}</span>
+          <span class="ml-1.5 text-xs text-gray-400 dark:text-gray-500 shrink-0">({{ balanceLabel(account.id) }})</span>
         </div>
-        <span class="text-gray-900 dark:text-white truncate">{{ account.name }}</span>
-        <span class="ml-1.5 text-xs text-gray-400 dark:text-gray-500 shrink-0">({{ balanceLabel(account.id) }})</span>
+        <div v-if="filteredAccounts.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
+          Nenhuma conta encontrada
+        </div>
       </div>
-      <div v-if="filteredAccounts.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
-        Nenhuma conta encontrada
-      </div>
-    </div>
+    </Teleport>
   </div>
 </template>
 
@@ -77,6 +81,7 @@ import { ref, computed, watch } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useWorkspaceStore } from '@/stores/workspace'
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility'
+import { useFloatingPanel } from '@/composables/useFloatingPanel'
 import { storeToRefs } from 'pinia'
 
 interface Account {
@@ -101,6 +106,9 @@ const search = ref('')
 const showDropdown = ref(false)
 const filteredAccounts = ref<Account[]>([])
 const balances = ref<Record<string, number>>({})
+const triggerRef = ref<HTMLElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
+const { style: panelStyle } = useFloatingPanel(triggerRef, panelRef, showDropdown)
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
 const balanceLabel = (accountId: string) => (showBalances.value ? formatCurrency(balances.value[accountId] || 0) : '••••••')

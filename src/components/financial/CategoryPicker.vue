@@ -1,6 +1,6 @@
 <template>
   <div class="flex gap-1.5">
-  <div class="relative flex-1 min-w-0">
+  <div ref="triggerRef" class="relative flex-1 min-w-0">
     <span class="absolute left-0 top-1/2 -translate-y-1/2 px-2.5 py-2 text-gray-500 dark:text-gray-400">
       <div v-if="selectedCategory" class="w-4 h-4 rounded overflow-hidden flex items-center justify-center" :style="{ backgroundColor: selectedCategory.color ?? undefined }">
         <VIcon :name="selectedCategory.icon_slug || 'fa-tag'" class="w-2.5 h-2.5 text-white" />
@@ -21,45 +21,49 @@
       class="w-full border border-gray-300 bg-white pl-8 pr-2 text-sm text-gray-800 focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white/90"
     />
 
-    <div
-      v-if="showDropdown"
-      class="absolute z-50 w-full min-w-[200px] mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600"
-    >
+    <Teleport to="body">
       <div
-        @mousedown="selectCategory(null)"
-        class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+        v-if="showDropdown"
+        ref="panelRef"
+        :style="panelStyle"
+        class="min-w-[200px] bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto dark:bg-gray-800 dark:border-gray-600 z-[100050]"
       >
-        <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
-          <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-          </svg>
+        <div
+          @mousedown="selectCategory(null)"
+          class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+        >
+          <div class="w-6 h-6 rounded bg-gray-100 dark:bg-gray-700 flex items-center justify-center mr-3">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+            </svg>
+          </div>
+          <span class="text-gray-500 dark:text-gray-400">Nenhuma categoria</span>
         </div>
-        <span class="text-gray-500 dark:text-gray-400">Nenhuma categoria</span>
-      </div>
-      <div
-        v-for="category in filteredCategories"
-        :key="category.id"
-        @mousedown="selectCategory(category)"
-        class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-        :class="{ 'pl-8': category.parent_id }"
-      >
-        <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center shrink-0" :style="{ backgroundColor: category.color ?? undefined }">
-          <VIcon :name="category.icon_slug || 'fa-tag'" class="w-4 h-4 text-white" />
+        <div
+          v-for="category in filteredCategories"
+          :key="category.id"
+          @mousedown="selectCategory(category)"
+          class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+          :class="{ 'pl-8': category.parent_id }"
+        >
+          <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center shrink-0" :style="{ backgroundColor: category.color ?? undefined }">
+            <VIcon :name="category.icon_slug || 'fa-tag'" class="w-4 h-4 text-white" />
+          </div>
+          <span class="text-gray-900 dark:text-white truncate">{{ category.name }}</span>
         </div>
-        <span class="text-gray-900 dark:text-white truncate">{{ category.name }}</span>
+        <div v-if="filteredCategories.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
+          Nenhuma categoria encontrada
+        </div>
+        <div
+          v-if="allowCreate && lastTyped.trim()"
+          @mousedown="openCreate"
+          class="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-gray-700 text-sm text-brand-600 dark:text-brand-400 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+        >
+          <VIcon name="fa-plus" class="w-3 h-3" />
+          Criar categoria "{{ lastTyped.trim() }}"
+        </div>
       </div>
-      <div v-if="filteredCategories.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
-        Nenhuma categoria encontrada
-      </div>
-      <div
-        v-if="allowCreate && lastTyped.trim()"
-        @mousedown="openCreate"
-        class="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-gray-700 text-sm text-brand-600 dark:text-brand-400 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
-      >
-        <VIcon name="fa-plus" class="w-3 h-3" />
-        Criar categoria "{{ lastTyped.trim() }}"
-      </div>
-    </div>
+    </Teleport>
   </div>
   <button
     v-if="allowCreate"
@@ -94,6 +98,7 @@
 // suporta direto.
 import { ref, computed, watch } from 'vue'
 import QuickCategoryModal, { type CreatedCategory } from '@/components/common/QuickCategoryModal.vue'
+import { useFloatingPanel } from '@/composables/useFloatingPanel'
 
 interface Category {
   id: string
@@ -125,6 +130,9 @@ const showDropdown = ref(false)
 const showCreate = ref(false)
 const createInitialName = ref('')
 const filteredCategories = ref<Category[]>([])
+const triggerRef = ref<HTMLElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
+const { style: panelStyle } = useFloatingPanel(triggerRef, panelRef, showDropdown)
 
 // 'both' cobre categorias globais compartilhadas entre receita/despesa (ex:
 // "Ajuste de Saldo") — os modais originais filtram só por igualdade exata de

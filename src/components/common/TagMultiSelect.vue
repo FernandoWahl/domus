@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-start gap-1.5">
   <Combobox v-model="selectedTags" multiple as="div" class="flex-1 min-w-0" v-slot="{ open }">
-    <div class="relative">
+    <div ref="triggerRef" class="relative">
       <div
         class="relative w-full cursor-default overflow-hidden rounded-lg border border-gray-300 bg-white dark:bg-gray-800 dark:border-gray-600 text-left shadow-sm focus-within:ring-2 focus-within:ring-brand-500 focus-within:border-brand-500 sm:text-sm min-h-[44px]"
       >
@@ -40,71 +40,78 @@
             </svg>
         </ComboboxButton>
       </div>
-      <TransitionRoot
-        leave="transition ease-in duration-100"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
-        @after-leave="query = ''"
-      >
-        <ComboboxOptions
-          class="absolute mt-1 max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm z-50 custom-scrollbar border border-gray-200 dark:border-gray-700"
-        >
-          <div
-            v-if="filteredTags.length === 0 && query !== ''"
-            class="relative cursor-default select-none py-2 px-4 text-gray-700 dark:text-gray-400"
+      <Teleport to="body">
+        <div v-if="open" ref="panelWrapperRef" :style="panelStyle" class="z-[100050]" @vue:mounted="reposition">
+          <TransitionRoot
+            appear
+            show
+            leave="transition ease-in duration-100"
+            leaveFrom="opacity-100"
+            leaveTo="opacity-0"
+            @after-leave="query = ''"
           >
-            Nenhuma tag encontrada.
-          </div>
-          <li
-            v-if="allowCreate && query.trim()"
-            class="flex items-center gap-2 cursor-pointer select-none py-2 px-3 text-sm text-brand-600 dark:text-brand-400 hover:bg-gray-100 dark:hover:bg-gray-700"
-            @mousedown.prevent="openCreate"
-          >
-            <VIcon name="fa-plus" class="w-3 h-3" />
-            Criar tag "{{ query.trim() }}"
-          </li>
-
-          <ComboboxOption
-            v-for="tag in filteredTags"
-            as="template"
-            :key="tag.id"
-            :value="tag.id"
-            v-slot="{ selected, active }"
-          >
-            <li
-              class="relative cursor-default select-none py-2 pl-3 pr-9"
-              :class="{
-                'bg-brand-50 text-brand-900 dark:bg-brand-900/20 dark:text-brand-100': active,
-                'text-gray-900 dark:text-gray-100': !active,
-              }"
+            <ComboboxOptions
+              static
+              class="max-h-60 w-full overflow-auto rounded-md bg-white dark:bg-gray-800 py-1 text-base shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm custom-scrollbar border border-gray-200 dark:border-gray-700"
             >
-              <div class="flex items-center">
-                <span
-                  class="inline-block h-2 w-2 flex-shrink-0 rounded-full"
-                  :style="{ backgroundColor: tag.color }"
-                  aria-hidden="true"
-                />
-                <span
-                  class="ml-3 truncate"
-                  :class="{ 'font-semibold': selected, 'font-normal': !selected }"
-                >
-                  {{ tag.name }}
-                </span>
-              </div>
-
-              <span
-                v-if="selected"
-                class="absolute inset-y-0 right-0 flex items-center pr-4"
-                :class="active ? 'text-brand-600 dark:text-brand-400' : 'text-brand-600 dark:text-brand-400'"
+              <div
+                v-if="filteredTags.length === 0 && query !== ''"
+                class="relative cursor-default select-none py-2 px-4 text-gray-700 dark:text-gray-400"
               >
-                <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                </svg>
-              </span>
-            </li>
-          </ComboboxOption>
-        </ComboboxOptions>
-      </TransitionRoot>
+                Nenhuma tag encontrada.
+              </div>
+              <li
+                v-if="allowCreate && query.trim()"
+                class="flex items-center gap-2 cursor-pointer select-none py-2 px-3 text-sm text-brand-600 dark:text-brand-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+                @mousedown.prevent="openCreate"
+              >
+                <VIcon name="fa-plus" class="w-3 h-3" />
+                Criar tag "{{ query.trim() }}"
+              </li>
+
+              <ComboboxOption
+                v-for="tag in filteredTags"
+                as="template"
+                :key="tag.id"
+                :value="tag.id"
+                v-slot="{ selected, active }"
+              >
+                <li
+                  class="relative cursor-default select-none py-2 pl-3 pr-9"
+                  :class="{
+                    'bg-brand-50 text-brand-900 dark:bg-brand-900/20 dark:text-brand-100': active,
+                    'text-gray-900 dark:text-gray-100': !active,
+                  }"
+                >
+                  <div class="flex items-center">
+                    <span
+                      class="inline-block h-2 w-2 flex-shrink-0 rounded-full"
+                      :style="{ backgroundColor: tag.color }"
+                      aria-hidden="true"
+                    />
+                    <span
+                      class="ml-3 truncate"
+                      :class="{ 'font-semibold': selected, 'font-normal': !selected }"
+                    >
+                      {{ tag.name }}
+                    </span>
+                  </div>
+
+                  <span
+                    v-if="selected"
+                    class="absolute inset-y-0 right-0 flex items-center pr-4"
+                    :class="active ? 'text-brand-600 dark:text-brand-400' : 'text-brand-600 dark:text-brand-400'"
+                  >
+                    <svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                    </svg>
+                  </span>
+                </li>
+              </ComboboxOption>
+            </ComboboxOptions>
+          </TransitionRoot>
+        </div>
+      </Teleport>
     </div>
   </Combobox>
   <button
@@ -167,6 +174,29 @@ const selectedTags = computed({
 
 const comboButton = ref<any>(null);
 const query = ref('');
+
+// Painel de opções teleportado pro <body> (mesma razão de
+// CategoryPicker/AccountPicker: `absolute` preso ao card ficava cortado
+// dentro do corpo com scroll de TransactionModal/CardTransactionModal).
+// O Combobox do headlessui já cuida de abrir/fechar/selecionar mesmo
+// teleportado — só falta calcular a posição `fixed` a partir do gatilho.
+const triggerRef = ref<HTMLElement | null>(null);
+const panelWrapperRef = ref<HTMLElement | null>(null);
+const panelStyle = ref<Record<string, string>>({});
+const reposition = () => {
+  const trigger = triggerRef.value;
+  if (!trigger) return;
+  const rect = trigger.getBoundingClientRect();
+  const panelHeight = panelWrapperRef.value?.offsetHeight ?? 240;
+  const gap = 4;
+  const openUp = rect.bottom + gap + panelHeight > window.innerHeight && rect.top - gap - panelHeight > 0;
+  panelStyle.value = {
+    position: 'fixed',
+    left: `${rect.left}px`,
+    width: `${rect.width}px`,
+    ...(openUp ? { bottom: `${window.innerHeight - rect.top + gap}px` } : { top: `${rect.bottom + gap}px` }),
+  };
+};
 
 // Computed to get the full Tag objects for the selected IDs (for display in the input area)
 const currentSelectedTags = computed(() => {

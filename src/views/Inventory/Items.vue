@@ -16,10 +16,10 @@
             />
           </div>
 
-          <!-- Abre modal com Categorias/Tags/Marcas/IA -->
+          <!-- Abre modal com Categorias/Tags/Marcas -->
           <button
             type="button"
-            @click="isFiltersModalOpen = true"
+            @click="openFiltersModal()"
             class="h-11 shrink-0 flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
             :class="{ 'border-brand-500 ring-1 ring-brand-500': activeFiltersCount > 0 }"
           >
@@ -29,119 +29,73 @@
               {{ activeFiltersCount }}
             </span>
           </button>
+
+          <!-- IA — menu único agrupando as ações de IA em lote; não é filtro, fica fora do modal de Filtros -->
+          <DropdownMenu
+            v-if="hasOpenRouterKey !== false"
+            root-class="relative shrink-0"
+            buttonClass="h-11 flex items-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+            menuClass="absolute right-0 top-full mt-2 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
+          >
+            <template #icon>
+              <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span>IA</span>
+              <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+            </template>
+            <template #menu>
+              <button
+                :disabled="categorizingPending"
+                @click="handleCategorizePending"
+                class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+              >
+                <VIcon name="md-category" class="w-4 h-4 shrink-0 text-gray-400" />
+                {{ categorizingPending ? 'Categorizando...' : 'Categorizar pendentes' }}
+              </button>
+              <button
+                :disabled="suggestingTagsPending"
+                @click="handleSuggestTagsPending"
+                class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+              >
+                <VIcon name="md-localoffer" class="w-4 h-4 shrink-0 text-gray-400" />
+                {{ suggestingTagsPending ? 'Sugerindo tags...' : 'Sugerir tags' }}
+              </button>
+            </template>
+          </DropdownMenu>
         </div>
       </div>
 
-      <!-- Modal de Filtros — Categorias/Tags/Marcas/IA empilhados (largura
-           cheia cada um), sem dropdown "escapando" de container estreito. -->
-      <BaseModal :show="isFiltersModalOpen" title="Filtros" size="sm" @close="isFiltersModalOpen = false">
-        <div class="space-y-4 pb-2">
-          <div class="grid grid-cols-1 gap-3">
-            <!-- Category Filter -->
-            <CategoryFilter v-model="selectedCategories" :categories="categories" />
+      <!-- Modal de Filtros — uma tela por filtro (Categorias/Tags/Marcas), em
+           vez de dropdown empilhado dentro do modal. -->
+      <FiltersModal
+        :show="isFiltersModalOpen"
+        :sections="filterSections"
+        :has-active="activeFiltersCount > 0"
+        @close="isFiltersModalOpen = false"
+        @clear="clearAllFilters"
+      >
+        <template #icon-category>
+          <svg class="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        </template>
+        <template #category>
+          <CategoryFilterList v-model="selectedCategories" :categories="categories" />
+        </template>
 
-            <!-- Tag Filter -->
-            <TagFilter v-model="selectedTags" :tags="tags" />
-          </div>
+        <template #icon-tags>
+          <svg class="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+        </template>
+        <template #tags>
+          <TagFilterList v-model="selectedTags" :tags="tags" />
+        </template>
 
-          <div class="grid grid-cols-1 gap-3">
-            <!-- Brand Filter -->
-            <div>
-              <button
-                @click="isBrandFilterOpen = !isBrandFilterOpen"
-                class="h-11 w-full flex items-center gap-2 px-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                :class="{ 'border-brand-500 ring-1 ring-brand-500': isBrandFilterOpen || selectedBrands.length > 0 }"
-              >
-                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
-                <span>Marcas</span>
-                <span v-if="selectedBrands.length" class="bg-brand-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{ selectedBrands.length }}</span>
-                <svg class="w-3 h-3 text-gray-400 ml-auto transition-transform" :class="{ 'rotate-180': isBrandFilterOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-              </button>
-
-              <div
-                v-if="isBrandFilterOpen"
-                class="mt-2 bg-gray-50 dark:bg-gray-800/60 rounded-xl border border-gray-100 dark:border-gray-700 p-2"
-              >
-                <div class="relative mb-2">
-                  <input
-                    v-model="brandSearchQuery"
-                    type="text"
-                    placeholder="Buscar marcas..."
-                    class="w-full pl-8 pr-3 py-1.5 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-500 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 focus:outline-none focus:border-brand-500"
-                  />
-                  <svg class="absolute left-2.5 top-1.5 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                </div>
-
-                <div class="max-h-48 overflow-y-auto space-y-1 custom-scrollbar">
-                  <div
-                    v-for="brand in brands.filter(b => b.name.toLowerCase().includes(brandSearchQuery.toLowerCase()))"
-                    :key="brand.id"
-                    class="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded cursor-pointer"
-                    @click="toggleBrand(brand.id)"
-                  >
-                    <div
-                      class="w-4 h-4 rounded border flex items-center justify-center transition-colors shrink-0"
-                      :class="selectedBrands.includes(brand.id) ? 'bg-brand-500 border-brand-500' : 'border-gray-300 dark:border-gray-600'"
-                    >
-                      <svg v-if="selectedBrands.includes(brand.id)" class="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
-                    </div>
-                    <div class="w-3 h-3 rounded-full shrink-0" :style="{ backgroundColor: brand.color || '#6366f1' }"></div>
-                    <span class="text-gray-700 dark:text-gray-300 truncate">{{ brand.name }}</span>
-                  </div>
-                  <div v-if="brands.length === 0" class="text-xs text-gray-400 text-center py-2">Nenhuma marca encontrada</div>
-                </div>
-
-                <div v-if="selectedBrands.length > 0" class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <button @click="selectedBrands = []" class="inline-flex items-center gap-1.5 w-full text-xs text-brand-600 hover:text-brand-700 font-medium text-center"><ActionIcon name="filter" size="sm" />Limpar Filtros</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- IA — menu único agrupando as ações de IA em lote -->
-            <DropdownMenu
-              v-if="hasOpenRouterKey !== false"
-              root-class="relative w-full"
-              buttonClass="h-11 w-full flex items-center justify-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
-              menuClass="absolute right-0 top-full mt-2 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
-            >
-              <template #icon>
-                <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                <span>IA</span>
-                <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-              </template>
-              <template #menu>
-                <button
-                  :disabled="categorizingPending"
-                  @click="handleCategorizePending"
-                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
-                >
-                  <VIcon name="md-category" class="w-4 h-4 shrink-0 text-gray-400" />
-                  {{ categorizingPending ? 'Categorizando...' : 'Categorizar pendentes' }}
-                </button>
-                <button
-                  :disabled="suggestingTagsPending"
-                  @click="handleSuggestTagsPending"
-                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
-                >
-                  <VIcon name="md-localoffer" class="w-4 h-4 shrink-0 text-gray-400" />
-                  {{ suggestingTagsPending ? 'Sugerindo tags...' : 'Sugerir tags' }}
-                </button>
-              </template>
-            </DropdownMenu>
-          </div>
-
-          <!-- Clear All Filters (só aparece com algum filtro ativo) -->
-          <button
-            v-if="activeFiltersCount > 0 || searchQuery"
-            @click="clearAllFilters"
-            class="h-11 w-full flex items-center justify-center px-3 text-sm text-gray-500 dark:text-gray-400 hover:text-brand-600 dark:hover:text-brand-400 transition-colors gap-1.5"
-          ><ActionIcon name="filter" size="sm" />
-            Limpar Filtros
-          </button>
-        </div>
-      </BaseModal>
+        <template #icon-brand>
+          <svg class="h-4 w-4 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.59 13.41L11 3.83A2 2 0 009.59 3.2L4 3a1 1 0 00-1 1l.2 5.59a2 2 0 00.58 1.41l9.59 9.59a2 2 0 002.83 0l4.39-4.39a2 2 0 000-2.79z"/><circle cx="7.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+        </template>
+        <template #brand>
+          <BrandFilterList v-model="selectedBrands" :brands="brands" />
+        </template>
+      </FiltersModal>
 
       <!-- Discreto, não bloqueia — mesmo aviso de Transactions.vue -->
       <p v-if="hasOpenRouterKey === false" class="mb-6 text-sm text-gray-500 dark:text-gray-400">
@@ -585,7 +539,6 @@
 </template>
 
 <script setup lang="ts">
-import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
@@ -603,9 +556,10 @@ import ItemModal from '@/components/inventory/ItemModal.vue';
 import LoteModal from '@/components/inventory/LoteModal.vue';
 import BarcodeScannerModal from '@/components/inventory/BarcodeScannerModal.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
-import TagFilter from '@/components/common/TagFilter.vue';
-import CategoryFilter from '@/components/common/CategoryFilter.vue';
-import BaseModal from '@/components/ui/BaseModal.vue';
+import TagFilterList from '@/components/common/TagFilterList.vue';
+import CategoryFilterList from '@/components/common/CategoryFilterList.vue';
+import BrandFilterList from '@/components/inventory/BrandFilterList.vue';
+import FiltersModal, { type FilterSection } from '@/components/common/FiltersModal.vue';
 import { supabase } from '@/lib/supabase';
 import { trimAndCenter } from '@/utils/imageTrim';
 import { useToast } from '@/composables/useToast';
@@ -664,8 +618,6 @@ const searchQuery = ref('');
 const selectedCategories = ref<string[]>([]);
 const selectedTags = ref<string[]>([]);
 const selectedBrands = ref<string[]>([]);
-const isBrandFilterOpen = ref(false);
-const brandSearchQuery = ref('');
 
 const categoryById = computed(() => Object.fromEntries(categories.value.map((c) => [c.id, c])));
 const locationById = computed(() => Object.fromEntries(locations.value.map((l) => [l.id, l])));
@@ -733,11 +685,6 @@ const cardBorderClass = (item: EstoqueItem) => {
 };
 const expiringFor = (itemId: string) => expiringByItem.value[itemId] ?? null;
 
-const toggleBrand = (brandId: string) => {
-  selectedBrands.value = selectedBrands.value.includes(brandId)
-    ? selectedBrands.value.filter((id) => id !== brandId)
-    : [...selectedBrands.value, brandId];
-};
 const clearAllFilters = () => {
   selectedTags.value = [];
   selectedCategories.value = [];
@@ -749,6 +696,19 @@ const isFiltersModalOpen = ref(false);
 const activeFiltersCount = computed(
   () => selectedTags.value.length + selectedCategories.value.length + selectedBrands.value.length
 );
+
+const openFiltersModal = () => { isFiltersModalOpen.value = true; };
+
+const filterSections = computed<FilterSection[]>(() => {
+  const nCat = selectedCategories.value.length;
+  const nTag = selectedTags.value.length;
+  const nBrand = selectedBrands.value.length;
+  return [
+    { id: 'category', label: 'Categorias', summary: nCat === 0 ? 'Todas' : `${nCat} ${nCat === 1 ? 'selecionada' : 'selecionadas'}` },
+    { id: 'tags', label: 'Tags', summary: nTag === 0 ? 'Todas' : `${nTag} ${nTag === 1 ? 'selecionada' : 'selecionadas'}` },
+    { id: 'brand', label: 'Marcas', summary: nBrand === 0 ? 'Todas' : `${nBrand} ${nBrand === 1 ? 'selecionada' : 'selecionadas'}` },
+  ];
+});
 
 // IA — categorizar pendentes / sugerir tags em lote, mesmo padrão de
 // Transactions.vue (handleCategorizePending/handleSuggestTagsPending).
