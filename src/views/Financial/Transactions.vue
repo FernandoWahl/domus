@@ -343,7 +343,7 @@
           >
             <option value="" disabled>Selecione um cartão</option>
             <option v-for="card in creditCardsForPicker" :key="card.id" :value="card.id">
-              {{ card.name }}{{ card.last_4_digits ? ` •••• ${card.last_4_digits}` : '' }}
+              {{ card.name }}{{ cardDigitsSuffix(card.last_4_digits) }}
             </option>
           </select>
           <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
@@ -362,6 +362,7 @@
 </template>
 
 <script setup lang="ts">
+import { cardDigitsSuffix } from '@/utils/cardDigits';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";

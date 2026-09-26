@@ -134,7 +134,7 @@
               <span v-if="isBenefitCard(card)" class="shrink-0 rounded-full bg-teal-500/15 px-2 py-px text-[11px] font-semibold text-teal-700 dark:text-teal-300">Benefício</span>
             </p>
             <p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
-              <template v-if="card.last_4_digits">•••• {{ card.last_4_digits }} · </template>
+              <template v-if="formatCardDigits(card.last_4_digits)">•••• {{ formatCardDigits(card.last_4_digits) }} · </template>
               <template v-if="card.archived">arquivado em {{ formatArchivedDate(card.archived_at) }}</template>
               <template v-else-if="isBenefitCard(card)">crédito automático dia {{ card.benefit_day }}</template>
               <template v-else>paga com {{ getAccountName(card.default_payment_account_id) || 'conta a definir' }}</template>
@@ -469,59 +469,62 @@
             <p v-if="isBenefitForm" class="mt-1 text-xs text-gray-500 dark:text-gray-400">O que já tem no cartão hoje — entra como primeiro crédito.</p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="flex items-center gap-2">
-              <CheckboxSingle
-                v-model="modal.form.adjust_due_date_to_business_day"
-                id="adjust_due_date"
-                label="Ajustar vencimento para dia útil"
-              />
+          <!-- Benefício não tem fechamento/vencimento: a fatura é o mês do calendário -->
+          <template v-if="!isBenefitForm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="flex items-center gap-2">
+                <CheckboxSingle
+                  v-model="modal.form.adjust_due_date_to_business_day"
+                  id="adjust_due_date"
+                  label="Ajustar vencimento para dia útil"
+                />
+              </div>
+              <div class="flex items-center gap-2">
+                <CheckboxSingle
+                  v-model="modal.form.is_closing_date_dynamic"
+                  id="dynamic_closing"
+                  label="Fechamento dinâmico"
+                />
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <CheckboxSingle
-                v-model="modal.form.is_closing_date_dynamic"
-                id="dynamic_closing"
-                label="Fechamento dinâmico"
-              />
-            </div>
-          </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                {{ modal.form.is_closing_date_dynamic ? 'Dias antes do vencimento' : 'Dia Fechamento' }}
-              </label>
-              <input
-                v-if="modal.form.is_closing_date_dynamic"
-                v-model.number="modal.form.closing_days_buffer"
-                type="number"
-                min="1"
-                max="30"
-                required
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-              <input
-                v-else
-                v-model.number="modal.form.closing_day"
-                type="number"
-                min="1"
-                max="31"
-                required
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  {{ modal.form.is_closing_date_dynamic ? 'Dias antes do vencimento' : 'Dia Fechamento' }}
+                </label>
+                <input
+                  v-if="modal.form.is_closing_date_dynamic"
+                  v-model.number="modal.form.closing_days_buffer"
+                  type="number"
+                  min="1"
+                  max="30"
+                  required
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                />
+                <input
+                  v-else
+                  v-model.number="modal.form.closing_day"
+                  type="number"
+                  min="1"
+                  max="31"
+                  required
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dia Vencimento</label>
+                <input
+                  v-model.number="modal.form.due_day"
+                  type="number"
+                  min="1"
+                  max="31"
+                  required
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                />
+              </div>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dia Vencimento</label>
-              <input
-                v-model.number="modal.form.due_day"
-                type="number"
-                min="1"
-                max="31"
-                required
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-              />
-            </div>
-          </div>
+          </template>
 
           <div>
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Últimos 4 Dígitos</label>
@@ -676,7 +679,7 @@
             </button>
             <span v-else class="text-sm font-medium text-gray-900 dark:text-white">A definir</span>
           </div>
-          <div class="flex justify-between items-center px-3 py-2.5">
+          <div v-if="!isBenefitCard(viewModal.card)" class="flex justify-between items-center px-3 py-2.5">
             <span class="text-sm text-gray-500 dark:text-gray-400">Fechamento</span>
             <span class="text-sm font-medium text-gray-900 dark:text-white">
               {{ viewModal.card.is_closing_date_dynamic
@@ -684,14 +687,14 @@
                 : `Dia ${String(viewModal.card.closing_day).padStart(2, '0')}` }}
             </span>
           </div>
-          <div class="flex justify-between items-center px-3 py-2.5">
+          <div v-if="!isBenefitCard(viewModal.card)" class="flex justify-between items-center px-3 py-2.5">
             <span class="text-sm text-gray-500 dark:text-gray-400">Vencimento</span>
             <span class="text-sm font-medium text-gray-900 dark:text-white">Dia {{ String(viewModal.card.due_day).padStart(2, '0') }}</span>
           </div>
-          <div v-if="viewModal.card.last_4_digits" class="flex justify-between items-center px-3 py-2.5">
+          <div v-if="formatCardDigits(viewModal.card.last_4_digits)" class="flex justify-between items-center px-3 py-2.5">
             <span class="text-sm text-gray-500 dark:text-gray-400">Últimos Dígitos</span>
             <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">
-              •••• {{ Array.isArray(viewModal.card.last_4_digits) ? viewModal.card.last_4_digits.join(', ') : viewModal.card.last_4_digits }}
+              •••• {{ formatCardDigits(viewModal.card.last_4_digits) }}
             </span>
           </div>
           <div v-if="viewModal.card.invoices?.[0]" class="flex justify-between items-center px-3 py-2.5">
@@ -863,6 +866,7 @@
 </template>
 
 <script setup lang="ts">
+import { cardDigitsList, formatCardDigits } from '@/utils/cardDigits';
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, onMounted, watch } from 'vue';
@@ -1405,6 +1409,8 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 // "fecha 03/10 · vence 10/10" do mês da fatura escolhida.
 const invoiceDates = (card: CardRow) => {
   const month = pad2(selectedMonth.value.getMonth() + 1);
+  // Benefício: fatura = mês do calendário, sem fechamento/vencimento.
+  if (isBenefitCard(card)) return `mês de ${selectedMonthName.value}`;
   const due = card.invoices?.[0]?.due_date ?? undefined;
   const dueText = due ? `${due.slice(8, 10)}/${due.slice(5, 7)}` : `${pad2(card.due_day)}/${month}`;
   const closing = card.is_closing_date_dynamic
@@ -1521,16 +1527,14 @@ const closeModal = () => {
   router.push('/credit-cards');
 };
 
-// credit_cards.last_4_digits é `text` (um valor só) — mas o form/modal
-// deixa adicionar "mais um dígito" e vira array por baixo (last4DigitsArray).
-// Mandar esse array direto pro Supabase (RPC ou update) faz o JS
-// stringificar em JSON ('["5782"]') e gravar isso como texto literal na
-// coluna, em vez de "5782" — bug real que afetou cartão em produção. Sempre
-// coage pro primeiro valor preenchido antes de persistir.
-const normalizeLast4Digits = (value: string | string[] | null | undefined): string | null => {
-  const arr = Array.isArray(value) ? value : [value];
-  const first = arr.find((d) => d && String(d).trim());
-  return first ? String(first).trim() : null;
+// credit_cards.last_4_digits é text[] (físico, virtual, adicional...). O form
+// guarda a lista em last4DigitsArray; aqui limpa (só 4 dígitos, sem repetir)
+// e inclui o que ficou digitado no campo sem apertar Enter/Add.
+const normalizeLast4Digits = (value: string | string[] | null | undefined): string[] | null => {
+  const typed = /^\d{4}$/.test(newDigits.value.trim()) ? [newDigits.value.trim()] : [];
+  const list = [...cardDigitsList(value), ...typed].filter((d) => /^\d{4}$/.test(d));
+  const unique = [...new Set(list)];
+  return unique.length ? unique : null;
 };
 
 const saveCard = async () => {
@@ -1620,7 +1624,7 @@ const saveCard = async () => {
         p_color: commonFields.color || '#000000',
         p_brand: commonFields.brand || 'outros',
         p_is_main: commonFields.is_main || false,
-        p_last_4_digits: commonFields.last_4_digits,
+        p_last_4_digits: commonFields.last_4_digits?.join(',') ?? null,
         p_initial_balance: formData.initial_balance || 0,
         
         // NOVOS PARÂMETROS ENVIADOS AQUI >>>

@@ -161,7 +161,7 @@
         <InstitutionLogo v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" class="h-6 w-6 rounded-md" />
         <CardBrandIcon v-else :brand="currentCard.brand" class="h-6 w-6" />
         <span class="font-semibold text-gray-900 dark:text-white">{{ currentCard.name }}</span>
-        <span v-if="currentCard.last_4_digits" class="text-gray-500">•••• {{ currentCard.last_4_digits }}</span>
+        <span v-if="formatCardDigits(currentCard.last_4_digits)" class="text-gray-500">•••• {{ formatCardDigits(currentCard.last_4_digits) }}</span>
         <span class="flex-1"></span>
         <router-link
           :to="`/credit-cards/${currentCard.id}/invoices`"
@@ -339,7 +339,7 @@
         <InstitutionLogo v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" class="h-6 w-6 rounded-md" />
         <CardBrandIcon v-else :brand="currentCard.brand" class="h-6 w-6" />
         <span class="font-semibold text-gray-900 dark:text-white">{{ currentCard.name }}</span>
-        <span v-if="currentCard.last_4_digits" class="text-gray-500">•••• {{ currentCard.last_4_digits }}</span>
+        <span v-if="formatCardDigits(currentCard.last_4_digits)" class="text-gray-500">•••• {{ formatCardDigits(currentCard.last_4_digits) }}</span>
       </p>
 
       <StatementSummary
@@ -510,7 +510,7 @@
         >
           <option value="" disabled>Selecione um cartão</option>
           <option v-for="card in creditCardsForPicker" :key="card.id" :value="card.id">
-            {{ card.name }}{{ card.last_4_digits ? ` •••• ${card.last_4_digits}` : '' }}
+            {{ card.name }}{{ cardDigitsSuffix(card.last_4_digits) }}
           </option>
         </select>
         <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
@@ -527,6 +527,7 @@
 </template>
 
 <script setup lang="ts">
+import { cardDigitsSuffix, formatCardDigits } from '@/utils/cardDigits';
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onMounted } from 'vue';
@@ -604,7 +605,7 @@ const currentCard = ref<{
   id: string;
   name: string;
   brand: string | null;
-  last_4_digits: string | null;
+  last_4_digits: string[] | null;
   color: string | null;
   limit_amount: number;
   closing_day: number;

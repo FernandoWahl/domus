@@ -254,7 +254,7 @@
             <div v-if="creditCards.length > 0" class="space-y-1.5 max-h-32 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
               <label v-for="card in creditCards" :key="card.id" class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <input type="checkbox" :value="card.id" v-model="modal.form.creditCardIds" />
-                {{ card.name }}<span v-if="card.last_4_digits" class="text-xs text-gray-400"> •••• {{ card.last_4_digits }}</span>
+                {{ card.name }}<span v-if="formatCardDigits(card.last_4_digits)" class="text-xs text-gray-400"> •••• {{ formatCardDigits(card.last_4_digits) }}</span>
               </label>
             </div>
             <p v-else class="text-xs text-gray-400">Nenhum cartão cadastrado.</p>
@@ -364,6 +364,7 @@
 </template>
 
 <script setup lang="ts">
+import { formatCardDigits } from '@/utils/cardDigits';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';

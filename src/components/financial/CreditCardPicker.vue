@@ -36,7 +36,7 @@
         <div class="w-6 h-6 rounded-lg mr-3 flex items-center justify-center shrink-0">
           <VIcon :name="getBrandIcon(card.brand)" class="w-4 h-4 text-gray-600 dark:text-gray-300" />
         </div>
-        <span class="text-gray-900 dark:text-white truncate">{{ card.name }}{{ card.last_4_digits ? ` •••• ${card.last_4_digits}` : '' }}</span>
+        <span class="text-gray-900 dark:text-white truncate">{{ card.name }}{{ cardDigitsSuffix(card.last_4_digits) }}</span>
         <span class="ml-1.5 text-xs text-gray-400 dark:text-gray-500 shrink-0">({{ invoiceLabel(card.id) }})</span>
       </div>
       <div v-if="filteredCards.length === 0" class="px-3 py-2 text-sm text-gray-400 dark:text-gray-500">
@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { cardDigitsSuffix } from '@/utils/cardDigits';
 // Único seletor de cartão do app (mesmo padrão do AccountPicker) — usado em
 // todo formulário que escolhe cartão, em vez de cada tela ter seu próprio
 // combo. Fatura atual no combo respeita a preferência global de exibição de
@@ -61,7 +62,7 @@ interface CreditCard {
   id: string
   name: string
   brand?: string | null
-  last_4_digits?: string | null
+  last_4_digits?: string[] | string | null
   archived?: boolean
 }
 
@@ -116,7 +117,7 @@ const selectedCard = computed(() => props.cards.find((c) => c.id === props.model
 watch(
   () => props.modelValue,
   () => {
-    if (!showDropdown.value) search.value = selectedCard.value ? `${selectedCard.value.name}${selectedCard.value.last_4_digits ? ` •••• ${selectedCard.value.last_4_digits}` : ''}` : ''
+    if (!showDropdown.value) search.value = selectedCard.value ? `${selectedCard.value.name}${cardDigitsSuffix(selectedCard.value.last_4_digits)}` : ''
   },
   { immediate: true },
 )
@@ -139,13 +140,13 @@ const onBlur = () => {
   // no item nunca chega a disparar).
   setTimeout(() => {
     showDropdown.value = false
-    search.value = selectedCard.value ? `${selectedCard.value.name}${selectedCard.value.last_4_digits ? ` •••• ${selectedCard.value.last_4_digits}` : ''}` : ''
+    search.value = selectedCard.value ? `${selectedCard.value.name}${cardDigitsSuffix(selectedCard.value.last_4_digits)}` : ''
   }, 200)
 }
 
 const selectCard = (card: CreditCard | null) => {
   emit('update:modelValue', card?.id ?? null)
-  search.value = card ? `${card.name}${card.last_4_digits ? ` •••• ${card.last_4_digits}` : ''}` : ''
+  search.value = card ? `${card.name}${cardDigitsSuffix(card.last_4_digits)}` : ''
   showDropdown.value = false
 }
 </script>

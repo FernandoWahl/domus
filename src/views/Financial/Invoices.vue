@@ -320,6 +320,8 @@ const valueOf = (inv: InvoiceRow) => (isBenefit.value ? Math.max(0, inv.total_am
 const closingKeyOf = (inv: InvoiceRow) => {
   const c = card.value;
   if (!c) return null;
+  // Benefício: a fatura é o mês do calendário — "fecha" no último dia dele.
+  if (c.card_type === 'benefit') return toDayKey(new Date(inv.year, inv.month, 0, 12));
   const due = inv.due_date ? inv.due_date.slice(0, 10) : `${inv.year}-${pad2(inv.month)}-${pad2(c.due_day || 1)}`;
   if (c.is_closing_date_dynamic && c.closing_days_buffer) {
     const d = new Date(`${due}T12:00:00`);
@@ -375,7 +377,7 @@ const cardSubtitle = computed(() => {
   if (!c) return '';
   const closing = c.is_closing_date_dynamic && c.closing_days_buffer ? `fecha ${c.closing_days_buffer} dias antes` : `fecha dia ${c.closing_day}`;
   if (c.card_type === 'benefit') {
-    return [`crédito de ${formatBRL(Number(c.benefit_amount) || 0)} todo dia ${c.benefit_day}`, c.benefit_adjust_to_business_day ? 'adianta pro dia útil anterior' : '', closing].filter(Boolean).join(' · ');
+    return [`crédito de ${formatBRL(Number(c.benefit_amount) || 0)} todo dia ${c.benefit_day}`, c.benefit_adjust_to_business_day ? 'adianta pro dia útil anterior' : '', 'fatura = mês do calendário'].filter(Boolean).join(' · ');
   }
   return [closing, `vence dia ${c.due_day}`, paymentAccountName.value ? `paga pela ${paymentAccountName.value}` : ''].filter(Boolean).join(' · ');
 });

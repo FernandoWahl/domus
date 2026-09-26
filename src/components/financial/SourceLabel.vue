@@ -18,14 +18,15 @@
         <VIcon :name="brandIcon(card?.brand)" class="w-3 h-3 text-white" />
       </span>
       <span class="truncate">{{ card?.name || fallbackName || 'Cartão' }}</span>
-      <span v-if="card?.last_4_digits" class="shrink-0 text-xs text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
-        •••• {{ card.last_4_digits }}
+      <span v-if="formatCardDigits(card?.last_4_digits)" class="shrink-0 text-xs text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
+        •••• {{ formatCardDigits(card?.last_4_digits) }}
       </span>
     </template>
   </span>
 </template>
 
 <script setup lang="ts">
+import { formatCardDigits } from '@/utils/cardDigits';
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 // Conta ou cartão de uma transação com a identidade visual usada nos seletores
 // (logo da instituição / bandeira e cor do cartão). Busca pelo id com cache em
@@ -35,7 +36,7 @@ import { ref, watch } from 'vue';
 import { supabase } from '@/lib/supabase';
 
 interface AccountRow { id: string; name: string; institutions: { logo_base64: string | null } | null }
-interface CardRow { id: string; name: string; brand: string | null; card_type: 'standard' | 'benefit' | null; last_4_digits: string | null }
+interface CardRow { id: string; name: string; brand: string | null; card_type: 'standard' | 'benefit' | null; last_4_digits: string[] | null }
 
 const accountCache = new Map<string, Promise<AccountRow | null>>();
 const cardCache = new Map<string, Promise<CardRow | null>>();

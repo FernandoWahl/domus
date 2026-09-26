@@ -121,7 +121,9 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
           contextText += `- ${card.name}${principal}: Limite ${brl(Number(card.limit_amount) || 0)}\n`;
         }
         contextText += `  Fechamento: dia ${card.closing_day} | Vencimento: dia ${card.due_day}\n`;
-        if (card.last_4_digits) contextText += `  Final: ****${card.last_4_digits}\n`;
+        // last_4_digits é text[] (físico, virtual, adicional...).
+        const finals = (Array.isArray(card.last_4_digits) ? card.last_4_digits : card.last_4_digits ? [card.last_4_digits] : []).filter(Boolean);
+        if (finals.length) contextText += `  Final: ${finals.map((d: string) => `****${d}`).join(', ')}\n`;
 
         const cardInvoices = (invoices || []).filter((i: any) => i.credit_card_id === card.id);
         const current = cardInvoices.find((i: any) => i.status === 'open') || cardInvoices[0];
@@ -1193,7 +1195,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
         }
         if (!cards.length && args.card_last_4_digits) {
           const digits = String(args.card_last_4_digits).replace(/\D/g, '');
-          const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).eq('last_4_digits', digits);
+          const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).contains('last_4_digits', [digits]);
           cards = data || [];
         }
         // Mensagem já carrega o link de cadastro — nunca reinterprete como

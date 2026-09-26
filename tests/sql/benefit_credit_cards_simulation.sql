@@ -96,6 +96,19 @@ begin
   perform pg_temp.check('extrato: saldo inicial aparece na fatura do ciclo',
     (select count(*) from public.benefit_credits_for_invoice(
        public.get_or_create_invoice_for_card(pg_temp.ctx('ben'), public.local_today()))) = 1);
+  perform pg_temp.check('benefício: fatura = mês do calendário (30/09 → set)',
+    (select out_month from public.compute_invoice_period_for_card(pg_temp.ctx('ben'), '2026-09-30')) = 9);
+  perform pg_temp.check('benefício: 01/10 → out',
+    (select out_month from public.compute_invoice_period_for_card(pg_temp.ctx('ben'), '2026-10-01')) = 10);
+  perform pg_temp.check('benefício ignora fechamento/vencimento enviados (1 e 31)',
+    (select closing_day = 1 and due_day = 31 and not is_closing_date_dynamic from credit_cards where id = pg_temp.ctx('ben')));
+  perform pg_temp.check('finais: "5678, 1234,5678" → {5678,1234}',
+    public.parse_last_4_digits('5678, 1234,5678') = array['5678', '1234']);
+  perform pg_temp.check('finais: legado ["1234"] → {1234}', public.parse_last_4_digits('["1234"]') = array['1234']);
+  perform pg_temp.check('finais: final inválido é recusado',
+    pg_temp.fails(format('update credit_cards set last_4_digits = %L where id = %L', '{12}', pg_temp.ctx('std'))) is not null);
+  perform pg_temp.check('finais: vários no mesmo cartão',
+    pg_temp.fails(format('update credit_cards set last_4_digits = %L where id = %L', '{1111,2222}', pg_temp.ctx('std'))) is null);
   perform pg_temp.check('tipo não muda depois de criado',
     pg_temp.fails(format('update credit_cards set card_type = %L where id = %L', 'standard', pg_temp.ctx('ben'))) like '%não pode ser alterado%');
 end $$;
