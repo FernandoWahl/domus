@@ -113,17 +113,16 @@
           @click="card.archived ? openViewModal(card) : goToStatement(card)"
           @keydown.enter="card.archived ? openViewModal(card) : goToStatement(card)"
         >
-          <!-- Mini cartão na cor do cartão -->
+          <!-- Mini cartão na cor do sistema (crédito neutro, benefício verde-água) -->
           <span
             class="flex h-8 w-[3.25rem] items-end justify-end overflow-hidden rounded-md px-1.5 py-1"
-            :style="{ background: card.color || '#3f3f46' }"
+            :class="isBenefitCard(card) ? 'bg-teal-600 dark:bg-teal-700' : 'bg-gray-700 dark:bg-gray-600'"
             aria-hidden="true"
           >
-            <img
+            <InstitutionLogo
               v-if="getSelectedAccount(card.default_payment_account_id)?.institutions?.logo_base64"
               :src="getSelectedAccount(card.default_payment_account_id).institutions.logo_base64"
-              alt=""
-              class="mr-auto h-5 w-5 self-start rounded object-cover"
+              class="mr-auto h-5 w-5 self-start rounded"
             />
             <CardBrandIcon :brand="card.brand" class="h-4 w-4 text-white/85" />
           </span>
@@ -584,11 +583,10 @@
         <!-- Header com Icone e Nome -->
         <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
           <div class="w-12 h-12 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
-            <img
+            <InstitutionLogo
               v-if="getSelectedAccount(viewModal.card.default_payment_account_id)?.institutions?.logo_base64"
               :src="getSelectedAccount(viewModal.card.default_payment_account_id).institutions.logo_base64"
-              alt=""
-              class="w-full h-full object-cover"
+              class="h-full w-full"
             />
             <CardBrandIcon v-else :brand="viewModal.card.brand" class="w-7 h-7 text-gray-400" />
           </div>
@@ -865,6 +863,7 @@
 </template>
 
 <script setup lang="ts">
+import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

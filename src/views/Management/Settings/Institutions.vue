@@ -48,9 +48,7 @@
             >
               <div class="flex items-start justify-between">
                 <div class="flex items-center gap-3 flex-1">
-                  <div class="w-12 h-12 rounded-lg bg-white flex items-center justify-center p-2">
-                    <img :src="institution.logo_base64" :alt="institution.name" class="w-full h-full object-contain" />
-                  </div>
+                  <InstitutionLogo :src="institution.logo_base64" :alt="institution.name" class="h-12 w-12 rounded-lg" />
                   <div class="flex-1">
                     <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
                       {{ institution.name }}
@@ -84,9 +82,7 @@
               @click="openViewModal(institution)"
             >
               <div class="flex items-center gap-3 flex-1">
-                <div class="w-12 h-12 rounded-lg bg-white flex items-center justify-center p-2">
-                  <img :src="institution.logo_base64" :alt="institution.name" class="w-full h-full object-contain" />
-                </div>
+                <InstitutionLogo :src="institution.logo_base64" :alt="institution.name" class="h-12 w-12 rounded-lg" />
                 <div class="flex-1">
                   <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
                     {{ institution.name }}
@@ -158,9 +154,7 @@
         <div v-if="viewModal.institution" class="space-y-4">
           <!-- Header com Logo e Nome -->
           <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
-            <div class="w-14 h-14 rounded-lg bg-white flex items-center justify-center p-2 shadow-sm shrink-0">
-              <img :src="viewModal.institution.logo_base64" :alt="viewModal.institution.name" class="w-full h-full object-contain" />
-            </div>
+            <InstitutionLogo :src="viewModal.institution.logo_base64" :alt="viewModal.institution.name" class="h-14 w-14 rounded-lg shadow-sm" />
             <div class="flex-1 min-w-0">
               <h2 class="text-lg font-bold text-gray-900 dark:text-white truncate">{{ viewModal.institution.name }}</h2>
               <span
@@ -244,6 +238,7 @@
 </template>
 
 <script setup lang="ts">
+import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import DOMPurify from 'dompurify';

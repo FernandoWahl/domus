@@ -155,7 +155,7 @@
           @keydown.enter="account.archived ? openViewModal(account) : goToAccountTransactions(account, '/transactions/statement')"
         >
           <span class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-base font-bold text-gray-600 dark:bg-white/[0.06] dark:text-gray-200">
-            <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="h-full w-full object-cover" />
+            <InstitutionLogo v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" class="h-full w-full" />
             <template v-else>{{ account.name.charAt(0).toUpperCase() }}</template>
           </span>
 
@@ -329,7 +329,7 @@
             <div class="relative">
               <span class="absolute left-0 top-1/2 -translate-y-1/2 border-r border-gray-200 px-3.5 py-3 text-gray-500 dark:border-gray-800 dark:text-gray-400">
                 <div v-if="modal.form.institution_id" class="w-5 h-5 rounded overflow-hidden">
-                  <img :src="getSelectedInstitution()?.logo_base64" alt="" class="w-full h-full object-cover" />
+                  <InstitutionLogo v-if="getSelectedInstitution()?.logo_base64" :src="getSelectedInstitution()!.logo_base64" class="h-full w-full" />
                 </div>
                 <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
@@ -369,7 +369,7 @@
                 >
                   <div 
                     class="w-6 h-6 rounded-lg overflow-hidden mr-3">
-                    <img :src="institution.logo_base64" alt="" class="w-full h-full object-cover" />
+                    <InstitutionLogo v-if="institution.logo_base64" :src="institution.logo_base64" class="h-full w-full" />
                   </div>
                   <span class="text-gray-900 dark:text-white">{{ institution.name }}</span>
                 </div>
@@ -467,11 +467,10 @@
           <!-- Header com Icone e Nome -->
           <div class="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl">
             <div class="w-12 h-12 rounded-lg bg-white dark:bg-gray-700 flex items-center justify-center shadow-sm shrink-0">
-               <img
+               <InstitutionLogo
                   v-if="viewModal.account.institutions?.logo_base64"
                   :src="viewModal.account.institutions.logo_base64"
-                  alt=""
-                  class="w-8 h-8 object-contain"
+                  class="h-full w-full rounded-lg"
                 />
                 <svg v-else class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
@@ -715,6 +714,7 @@
 </template>
 
 <script setup lang="ts">
+import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';

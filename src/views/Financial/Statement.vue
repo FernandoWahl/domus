@@ -158,7 +158,7 @@
 
       <!-- Cartão: identificação curta (limite e ações ficam no resumo) -->
       <div v-if="isCardStatement && currentCard" class="mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-        <img v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" alt="" class="h-6 w-6 rounded-md object-cover" />
+        <InstitutionLogo v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" class="h-6 w-6 rounded-md" />
         <CardBrandIcon v-else :brand="currentCard.brand" class="h-6 w-6" />
         <span class="font-semibold text-gray-900 dark:text-white">{{ currentCard.name }}</span>
         <span v-if="currentCard.last_4_digits" class="text-gray-500">•••• {{ currentCard.last_4_digits }}</span>
@@ -336,7 +336,7 @@
 
       <!-- Cartão: identificação curta (limite e ações ficam no resumo) -->
       <p v-if="isCardStatement && currentCard" class="mb-3 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-        <img v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" alt="" class="h-6 w-6 rounded-md object-cover" />
+        <InstitutionLogo v-if="currentCard.institutions?.logo_base64" :src="currentCard.institutions.logo_base64" class="h-6 w-6 rounded-md" />
         <CardBrandIcon v-else :brand="currentCard.brand" class="h-6 w-6" />
         <span class="font-semibold text-gray-900 dark:text-white">{{ currentCard.name }}</span>
         <span v-if="currentCard.last_4_digits" class="text-gray-500">•••• {{ currentCard.last_4_digits }}</span>
@@ -527,6 +527,7 @@
 </template>
 
 <script setup lang="ts">
+import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onMounted } from 'vue';
 

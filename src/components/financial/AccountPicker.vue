@@ -2,7 +2,7 @@
   <div ref="triggerRef" class="relative">
     <span class="absolute left-0 top-1/2 -translate-y-1/2 px-2.5 py-2 text-gray-500 dark:text-gray-400">
       <div v-if="selectedAccount" class="w-4 h-4 rounded overflow-hidden flex items-center justify-center">
-        <img v-if="selectedAccount.institutions?.logo_base64" :src="selectedAccount.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
+        <InstitutionLogo v-if="selectedAccount.institutions?.logo_base64" :src="selectedAccount.institutions.logo_base64" class="h-full w-full" />
         <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
         </svg>
@@ -55,7 +55,7 @@
           class="flex items-center px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
         >
           <div class="w-6 h-6 rounded-lg overflow-hidden mr-3 shrink-0">
-            <img v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
+            <InstitutionLogo v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" class="h-full w-full" />
             <svg v-else class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
             </svg>
@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 // Único seletor de conta do app (input com busca + logo da instituição) —
 // usado em todo formulário que escolhe conta, em vez de cada tela ter seu
 // próprio <select>. Saldo no combo respeita a preferência global de

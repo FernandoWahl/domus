@@ -5,7 +5,7 @@
       <button type="button" class="flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/[0.05]" aria-label="Voltar para cartões" @click="router.push('/credit-cards')">‹</button>
       <span
         class="flex h-9 w-14 shrink-0 items-end justify-end rounded-md px-1.5 py-1 text-[10px] font-bold text-white"
-        :style="{ background: card?.color || '#3f3f46' }"
+        :class="isBenefit ? 'bg-teal-600 dark:bg-teal-700' : 'bg-gray-700 dark:bg-gray-600'"
         aria-hidden="true"
       >{{ cardInitials }}</span>
       <div class="flex min-w-0 flex-col">

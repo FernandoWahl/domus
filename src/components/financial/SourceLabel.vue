@@ -3,17 +3,17 @@
     <!-- Conta: logo da instituição (mesmo do AccountPicker) -->
     <template v-if="kind === 'account'">
       <span class="w-5 h-5 shrink-0 rounded overflow-hidden flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-        <img v-if="account?.institutions?.logo_base64" :src="account.institutions.logo_base64" alt="" class="w-full h-full object-cover" />
+        <InstitutionLogo v-if="account?.institutions?.logo_base64" :src="account.institutions.logo_base64" class="h-full w-full" />
         <VIcon v-else name="fa-university" class="w-3 h-3 text-gray-400" />
       </span>
       <span class="truncate">{{ account?.name || fallbackName || 'Conta' }}</span>
     </template>
 
-    <!-- Cartão: bandeira sobre a cor do cartão + final -->
+    <!-- Cartão: bandeira sobre a cor do sistema + final -->
     <template v-else>
       <span
         class="w-5 h-5 shrink-0 rounded flex items-center justify-center"
-        :style="{ backgroundColor: card?.color || '#52525b' }"
+        :class="card?.card_type === 'benefit' ? 'bg-teal-600 dark:bg-teal-700' : 'bg-gray-700 dark:bg-gray-600'"
       >
         <VIcon :name="brandIcon(card?.brand)" class="w-3 h-3 text-white" />
       </span>
@@ -26,6 +26,7 @@
 </template>
 
 <script setup lang="ts">
+import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 // Conta ou cartão de uma transação com a identidade visual usada nos seletores
 // (logo da instituição / bandeira e cor do cartão). Busca pelo id com cache em
 // módulo — cada tela seleciona `accounts`/`credit_cards` de um jeito, e o
@@ -34,7 +35,7 @@ import { ref, watch } from 'vue';
 import { supabase } from '@/lib/supabase';
 
 interface AccountRow { id: string; name: string; institutions: { logo_base64: string | null } | null }
-interface CardRow { id: string; name: string; brand: string | null; color: string | null; last_4_digits: string | null }
+interface CardRow { id: string; name: string; brand: string | null; card_type: 'standard' | 'benefit' | null; last_4_digits: string | null }
 
 const accountCache = new Map<string, Promise<AccountRow | null>>();
 const cardCache = new Map<string, Promise<CardRow | null>>();
@@ -59,7 +60,7 @@ const loadAccount = (id: string) =>
 
 const loadCard = (id: string) =>
   cached(cardCache, id, async () => {
-    const { data, error } = await supabase.from('credit_cards').select('id, name, brand, color, last_4_digits').eq('id', id).maybeSingle();
+    const { data, error } = await supabase.from('credit_cards').select('id, name, brand, card_type, last_4_digits').eq('id', id).maybeSingle();
     if (error) throw error;
     return data as CardRow | null;
   });
