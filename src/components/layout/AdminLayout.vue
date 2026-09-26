@@ -7,7 +7,10 @@
       :class="isEmbedded ? '' : (isExpanded || isHovered ? 'lg:ml-[290px]' : 'lg:ml-[90px]')"
     >
       <app-header v-if="!isEmbedded" />
-      <div class="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+      <!-- pb extra: várias telas têm um FAB fixo em bottom-6 (56px + 24px de
+           folga) sobre o canto inferior direito — sem isso o fim da lista
+           fica embaixo do botão. -->
+      <div class="p-4 pb-24 mx-auto max-w-(--breakpoint-2xl) md:p-6 md:pb-24">
         <slot></slot>
       </div>
     </div>
