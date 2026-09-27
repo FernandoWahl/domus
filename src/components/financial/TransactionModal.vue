@@ -76,14 +76,26 @@
                     </div>
                     <div>
                       <label for="transaction-description" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Descrição</label>
-                      <input
-                        id="transaction-description"
-                        v-model="form.description"
-                        type="text"
-                        :required="form.type !== 'transfer'"
-                        :placeholder="form.type === 'transfer' ? 'Opcional' : 'Ex: Supermercado, Salário...'"
-                        class="h-12 w-full border-0 border-b border-gray-300 bg-transparent px-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-hidden focus:ring-0 dark:border-gray-600 dark:text-white sm:text-lg"
-                      />
+                      <!-- Descrição + IA dentro do campo, à direita (só ícone; texto no hover) -->
+                      <div class="relative">
+                        <input
+                          id="transaction-description"
+                          v-model="form.description"
+                          type="text"
+                          :required="form.type !== 'transfer'"
+                          :placeholder="form.type === 'transfer' ? 'Opcional' : 'Ex: Supermercado, Salário...'"
+                          class="h-12 w-full pr-11 border-0 border-b border-gray-300 bg-transparent px-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-hidden focus:ring-0 dark:border-gray-600 dark:text-white sm:text-lg"
+                        />
+                        <AiButton
+                          v-if="form.type !== 'transfer' && hasOpenRouterKey !== false"
+                          size="icon"
+                          class="absolute right-0 top-1/2 -translate-y-1/2"
+                          :loading="aiFilling"
+                          :disabled="!canAiFill(form.description)"
+                          :title="canAiFill(form.description) ? 'Preencher categoria e tags com IA' : 'Digite a descrição pra preencher categoria e tags com IA'"
+                          @click="handleAiFill"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -338,6 +350,8 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
+import AiButton from '@/components/ui/AiButton.vue';
+import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
 import { ref, computed, watch, onMounted } from 'vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'
@@ -398,7 +412,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'save', 'type-change']);
 
 const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { user } = useAuth();
 const { success, error: showError } = useToast();
 
@@ -535,6 +549,51 @@ watch(
   }
 );
 
+// IA: categoria + tags a partir da descrição (criar e editar). Sobrescreve
+// a categoria (o usuário pediu explicitamente); tags são somadas às atuais.
+const { aiFilling, suggest } = useTransactionAiFill();
+const handleAiFill = async () => {
+    if (!currentWorkspace.value || form.value.type === 'transfer' || !canAiFill(form.value.description)) return;
+    try {
+        const result = await suggest({
+            workspaceId: currentWorkspace.value.id,
+            description: form.value.description,
+            amount: Number(form.value.amount) || 0,
+            type: form.value.type === 'income' ? 'income' : 'expense',
+            notes: form.value.notes || '',
+        });
+        if (result.categoryId) form.value.category_id = result.categoryId;
+        for (const tag of result.tags) {
+            // Tag criada agora pela IA ainda não está na lista local.
+            if (!availableTags.value.some(t => t.id === tag.id)) availableTags.value.push({ id: tag.id, name: tag.name, color: '#64748b' });
+        }
+        form.value.tags = mergeTagIds(form.value.tags, result.tags);
+        const summary = describeAiFill(result);
+        if (summary) success(summary);
+        else showError('A IA não encontrou categoria nem tags pra essa descrição.');
+    } catch (err) {
+        showError(err instanceof Error ? err.message : 'Não foi possível falar com a IA agora.');
+    }
+};
+
+// Criação: conta principal (is_default) e, se o método for cartão, cartão
+// principal (is_main) — nunca sobrescreve o que já foi escolhido. Roda ao
+// abrir e de novo quando contas/cartões terminam de carregar.
+const mainAccountId = () => (accounts.value.find(a => (a as { is_default?: boolean }).is_default && !a.archived) ?? accounts.value.find(a => !a.archived))?.id ?? null;
+const mainCardId = () => (creditCards.value.find(c => (c as { is_main?: boolean }).is_main && !c.archived) ?? creditCards.value.find(c => !c.archived))?.id ?? null;
+const applyCreateDefaults = () => {
+    if (!props.isOpen || isEditing.value) return;
+    if (!paymentMethod.value && form.value.type !== 'transfer' && props.allowedMethods.includes('account')) {
+        paymentMethod.value = 'account';
+    }
+    if ((paymentMethod.value === 'account' || form.value.type === 'transfer') && !form.value.account_id) {
+        form.value.account_id = mainAccountId();
+    }
+    if (paymentMethod.value === 'credit_card' && form.value.type !== 'transfer' && !form.value.credit_card_id) {
+        form.value.credit_card_id = mainCardId();
+    }
+};
+
 const handlePaymentMethodChange = () => {
     // Clear selections when method changes
     if (paymentMethod.value === 'account') {
@@ -545,6 +604,7 @@ const handlePaymentMethodChange = () => {
         form.value.account_id = null;
         form.value.credit_card_id = null;
     }
+    applyCreateDefaults();
 };
 
 const closeModal = () => {
@@ -555,7 +615,7 @@ const fetchDependencies = async () => {
     if (!currentWorkspace.value) return;
 
     try {
-        const { data: cats } = await supabase.from('categories').select('*').or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`).order('name');
+        const { data: cats } = await supabase.from('categories_resolved').select('*').eq('workspace_id', currentWorkspace.value.id).order('name');
         if (cats) categories.value = cats;
 
         const { data: accs } = await supabase.from('accounts').select('*, institutions(logo_base64)').eq('workspace_id', currentWorkspace.value.id).order('is_default', { ascending: false }).order('name');
@@ -567,6 +627,7 @@ const fetchDependencies = async () => {
         const { data: tags } = await supabase.from('tags').select('*').eq('workspace_id', currentWorkspace.value.id).order('name');
         if (tags) availableTags.value = tags;
 
+        applyCreateDefaults();
     } catch (err) {
         console.error('Error fetching dependencies:', err);
     }
@@ -1156,6 +1217,7 @@ watch(() => props.isOpen, (newVal) => {
                     paymentMethod.value = '';
                 }
             }
+            applyCreateDefaults();
         }
 
         setTimeout(() => amountInput.value?.focus(), 100);
@@ -1170,6 +1232,7 @@ watch(() => form.value.type, (newType) => {
         paymentMethod.value = 'account';
         form.value.credit_card_id = null;
     }
+    applyCreateDefaults();
 
     emit('type-change', newType);
 });

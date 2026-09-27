@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
+import { buildCategoryHints, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
 
 // Categoriza por IA, em lote, TODAS as transações pendentes (category_id
 // null) do workspace — não só as recém-importadas. Mesma lógica/prompt do
@@ -66,9 +66,9 @@ serve(async (req) => {
     }
 
     const { data: categories } = await supabaseClient
-      .from('categories')
-      .select('id, name, type, ai_instructions')
-      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+      .from('categories_resolved')
+      .select('id, name, type, ai_instructions, system_key')
+      .eq('workspace_id', workspaceId).eq('is_hidden', false)
 
     const ai = await getWorkspaceAi(workspaceId)
     if (!ai.configured('classification')) {
@@ -94,9 +94,7 @@ serve(async (req) => {
       notes: (t.notes || '') as string,
     }))
 
-    const categoryHints = Array.from(
-      new Map((categories ?? []).map((c) => [c.name, { name: c.name, aiInstructions: c.ai_instructions }])).values(),
-    )
+    const categoryHints = buildCategoryHints(categories ?? [])
 
     let categorized = 0
     if (pendingRows.length > 0 && categoryHints.length > 0) {

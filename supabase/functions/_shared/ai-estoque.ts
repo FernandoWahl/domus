@@ -22,6 +22,44 @@ export interface EstoqueTagHint {
 
 export interface EstoqueLocationHint {
   name: string
+  aiInstructions?: string | null
+}
+
+// Marca como vai no prompt dos itens: nome + dica (estoque_brands.ai_instructions)
+// quando houver — ajuda a IA a categorizar/etiquetar itens da marca.
+export function brandLabel(name: string | null | undefined, aiInstructions?: string | null): string {
+  if (!name) return ''
+  const hint = aiInstructions?.trim()
+  return hint ? `${name} (${hint})` : name
+}
+
+// Chave de comparação de nome de marca: sem caixa, espaço extra nem acento
+// ("ype" digitado no Cato bate com "Ypê" cadastrada).
+const brandKey = (value: string) => normalize(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+// As telas (web e app) mandam só o NOME da marca pras sugestões de 1 item —
+// aqui resolve a dica cadastrada (match por nome normalizado, no workspace).
+// Best-effort: qualquer falha devolve só o nome, sem travar a sugestão.
+// deno-lint-ignore no-explicit-any
+export async function resolveBrandLabel(supabase: any, workspaceId: string, brandName: string): Promise<string> {
+  const name = brandName.trim()
+  if (!name) return ''
+  try {
+    const { data, error } = await supabase
+      .from('estoque_brands')
+      .select('name, ai_instructions')
+      .eq('workspace_id', workspaceId)
+    if (error) {
+      console.error('Erro ao buscar dica da marca:', error.message)
+      return name
+    }
+    const key = brandKey(name)
+    const match = (data ?? []).find((b: { name: string }) => brandKey(b.name) === key)
+    return match ? brandLabel(match.name, match.ai_instructions) : name
+  } catch (err) {
+    console.error('Erro ao buscar dica da marca:', err)
+    return name
+  }
 }
 
 export interface EstoqueItemRow {
@@ -144,12 +182,12 @@ export async function suggestEstoqueLocationForBatch(
   const prompt = [
     'Você escolhe onde guardar itens de estoque doméstico (despensa, produtos de limpeza, higiene etc) dentro',
     'de casa. Para cada item numerado abaixo, escolha o local mais adequado usando o nome EXATAMENTE como',
-    'aparece na lista de locais disponíveis. Se nenhum local da lista fizer sentido pro item, ou não houver',
+    'aparece na lista de locais disponíveis (ignore a "dica" no nome — ela só ajuda a decidir). Se nenhum local da lista fizer sentido pro item, ou não houver',
     'informação suficiente pra decidir, use uma string vazia "". Nunca invente um nome de local que não esteja',
     'na lista.',
     '',
     'Locais disponíveis:',
-    ...locations.map((l) => `- ${l.name}`),
+    ...locations.map((l) => (l.aiInstructions ? `- ${l.name} (dica: ${l.aiInstructions})` : `- ${l.name}`)),
     '',
     'Itens:',
     ...batch.map(itemLine),

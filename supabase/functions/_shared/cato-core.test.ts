@@ -7,7 +7,7 @@
 // Rodar: deno test supabase/functions/_shared/cato-core.test.ts
 
 import { assertEquals, assertRejects } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
-import { buildCommitHandlers } from './cato-core.ts'
+import { buildCommitHandlers, canMergeIntoLote, parseUnitPrice } from './cato-core.ts'
 import { makeFakeSupabase } from './test-utils/fake-supabase.ts'
 
 const WORKSPACE_A = 'workspace-a'
@@ -17,9 +17,9 @@ function seedDb() {
   return {
     transactions: [{ id: 'tx-b', workspace_id: WORKSPACE_B, amount: 100, type: 'expense', invoice_id: null }],
     subscriptions: [{ id: 'sub-b', workspace_id: WORKSPACE_B, name: 'Netflix' }],
-    categories: [{ id: 'cat-b', workspace_id: WORKSPACE_B, name: 'Mercado' }],
+    categories: [{ id: 'cat-b', workspace_id: WORKSPACE_B, system_key: null, name: 'Mercado' }] as any[],
     tags: [{ id: 'tag-b', workspace_id: WORKSPACE_B, name: 'Casa' }],
-    estoque_lotes: [{ id: 'lote-b', workspace_id: WORKSPACE_B, quantity: 5 }],
+    estoque_lotes: [{ id: 'lote-b', workspace_id: WORKSPACE_B, quantity: 5 }] as any[],
     estoque_movements: [] as any[],
     accounts: [{ id: 'acc-b', workspace_id: WORKSPACE_B }],
     credit_cards: [{ id: 'card-b', workspace_id: WORKSPACE_B }],
@@ -79,6 +79,101 @@ Deno.test('F-02 estoque_entry (lote existente) rejeita lote de outro workspace',
   assertEquals(db.estoque_lotes[0].quantity, 5) // não foi incrementado
 })
 
+// ---- unit_price na entrada de estoque pelo Cato ----
+
+Deno.test('parseUnitPrice aceita só preço positivo e arredonda em centavos', () => {
+  assertEquals(parseUnitPrice(5.49), 5.49)
+  assertEquals(parseUnitPrice('5.49'), 5.49)
+  assertEquals(parseUnitPrice(5.499), 5.5)
+  assertEquals(parseUnitPrice(0), null)
+  assertEquals(parseUnitPrice(-1), null)
+  assertEquals(parseUnitPrice('abc'), null)
+  assertEquals(parseUnitPrice(''), null)
+  assertEquals(parseUnitPrice(null), null)
+  assertEquals(parseUnitPrice(undefined), null)
+})
+
+Deno.test('canMergeIntoLote só soma quando o preço não muda', () => {
+  assertEquals(canMergeIntoLote(null, null), true)
+  assertEquals(canMergeIntoLote(4.99, null), true) // sem preço informado: mantém o do lote
+  assertEquals(canMergeIntoLote('5.49', 5.49), true) // numeric do PostgREST vem como string
+  assertEquals(canMergeIntoLote(4.99, 5.49), false)
+  assertEquals(canMergeIntoLote(null, 5.49), false) // lote sem preço não ganha preço de outra compra
+})
+
+Deno.test('estoque_entry soma no lote existente com mesmo preço sem alterar o preço', async () => {
+  const db = seedDb()
+  db.estoque_lotes.push({ id: 'lote-a', workspace_id: WORKSPACE_A, quantity: 2, item_id: 'item-a', unit_price: 5.49 })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  const res = await handlers.estoque_entry({ item_id: 'item-a', lote_id: 'lote-a', quantity: 3, unit_price: 5.49, item_name: 'Leite' })
+  assertEquals(res, '3 adicionado ao lote existente de "Leite" a R$ 5.49/un.')
+  assertEquals(db.estoque_lotes.filter((l) => l.item_id === 'item-a').length, 1)
+  assertEquals(db.estoque_lotes.find((l) => l.id === 'lote-a')?.quantity, 5)
+  assertEquals(db.estoque_lotes.find((l) => l.id === 'lote-a')?.unit_price, 5.49)
+})
+
+Deno.test('estoque_entry sem preço soma no lote existente e mantém o preço dele', async () => {
+  const db = seedDb()
+  db.estoque_lotes.push({ id: 'lote-a', workspace_id: WORKSPACE_A, quantity: 2, item_id: 'item-a', unit_price: 4.99 })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  const res = await handlers.estoque_entry({ item_id: 'item-a', lote_id: 'lote-a', quantity: 1, item_name: 'Leite' })
+  assertEquals(res, '1 adicionado ao lote existente de "Leite".')
+  assertEquals(db.estoque_lotes.find((l) => l.id === 'lote-a')?.quantity, 3)
+  assertEquals(db.estoque_lotes.find((l) => l.id === 'lote-a')?.unit_price, 4.99)
+})
+
+Deno.test('estoque_entry com preço diferente do lote cria lote novo e preserva o preço antigo', async () => {
+  const db = seedDb()
+  db.estoque_lotes.push({ id: 'lote-a', workspace_id: WORKSPACE_A, quantity: 2, item_id: 'item-a', unit_price: 4.99 })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  const res = await handlers.estoque_entry({ item_id: 'item-a', lote_id: 'lote-a', quantity: 3, unit_price: 5.49, item_name: 'Leite' })
+  assertEquals(res, 'Novo lote de 3 criado pra "Leite" a R$ 5.49/un.')
+  const oldLote = db.estoque_lotes.find((l) => l.id === 'lote-a')
+  assertEquals(oldLote?.quantity, 2)
+  assertEquals(oldLote?.unit_price, 4.99)
+  const newLote = db.estoque_lotes.find((l) => l.item_id === 'item-a' && l.id !== 'lote-a')
+  assertEquals(newLote?.workspace_id, WORKSPACE_A)
+  assertEquals(newLote?.quantity, 3)
+  assertEquals(newLote?.unit_price, 5.49)
+  assertEquals(db.estoque_movements.filter((m) => m.lote_id === newLote?.id).length, 1)
+})
+
+Deno.test('estoque_entry sem lote_id cria lote novo com unit_price', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  const res = await handlers.estoque_entry({ item_id: 'item-a', lote_id: null, quantity: 4, unit_price: 6.2, item_name: 'Leite' })
+  assertEquals(res, 'Novo lote de 4 criado pra "Leite" a R$ 6.20/un.')
+  const newLote = db.estoque_lotes.find((l) => l.item_id === 'item-a')
+  assertEquals(newLote?.workspace_id, WORKSPACE_A)
+  assertEquals(newLote?.unit_price, 6.2)
+})
+
+Deno.test('estoque_entry de item novo passa unit_price pra RPC, sem update separado no lote', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  const res = await handlers.estoque_entry({
+    item_id: null,
+    new_item: { name: 'Leite', ean: null, brand_id: null, category_id: null, unit: 'un', product_catalog_id: null, source: 'manual', off_nutrition: null },
+    lote_id: null, quantity: 6, unit_price: 5.49, expiration_date: null, notes: null,
+  })
+  assertEquals(res, 'Item "Leite" criado com 6 Unidade a R$ 5.49/un.')
+  assertEquals(fake.rpcCalls.length, 1)
+  assertEquals(fake.rpcCalls[0].name, 'upsert_estoque_item_with_lote')
+  assertEquals(fake.rpcCalls[0].args.p_workspace_id, WORKSPACE_A)
+  assertEquals(fake.rpcCalls[0].args.p_unit_price, 5.49)
+  assertEquals(fake.calls.filter((c) => c.table === 'estoque_lotes' && c.op === 'update').length, 0)
+})
+
 // ---- F-03: insert de payload cru (incluindo workspace_id do chamador) ----
 
 Deno.test('F-03 create_category ignora workspace_id vindo do payload e usa o do chamador', async () => {
@@ -118,11 +213,33 @@ Deno.test('F-04 rename_category/delete_category rejeitam categoria de outro work
   const fake = makeFakeSupabase(db)
   const handlers = buildCommitHandlers(fake, WORKSPACE_A)
 
-  await handlers.rename_category({ category_id: 'cat-b', new_name: 'Hackeada' })
+  await assertRejects(() => handlers.rename_category({ category_id: 'cat-b', new_name: 'Hackeada' }))
   assertEquals(db.categories[0].name, 'Mercado')
 
   await handlers.delete_category({ category_id: 'cat-b', name: 'Mercado' })
   assertEquals(db.categories.length, 1)
+
+  await assertRejects(() => handlers.delete_category({ category_id: 'cat-b', name: 'Mercado', hide: true }))
+})
+
+Deno.test('rename/delete de categoria padrão pelo Cato vira personalização do workspace, sem tocar na global', async () => {
+  const db: any = seedDb()
+  db.categories.push({ id: 'cat-global', workspace_id: null, system_key: null, name: 'Alimentação' })
+  db.categories.push({ id: 'cat-sys', workspace_id: null, system_key: 'transfer_out', name: 'Transferência' })
+  db.category_overrides = []
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.rename_category({ category_id: 'cat-global', new_name: 'Comida' })
+  assertEquals(db.categories.find((c: any) => c.id === 'cat-global').name, 'Alimentação')
+  assertEquals(db.category_overrides[0].workspace_id, WORKSPACE_A)
+  assertEquals(db.category_overrides[0].name, 'Comida')
+
+  assertEquals(await handlers.delete_category({ category_id: 'cat-global', name: 'Comida', hide: true }), 'Categoria "Comida" ocultada neste espaço.')
+  assertEquals(db.categories.some((c: any) => c.id === 'cat-global'), true) // não apagou a global
+  assertEquals(typeof db.category_overrides[0].hidden_at, 'string')
+
+  await assertRejects(() => handlers.rename_category({ category_id: 'cat-sys', new_name: 'Pix' }))
 })
 
 Deno.test('F-04 rename_tag/delete_tag rejeitam tag de outro workspace', async () => {

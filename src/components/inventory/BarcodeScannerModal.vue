@@ -356,7 +356,7 @@ const handleCode = async (ean: string) => {
   try {
     const { data: existing, error } = await supabase
       .from('estoque_items')
-      .select('*, categories(name, icon_slug, color), estoque_brands(name), estoque_locations(name)')
+      .select('*, categories:category_resolved(name, icon_slug, color), estoque_brands(name), estoque_locations(name)')
       .eq('workspace_id', currentWorkspace.value.id)
       .eq('ean', ean)
       .maybeSingle();

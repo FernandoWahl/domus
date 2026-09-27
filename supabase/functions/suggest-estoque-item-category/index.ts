@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { normalize, suggestEstoqueCategoriesForBatch } from '../_shared/ai-estoque.ts'
+import { normalize, resolveBrandLabel, suggestEstoqueCategoriesForBatch } from '../_shared/ai-estoque.ts'
 
 // Sugere categoria por IA pra 1 item de estoque — botão "IA" ao lado do
 // CategoryPicker em ItemModal.vue, mesmo espírito de suggest-transaction-category
@@ -62,10 +62,10 @@ serve(async (req) => {
     if (!membership) return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
 
     const { data: categories } = await supabaseClient
-      .from('categories')
+      .from('categories_resolved')
       .select('id, name, ai_instructions')
       .eq('type', 'estoque')
-      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+      .eq('workspace_id', workspaceId).eq('is_hidden', false)
 
     const categoryList = categories ?? []
     if (categoryList.length === 0) return jsonResponse({ categoryId: null, categoryName: null })
@@ -75,7 +75,7 @@ serve(async (req) => {
 
     const categoryHints = categoryList.map((c) => ({ name: c.name, aiInstructions: c.ai_instructions }))
     const suggestions = await suggestEstoqueCategoriesForBatch(
-      [{ rowNumber: 1, id: 'single', name, brand, notes }],
+      [{ rowNumber: 1, id: 'single', name, brand: await resolveBrandLabel(supabaseClient, workspaceId, brand), notes }],
       categoryHints,
       ai,
       workspaceId,

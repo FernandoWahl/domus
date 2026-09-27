@@ -533,7 +533,7 @@ const invoiceAgendaItem = (inv: any, overdue: boolean): AgendaItem => {
   };
 };
 
-const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories (name, color)';
+const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color)';
 
 const loadGoals = async (workspaceId: string) => {
   const { data: goalRows, error: goalsErr } = await supabase
@@ -607,7 +607,7 @@ const fetchAll = async () => {
       supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevDate.getFullYear(), prevDate.getMonth()), p_workspace_id: workspaceId }),
       supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).gte('date', range.start).lte('date', range.end),
-      supabase.from('transactions').select('amount, fees, type, account_id, credit_card_id, categories (name)').eq('workspace_id', workspaceId).in('type', ['income', 'expense']).gte('date', prevRange.start).lte('date', prevRange.end),
+      supabase.from('transactions').select('amount, fees, type, account_id, credit_card_id, categories:category_resolved(name)').eq('workspace_id', workspaceId).in('type', ['income', 'expense']).gte('date', prevRange.start).lte('date', prevRange.end),
       // Pendentes de conta com data antes de hoje (qualquer mês): atrasadas.
       supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).eq('done', false).is('credit_card_id', null).not('account_id', 'is', null)
         .in('type', ['income', 'expense']).lt('date', `${today}T00:00:00.000Z`).order('date', { ascending: true }).limit(100),

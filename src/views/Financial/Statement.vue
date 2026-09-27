@@ -104,15 +104,13 @@
             <DropdownMenu
               v-if="hasOpenRouterKey !== false"
               root-class="relative shrink-0"
-              buttonClass="h-11 flex items-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+              :buttonClass="AI_TRIGGER_CLASS"
               menuClass="absolute right-0 top-full mt-2 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
             >
               <template #icon>
-                <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
+                <ActionIcon name="ai" />
                 <span>IA</span>
-                <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
               </template>
               <template #menu>
                 <button
@@ -510,6 +508,7 @@ import TransactionDetailsModal from '@/components/financial/TransactionDetailsMo
 import { dayRange, effectiveDayKey, monthRange } from '@/utils/dateRange';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import Button from '@/components/ui/Button.vue';
+import { AI_TRIGGER_CLASS } from '@/components/ui/aiStyles';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
 import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
@@ -1614,7 +1613,7 @@ const fetchTransactions = async () => {
       .from('transactions')
       .select(`
         *,
-        categories (id, name, color, icon_slug, parent_id),
+        categories:category_resolved(id, name, color, icon_slug, parent_id),
         accounts:accounts!transactions_account_id_fkey (id, name),
         credit_cards (id, name, brand, last_4_digits),
         invoices (id, month, year, status),
@@ -1664,7 +1663,7 @@ const fetchTransactions = async () => {
       if (ids.length) {
         const { data: credits, error: creditsError } = await supabase
           .from('transactions')
-          .select(`*, categories (id, name, color, icon_slug, parent_id), credit_cards (id, name, brand, last_4_digits), transaction_tags ( tags ( id, name, color ) )`)
+          .select(`*, categories:category_resolved(id, name, color, icon_slug, parent_id), credit_cards (id, name, brand, last_4_digits), transaction_tags ( tags ( id, name, color ) )`)
           .in('id', ids);
         if (creditsError) throw creditsError;
         const seen = new Set(rows.map((r) => r.id));

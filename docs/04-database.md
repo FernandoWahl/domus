@@ -57,6 +57,7 @@ erDiagram
 | Tabela | Descrição |
 |---|---|
 | `categories` | Hierárquica (`parent_id`), `type` income/expense/both. `workspace_id` nulo = categoria global. |
+| `category_overrides` | Personalização de categoria **global** por workspace: `name`, `color`, `icon_slug`, `is_essential`, `ai_instructions` (null = usa o da global) e `hidden_at` (ocultar só no workspace). Id continua o da global — transações/orçamentos não mudam. Restaurar padrão = apagar a linha. Categoria de sistema (`categories.system_key`: transferência, ajuste de saldo, cartão/fatura, estorno, benefício) só aceita cor/ícone/instrução — trigger `validate_category_override`. |
 | `tags` | Etiquetas transversais, N:N com transações via `transaction_tags`. |
 | `budgets` | Aponta pra `category_id` **OU** `tag_id` (nunca os dois). Limite absoluto (`amount_limit`) ou percentual da renda (`percentage_of_income`). |
 | `subscriptions` | Recorrência (`monthly`/`yearly`/`weekly`) processada por `process_subscriptions()`. |
@@ -72,6 +73,10 @@ erDiagram
 
 - **`budget_status`** — status de gasto atual por orçamento (soma transações do mês vs. limite). `security_invoker=true`.
 - **`monthly_category_spending`** (materialized) — soma de gastos por categoria/mês, recursiva sobre a hierarquia de categorias (soma subcategorias na categoria raiz). Populada com `WITH DATA` no momento da migration; precisa de `REFRESH MATERIALIZED VIEW` para refletir transações novas (nenhum job automático configurado ainda — ver [06](./06-status-e-pendencias.md)).
+
+- **`categories_resolved`** (`security_invoker`) — o que as telas, o app e as functions leem: uma linha por workspace × categoria (própria ou global) com o override aplicado, `is_global`, `is_customized`, `is_hidden` (própria ou do pai), `system_key`. Subcategoria **herda a cor** da principal. Filtrar sempre por `workspace_id`; seletores usam `is_hidden = false`.
+- **Relacionamento computado `category_resolved(<tabela>)`** — embed do PostgREST pras tabelas com `category_id` (`transactions`, `budgets`, `subscriptions`, `recurrences`, `goals`, `estoque_items`): `select=*,categories:category_resolved(name,color)` devolve a categoria resolvida pro workspace da linha, no mesmo formato do embed antigo.
+- Buscas por **nome de sistema** (`'Pagamento Cartão'`, `'Ajuste de Saldo'`...) continuam na tabela base `categories` — o nome de sistema é travado.
 
 ## Funções (RPC)
 

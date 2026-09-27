@@ -6,10 +6,7 @@
 
 | # | Item | Grupo | Por quê |
 |---|---|---|---|
-| 1 | Conciliação automática com Open Finance | Funcionalidade | Hoje a divergência de saldo só é resolvida com "Ajuste de Saldo" manual |
-| 2 | Projeção de saldo 30/90 dias | Funcionalidade | Usa pendentes/parcelas/assinaturas que a nova regra de saldo já trata |
-| 3 | Nota fiscal → transação + estoque | IA | Aproveita o preço por lote recém-criado |
-| 4 | Cato cuidando do estoque pelo Telegram | IA | O código do Cato já cria lotes; falta só o campo de preço |
+| 1 | ~~Cato cuidando do estoque pelo Telegram~~ — **feito** | IA | Preço por unidade gravado no lote |
 
 ---
 
@@ -23,9 +20,7 @@
 
 ### Saldo e contas
 
-- **Conciliação automática com Open Finance** — comparar o saldo informado pelo banco (`accounts.pluggy_synced_balance`) com o saldo calculado e alertar divergência, em vez de depender de ajuste manual.
 - **"Saldo Inicial" com data escolhida** — hoje ele é datado na criação da conta; transações lançadas com data anterior também somam, o que gera dúvida se o saldo inicial já as incluía (caso observado na conta Caixinha Mercado Pago).
-- **Projeção de saldo 30/90 dias** — curva de saldo futuro por conta somando pendentes, parcelas, assinaturas e faturas, com alerta de saldo negativo ou de estouro do limite (`accounts.overdraft_limit`).
 - **Regras fixas de categorização** — ex.: descrição contém "UBER" → categoria Transporte. Roda antes da IA: sem custo e previsível.
 
 ### Uso compartilhado e app
@@ -45,9 +40,8 @@
 
 ## 2. Uso de IA
 
-- **Nota fiscal → transação + estoque** — foto do cupom ou QR code da NFC-e gera a despesa e os lotes com preço unitário de cada item.
+- ~~**Cato cuidando do estoque pelo Telegram**~~ — **feito**. "acabou o leite" dá baixa; "comprei 6 leites a 5,49" cria o lote com preço. `supabase/functions/_shared/cato-core.ts` aceita `unit_price` na ferramenta `propose_estoque_entry` e grava no lote. Item novo passa o preço direto pra `upsert_estoque_item_with_lote` (`p_unit_price`, migration `20260926030000_add_unit_price_to_upsert_estoque_item.sql`), na mesma transação. Só soma num lote existente (mesma validade) quando o preço é igual ou não foi informado; preço diferente cria lote novo, pra não apagar o preço anterior do `estoque_price_history`.
 - **Previsão de quando o item acaba** — consumo médio a partir de `estoque_movements`; o item entra na lista de compras antes de zerar.
-- **Cato cuidando do estoque pelo Telegram** — "acabou o leite" dá baixa; "comprei 6 leites a 5,49" cria o lote com preço. `supabase/functions/_shared/cato-core.ts` já insere lotes; falta aceitar `unit_price`.
 - **Resumo semanal do Cato no Telegram** — gastos da semana, desvios, contas que vencem e itens vencendo, usando a infraestrutura de notificações já existente.
 - **Receitas com itens perto de vencer** — cruza lotes vencendo com os dados do Open Food Facts já salvos no item.
 - **Conciliação assistida** — quando o saldo não bate com o banco, a IA aponta transações que provavelmente faltam ou estão duplicadas.

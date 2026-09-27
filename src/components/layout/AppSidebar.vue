@@ -452,11 +452,14 @@ const menuGroups = [
         name: "Instituições",
         path: "/settings/institutions",
       },
-      {
-        icon: "fa-file-upload",
-        name: "Importar Transações",
-        path: "/transactions/import",
-      },
+      // Importação escondida do menu enquanto a tela está sem manutenção — a
+      // rota /transactions/import continua existindo (acesso direto pela URL).
+      // Pra voltar, é só descomentar.
+      // {
+      //   icon: "fa-file-upload",
+      //   name: "Importar Transações",
+      //   path: "/transactions/import",
+      // },
       {
         icon: PlugInIcon,
         name: "Configurações",

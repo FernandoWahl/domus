@@ -7,7 +7,7 @@
   >
     <svg class="h-4 w-4 shrink-0 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
       <path v-if="current.kind === 'large_transaction'" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-      <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      <path v-else stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
     </svg>
     <p class="min-w-0 flex-1 text-gray-700 dark:text-gray-300">{{ current.text }}</p>
     <button
@@ -38,7 +38,7 @@
     class="flex items-center gap-2.5 rounded-xl border border-dashed border-gray-200 px-3.5 py-2.5 text-sm dark:border-white/[0.08]"
   >
     <svg class="h-4 w-4 shrink-0 text-brand-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
     </svg>
     <p class="min-w-0 flex-1 text-gray-500 dark:text-gray-400">Configure sua chave de IA pra receber avisos de gasto fora do padrão.</p>
     <router-link to="/settings/openrouter" class="shrink-0 font-medium text-brand-600 hover:underline dark:text-brand-400">

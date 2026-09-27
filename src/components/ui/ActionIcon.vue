@@ -21,6 +21,8 @@
 //   settings Gerenciar, Configurar
 //   star     Padrão, Tornar padrão
 //   pay      Pagar, Adiantar   stop      Encerrar
+//   ai       Qualquer ação que chama IA (Gerar com IA, Sugerir, Categorizar)
+//            — sempre via AiButton ou AI_TRIGGER_CLASS (aiStyles.ts)
 import { computed } from 'vue';
 import { ACTION_ICON_PATHS, type ActionIconName } from './actionIcons';
 

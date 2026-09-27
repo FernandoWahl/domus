@@ -13,6 +13,7 @@
     </div>
     <NotificationContainer />
     <WorkspaceSelector />
+    <CatoSpotlight v-if="!isEmbedded" />
     <ToastContainer />
   </div>
 </template>
@@ -23,6 +24,7 @@ import AppHeader from './AppHeader.vue'
 import NotificationContainer from '../common/NotificationContainer.vue'
 import WorkspaceSelector from '../common/WorkspaceSelector.vue'
 import ToastContainer from '../common/ToastContainer.vue'
+import CatoSpotlight from '../chat/CatoSpotlight.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useEmbedded } from '@/composables/useEmbedded'
 import Backdrop from './Backdrop.vue'

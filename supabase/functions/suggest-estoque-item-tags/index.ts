@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { resolveOrCreateTags, suggestEstoqueTagsForBatch, type NewTagBudget, type Tag } from '../_shared/ai-estoque.ts'
+import { resolveBrandLabel, resolveOrCreateTags, suggestEstoqueTagsForBatch, type NewTagBudget, type Tag } from '../_shared/ai-estoque.ts'
 
 // Sugere tags por IA pra 1 item de estoque — botão "IA" ao lado do
 // TagMultiSelect em ItemModal.vue, mesmo espírito de suggest-transaction-tags.
@@ -71,7 +71,7 @@ serve(async (req) => {
 
     const tagHints = tagList.map((t) => ({ name: t.name, aiInstructions: t.ai_instructions }))
     const suggestions = await suggestEstoqueTagsForBatch(
-      [{ rowNumber: 1, id: 'single', name, brand, notes }],
+      [{ rowNumber: 1, id: 'single', name, brand: await resolveBrandLabel(supabaseClient, workspaceId, brand), notes }],
       tagHints,
       ai,
       workspaceId,

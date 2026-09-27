@@ -75,7 +75,7 @@
                 class="w-9 h-5 rounded-full transition-colors duration-200 relative after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:border-gray-600"
                 :class="useAiCategorization ? 'bg-brand-500 after:translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
               ></span>
-              <span class="text-sm text-gray-600 dark:text-gray-300">Sugerir categorias por IA</span>
+              <span class="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300"><ActionIcon name="ai" class="text-brand-600 dark:text-brand-400" />Sugerir categorias por IA</span>
             </label>
           </div>
 
@@ -209,22 +209,13 @@
                             @update:model-value="handleCategoryChange(row, $event)"
                           />
                         </div>
-                        <button
+                        <AiButton
                           v-if="hasOpenRouterKey !== false"
-                          type="button"
-                          :disabled="aiSuggestingRows[row.rowNumber]"
-                          @click="handleSuggestCategoryForRow(row)"
+                          size="icon"
+                          :loading="aiSuggestingRows[row.rowNumber]"
                           title="Sugerir categoria com IA"
-                          class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
-                        >
-                          <svg v-if="aiSuggestingRows[row.rowNumber]" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                          </svg>
-                          <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                          </svg>
-                        </button>
+                          @click="handleSuggestCategoryForRow(row)"
+                        />
                         <span
                           v-if="row.categorySource === 'ai'"
                           class="inline-flex items-center rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
@@ -246,22 +237,13 @@
                         <div class="w-44">
                           <TagMultiSelect :model-value="row.tagIds" :options="tags" @update:model-value="row.tagIds = $event" />
                         </div>
-                        <button
+                        <AiButton
                           v-if="hasOpenRouterKey !== false"
-                          type="button"
-                          :disabled="aiSuggestingTagsRows[row.rowNumber]"
-                          @click="handleSuggestTagsForRow(row)"
+                          size="icon"
+                          :loading="aiSuggestingTagsRows[row.rowNumber]"
                           title="Sugerir tags com IA"
-                          class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
-                        >
-                          <svg v-if="aiSuggestingTagsRows[row.rowNumber]" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-                          </svg>
-                          <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                          </svg>
-                        </button>
+                          @click="handleSuggestTagsForRow(row)"
+                        />
                       </div>
                     </td>
                     <td class="px-3 py-3">
@@ -292,6 +274,7 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
+import AiButton from '@/components/ui/AiButton.vue';
 defineOptions({
   name: 'TransactionsImport'
 })
@@ -440,9 +423,9 @@ const fetchDependencies = async () => {
     .order('name')
   if (cards) creditCards.value = cards as CreditCardOption[]
   const { data: cats } = await supabase
-    .from('categories')
+    .from('categories_resolved')
     .select('id, name, type, color, icon_slug, parent_id')
-    .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
+    .eq('workspace_id', currentWorkspace.value.id)
     .order('name')
   if (cats) categories.value = cats as CategoryOption[]
   const { data: tagRows } = await supabase
@@ -590,9 +573,10 @@ const handleDownloadTemplate = async () => {
   downloadingTemplate.value = true
   try {
     const { data: cats } = await supabase
-      .from('categories')
+      .from('categories_resolved')
       .select('name, type')
-      .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
+      .eq('workspace_id', currentWorkspace.value.id)
+      .eq('is_hidden', false)
       .order('name')
     const { data: tags } = await supabase.from('tags').select('name').eq('workspace_id', currentWorkspace.value.id).order('name')
 

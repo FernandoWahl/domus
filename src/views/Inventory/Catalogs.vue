@@ -20,8 +20,9 @@
             ]"
           />
 
-          <div class="flex-1 max-w-md w-full">
-            <div class="relative">
+          <!-- Busca + IA juntos (IA colada na busca, não na ponta da linha) -->
+          <div class="flex flex-1 max-w-md w-full items-center gap-2">
+            <div class="relative flex-1 min-w-0">
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -29,7 +30,7 @@
                 v-model="searchQuery"
                 type="text"
                 :placeholder="activeTab === 'locations' ? 'Buscar localizações...' : 'Buscar marcas...'"
-                class="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
               />
               <button
                 v-if="searchQuery"
@@ -42,6 +43,39 @@
                 </svg>
               </button>
             </div>
+
+            <!-- IA — ações em lote sobre o cadastro da aba atual, mesmo padrão do menu "IA" de Tags -->
+            <DropdownMenu
+              v-if="hasOpenRouterKey !== false && currentList.length > 0"
+              root-class="relative shrink-0"
+              :buttonClass="AI_TRIGGER_CLASS"
+              menuClass="absolute right-0 top-full mt-2 z-40 w-60 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
+            >
+              <template #icon>
+                <ActionIcon name="ai" />
+                <span>IA</span>
+                <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+              </template>
+              <template #menu>
+                <button
+                  :disabled="enriching !== null || withoutDescription === 0"
+                  @click="handleFillDescriptions"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="fa-file-alt" class="w-4 h-4 shrink-0 text-gray-400" />
+                  <span class="flex-1">{{ enriching === 'descriptions' ? 'Preenchendo...' : 'Preencher descrições' }}</span>
+                  <span v-if="withoutDescription > 0" class="text-xs text-gray-400">{{ withoutDescription }}</span>
+                </button>
+                <button
+                  :disabled="enriching !== null"
+                  @click="colorsConfirm = true"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="md-palette" class="w-4 h-4 shrink-0 text-gray-400" />
+                  {{ enriching === 'colors' ? 'Escolhendo cores...' : 'Escolher cores' }}
+                </button>
+              </template>
+            </DropdownMenu>
           </div>
         </div>
       </div>
@@ -94,6 +128,33 @@
 
         <ColorSwatchPicker v-model="modal.form.color" />
 
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Instruções pra IA (opcional)
+            </label>
+            <AiButton
+              v-if="hasOpenRouterKey !== false"
+              :loading="describing"
+              :disabled="!modal.form.name.trim()"
+              @click="handleGenerateDescription"
+            >
+              {{ describing ? 'Gerando...' : 'Gerar com IA' }}
+            </AiButton>
+          </div>
+          <textarea
+            v-model="modal.form.ai_instructions"
+            rows="2"
+            :placeholder="activeTab === 'locations' ? 'Ex: refrigerados, laticínios, carnes e sobras' : 'Ex: produtos de limpeza, lava-louças e sabão em pó'"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm"
+          ></textarea>
+          <p class="text-xs text-gray-500 mt-1">
+            {{ activeTab === 'locations'
+              ? 'Ajuda a IA a sugerir onde guardar cada item — nunca é obrigatório.'
+              : 'Ajuda a IA a categorizar e etiquetar os itens dessa marca — nunca é obrigatório.' }}
+          </p>
+        </div>
+
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -121,6 +182,18 @@
         </p>
       </template>
     </ConfirmModal>
+
+    <ConfirmModal
+      :show="colorsConfirm"
+      title="Escolher cores com IA"
+      :message="`A IA vai escolher uma cor pra cada ${noun.singular} (${currentList.length} no total), pelo nome e pela descrição. As cores atuais serão substituídas.`"
+      confirm-label="Escolher cores"
+      confirming-label="Escolhendo..."
+      variant="default"
+      :loading="enriching === 'colors'"
+      @cancel="colorsConfirm = false"
+      @confirm="handleChooseColors"
+    />
   </AdminLayout>
 
 </template>
@@ -143,19 +216,24 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import AiButton from '@/components/ui/AiButton.vue';
+import ActionIcon from '@/components/ui/ActionIcon.vue';
+import DropdownMenu from '@/components/common/DropdownMenu.vue';
+import { AI_TRIGGER_CLASS } from '@/components/ui/aiStyles';
+import { useCatalogEnrich, describeFillResult, describeColorsResult, type CatalogEntity, type CatalogEnrichMode } from '@/composables/useCatalogEnrich';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 
-const { currentWorkspace } = storeToRefs(useWorkspaceStore());
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(useWorkspaceStore());
 const { success: toastSuccess, error: toastError } = useToast();
 const route = useRoute();
 const router = useRouter();
 
-interface Row { id: string; name: string; color: string | null; created_at: string; usage_count: number }
+interface Row { id: string; name: string; color: string | null; ai_instructions: string | null; created_at: string; usage_count: number }
 
 const activeTab = ref<'locations' | 'brands'>('locations');
-const tableName = computed(() => (activeTab.value === 'locations' ? 'estoque_locations' : 'estoque_brands'));
+const tableName = computed<CatalogEntity>(() => (activeTab.value === 'locations' ? 'estoque_locations' : 'estoque_brands'));
 
 const loading = ref(false);
 const locations = ref<Row[]>([]);
@@ -169,12 +247,12 @@ const filteredList = computed(() => {
   return currentList.value.filter((row) => row.name.toLowerCase().includes(q));
 });
 
-const modal = ref<{ show: boolean; loading: boolean; isEdit: boolean; row: Row | null; form: { name: string; color: string } }>({
+const modal = ref<{ show: boolean; loading: boolean; isEdit: boolean; row: Row | null; form: { name: string; color: string; ai_instructions: string } }>({
   show: false,
   loading: false,
   isEdit: false,
   row: null,
-  form: { name: '', color: '#6366f1' },
+  form: { name: '', color: '#6366f1', ai_instructions: '' },
 });
 const modalTitle = computed(() => {
   const noun = activeTab.value === 'locations' ? 'Localização' : 'Marca';
@@ -192,12 +270,12 @@ const fetchAll = async () => {
     const [locRes, brandRes] = await Promise.all([
       supabase
         .from('estoque_locations')
-        .select('id, name, color, created_at, estoque_items!estoque_items_location_id_fkey(id)')
+        .select('id, name, color, ai_instructions, created_at, estoque_items!estoque_items_location_id_fkey(id)')
         .eq('workspace_id', currentWorkspace.value.id)
         .order('name'),
       supabase
         .from('estoque_brands')
-        .select('id, name, color, created_at, estoque_items!estoque_items_brand_id_fkey(id)')
+        .select('id, name, color, ai_instructions, created_at, estoque_items!estoque_items_brand_id_fkey(id)')
         .eq('workspace_id', currentWorkspace.value.id)
         .order('name'),
     ]);
@@ -213,11 +291,11 @@ const fetchAll = async () => {
 };
 
 const openCreateModal = () => {
-  modal.value = { show: true, loading: false, isEdit: false, row: null, form: { name: '', color: '#6366f1' } };
+  modal.value = { show: true, loading: false, isEdit: false, row: null, form: { name: '', color: '#6366f1', ai_instructions: '' } };
 };
 
 const openEditModal = (row: Row) => {
-  modal.value = { show: true, loading: false, isEdit: true, row, form: { name: row.name, color: row.color || '#6366f1' } };
+  modal.value = { show: true, loading: false, isEdit: true, row, form: { name: row.name, color: row.color || '#6366f1', ai_instructions: row.ai_instructions || '' } };
 };
 
 const closeModal = () => {
@@ -246,7 +324,12 @@ const handleSave = async () => {
   if (!currentWorkspace.value || !modal.value.form.name.trim()) return;
   modal.value.loading = true;
   try {
-    const payload = { workspace_id: currentWorkspace.value.id, name: modal.value.form.name.trim(), color: modal.value.form.color || null };
+    const payload = {
+      workspace_id: currentWorkspace.value.id,
+      name: modal.value.form.name.trim(),
+      color: modal.value.form.color || null,
+      ai_instructions: modal.value.form.ai_instructions.trim() || null,
+    };
     const { error } = modal.value.isEdit && modal.value.row
       ? await supabase.from(tableName.value).update(payload).eq('id', modal.value.row.id)
       : await supabase.from(tableName.value).insert(payload);
@@ -277,6 +360,53 @@ const handleDelete = async () => {
   } finally {
     deleteModal.value.loading = false;
   }
+};
+
+// IA (enrich-catalog, via useCatalogEnrich) — atua no cadastro da aba atual.
+const { enriching, describing, enrich, describe } = useCatalogEnrich();
+const colorsConfirm = ref(false);
+const noun = computed(() => (activeTab.value === 'locations'
+  ? { singular: 'localização', plural: 'localizações' }
+  : { singular: 'marca', plural: 'marcas' }));
+const withoutDescription = computed(() => currentList.value.filter((r) => !r.ai_instructions?.trim()).length);
+
+const handleGenerateDescription = async () => {
+  const name = modal.value.form.name.trim();
+  if (!currentWorkspace.value || !name) return;
+  try {
+    const description = await describe(currentWorkspace.value.id, tableName.value, name);
+    if (description) modal.value.form.ai_instructions = description;
+    else toastError('A IA não devolveu uma descrição. Tente de novo.');
+  } catch (err) {
+    toastError(err instanceof Error ? err.message : 'Não foi possível gerar a descrição.');
+  }
+};
+
+const runEnrich = async (mode: CatalogEnrichMode) => {
+  if (!currentWorkspace.value || enriching.value) return null;
+  try {
+    return await enrich(currentWorkspace.value.id, tableName.value, mode);
+  } catch (err) {
+    toastError(err instanceof Error ? err.message : 'Não foi possível falar com a IA agora.');
+    return null;
+  }
+};
+
+const handleFillDescriptions = async () => {
+  const r = await runEnrich('descriptions');
+  if (!r) return;
+  await fetchAll();
+  const message = describeFillResult(r, noun.value);
+  if (message) toastSuccess(message);
+  else toastError('Nenhuma descrição preenchida — a IA não devolveu descrições desta vez. Tente de novo.');
+};
+
+const handleChooseColors = async () => {
+  const r = await runEnrich('colors');
+  colorsConfirm.value = false;
+  if (!r) return;
+  await fetchAll();
+  toastSuccess(describeColorsResult(r, noun.value));
 };
 
 watch(activeTab, () => { searchQuery.value = ''; });

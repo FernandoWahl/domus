@@ -46,7 +46,13 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}))
     const workspaceId = body.workspaceId?.toString()
     const name = (body.name ?? '').toString()
-    const type = body.type === 'income' ? 'receita' : body.type === 'both' ? 'receita ou despesa' : 'despesa'
+    // Tipo legível pro prompt. Transferência vem da tela (system_key transfer_*
+    // da categoria ou do pai) — movimentação entre contas, não gasto/receita.
+    const TYPE_LABELS: Record<string, string> = {
+      income: 'receita', expense: 'despesa', both: 'receita ou despesa', estoque: 'item de estoque doméstico', goal: 'objetivo financeiro',
+    }
+    const type = body.isTransfer ? 'transferência' : (TYPE_LABELS[body.type] ?? 'despesa')
+    const parentName = (body.parentName ?? '').toString().trim()
 
     if (!workspaceId) {
       return jsonResponse({ error: 'workspaceId é obrigatório' }, 400)
@@ -72,13 +78,14 @@ serve(async (req) => {
     }
 
     const prompt = [
-      `Uma categoria de transações financeiras pessoais chamada "${name}" (tipo: ${type}) vai ser usada`,
+      `Uma categoria de transações financeiras pessoais chamada "${name}"${parentName ? `, subcategoria de "${parentName}"` : ''} (tipo: ${type}) vai ser usada`,
       'por outra IA pra decidir automaticamente se uma transação encaixa nela, só pelo nome do',
       'estabelecimento/descrição.',
       '',
       'Escreva uma dica curta (no máximo 20 palavras), em português, com exemplos de estabelecimentos,',
       'palavras-chave ou padrões de descrição típicos que deveriam cair nessa categoria. Só a dica em',
       'texto corrido, sem introdução, sem aspas, sem markdown.',
+      ...(type === 'transferência' ? ['É movimentação entre contas ou com outras pessoas: deixe claro que não é compra nem salário.'] : []),
     ].join('\n')
 
     const aiResult = await aiChat(ai, 'short_text', {

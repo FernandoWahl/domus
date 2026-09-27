@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { resolveOrCreateTags, suggestEstoqueTagsForRows, type EstoqueItemRow, type NewTagBudget, type Tag } from '../_shared/ai-estoque.ts'
+import { brandLabel, resolveOrCreateTags, suggestEstoqueTagsForRows, type EstoqueItemRow, type NewTagBudget, type Tag } from '../_shared/ai-estoque.ts'
 
 // Sugere tags por IA, em lote, pra TODOS os itens de estoque do workspace que
 // ainda não têm nenhuma tag (estoque_item_tags) — botão "IA > Sugerir tags"
@@ -86,8 +86,8 @@ serve(async (req) => {
     const brandIds = Array.from(new Set(pendingItems.map((i) => i.brand_id).filter((id): id is string => !!id)))
     const brandNameById = new Map<string, string>()
     if (brandIds.length > 0) {
-      const { data: brands } = await supabaseClient.from('estoque_brands').select('id, name').in('id', brandIds)
-      for (const b of brands ?? []) brandNameById.set(b.id, b.name)
+      const { data: brands } = await supabaseClient.from('estoque_brands').select('id, name, ai_instructions').in('id', brandIds)
+      for (const b of brands ?? []) brandNameById.set(b.id, brandLabel(b.name, b.ai_instructions))
     }
 
     const pendingRows: EstoqueItemRow[] = pendingItems.map((item, idx) => ({

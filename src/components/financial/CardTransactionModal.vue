@@ -69,13 +69,25 @@
                     <!-- Description -->
                     <div class="col-span-1 sm:col-span-2">
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Descrição</label>
-                      <input
-                        v-model="form.description"
-                        type="text"
-                        required
-                        placeholder="Ex: Supermercado, Estorno de compra..."
-                        class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
-                      />
+                      <!-- Descrição + IA dentro do campo, à direita (só ícone; texto no hover) -->
+                      <div class="relative">
+                        <input
+                          v-model="form.description"
+                          type="text"
+                          required
+                          placeholder="Ex: Supermercado, Estorno de compra..."
+                          class="w-full pl-3 pr-12 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                        />
+                        <AiButton
+                          v-if="hasOpenRouterKey !== false"
+                          size="icon"
+                          class="absolute right-1 top-1/2 -translate-y-1/2"
+                          :loading="aiFilling"
+                          :disabled="!canAiFill(form.description)"
+                          :title="canAiFill(form.description) ? 'Preencher categoria e tags com IA' : 'Digite a descrição pra preencher categoria e tags com IA'"
+                          @click="handleAiFill"
+                        />
+                      </div>
                     </div>
                 </div>
 
@@ -365,6 +377,8 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
+import AiButton from '@/components/ui/AiButton.vue';
+import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
 import { ref, computed, watch, onMounted } from 'vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'
@@ -423,7 +437,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'save']);
 
 const workspaceStore = useWorkspaceStore();
-const { currentWorkspace } = storeToRefs(workspaceStore);
+const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { user } = useAuth();
 const { success, error: showError } = useToast();
 
@@ -661,6 +675,42 @@ const handleCreditCardSelect = (cardId: string | null) => {
     loadInvoiceOptions(cardId);
 };
 
+// Criação sem cartão pré-definido: já vem com o cartão principal (is_main).
+// Roda ao abrir e de novo quando os cartões terminam de carregar; nunca
+// troca um cartão já escolhido.
+const applyDefaultCard = () => {
+    if (!props.isOpen || isEditing.value || props.presetCreditCardId || form.value.credit_card_id) return;
+    const main = creditCards.value.find(c => (c as { is_main?: boolean; archived?: boolean }).is_main && !(c as { archived?: boolean }).archived)
+        ?? creditCards.value.find(c => !(c as { archived?: boolean }).archived);
+    if (main) handleCreditCardSelect(main.id);
+};
+
+// IA: categoria + tags a partir da descrição (criar e editar). Sobrescreve
+// a categoria (pedido explícito); tags são somadas às atuais.
+const { aiFilling, suggest } = useTransactionAiFill();
+const handleAiFill = async () => {
+    if (!currentWorkspace.value || !canAiFill(form.value.description)) return;
+    try {
+        const result = await suggest({
+            workspaceId: currentWorkspace.value.id,
+            description: form.value.description,
+            amount: Number(form.value.amount) || 0,
+            type: form.value.type,
+            notes: form.value.notes || '',
+        });
+        if (result.categoryId) form.value.category_id = result.categoryId;
+        for (const tag of result.tags) {
+            if (!availableTags.value.some(t => t.id === tag.id)) availableTags.value.push({ id: tag.id, name: tag.name, color: '#64748b' });
+        }
+        form.value.tags = mergeTagIds(form.value.tags, result.tags);
+        const summary = describeAiFill(result);
+        if (summary) success(summary);
+        else showError('A IA não encontrou categoria nem tags pra essa descrição.');
+    } catch (err) {
+        showError(err instanceof Error ? err.message : 'Não foi possível falar com a IA agora.');
+    }
+};
+
 const getBrandIcon = (brand: string) => {
     return `fa-cc-${brand?.toLowerCase() || 'visa'}`;
 };
@@ -674,7 +724,7 @@ const fetchDependencies = async () => {
     if (!currentWorkspace.value) return;
 
     try {
-        const { data: cats } = await supabase.from('categories').select('*').or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`).order('name');
+        const { data: cats } = await supabase.from('categories_resolved').select('*').eq('workspace_id', currentWorkspace.value.id).order('name');
         if (cats) categories.value = cats;
 
         const { data: cards } = await supabase.from('credit_cards').select('*').eq('workspace_id', currentWorkspace.value.id).order('is_main', { ascending: false }).order('name');
@@ -683,6 +733,7 @@ const fetchDependencies = async () => {
         const { data: tags } = await supabase.from('tags').select('*').eq('workspace_id', currentWorkspace.value.id).order('name');
         if (tags) availableTags.value = tags;
 
+        applyDefaultCard();
     } catch (err) {
         console.error('Error fetching dependencies:', err);
     }
@@ -1136,6 +1187,7 @@ watch(() => props.isOpen, (newVal) => {
             removeExistingReceipt.value = false;
 
             loadInvoiceOptions(form.value.credit_card_id);
+            applyDefaultCard();
 
             // Prefill vindo do "Reajustar Fatura" (Cartões): tenta achar uma
             // categoria de ajuste já existente pro tipo — se não achar,

@@ -1,6 +1,20 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+// Id da categoria de sistema "Ajuste de Saldo" (entrada/saída) — cache por
+// execução. null se não existir (lançamento segue sem categoria).
+const adjustCategoryCache = new Map<string, string | null>()
+// deno-lint-ignore no-explicit-any
+async function adjustCategoryId(supabase: any, type: 'income' | 'expense'): Promise<string | null> {
+  const key = type === 'income' ? 'balance_adjust_in' : 'balance_adjust_out'
+  if (adjustCategoryCache.has(key)) return adjustCategoryCache.get(key) ?? null
+  const { data, error } = await supabase.from('categories').select('id').eq('system_key', key).maybeSingle()
+  if (error) console.error('Erro ao buscar categoria de ajuste:', error.message)
+  const id = data?.id ?? null
+  if (!error) adjustCategoryCache.set(key, id)
+  return id
+}
+
 // Sincroniza uma conexão Pluggy (Item): busca contas + cartões + transações
 // e grava em accounts/credit_cards/transactions. Só leitura do lado da Pluggy
 // — nada é escrito de volta no banco do usuário.
@@ -411,7 +425,10 @@ serve(async (req) => {
             amount: 0,
             type: 'income',
             date: new Date().toISOString(),
-            merchant_name: 'Saldo Inicial'
+            merchant_name: 'Saldo Inicial',
+            // Saldo inicial não é receita real: categoria de sistema "Ajuste
+            // de Saldo" (mesma regra do upsert_account).
+            category_id: await adjustCategoryId(supabaseClient, 'income'),
           })
           .select('id')
           .single()
@@ -477,11 +494,17 @@ serve(async (req) => {
           ? new Date(new Date(earliestDate).getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
           : accountRow.created_at
 
-        await supabaseClient.from('transactions').update({
-          amount: Math.abs(delta),
-          type: delta >= 0 ? 'income' : 'expense',
-          date: reconciliationDate
-        }).eq('id', accountRow.initial_balance_transaction_id)
+        const newType = delta >= 0 ? 'income' : 'expense'
+        const changes: Record<string, unknown> = { amount: Math.abs(delta), type: newType, date: reconciliationDate }
+        // Tipo trocou: a categoria de ajuste acompanha (entrada/saída).
+        // Categoria escolhida pelo usuário, ou nula, fica como está.
+        const { data: initialRow } = await supabaseClient
+          .from('transactions').select('category_id').eq('id', accountRow.initial_balance_transaction_id).maybeSingle()
+        const adjustIds = [await adjustCategoryId(supabaseClient, 'income'), await adjustCategoryId(supabaseClient, 'expense')]
+        if (initialRow?.category_id && adjustIds.includes(initialRow.category_id)) {
+          changes.category_id = await adjustCategoryId(supabaseClient, newType)
+        }
+        await supabaseClient.from('transactions').update(changes).eq('id', accountRow.initial_balance_transaction_id)
       }
     }
 
@@ -494,6 +517,6 @@ serve(async (req) => {
     })
 
   } catch (error) {
-    return jsonResponse({ error: error.message }, 500)
+    return jsonResponse({ error: error instanceof Error ? error.message : 'Erro interno' }, 500)
   }
 })

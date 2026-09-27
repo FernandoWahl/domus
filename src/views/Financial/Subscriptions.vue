@@ -389,7 +389,7 @@ const goToTransactions = async (subscription: any) => {
       .from('transactions')
       .select(`
         id, date, merchant_name, amount, type, account_id, credit_card_id,
-        categories (id, name, color, icon_slug),
+        categories:category_resolved(id, name, color, icon_slug),
         accounts:accounts!transactions_account_id_fkey (name),
         credit_cards (name),
         transaction_tags ( tags (id, name, color) )
@@ -417,7 +417,7 @@ const openTransactionDetail = async (txId: string) => {
     .from('transactions')
     .select(`
       *,
-      categories (id, name, color, icon_slug),
+      categories:category_resolved(id, name, color, icon_slug),
       accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),
@@ -833,7 +833,7 @@ const fetchSubscriptions = async () => {
       .from('subscriptions')
       .select(`
         *,
-        categories(name, icon_slug, color),
+        categories:category_resolved(name, icon_slug, color),
         accounts(name, institutions(name, logo_base64)),
         credit_cards(name, brand, institutions(name, logo_base64))
       `)
@@ -895,9 +895,9 @@ const fetchCategories = async () => {
 
   try {
     const { data, error } = await supabase
-      .from('categories')
+      .from('categories_resolved')
       .select('id, name, type, icon_slug, color, parent_id')
-      .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
+      .eq('workspace_id', currentWorkspace.value.id)
       .order('name');
 
     if (error) throw error;

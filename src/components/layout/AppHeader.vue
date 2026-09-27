@@ -7,7 +7,7 @@
   >
     <div class="flex w-full items-center gap-2 px-3 py-3">
       <button
-        @click="toggleMobileSidebar"
+        @click="handleMenuClick"
         class="flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 dark:text-gray-400"
         :class="isMobileOpen ? 'bg-gray-100 dark:bg-gray-800' : ''"
         :aria-label="isMobileOpen ? 'Fechar menu' : 'Abrir menu'"
@@ -45,13 +45,52 @@
         </svg>
       </button>
       <HeaderLogo />
+      <span class="flex-1"></span>
+      <!-- Cato: abre o spotlight com a conversa atual; vira "fechar" quando aberto. -->
+      <button
+        v-if="!isChatPage"
+        type="button"
+        class="relative flex h-11 w-11 items-center justify-center rounded-lg transition-colors"
+        :class="isCatoOpen ? 'bg-brand-500 text-gray-950' : 'bg-brand-500/10 text-brand-500'"
+        :aria-label="isCatoOpen ? 'Fechar Cato' : hasUnread ? 'Pergunte ao Cato (nova resposta)' : 'Pergunte ao Cato'"
+        :aria-expanded="isCatoOpen"
+        @click="handleCatoClick"
+      >
+        <svg v-if="isCatoOpen" class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+        <VIcon v-else name="fa-comments" class="size-5" />
+        <span
+          v-if="hasUnread && !isCatoOpen"
+          class="absolute right-1.5 top-1.5 size-2.5 rounded-full border-2 border-white bg-brand-500 dark:border-gray-900"
+          aria-hidden="true"
+        ></span>
+      </button>
     </div>
   </header>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import { useSidebar } from '@/composables/useSidebar'
+import { useCatoConversation } from '@/composables/useCatoConversation'
 import HeaderLogo from './header/HeaderLogo.vue'
 
+const route = useRoute()
 const { toggleMobileSidebar, isMobileOpen } = useSidebar()
+const { isOpen: isCatoOpen, hasUnread, toggle: toggleCato, close: closeCato } = useCatoConversation()
+
+// Na tela do Chat a conversa já está em tela cheia.
+const isChatPage = computed(() => route.path === '/chat')
+
+const handleMenuClick = () => {
+  closeCato()
+  toggleMobileSidebar()
+}
+
+const handleCatoClick = () => {
+  isMobileOpen.value = false
+  toggleCato()
+}
 </script>

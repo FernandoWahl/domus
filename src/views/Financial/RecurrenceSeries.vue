@@ -234,7 +234,7 @@ const load = async () => {
     const [{ data: info, error: infoError }, { data: txs, error: txError }] = await Promise.all([
       supabase
         .from('recurrences')
-        .select('id, kind, type, merchant_name, period, interval_days, start_number, total_count, active, ended_at, credit_card_id, accounts!recurrences_account_id_fkey(name), destination:accounts!recurrences_destination_account_id_fkey(name), credit_cards(name), categories(name)')
+        .select('id, kind, type, merchant_name, period, interval_days, start_number, total_count, active, ended_at, credit_card_id, accounts!recurrences_account_id_fkey(name), destination:accounts!recurrences_destination_account_id_fkey(name), credit_cards(name), categories:category_resolved(name)')
         .eq('id', id)
         .maybeSingle(),
       supabase

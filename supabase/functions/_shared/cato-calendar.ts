@@ -190,8 +190,8 @@ const resolveCost = async (supabase: any, workspaceId: string, args: any) => {
   let category_id: string | null = null
   let categoryName: string | null = null
   if (args.category_name) {
-    const { data: cats } = await supabase.from('categories').select('id, name')
-      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', 'expense').ilike('name', `%${args.category_name}%`)
+    const { data: cats } = await supabase.from('categories_resolved').select('id, name')
+      .eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', 'expense').ilike('name', `%${args.category_name}%`)
     if (cats?.length) { category_id = cats[0].id; categoryName = cats[0].name }
   }
   return {

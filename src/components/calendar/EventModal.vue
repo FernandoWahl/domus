@@ -318,7 +318,7 @@ const loadOptions = async () => {
     const [acc, crd, cat] = await Promise.all([
       supabase.from('accounts').select('id, name').eq('workspace_id', ws).eq('archived', false).order('is_default', { ascending: false }).order('name'),
       supabase.from('credit_cards').select('id, name').eq('workspace_id', ws).eq('archived', false).order('name'),
-      supabase.from('categories').select('id, name').eq('type', 'expense').or(`workspace_id.eq.${ws},workspace_id.is.null`).order('name'),
+      supabase.from('categories_resolved').select('id, name').eq('type', 'expense').eq('workspace_id', ws).eq('is_hidden', false).order('name'),
     ]);
     if (acc.error) throw acc.error;
     if (crd.error) throw crd.error;

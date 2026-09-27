@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { normalize, suggestEstoqueCategoriesForRows, type EstoqueItemRow } from '../_shared/ai-estoque.ts'
+import { brandLabel, normalize, suggestEstoqueCategoriesForRows, type EstoqueItemRow } from '../_shared/ai-estoque.ts'
 
 // Categoriza por IA, em lote, TODOS os itens de estoque pendentes
 // (category_id null) do workspace — botão "IA > Categorizar pendentes" no
@@ -61,10 +61,10 @@ serve(async (req) => {
     if (!membership) return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
 
     const { data: categories } = await supabaseClient
-      .from('categories')
+      .from('categories_resolved')
       .select('id, name, ai_instructions')
       .eq('type', 'estoque')
-      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+      .eq('workspace_id', workspaceId).eq('is_hidden', false)
     const categoryList = categories ?? []
 
     const ai = await getWorkspaceAi(workspaceId)
@@ -81,8 +81,8 @@ serve(async (req) => {
     const brandIds = Array.from(new Set(pendingItems.map((i) => i.brand_id).filter((id): id is string => !!id)))
     const brandNameById = new Map<string, string>()
     if (brandIds.length > 0) {
-      const { data: brands } = await supabaseClient.from('estoque_brands').select('id, name').in('id', brandIds)
-      for (const b of brands ?? []) brandNameById.set(b.id, b.name)
+      const { data: brands } = await supabaseClient.from('estoque_brands').select('id, name, ai_instructions').in('id', brandIds)
+      for (const b of brands ?? []) brandNameById.set(b.id, brandLabel(b.name, b.ai_instructions))
     }
 
     const pendingRows: EstoqueItemRow[] = pendingItems.map((item, idx) => ({

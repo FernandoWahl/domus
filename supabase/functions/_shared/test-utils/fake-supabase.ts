@@ -1,5 +1,5 @@
 // Client Supabase fake, em memória — só o suficiente do query builder
-// (.from/.select/.update/.delete/.insert/.eq/.in/.or/.order/.limit/
+// (.from/.select/.update/.delete/.insert/.upsert/.eq/.in/.or/.order/.limit/
 // .single/.maybeSingle + thenable direto) pra rodar os testes de regressão
 // de isolamento de tenant sem precisar de um Supabase local. Não simula
 // `.or()` de verdade (passa direto) nem RLS — só o suficiente pra provar que
@@ -9,7 +9,7 @@ type Row = Record<string, any>
 
 export interface FakeCall {
   table: string
-  op: 'select' | 'update' | 'delete' | 'insert'
+  op: 'select' | 'update' | 'delete' | 'insert' | 'upsert'
   filters: Record<string, any>
   payload?: any
 }
@@ -28,6 +28,7 @@ export function makeFakeSupabase(tables: Record<string, Row[]>) {
     const filters: Record<string, any> = {}
     let op: FakeCall['op'] = 'select'
     let payload: any
+    let conflictKeys: string[] = []
 
     function resolve() {
       calls.push({ table, op, filters: { ...filters }, payload })
@@ -47,6 +48,19 @@ export function makeFakeSupabase(tables: Record<string, Row[]>) {
         tables[table] = rows.filter((r) => !rowMatches(r, filters))
         return { data: null, error: null, count: before - tables[table].length }
       }
+      if (op === 'upsert') {
+        // Mesmo efeito do ON CONFLICT DO UPDATE do PostgREST: atualiza só as
+        // colunas enviadas na linha que bate nas chaves de conflito.
+        const items = Array.isArray(payload) ? payload : [payload]
+        const out = items.map((p) => {
+          const existing = rows.find((r) => conflictKeys.every((k) => r[k] === p[k]))
+          if (existing) return Object.assign(existing, p)
+          const created = { id: crypto.randomUUID(), ...p }
+          rows.push(created)
+          return created
+        })
+        return { data: out, error: null }
+      }
       if (op === 'insert') {
         const inserted = (Array.isArray(payload) ? payload : [payload]).map((p) => ({ id: crypto.randomUUID(), ...p }))
         rows.push(...inserted)
@@ -57,7 +71,7 @@ export function makeFakeSupabase(tables: Record<string, Row[]>) {
 
     const chain: any = {
       select() {
-        if (op !== 'insert') op = 'select'
+        if (op !== 'insert' && op !== 'upsert') op = 'select'
         return chain
       },
       update(p: any) {
@@ -72,6 +86,12 @@ export function makeFakeSupabase(tables: Record<string, Row[]>) {
       insert(p: any) {
         op = 'insert'
         payload = p
+        return chain
+      },
+      upsert(p: any, opts?: { onConflict?: string }) {
+        op = 'upsert'
+        payload = p
+        conflictKeys = (opts?.onConflict || 'id').split(',').map((k) => k.trim())
         return chain
       },
       eq(col: string, val: any) {
@@ -109,10 +129,17 @@ export function makeFakeSupabase(tables: Record<string, Row[]>) {
     return chain
   }
 
+  // RPC não é simulada (devolve data null), só registrada pra asserção dos args.
+  const rpcCalls: { name: string; args?: any }[] = []
+
   return {
     from: (table: string) => builder(table),
-    rpc: async (_name: string, _args?: any) => ({ data: null, error: null }),
+    rpc: async (name: string, args?: any) => {
+      rpcCalls.push({ name, args })
+      return { data: null, error: null }
+    },
     calls,
+    rpcCalls,
     tables,
   }
 }

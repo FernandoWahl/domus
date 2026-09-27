@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { normalize, suggestEstoqueLocationForBatch } from '../_shared/ai-estoque.ts'
+import { normalize, resolveBrandLabel, suggestEstoqueLocationForBatch } from '../_shared/ai-estoque.ts'
 
 // Sugere localização por IA pra 1 item de estoque — mesmo espírito de
 // suggest-estoque-item-category (1 chamada por clique/scan, ação opt-in).
@@ -60,7 +60,7 @@ serve(async (req) => {
 
     const { data: locations } = await supabaseClient
       .from('estoque_locations')
-      .select('id, name')
+      .select('id, name, ai_instructions')
       .eq('workspace_id', workspaceId)
 
     const locationList = locations ?? []
@@ -69,9 +69,9 @@ serve(async (req) => {
     const ai = await getWorkspaceAi(workspaceId)
     if (!ai.configured('classification')) return notConfiguredResponse(corsHeaders)
 
-    const locationHints = locationList.map((l) => ({ name: l.name }))
+    const locationHints = locationList.map((l) => ({ name: l.name, aiInstructions: l.ai_instructions }))
     const suggestions = await suggestEstoqueLocationForBatch(
-      [{ rowNumber: 1, id: 'single', name, brand, notes }],
+      [{ rowNumber: 1, id: 'single', name, brand: await resolveBrandLabel(supabaseClient, workspaceId, brand), notes }],
       locationHints,
       ai,
       workspaceId,

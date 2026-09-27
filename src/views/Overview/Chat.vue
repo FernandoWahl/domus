@@ -734,6 +734,8 @@ const sendMessage = async () => {
     const isNewConversation = !conversationId.value;
     if (data.conversationId && !conversationId.value) {
       conversationId.value = data.conversationId;
+      // Conversa nova vira a "atual" também para o spotlight do Cato (⌘K).
+      saveToLocalStorage();
     }
 
     messages.value.push({
@@ -1033,68 +1035,3 @@ watch(currentWorkspace, async (newWorkspace) => {
   }
 }, { immediate: true });
 </script>
-
-<style scoped>
-/* Estilo compacto pro markdown da resposta do Cato — a tipografia padrão do
-   Tailwind (@tailwindcss/typography) não está registrada no projeto e, de
-   qualquer forma, os espaçamentos dela são grandes demais pra uma bolha de
-   chat pequena. */
-.chat-markdown :deep(p) {
-  margin: 0;
-}
-.chat-markdown :deep(p + p) {
-  margin-top: 0.5rem;
-}
-.chat-markdown :deep(strong) {
-  font-weight: 600;
-  color: inherit;
-}
-.chat-markdown :deep(em) {
-  font-style: italic;
-}
-.chat-markdown :deep(ul),
-.chat-markdown :deep(ol) {
-  margin: 0.5rem 0;
-  padding-left: 1.25rem;
-}
-.chat-markdown :deep(ul) {
-  list-style: disc;
-}
-.chat-markdown :deep(ol) {
-  list-style: decimal;
-}
-.chat-markdown :deep(li) {
-  margin: 0.15rem 0;
-}
-.chat-markdown :deep(li > p) {
-  display: inline;
-}
-.chat-markdown :deep(a) {
-  color: var(--color-brand-400, #fbbf24);
-  text-decoration: underline;
-}
-.chat-markdown :deep(code) {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 0.25rem;
-  padding: 0.1rem 0.35rem;
-  font-size: 0.85em;
-  font-family: ui-monospace, monospace;
-}
-.chat-markdown :deep(pre) {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  overflow-x: auto;
-  margin: 0.5rem 0;
-}
-.chat-markdown :deep(pre code) {
-  background: none;
-  padding: 0;
-}
-.chat-markdown :deep(blockquote) {
-  border-left: 3px solid currentColor;
-  opacity: 0.8;
-  padding-left: 0.75rem;
-  margin: 0.5rem 0;
-}
-</style>

@@ -16,6 +16,38 @@ export interface Category {
 export interface CategoryHint {
   name: string
   aiInstructions?: string | null
+  // Tipo pro prompt: receita/despesa, ou transferência pras categorias de
+  // sistema de transferência (system_key transfer_*). Opcional pra manter
+  // compatíveis os chamadores de estoque, que não têm tipo financeiro.
+  type?: 'income' | 'expense' | 'both' | string | null
+  systemKey?: string | null
+}
+
+export function categoryTypeLabel(hint: Pick<CategoryHint, 'type' | 'systemKey'>): string | null {
+  if (hint.systemKey?.startsWith('transfer_')) return 'transferência'
+  if (hint.type === 'income') return 'receita'
+  if (hint.type === 'expense') return 'despesa'
+  if (hint.type === 'both') return 'receita ou despesa'
+  return null
+}
+
+// Linhas de categories_resolved → dicas pro prompt. Deduplica por nome+tipo
+// ("Transferência" de receita e de despesa ficam separadas; várias "Outros"
+// do mesmo tipo viram uma), mantendo a primeira instrução não vazia.
+export function buildCategoryHints(
+  rows: { name: string; type?: string | null; ai_instructions?: string | null; system_key?: string | null }[],
+): CategoryHint[] {
+  const byKey = new Map<string, CategoryHint>()
+  for (const r of rows) {
+    const key = `${normalize(r.name)}|${r.type ?? ''}`
+    const existing = byKey.get(key)
+    if (!existing) {
+      byKey.set(key, { name: r.name, aiInstructions: r.ai_instructions, type: r.type, systemKey: r.system_key })
+    } else if (!existing.aiInstructions && r.ai_instructions) {
+      existing.aiInstructions = r.ai_instructions
+    }
+  }
+  return Array.from(byKey.values())
 }
 
 export const normalize = (s: unknown) => (s ?? '').toString().trim().toLowerCase()
@@ -58,13 +90,19 @@ export async function suggestCategoriesForBatch(
   source: string,
 ): Promise<Map<number, string>> {
   const suggestions = new Map<number, string>()
-  const categoryLines = categories.map((c) => (c.aiInstructions ? `- ${c.name} (dica: ${c.aiInstructions})` : `- ${c.name}`))
+  const categoryLines = categories.map((c) => {
+    const typeLabel = categoryTypeLabel(c)
+    return `- ${c.name}${typeLabel ? ` [${typeLabel}]` : ''}${c.aiInstructions ? ` (dica: ${c.aiInstructions})` : ''}`
+  })
   const prompt = [
     'Você categoriza transações financeiras pessoais. Para cada transação numerada abaixo, escolha a',
     'categoria mais adequada usando o nome EXATAMENTE como aparece na lista de categorias disponíveis',
     '(ignore a "dica" na escolha do nome — ela só ajuda a decidir qual categoria encaixa melhor).',
     'Se nenhuma categoria da lista fizer sentido pra transação, use uma string vazia "". Nunca invente',
     'um nome de categoria que não esteja na lista.',
+    'Respeite o tipo entre colchetes: transação [receita] só recebe categoria [receita], [despesa] só',
+    '[despesa]. Categoria [transferência] só pra dinheiro movido entre contas ou enviado/recebido de',
+    'pessoas sem ser compra, salário ou venda — nunca pra uma compra identificável.',
     '',
     'Categorias disponíveis:',
     ...categoryLines,

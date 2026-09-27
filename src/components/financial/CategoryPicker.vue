@@ -107,6 +107,9 @@ interface Category {
   color?: string | null
   icon_slug?: string | null
   parent_id?: string | null
+  // Categoria padrão oculta no workspace (categories_resolved): fora das
+  // opções, mas ainda exibida se já estiver selecionada (lançamento antigo).
+  is_hidden?: boolean | null
 }
 
 const props = defineProps<{
@@ -140,7 +143,7 @@ const { style: panelStyle } = useFloatingPanel(triggerRef, panelRef, showDropdow
 // nunca apareceriam nesse picker). Não se aplica a estoque/objetivo, que têm
 // tipo próprio sem equivalente "both".
 const availableCategories = computed(() =>
-  props.categories.filter((c) => c.type === props.type || (c.type === 'both' && props.type !== 'estoque' && props.type !== 'goal'))
+  props.categories.filter((c) => !c.is_hidden && (c.type === props.type || (c.type === 'both' && props.type !== 'estoque' && props.type !== 'goal')))
 )
 
 // Mesma função de TransactionModal.vue (buildFlatTree): ordena categoria pai

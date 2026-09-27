@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { resolveCategory, suggestCategoriesForBatch, type Category } from '../_shared/ai-categorize.ts'
+import { buildCategoryHints, resolveCategory, suggestCategoriesForBatch, type Category } from '../_shared/ai-categorize.ts'
 
 // Sugere categoria por IA pra 1 transação avulsa — botão "IA" por linha na
 // tabela de preview do import (Import.vue), pra quando o usuário quer só
@@ -71,18 +71,16 @@ serve(async (req) => {
     }
 
     const { data: categories } = await supabaseClient
-      .from('categories')
-      .select('id, name, type, ai_instructions')
-      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+      .from('categories_resolved')
+      .select('id, name, type, ai_instructions, system_key')
+      .eq('workspace_id', workspaceId).eq('is_hidden', false)
 
     const ai = await getWorkspaceAi(workspaceId)
     if (!ai.configured('classification')) {
       return notConfiguredResponse(corsHeaders)
     }
 
-    const categoryHints = Array.from(
-      new Map((categories ?? []).map((c) => [c.name, { name: c.name, aiInstructions: c.ai_instructions }])).values(),
-    )
+    const categoryHints = buildCategoryHints(categories ?? [])
     if (categoryHints.length === 0) {
       return jsonResponse({ categoryId: null, categoryName: null })
     }

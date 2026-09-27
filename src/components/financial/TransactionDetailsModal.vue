@@ -492,7 +492,7 @@ const fetchSibling = async () => {
       .from('transactions')
       .select(`
         *,
-        categories (id, name, color, icon_slug),
+        categories:category_resolved(id, name, color, icon_slug),
         accounts:accounts!transactions_account_id_fkey (id, name),
         credit_cards (id, name, brand, last_4_digits),
         invoices (id, month, year, status),

@@ -46,9 +46,9 @@ export async function resolveNlFilters(
 
   if (args.category_name) {
     const { data } = await supabase
-      .from('categories')
+      .from('categories_resolved')
       .select('id')
-      .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+      .eq('workspace_id', workspaceId)
       .ilike('name', `%${args.category_name}%`)
     const ids = (data || []).map((c: any) => c.id)
     if (!ids.length) notes.push(`Nenhuma categoria parecida com "${args.category_name}" encontrada.`)

@@ -35,16 +35,14 @@
             <div class="flex-1 min-w-0">
               <CategoryPicker v-model="form.category_id" :categories="categories" type="estoque" />
             </div>
-            <button
+            <AiButton
               v-if="hasOpenRouterKey !== false"
-              type="button"
-              :disabled="aiSuggestingCategory || !form.name"
-              @click="handleSuggestCategory"
+              size="icon"
+              :loading="aiSuggestingCategory"
+              :disabled="!form.name"
               title="Sugerir categoria com IA"
-              class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
-            >
-              <VIcon :name="aiSuggestingCategory ? 'fa-spinner' : 'fa-magic'" :class="['w-4 h-4', { 'animate-spin': aiSuggestingCategory }]" />
-            </button>
+              @click="handleSuggestCategory"
+            />
           </div>
         </div>
       </div>
@@ -92,16 +90,14 @@
                 @create="handleCreateLocation"
               />
             </div>
-            <button
+            <AiButton
               v-if="hasOpenRouterKey !== false"
-              type="button"
-              :disabled="aiSuggestingLocation || !form.name || locations.length === 0"
-              @click="handleSuggestLocation"
+              size="icon"
+              :loading="aiSuggestingLocation"
+              :disabled="!form.name || locations.length === 0"
               title="Sugerir localização com IA"
-              class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
-            >
-              <VIcon :name="aiSuggestingLocation ? 'fa-spinner' : 'fa-magic'" :class="['w-4 h-4', { 'animate-spin': aiSuggestingLocation }]" />
-            </button>
+              @click="handleSuggestLocation"
+            />
           </div>
         </div>
       </div>
@@ -125,16 +121,14 @@
           <div class="flex-1 min-w-0">
             <TagMultiSelect v-model="form.tag_ids" :options="availableTags" />
           </div>
-          <button
+          <AiButton
             v-if="hasOpenRouterKey !== false"
-            type="button"
-            :disabled="aiSuggestingTags || !form.name"
-            @click="handleSuggestTags"
+            size="icon"
+            :loading="aiSuggestingTags"
+            :disabled="!form.name"
             title="Sugerir tags com IA"
-            class="shrink-0 h-9 w-9 flex items-center justify-center rounded-md border border-gray-300 text-brand-600 hover:bg-brand-50 disabled:opacity-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-brand-500/10"
-          >
-            <VIcon :name="aiSuggestingTags ? 'fa-spinner' : 'fa-magic'" :class="['w-4 h-4', { 'animate-spin': aiSuggestingTags }]" />
-          </button>
+            @click="handleSuggestTags"
+          />
         </div>
       </div>
 
@@ -218,6 +212,7 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
+import AiButton from '@/components/ui/AiButton.vue';
 import { ref, watch, nextTick } from 'vue';
 import { storeToRefs } from 'pinia';
 import BaseModal from '@/components/ui/BaseModal.vue';
@@ -321,10 +316,10 @@ const resetForm = () => {
 
 const fetchCategories = async () => {
   const { data } = await supabase
-    .from('categories')
+    .from('categories_resolved')
     .select('id, name, parent_id, type, color, icon_slug')
     .eq('type', 'estoque')
-    .or(`workspace_id.is.null,workspace_id.eq.${currentWorkspace.value?.id}`);
+    .eq('workspace_id', currentWorkspace.value?.id);
   categories.value = data || [];
 };
 

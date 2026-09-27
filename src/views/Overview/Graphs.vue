@@ -470,7 +470,7 @@ const fetchSixMonthTx = async () => {
     const end = monthRange(ref_.getFullYear(), ref_.getMonth()).end;
     const { data, error: err } = await supabase
       .from("transactions")
-      .select("amount, fees, type, date, credit_card_id, subscription_id, categories (id, name, color), transaction_tags ( tags (id, name, color) )")
+      .select("amount, fees, type, date, credit_card_id, subscription_id, categories:category_resolved(id, name, color), transaction_tags ( tags (id, name, color) )")
       .eq("workspace_id", currentWorkspace.value.id)
       .gte("date", start)
       .lte("date", end)
@@ -509,10 +509,10 @@ const fetchOverviewCharts = async () => {
 
     const [categorySpendingRes, categoriesRes, txRes, balancesRes, accountsRes] = await Promise.all([
       supabase.rpc("get_monthly_category_spending", { p_workspace_id: wsId, p_month: monthParam }),
-      supabase.from("categories").select("id, name, color, type").or(`workspace_id.eq.${wsId},workspace_id.is.null`),
+      supabase.from("categories_resolved").select("id, name, color, type").eq("workspace_id", wsId),
       supabase
         .from("transactions")
-        .select("amount, fees, type, installment_group_id, recurrence_id, subscription_id, categories (name)")
+        .select("amount, fees, type, installment_group_id, recurrence_id, subscription_id, categories:category_resolved(name)")
         .eq("workspace_id", wsId)
         .eq("type", "expense")
         .gte("date", range.start)
@@ -650,7 +650,7 @@ const fetchCommitments = async () => {
     const last = new Date(ref_.getFullYear(), ref_.getMonth() + 5, 1);
     const { data, error: err } = await supabase
       .from("transactions")
-      .select("amount, fees, date, merchant_name, recurrence_id, installment_group_id, installment_number, installment_total, subscription_id, categories (name)")
+      .select("amount, fees, date, merchant_name, recurrence_id, installment_group_id, installment_number, installment_total, subscription_id, categories:category_resolved(name)")
       .eq("workspace_id", currentWorkspace.value.id)
       .eq("type", "expense")
       .eq("done", false)
@@ -987,7 +987,7 @@ const fetchSubsRanking = async () => {
   try {
     const { data, error: err } = await supabase
       .from("subscriptions")
-      .select("name, amount, categories (name, color)")
+      .select("name, amount, categories:category_resolved(name, color)")
       .eq("workspace_id", currentWorkspace.value.id)
       .eq("active", true)
       .order("amount", { ascending: false });

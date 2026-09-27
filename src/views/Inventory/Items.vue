@@ -12,9 +12,16 @@
       </template>
     </PageBreadcrumb>
     <PageCard bare>
-      <div class="mb-6 space-y-4">
+      <!-- Header: contagem à esquerda; busca + filtros + IA à direita (mesmo padrão de Transactions.vue) -->
+      <div class="mb-6 flex flex-col sm:flex-row gap-3 justify-between sm:items-center">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="hidden md:inline text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
+            {{ loading ? 'Carregando...' : countLabel }}
+          </span>
+        </div>
+
         <div class="flex items-center gap-2 w-full sm:w-auto">
-          <div class="relative w-full sm:max-w-md">
+          <div class="relative w-full sm:w-80 sm:max-w-md">
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -44,15 +51,13 @@
           <DropdownMenu
             v-if="hasOpenRouterKey !== false"
             root-class="relative shrink-0"
-            buttonClass="h-11 flex items-center gap-1.5 px-3 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors whitespace-nowrap"
+            :buttonClass="AI_TRIGGER_CLASS"
             menuClass="absolute right-0 top-full mt-2 z-40 w-56 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
           >
             <template #icon>
-              <svg class="w-4 h-4 text-brand-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
+              <ActionIcon name="ai" />
               <span>IA</span>
-              <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+              <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
             </template>
             <template #menu>
               <button
@@ -532,6 +537,8 @@ import PageAddButton from '@/components/common/PageAddButton.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import CardGrid from '@/components/ui/CardGrid.vue';
 import Button from '@/components/ui/Button.vue';
+import ActionIcon from '@/components/ui/ActionIcon.vue';
+import { AI_TRIGGER_CLASS } from '@/components/ui/aiStyles';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
@@ -733,6 +740,14 @@ const handleSuggestTagsPending = async () => {
   }
 };
 
+// "12 itens" — ou "5 de 12 itens" com busca/filtro ativo.
+const countLabel = computed(() => {
+  const total = items.value.length;
+  const shown = filteredItems.value.length;
+  const noun = total === 1 ? 'item' : 'itens';
+  return shown === total ? `${total} ${noun}` : `${shown} de ${total} ${noun}`;
+});
+
 const filteredItems = computed(() => {
   const term = searchQuery.value.trim().toLowerCase();
   return items.value.filter((item) => {
@@ -749,10 +764,10 @@ const filteredItems = computed(() => {
 const fetchCategories = async () => {
   if (!currentWorkspace.value) return;
   const { data } = await supabase
-    .from('categories')
+    .from('categories_resolved')
     .select('id, name, icon_slug, color, parent_id')
     .eq('type', 'estoque')
-    .or(`workspace_id.is.null,workspace_id.eq.${currentWorkspace.value.id}`)
+    .eq('workspace_id', currentWorkspace.value.id)
     .order('name');
   categories.value = data || [];
 };

@@ -28,19 +28,42 @@
               { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: incomeBudgets.length },
             ]"
           />
+
+          <!-- Busca à direita (mesmo padrão de Tags/Categorias/Objetivos) -->
+          <div class="relative flex-1 sm:max-w-md w-full">
+            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="Buscar orçamentos..."
+              class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            />
+            <button
+              v-if="searchQuery"
+              @click="searchQuery = ''"
+              class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              title="Limpar busca"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
       </div>
 
       <LoadingSpinner v-if="loading" />
 
       <EmptyState
-        v-else-if="activeBudgets.length === 0"
-        :title="typeTab === 'expense' ? 'Nenhum orçamento de despesa' : 'Nenhum orçamento de receita'"
-        description='Use o botão "+" pra criar o primeiro.'
+        v-else-if="visibleBudgets.length === 0"
+        :title="searchQuery ? 'Nenhum orçamento encontrado' : (typeTab === 'expense' ? 'Nenhum orçamento de despesa' : 'Nenhum orçamento de receita')"
+        :description="searchQuery ? 'Tente buscar por outro termo.' : 'Use o botão &quot;+&quot; pra criar o primeiro.'"
       />
 
       <CardGrid v-else>
-        <ListCard v-for="b in activeBudgets" :key="b.budget_id" class="cursor-pointer" @click="router.push(`/budgets/${b.budget_id}`)">
+        <ListCard v-for="b in visibleBudgets" :key="b.budget_id" class="cursor-pointer" @click="router.push(`/budgets/${b.budget_id}`)">
           <div class="flex items-start justify-between mb-3">
             <div class="flex items-center gap-3 min-w-0">
               <div
@@ -398,6 +421,19 @@ const expenseBudgets = computed(() => budgetsStatus.value.filter(b => b.category
 const incomeBudgets = computed(() => budgetsStatus.value.filter(b => b.category_type === 'income'));
 const activeBudgets = computed(() => typeTab.value === 'expense' ? expenseBudgets.value : incomeBudgets.value);
 
+// Busca (só na lista exibida — activeBudgets continua inteiro porque a rota
+// /budgets/:id procura nele). Nome da categoria/tag, período ou orçamento de
+// receita vinculado.
+const searchQuery = ref('');
+const visibleBudgets = computed(() => {
+  const term = searchQuery.value.trim().toLowerCase();
+  if (!term) return activeBudgets.value;
+  return activeBudgets.value.filter(b =>
+    [b.name, periodLabels[b.period] || '', b.income_budget_id ? incomeBudgetName(b.income_budget_id) : '']
+      .some(text => (text || '').toLowerCase().includes(term)),
+  );
+});
+
 const incomeBudgetChoices = computed(() => {
   return incomeBudgets.value
     .filter(b => !modal.value.isEdit || b.budget_id !== modal.value.budget?.id)
@@ -524,7 +560,7 @@ const fetchAll = async () => {
     const [statusRes, rawRes, categoriesRes, tagsRes, creditCardsRes] = await Promise.all([
       supabase.rpc('get_budget_status_for_date', { filter_workspace_id: workspaceId, p_ref: refDate.toISOString() }),
       supabase.from('budgets').select('*').eq('workspace_id', workspaceId),
-      supabase.from('categories').select('*').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).order('name', { ascending: true }),
+      supabase.from('categories_resolved').select('*').eq('workspace_id', workspaceId).order('name', { ascending: true }),
       supabase.from('tags').select('*').eq('workspace_id', workspaceId).order('name', { ascending: true }),
       supabase.from('credit_cards').select('id, name, last_4_digits, is_main').eq('workspace_id', workspaceId).eq('archived', false).order('is_main', { ascending: false }).order('name', { ascending: true })
     ]);
@@ -619,7 +655,7 @@ const goToTransactions = async (b: any) => {
         .from('transactions')
         .select(`
           id,
-          categories (id, name, color, icon_slug),
+          categories:category_resolved(id, name, color, icon_slug),
           accounts:accounts!transactions_account_id_fkey (name),
           credit_cards (name),
           transaction_tags ( tags (id, name, color) )
@@ -734,7 +770,7 @@ const deleteModal = ref<{ show: boolean; loading: boolean; budget: any; dependen
 });
 
 const confirmDelete = async (b: any) => {
-  const { data } = await supabase.from('budgets').select('id, categories(name), tags(name)').eq('income_budget_id', b.budget_id);
+  const { data } = await supabase.from('budgets').select('id, categories:category_resolved(name), tags(name)').eq('income_budget_id', b.budget_id);
   const dependents = (data || []).map((d: any) => ({ name: d.categories?.name || d.tags?.name || 'orçamento' }));
   deleteModal.value = { show: true, loading: false, budget: b, dependents };
 };
@@ -818,7 +854,7 @@ const openTransactionDetail = async (txId: string) => {
     .from('transactions')
     .select(`
       *,
-      categories (id, name, color, icon_slug),
+      categories:category_resolved(id, name, color, icon_slug),
       accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),

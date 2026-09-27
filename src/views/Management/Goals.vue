@@ -12,22 +12,47 @@
           Defina metas de valor com prazo e acompanhe o progresso — por conta vinculada ou por depósitos manuais.
         </p>
 
-        <FilterPillSelector
-          v-model="statusTab"
-          sheet-title="Status"
-          :options="[
-            { value: 'progress', label: 'Em andamento', count: inProgressGoals.length },
-            { value: 'done', label: 'Realizados', activeColor: 'text-emerald-600 dark:text-emerald-400', count: doneGoals.length },
-          ]"
-        />
+        <!-- Status à esquerda, busca à direita (mesmo padrão de Tags/Categorias) -->
+        <div class="flex flex-row gap-3 sm:gap-4 items-center justify-between">
+          <FilterPillSelector
+            v-model="statusTab"
+            sheet-title="Status"
+            :options="[
+              { value: 'progress', label: 'Em andamento', count: inProgressGoals.length },
+              { value: 'done', label: 'Realizados', activeColor: 'text-emerald-600 dark:text-emerald-400', count: doneGoals.length },
+            ]"
+          />
+
+          <div class="relative flex-1 max-w-md w-full">
+            <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="text"
+              placeholder="Buscar objetivos..."
+              class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+            />
+            <button
+              v-if="searchQuery"
+              @click="searchQuery = ''"
+              class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              title="Limpar busca"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
 
       <LoadingSpinner v-if="loading" />
 
       <EmptyState
         v-else-if="filteredGoals.length === 0"
-        :title="statusTab === 'progress' ? 'Nenhum objetivo em andamento' : 'Nenhum objetivo realizado ainda'"
-        description='Use o botão "+" pra criar o primeiro.'
+        :title="searchQuery ? 'Nenhum objetivo encontrado' : (statusTab === 'progress' ? 'Nenhum objetivo em andamento' : 'Nenhum objetivo realizado ainda')"
+        :description="searchQuery ? 'Tente buscar por outro termo.' : 'Use o botão &quot;+&quot; pra criar o primeiro.'"
       />
 
       <CardGrid v-else>
@@ -443,7 +468,17 @@ const isDone = (g: Goal) => g.target_amount > 0 && currentAmount(g) >= g.target_
 
 const inProgressGoals = computed(() => goals.value.filter(g => !isDone(g)));
 const doneGoals = computed(() => goals.value.filter(g => isDone(g)));
-const filteredGoals = computed(() => (statusTab.value === "progress" ? inProgressGoals.value : doneGoals.value));
+// Busca por nome do objetivo, conta vinculada ou categoria — dentro da aba de status.
+const searchQuery = ref("");
+const filteredGoals = computed(() => {
+  const list = statusTab.value === "progress" ? inProgressGoals.value : doneGoals.value;
+  const term = searchQuery.value.trim().toLowerCase();
+  if (!term) return list;
+  return list.filter(g =>
+    [g.name, g.mode === "account" ? accountName(g.account_id) : "", categoryOf(g.category_id)?.name || ""]
+      .some(text => text.toLowerCase().includes(term)),
+  );
+});
 
 const accountName = (accountId: string | null) => accounts.value.find(a => a.id === accountId)?.name || "—";
 const categoryOf = (categoryId: string | null) => categories.value.find(c => c.id === categoryId) || null;
@@ -460,10 +495,10 @@ const fetchAccounts = async () => {
 const fetchCategories = async () => {
   if (!currentWorkspace.value) return;
   const { data } = await supabase
-    .from("categories")
+    .from("categories_resolved")
     .select("id, name, type, color, icon_slug, parent_id")
     .eq("type", "goal")
-    .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
+    .eq("workspace_id", currentWorkspace.value.id)
     .order("name", { ascending: true });
   categories.value = data || [];
 };
@@ -762,7 +797,7 @@ const openTransactionDetail = async (txId: string) => {
     .from("transactions")
     .select(`
       *,
-      categories (id, name, color, icon_slug),
+      categories:category_resolved(id, name, color, icon_slug),
       accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),
@@ -780,7 +815,7 @@ const fetchGoalAccountTransactions = async (accountId: string) => {
       .from("transactions")
       .select(`
         id, date, merchant_name, amount, type, account_id, credit_card_id,
-        categories (id, name, color, icon_slug),
+        categories:category_resolved(id, name, color, icon_slug),
         accounts:accounts!transactions_account_id_fkey (name),
         credit_cards (name),
         transaction_tags ( tags (id, name, color) )

@@ -621,3 +621,66 @@ span.flatpickr-weekday,
 .edit-button {
   @apply flex w-full items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-theme-xs hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/[0.03] dark:hover:text-gray-200 lg:inline-flex lg:w-auto;
 }
+
+/* Markdown das respostas do Cato (tela do Chat e spotlight ⌘K) — estilo compacto — a tipografia padrão do
+   Tailwind (@tailwindcss/typography) não está registrada no projeto e, de
+   qualquer forma, os espaçamentos dela são grandes demais pra uma bolha de
+   chat pequena. */
+.chat-markdown p {
+  margin: 0;
+}
+.chat-markdown p + p {
+  margin-top: 0.5rem;
+}
+.chat-markdown strong {
+  font-weight: 600;
+  color: inherit;
+}
+.chat-markdown em {
+  font-style: italic;
+}
+.chat-markdown ul,
+.chat-markdown ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+.chat-markdown ul {
+  list-style: disc;
+}
+.chat-markdown ol {
+  list-style: decimal;
+}
+.chat-markdown li {
+  margin: 0.15rem 0;
+}
+.chat-markdown li > p {
+  display: inline;
+}
+.chat-markdown a {
+  color: var(--color-brand-400, #fbbf24);
+  text-decoration: underline;
+}
+.chat-markdown code {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.85em;
+  font-family: ui-monospace, monospace;
+}
+.chat-markdown pre {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+.chat-markdown pre code {
+  background: none;
+  padding: 0;
+}
+.chat-markdown blockquote {
+  border-left: 3px solid currentColor;
+  opacity: 0.8;
+  padding-left: 0.75rem;
+  margin: 0.5rem 0;
+}

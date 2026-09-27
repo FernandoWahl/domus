@@ -52,7 +52,7 @@ const CARD_PAYMENT_CATEGORIES = new Set(['Pagamento Cartão', 'Pagamento Antecip
 const isCardPaymentLeg = (tx: any) => CARD_PAYMENT_CATEGORIES.has(tx.categories?.name);
 
 const TX_FIELDS =
-  'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, installment_number, installment_total, recurrence_id, subscription_id, categories (name, color), credit_cards (name)';
+  'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color), credit_cards (name)';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const monthParam = (key: string) => `${key.slice(0, 7)}-01`;

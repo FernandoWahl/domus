@@ -18,10 +18,26 @@ export async function callEdgeFunction<T = any>(functionName: string, body: Reco
     body: JSON.stringify(body)
   });
 
-  const result = await response.json();
+  // Nem toda resposta de erro é JSON (ex: "Function not found" em texto puro
+  // quando a function não está publicada/servida) — sem isso o usuário via
+  // o erro de parse ("Unexpected token 'F'...") em vez do motivo real.
+  const text = await response.text();
+  let result: (T & { error?: string; message?: string }) | null = null;
+  try {
+    result = text ? JSON.parse(text) : null;
+  } catch {
+    result = null;
+  }
 
   if (!response.ok) {
-    throw new Error(result.error || `Erro ao chamar ${functionName}`);
+    if (result?.error || result?.message) throw new Error(result.error || result.message);
+    if (response.status === 404) {
+      throw new Error(`Função "${functionName}" não está disponível no servidor. Ela precisa ser publicada (deploy).`);
+    }
+    throw new Error(text || `Erro ao chamar ${functionName}`);
+  }
+  if (result === null) {
+    throw new Error(`Resposta inválida de ${functionName}.`);
   }
 
   return result;

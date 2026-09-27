@@ -189,6 +189,9 @@ const SOURCE_LABELS: Record<string, string> = {
   'categorize-pending-transactions': 'Categorizar pendentes',
   'suggest-tags-pending-transactions': 'Sugerir tags',
   'search-transactions-nl': 'Busca (Extrato)',
+  'enrich-catalog-descriptions': 'Preencher descrições (cadastros)',
+  'enrich-catalog-colors': 'Escolher cores (cadastros)',
+  'enrich-catalog-describe': 'Gerar descrição (cadastros)',
 };
 
 // Paleta pra nodes de modelo — hub fica com a cor brand (#f59e0b), então os

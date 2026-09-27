@@ -2,7 +2,7 @@
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle">
       <!-- Sem sentido pra estoque/objetivo: não tem "gasto do mês". -->
-      <MonthCarousel v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" v-model="selectedMonth" full-width />
+      <MonthCarousel v-if="showSpending" v-model="selectedMonth" full-width />
       <template #actions>
         <PageAddButton label="Nova categoria" @click="openCreateModal" />
       </template>
@@ -19,9 +19,9 @@
         <div class="flex flex-row gap-3 sm:gap-4 items-center justify-between">
           <FilterPillSelector v-model="typeFilter" :options="typeOptions" sheet-title="Tipo de categoria" />
 
-          <!-- Busca -->
-          <div class="flex-1 max-w-md w-full">
-            <div class="relative">
+          <!-- Busca + IA juntos (IA colada na busca, não na ponta da linha) -->
+          <div class="flex flex-1 max-w-md w-full items-center gap-2">
+            <div class="relative flex-1 min-w-0">
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -29,7 +29,7 @@
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar categorias..."
-                class="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
               />
               <button
                 v-if="searchQuery"
@@ -42,13 +42,46 @@
                 </svg>
               </button>
             </div>
+
+            <!-- IA — ações em lote na aba atual (mesmo padrão de Tags/Cadastros) -->
+            <DropdownMenu
+              v-if="hasOpenRouterKey !== false && typeFilter !== 'hidden' && visibleOfType.length > 0"
+              root-class="relative shrink-0"
+              :buttonClass="AI_TRIGGER_CLASS"
+              menuClass="absolute right-0 top-full mt-2 z-40 w-64 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
+            >
+              <template #icon>
+                <ActionIcon name="ai" />
+                <span>IA</span>
+                <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+              </template>
+              <template #menu>
+                <button
+                  :disabled="enriching !== null || withoutDescription === 0"
+                  @click="handleFillDescriptions"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="fa-file-alt" class="w-4 h-4 shrink-0 text-gray-400" />
+                  <span class="flex-1">{{ enriching === 'descriptions' ? 'Preenchendo...' : 'Preencher descrições' }}</span>
+                  <span v-if="withoutDescription > 0" class="text-xs text-gray-400">{{ withoutDescription }}</span>
+                </button>
+                <button
+                  :disabled="enriching !== null"
+                  @click="colorsConfirm = true"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="md-palette" class="w-4 h-4 shrink-0 text-gray-400" />
+                  {{ enriching === 'colors' ? 'Escolhendo cores...' : 'Escolher cores' }}
+                </button>
+              </template>
+            </DropdownMenu>
           </div>
         </div>
       </div>
 
       <!-- Total do mês (o seletor de mês fica no PageBreadcrumb) — sem sentido pra categoria de estoque/objetivo (não
            tem "gasto do mês", é só um dicionário de nome/ícone/cor). -->
-      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+      <div v-if="showSpending" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <div class="flex items-baseline justify-between gap-3 sm:justify-end">
           <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Total do mês</span>
           <span class="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{{ formatCurrency(typeTotal) }}</span>
@@ -59,13 +92,13 @@
 
       <EmptyState
         v-else-if="categoriesTree.length === 0"
-        :title="searchQuery ? 'Nenhuma categoria encontrada' : 'Nenhuma categoria encontrada'"
-        :description="searchQuery ? 'Tente buscar por outro termo.' : 'Crie categorias para organizar suas transações.'"
+        :title="typeFilter === 'hidden' ? 'Nenhuma categoria oculta' : 'Nenhuma categoria encontrada'"
+        :description="searchQuery ? 'Tente buscar por outro termo.' : (typeFilter === 'hidden' ? 'Categorias padrão que você ocultar aparecem aqui pra restaurar.' : 'Crie categorias para organizar suas transações.')"
       />
 
       <!-- Cabeçalho de colunas — desktop only, larguras batem com CategoryItem.vue -->
       <div
-        v-else-if="typeFilter !== 'estoque' && typeFilter !== 'goal'"
+        v-else-if="showSpending"
         class="hidden items-center gap-3 pb-2 text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 sm:flex"
       >
         <div class="w-5 shrink-0"></div>
@@ -85,6 +118,9 @@
           :key="category.id"
           :category="category"
           :level="0"
+          :hidden-mode="typeFilter === 'hidden'"
+          @restore-default="confirmRestoreDefault"
+          @unhide="unhideCategory"
           @edit="openEditModal"
           @delete="confirmDelete"
           @create-child="openCreateChildModal"
@@ -105,13 +141,20 @@
               type="text"
               required
               placeholder="Ex: Alimentação, Transporte..."
-              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+              :disabled="isSystemCategory"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 disabled:opacity-60 disabled:cursor-not-allowed dark:bg-gray-800 dark:border-gray-600 dark:text-white"
             />
+            <p v-if="isSystemCategory" class="text-xs text-gray-500 mt-1">
+              Categoria de sistema: o nome é usado pelo app (fatura, transferência, ajuste de saldo) e não pode ser alterado.
+            </p>
+            <p v-else-if="modal.category?.is_global" class="text-xs text-gray-500 mt-1">
+              Categoria padrão: as alterações valem só neste espaço — dá pra voltar ao original em "Restaurar padrão".
+            </p>
           </div>
 
           <IconSelector v-model="modal.form.icon_slug" />
 
-          <div v-if="!modal.parentCategory">
+          <div v-if="!modal.parentCategory && !modal.category?.is_global && !editingParent">
             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Tipo
             </label>
@@ -156,23 +199,25 @@
             </div>
           </div>
 
-          <ColorSwatchPicker v-model="modal.form.color" optional hint="Se não definir, será usada a cor padrão do tipo." />
+          <ColorSwatchPicker v-if="isRootForm" v-model="modal.form.color" optional hint="Se não definir, será usada a cor padrão do tipo. As subcategorias usam esta cor." />
+          <div v-else class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+            <span class="w-3 h-3 rounded-full shrink-0" :style="{ backgroundColor: formParent?.color || '#6b7280' }"></span>
+            Herda a cor de {{ formParent?.name || 'categoria principal' }}.
+          </div>
 
-          <div v-if="modal.form.type !== 'estoque' && modal.form.type !== 'goal'">
+          <div>
             <div class="flex items-center justify-between mb-2">
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Instruções pra IA (opcional)
               </label>
-              <Button
+              <AiButton
                 v-if="hasOpenRouterKey !== false"
-                type="button"
-                variant="outline"
-                size="sm"
-                :disabled="generatingInstructions || !modal.form.name"
-                :on-click="handleGenerateCategoryInstructions"
+                :loading="generatingInstructions"
+                :disabled="!modal.form.name"
+                @click="handleGenerateCategoryInstructions"
               >
                 {{ generatingInstructions ? 'Gerando...' : 'Gerar com IA' }}
-              </Button>
+              </AiButton>
             </div>
             <textarea
               v-model="modal.form.ai_instructions"
@@ -181,7 +226,7 @@
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white text-sm"
             ></textarea>
             <p class="text-xs text-gray-500 mt-1">
-              Contexto extra pra IA de categorização automática (import, "Categorizar pendentes") usar além do nome — nunca é obrigatório.
+              Contexto extra pra IA de categorização automática (import, "Categorizar pendentes", Cato) usar além do nome — nunca é obrigatório.
             </p>
           </div>
 
@@ -210,17 +255,50 @@
     <!-- Modal de Confirmação de Exclusão -->
     <ConfirmModal
       :show="deleteModal.show"
-      title="Excluir Categoria"
-      message="Tem certeza que deseja excluir a categoria:"
+      :title="deleteModal.category?.is_global ? 'Ocultar categoria' : 'Excluir Categoria'"
+      :message="deleteModal.category?.is_global ? 'Ocultar neste espaço a categoria padrão:' : 'Tem certeza que deseja excluir a categoria:'"
+      :confirm-label="deleteModal.category?.is_global ? 'Ocultar' : 'Excluir'"
+      :confirming-label="deleteModal.category?.is_global ? 'Ocultando...' : 'Excluindo...'"
       :loading="deleteModal.loading"
       @cancel="closeDeleteModal"
       @confirm="deleteCategory"
     >
       <template #extra>
         <p class="font-semibold text-gray-900 dark:text-white">"{{ deleteModal.category?.name }}"</p>
-        <p class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita e todas as subcategorias também serão excluídas.</p>
+        <p v-if="deleteModal.category?.is_global" class="text-sm text-gray-600 dark:text-gray-400 mt-2">
+          Ela e as subcategorias somem das listas e das sugestões da IA só neste espaço. Nada é apagado: lançamentos antigos continuam com ela, e dá pra restaurar em "Ocultas".
+        </p>
+        <p v-else class="text-sm text-red-600 dark:text-red-400 mt-2">Esta ação não pode ser desfeita e todas as subcategorias também serão excluídas.</p>
       </template>
     </ConfirmModal>
+
+    <ConfirmModal
+      :show="restoreModal.show"
+      title="Restaurar padrão"
+      message="Voltar ao original (nome, cor, ícone e instrução de IA) a categoria:"
+      confirm-label="Restaurar"
+      confirming-label="Restaurando..."
+      variant="default"
+      :loading="restoreModal.loading"
+      @cancel="restoreModal.show = false"
+      @confirm="restoreDefault"
+    >
+      <template #extra>
+        <p class="font-semibold text-gray-900 dark:text-white">"{{ restoreModal.category?.name }}"</p>
+      </template>
+    </ConfirmModal>
+
+    <ConfirmModal
+      :show="colorsConfirm"
+      title="Escolher cores com IA"
+      :message="`A IA vai escolher a cor das ${rootsOfType.length} categorias principais de ${typeLabel(currentType).toLowerCase()}, pelo nome, tipo e descrição. As subcategorias herdam a cor da principal. As cores atuais serão substituídas.`"
+      confirm-label="Escolher cores"
+      confirming-label="Escolhendo..."
+      variant="default"
+      :loading="enriching === 'colors'"
+      @cancel="colorsConfirm = false"
+      @confirm="handleChooseColors"
+    />
   </AdminLayout>
 
 
@@ -312,6 +390,11 @@ import EmptyState from "@/components/ui/EmptyState.vue";
 import BaseModal from "@/components/ui/BaseModal.vue";
 import ConfirmModal from "@/components/ui/ConfirmModal.vue";
 import Button from "@/components/ui/Button.vue";
+import AiButton from "@/components/ui/AiButton.vue";
+import ActionIcon from "@/components/ui/ActionIcon.vue";
+import DropdownMenu from "@/components/common/DropdownMenu.vue";
+import { AI_TRIGGER_CLASS } from "@/components/ui/aiStyles";
+import { useCatalogEnrich, describeFillResult, describeColorsResult, type CatalogEnrichMode } from "@/composables/useCatalogEnrich";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
@@ -328,7 +411,11 @@ const { success, error } = useNotification();
 
 
 type CategoryType = 'income' | 'expense' | 'estoque' | 'goal';
+// Filtro da tela: um tipo, ou a lista de categorias padrão ocultas.
+type CategoryFilter = CategoryType | 'hidden';
 
+// Linha de categories_resolved (categoria padrão já com a personalização do
+// workspace aplicada — ver migration 20260926050000_category_overrides.sql).
 interface Category {
   id: string;
   name: string;
@@ -338,6 +425,12 @@ interface Category {
   color: string | null;
   icon_slug: string | null;
   ai_instructions: string | null;
+  is_global: boolean;
+  is_customized: boolean;
+  is_hidden: boolean;
+  hidden_at: string | null;
+  system_key: string | null;
+  inherits_color: boolean;
   children?: Category[];
 }
 
@@ -351,15 +444,30 @@ const monthHeaderLabel = computed(() => {
 const loading = ref(false);
 const categories = ref<Category[]>([]);
 const searchQuery = ref('');
-const typeFilter = ref<CategoryType>('expense');
+const typeFilter = ref<CategoryFilter>('expense');
+// Tipo "de verdade" da aba (a aba Ocultas não tem tipo): default de criação.
+const currentType = computed<CategoryType>(() => (typeFilter.value === 'hidden' ? 'expense' : typeFilter.value));
+const showSpending = computed(() => typeFilter.value === 'expense' || typeFilter.value === 'income');
+const visibleCategories = computed(() => categories.value.filter(c => !c.is_hidden));
+const visibleOfType = computed(() => visibleCategories.value.filter(c => c.type === typeFilter.value));
+const rootsOfType = computed(() => visibleOfType.value.filter(c => !c.parent_id));
+const withoutDescription = computed(() => visibleOfType.value.filter(c => !c.ai_instructions?.trim()).length);
+// Oculta "na raiz" do ocultamento: a própria foi ocultada (pai visível) —
+// filhas de uma principal oculta voltam junto quando ela é restaurada.
+const hiddenRoots = computed(() => categories.value.filter(c => {
+  if (!c.is_hidden) return false;
+  const parent = c.parent_id ? categories.value.find(p => p.id === c.parent_id) : null;
+  return !parent?.is_hidden;
+}));
 const selectedMonth = ref(new Date());
 const categorySpending = ref<Record<string, number>>({});
 
 const typeOptions = computed(() => [
-  { value: 'expense' as CategoryType, label: 'Despesas', activeColor: 'text-red-500', count: categories.value.filter(c => c.type === 'expense').length },
-  { value: 'income' as CategoryType, label: 'Receitas', activeColor: 'text-green-600', count: categories.value.filter(c => c.type === 'income').length },
-  { value: 'estoque' as CategoryType, label: 'Estoque', activeColor: 'text-amber-600', count: categories.value.filter(c => c.type === 'estoque').length },
-  { value: 'goal' as CategoryType, label: 'Objetivos', activeColor: 'text-violet-600', count: categories.value.filter(c => c.type === 'goal').length },
+  { value: 'expense' as CategoryFilter, label: 'Despesas', activeColor: 'text-red-500', count: visibleCategories.value.filter(c => c.type === 'expense').length },
+  { value: 'income' as CategoryFilter, label: 'Receitas', activeColor: 'text-green-600', count: visibleCategories.value.filter(c => c.type === 'income').length },
+  { value: 'estoque' as CategoryFilter, label: 'Estoque', activeColor: 'text-amber-600', count: visibleCategories.value.filter(c => c.type === 'estoque').length },
+  { value: 'goal' as CategoryFilter, label: 'Objetivos', activeColor: 'text-violet-600', count: visibleCategories.value.filter(c => c.type === 'goal').length },
+  ...(hiddenRoots.value.length ? [{ value: 'hidden' as CategoryFilter, label: 'Ocultas', activeColor: 'text-gray-600', count: hiddenRoots.value.length }] : []),
 ]);
 
 const modal = ref({
@@ -384,6 +492,14 @@ const deleteModal = ref({
   loading: false,
   category: null as Category | null
 });
+const restoreModal = ref({ show: false, loading: false, category: null as Category | null });
+
+// Form: categoria de sistema tem nome travado; cor só na principal
+// (subcategoria herda a do pai — categories_resolved já aplica).
+const isSystemCategory = computed(() => !!modal.value.category?.system_key);
+const editingParent = computed(() => (modal.value.category?.parent_id ? categories.value.find(c => c.id === modal.value.category!.parent_id) ?? null : null));
+const formParent = computed(() => modal.value.parentCategory || editingParent.value);
+const isRootForm = computed(() => !formParent.value);
 
 // Total do mês do tipo selecionado — soma o gasto/recebido próprio de TODA
 // categoria (raiz + subcategoria) desse tipo, ignorando a busca (senão o
@@ -391,6 +507,7 @@ const deleteModal = ref({
 // mês"). Cada categoria (raiz ou sub) já tem seu próprio total independente
 // vindo da RPC — não soma filho dentro do pai, evita duplicar.
 const typeTotal = computed(() => {
+  // Inclui categorias ocultas: o dinheiro foi gasto do mesmo jeito.
   return categories.value
     .filter(cat => cat.type === typeFilter.value)
     .reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
@@ -398,7 +515,14 @@ const typeTotal = computed(() => {
 
 // Computed para organizar categorias em árvore
 const categoriesTree = computed(() => {
-  let filteredCategories = categories.value;
+  if (typeFilter.value === 'hidden') {
+    const term = searchQuery.value.toLowerCase();
+    return hiddenRoots.value
+      .filter(cat => !term || cat.name.toLowerCase().includes(term))
+      .map(cat => ({ ...cat, children: [] }));
+  }
+
+  let filteredCategories = visibleCategories.value;
 
   // Filtro por busca
   if (searchQuery.value) {
@@ -434,9 +558,9 @@ const fetchCategories = async () => {
   loading.value = true;
   try {
     const { data, error: fetchError } = await supabase
-      .from('categories')
+      .from('categories_resolved')
       .select('*, icon_slug, color')
-      .or(`workspace_id.eq.${currentWorkspace.value.id},workspace_id.is.null`)
+      .eq('workspace_id', currentWorkspace.value.id)
       .order('name', { ascending: true });
 
     if (fetchError) throw fetchError;
@@ -530,7 +654,7 @@ const goToTransactions = async (category: any) => {
       .from('transactions')
       .select(`
         id, date, merchant_name, amount, type, account_id, credit_card_id,
-        categories (id, name, color, icon_slug),
+        categories:category_resolved(id, name, color, icon_slug),
         accounts:accounts!transactions_account_id_fkey (name),
         credit_cards (name),
         transaction_tags ( tags (id, name, color) )
@@ -604,7 +728,7 @@ const openTransactionDetail = async (txId: string) => {
     .from('transactions')
     .select(`
       *,
-      categories (id, name, color, icon_slug),
+      categories:category_resolved(id, name, color, icon_slug),
       accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),
@@ -633,11 +757,16 @@ const handleGenerateCategoryInstructions = async () => {
   if (!currentWorkspace.value || !modal.value.form.name) return;
   generatingInstructions.value = true;
   try {
-    const finalType = modal.value.parentCategory?.type || modal.value.form.type;
+    const finalType = formParent.value?.type || modal.value.form.type;
+    // Transferência: a própria categoria ou a principal é de sistema de
+    // transferência (system_key transfer_*).
+    const isTransfer = [modal.value.category?.system_key, formParent.value?.system_key].some(k => k?.startsWith('transfer_'));
     const result = await callEdgeFunction<{ instructions: string }>('suggest-category-instructions', {
       workspaceId: currentWorkspace.value.id,
       name: modal.value.form.name,
       type: finalType,
+      parentName: formParent.value?.name || null,
+      isTransfer,
     });
     if (result.instructions) modal.value.form.ai_instructions = result.instructions;
   } catch (err) {
@@ -647,32 +776,58 @@ const handleGenerateCategoryInstructions = async () => {
   }
 };
 
+// Categoria padrão (global): a alteração vira personalização deste espaço
+// (category_overrides) — só os campos que mudaram. Própria: update direto.
+const saveGlobalOverride = async (category: Category) => {
+  const form = modal.value.form;
+  const changes: Record<string, unknown> = {};
+  if (!category.system_key && form.name.trim() !== category.name) changes.name = form.name.trim();
+  if (isRootForm.value && (form.color || null) !== (category.color || null)) changes.color = form.color || null;
+  if ((form.icon_slug || null) !== (category.icon_slug || null)) changes.icon_slug = form.icon_slug || null;
+  if (form.is_essential !== !!category.is_essential) changes.is_essential = form.is_essential;
+  if ((form.ai_instructions.trim() || null) !== (category.ai_instructions?.trim() || null)) changes.ai_instructions = form.ai_instructions.trim() || null;
+  if (Object.keys(changes).length === 0) return;
+
+  const { error: upsertError } = await supabase
+    .from('category_overrides')
+    .upsert({ workspace_id: currentWorkspace.value!.id, category_id: category.id, ...changes }, { onConflict: 'workspace_id,category_id' });
+  if (upsertError) throw upsertError;
+};
+
 const saveCategory = async () => {
   if (!currentWorkspace.value) return;
 
   modal.value.loading = true;
   try {
+    if (modal.value.isEdit && modal.value.category?.is_global) {
+      await saveGlobalOverride(modal.value.category);
+      success('Sucesso', 'Categoria personalizada neste espaço!');
+      await fetchCategories();
+      closeModal();
+      return;
+    }
+
     // Garantir que subcategorias tenham o mesmo tipo do pai
-    const finalType = modal.value.parentCategory 
-      ? modal.value.parentCategory.type 
-      : modal.value.form.type;
+    const finalType = formParent.value ? formParent.value.type : modal.value.form.type;
 
     const categoryData = {
       name: modal.value.form.name,
       type: finalType,
       is_essential: modal.value.form.is_essential,
-      color: modal.value.form.color || null,
+      // Subcategoria herda a cor da principal (categories_resolved).
+      color: isRootForm.value ? (modal.value.form.color || null) : null,
       icon_slug: modal.value.form.icon_slug || null,
       ai_instructions: modal.value.form.ai_instructions || null,
       workspace_id: currentWorkspace.value.id,
-      parent_id: modal.value.parentCategory?.id || null
+      parent_id: formParent.value?.id || null
     };
 
     if (modal.value.isEdit && modal.value.category) {
       const { error: updateError } = await supabase
         .from('categories')
         .update(categoryData)
-        .eq('id', modal.value.category.id);
+        .eq('id', modal.value.category.id)
+        .eq('workspace_id', currentWorkspace.value.id);
 
       if (updateError) throw updateError;
       success('Sucesso', 'Categoria atualizada com sucesso!');
@@ -689,7 +844,8 @@ const saveCategory = async () => {
     closeModal();
   } catch (err) {
     console.error('Erro ao salvar categoria:', err);
-    error('Erro', 'Erro ao salvar categoria. Tente novamente.');
+    const message = err instanceof Error ? err.message : (err as { message?: string })?.message;
+    error('Erro', message || 'Erro ao salvar categoria. Tente novamente.');
   } finally {
     modal.value.loading = false;
   }
@@ -716,23 +872,110 @@ const deleteCategory = async () => {
   if (!deleteModal.value.category) return;
 
   deleteModal.value.loading = true;
+  const category = deleteModal.value.category;
   try {
-    const { error: deleteError } = await supabase
-      .from('categories')
-      .delete()
-      .eq('id', deleteModal.value.category.id);
+    if (category.is_global) {
+      // Padrão: só oculta neste espaço (reversível em "Ocultas").
+      const { error: hideError } = await supabase
+        .from('category_overrides')
+        .upsert({ workspace_id: currentWorkspace.value!.id, category_id: category.id, hidden_at: new Date().toISOString() }, { onConflict: 'workspace_id,category_id' });
+      if (hideError) throw hideError;
+      success('Categoria ocultada', `"${category.name}" não aparece mais neste espaço. Dá pra restaurar em "Ocultas".`);
+    } else {
+      const { error: deleteError } = await supabase
+        .from('categories')
+        .delete()
+        .eq('id', category.id)
+        .eq('workspace_id', currentWorkspace.value!.id);
+      if (deleteError) throw deleteError;
+      success('Sucesso', 'Categoria excluída com sucesso!');
+    }
 
-    if (deleteError) throw deleteError;
-
-    success('Sucesso', 'Categoria excluída com sucesso!');
     await fetchCategories();
     closeDeleteModal();
   } catch (err) {
-    console.error('Erro ao excluir categoria:', err);
-    error('Erro', 'Erro ao excluir categoria. Tente novamente.');
+    console.error('Erro ao excluir/ocultar categoria:', err);
+    const message = (err as { message?: string })?.message;
+    error('Erro', message || 'Não foi possível concluir. Tente novamente.');
   } finally {
     deleteModal.value.loading = false;
   }
+};
+
+// Restaurar padrão = apagar a personalização (a categoria volta a mostrar
+// o original). Só em categoria visível, então não há ocultação a perder.
+const confirmRestoreDefault = (category: Category) => {
+  restoreModal.value = { show: true, loading: false, category };
+};
+
+const restoreDefault = async () => {
+  const category = restoreModal.value.category;
+  if (!category || !currentWorkspace.value) return;
+  restoreModal.value.loading = true;
+  try {
+    const { error: restoreError } = await supabase
+      .from('category_overrides')
+      .delete()
+      .eq('workspace_id', currentWorkspace.value.id)
+      .eq('category_id', category.id);
+    if (restoreError) throw restoreError;
+    success('Padrão restaurado', `"${category.name}" voltou ao original.`);
+    restoreModal.value.show = false;
+    await fetchCategories();
+  } catch (err) {
+    error('Erro', (err as { message?: string })?.message || 'Não foi possível restaurar.');
+  } finally {
+    restoreModal.value.loading = false;
+  }
+};
+
+// Tira da lista de ocultas (mantém o resto da personalização, se houver).
+const unhideCategory = async (category: Category) => {
+  if (!currentWorkspace.value) return;
+  const { error: unhideError } = await supabase
+    .from('category_overrides')
+    .update({ hidden_at: null })
+    .eq('workspace_id', currentWorkspace.value.id)
+    .eq('category_id', category.id);
+  if (unhideError) {
+    error('Erro', unhideError.message || 'Não foi possível restaurar a categoria.');
+    return;
+  }
+  success('Categoria restaurada', `"${category.name}" voltou a aparecer neste espaço.`);
+  await fetchCategories();
+  if (hiddenRoots.value.length === 0) typeFilter.value = category.type;
+};
+
+// IA em lote (enrich-catalog, entity 'categories') na aba atual.
+const CATEGORY_NOUN = { singular: 'categoria', plural: 'categorias' };
+const { enriching, enrich } = useCatalogEnrich();
+const colorsConfirm = ref(false);
+
+const runEnrich = async (mode: CatalogEnrichMode) => {
+  if (!currentWorkspace.value || enriching.value || typeFilter.value === 'hidden') return null;
+  try {
+    return await enrich(currentWorkspace.value.id, 'categories', mode, typeFilter.value);
+  } catch (err) {
+    error('Erro', err instanceof Error ? err.message : 'Não foi possível falar com a IA agora.');
+    return null;
+  }
+};
+
+const handleFillDescriptions = async () => {
+  const r = await runEnrich('descriptions');
+  if (!r) return;
+  await fetchCategories();
+  const message = describeFillResult(r, CATEGORY_NOUN);
+  if (message) success('Descrições preenchidas', message);
+  else error('Nenhuma descrição preenchida', 'A IA não devolveu descrições desta vez. Tente de novo.');
+};
+
+const handleChooseColors = async () => {
+  const r = await runEnrich('colors');
+  colorsConfirm.value = false;
+  if (!r) return;
+  await fetchCategories();
+  success('Cores escolhidas', describeColorsResult(r, CATEGORY_NOUN) + ' As subcategorias seguem a cor da principal.');
 };
 
 // Watcher para controlar modal baseado na rota
@@ -751,7 +994,7 @@ watch(() => route.path, async (newPath) => {
       parentCategory: parentCategory,
       form: {
         name: '',
-        type: parentCategory?.type || typeFilter.value,
+        type: parentCategory?.type || currentType.value,
         is_essential: false,
         color: parentCategory?.color || '',
         icon_slug: parentCategory?.icon_slug || '',

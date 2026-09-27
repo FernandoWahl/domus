@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as XLSX from 'npm:xlsx@0.18.5'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
+import { buildCategoryHints, normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
 import { sanitizeImportRow } from '../_shared/import-row-guard.ts'
 
 // Importação em massa de transações (conta ou cartão de crédito) via XLSX.
@@ -330,9 +330,9 @@ serve(async (req) => {
       }
 
       const { data: categories } = await supabaseClient
-        .from('categories')
-        .select('id, name, type, ai_instructions')
-        .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+        .from('categories_resolved')
+        .select('id, name, type, ai_instructions, system_key')
+        .eq('workspace_id', workspaceId).eq('is_hidden', false)
 
       const { data: tags } = await supabaseClient
         .from('tags')
@@ -372,9 +372,7 @@ serve(async (req) => {
       // Categorização por IA — só pras linhas que chegaram com "Categoria"
       // em branco (categoryId null e nenhum erro, já que categoria inválida
       // preenchida vira erro em validateRow, não fica null em silêncio).
-      const categoryHints = Array.from(
-        new Map((categories ?? []).map((c) => [c.name, { name: c.name, aiInstructions: c.ai_instructions }])).values(),
-      )
+      const categoryHints = buildCategoryHints(categories ?? [])
       const rowsNeedingCategory = results
         .filter((r) => r.status !== 'error' && r.categoryId === null)
         .map((r) => ({ rowNumber: r.rowNumber, description: r.description, amount: r.amount ?? 0, type: r.type, notes: r.notes }))
@@ -509,9 +507,9 @@ serve(async (req) => {
       const validCategoryIds = new Set<string>()
       if (requestedCategoryIds.length > 0) {
         const { data: validCategories } = await supabaseClient
-          .from('categories')
+          .from('categories_resolved')
           .select('id')
-          .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+          .eq('workspace_id', workspaceId)
           .in('id', requestedCategoryIds)
         for (const c of validCategories ?? []) validCategoryIds.add(c.id)
       }

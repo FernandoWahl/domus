@@ -42,6 +42,20 @@
           >
             Essencial
           </span>
+          <span
+            v-if="category.is_customized"
+            class="shrink-0 px-2 py-0.5 text-[11px] font-medium text-brand-700 bg-brand-500/10 rounded-full dark:text-brand-400"
+            title="Categoria padrão personalizada neste espaço"
+          >
+            Personalizada
+          </span>
+          <span
+            v-if="category.system_key"
+            class="shrink-0 px-2 py-0.5 text-[11px] font-medium text-gray-500 border border-gray-200 rounded-full dark:text-gray-400 dark:border-gray-700"
+            title="Usada pelo sistema (fatura, transferência, ajuste de saldo) — o nome não pode ser alterado e ela não pode ser removida"
+          >
+            Sistema
+          </span>
           <span v-if="subCountShort" class="hidden shrink-0 text-xs text-gray-400 dark:text-gray-500 sm:inline">
             {{ subCountShort }}
           </span>
@@ -88,7 +102,7 @@
       <!-- Ações — desktop: botões visíveis na linha -->
       <div class="hidden shrink-0 items-center justify-end gap-1 sm:flex sm:w-20" @click.stop>
         <button
-          v-if="level === 0"
+          v-if="level === 0 && !hiddenMode"
           @click="$emit('create-child', category)"
           class="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-500 hover:text-green-600 dark:bg-gray-800 dark:text-gray-400 dark:hover:text-green-400"
           title="Adicionar subcategoria"
@@ -110,6 +124,15 @@
           <template #menu>
             <div class="p-1 space-y-1">
               <button
+                v-if="hiddenMode"
+                @click="$emit('unhide', category)"
+                class="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5 whitespace-nowrap"
+              >
+                <ActionIcon name="sync" />
+                Restaurar
+              </button>
+              <button
+                v-if="!hiddenMode"
                 @click="$emit('edit', category)"
                 class="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5 whitespace-nowrap"
               >
@@ -119,13 +142,22 @@
                 Editar
               </button>
               <button
+                v-if="!hiddenMode && category.is_customized"
+                @click="$emit('restore-default', category)"
+                class="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5 whitespace-nowrap"
+              >
+                <ActionIcon name="sync" />
+                Restaurar padrão
+              </button>
+              <button
+                v-if="canRemove"
                 @click="$emit('delete', category)"
                 class="flex w-full items-center gap-2 px-3 py-2 text-sm font-medium text-red-600 rounded-lg hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/10 whitespace-nowrap"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                 </svg>
-                Excluir
+                {{ removeLabel }}
               </button>
             </div>
           </template>
@@ -136,7 +168,15 @@
     <!-- Bottom sheet de ações — mobile -->
     <ActionSheet :show="showSheet" :title="category.name" @close="showSheet = false">
       <button
-        v-if="level === 0"
+        v-if="hiddenMode"
+        @click="showSheet = false; $emit('unhide', category)"
+        class="flex items-center gap-3 px-3 py-3 text-left text-sm font-medium text-gray-700 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+      >
+        <ActionIcon name="sync" class="!h-5 !w-5" />
+        Restaurar
+      </button>
+      <button
+        v-if="level === 0 && !hiddenMode"
         @click="showSheet = false; $emit('create-child', category)"
         class="flex items-center gap-3 px-3 py-3 text-left text-sm font-medium text-gray-700 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
       >
@@ -146,6 +186,7 @@
         Nova subcategoria
       </button>
       <button
+        v-if="!hiddenMode"
         @click="showSheet = false; $emit('edit', category)"
         class="flex items-center gap-3 px-3 py-3 text-left text-sm font-medium text-gray-700 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
       >
@@ -155,13 +196,22 @@
         Editar
       </button>
       <button
+        v-if="!hiddenMode && category.is_customized"
+        @click="showSheet = false; $emit('restore-default', category)"
+        class="flex items-center gap-3 px-3 py-3 text-left text-sm font-medium text-gray-700 rounded-lg hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+      >
+        <ActionIcon name="sync" class="!h-5 !w-5" />
+        Restaurar padrão
+      </button>
+      <button
+        v-if="canRemove"
         @click="showSheet = false; $emit('delete', category)"
         class="flex items-center gap-3 px-3 py-3 text-left text-sm font-medium text-red-600 rounded-lg hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/10"
       >
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
         </svg>
-        Excluir
+        {{ removeLabel }}
       </button>
     </ActionSheet>
 
@@ -172,10 +222,13 @@
         :key="child.id"
         :category="child"
         :level="level + 1"
+        :hidden-mode="hiddenMode"
         @edit="$emit('edit', $event)"
         @delete="$emit('delete', $event)"
         @create-child="$emit('create-child', $event)"
         @view-transactions="$emit('view-transactions', $event)"
+        @restore-default="$emit('restore-default', $event)"
+        @unhide="$emit('unhide', $event)"
       />
     </div>
   </div>
@@ -185,10 +238,13 @@
 import { ref, computed } from 'vue'
 import DropdownMenu from '@/components/common/DropdownMenu.vue'
 import ActionSheet from '@/components/common/ActionSheet.vue'
+import ActionIcon from '@/components/ui/ActionIcon.vue'
 
 const props = defineProps<{
   category: any
   level: number
+  // Lista "Ocultas": só a ação Restaurar.
+  hiddenMode?: boolean
 }>()
 
 defineEmits<{
@@ -196,7 +252,14 @@ defineEmits<{
   delete: [category: any]
   'create-child': [category: any]
   'view-transactions': [category: any]
+  'restore-default': [category: any]
+  unhide: [category: any]
 }>()
+
+// Categoria de sistema não sai; padrão "sai" ocultando só neste espaço;
+// própria é excluída de verdade.
+const canRemove = computed(() => !props.hiddenMode && !props.category.system_key)
+const removeLabel = computed(() => (props.category.is_global ? 'Ocultar' : 'Excluir'))
 
 const isExpanded = ref(false)
 const showSheet = ref(false)

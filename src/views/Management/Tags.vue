@@ -26,9 +26,9 @@
             ]"
           />
 
-          <!-- Busca -->
-          <div class="flex-1 max-w-md w-full">
-            <div class="relative">
+          <!-- Busca + IA juntos (IA colada na busca, não na ponta da linha) -->
+          <div class="flex flex-1 max-w-md w-full items-center gap-2">
+            <div class="relative flex-1 min-w-0">
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -36,7 +36,7 @@
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar tags..."
-                class="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
+                class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
               />
               <button
                 v-if="searchQuery"
@@ -49,6 +49,39 @@
                 </svg>
               </button>
             </div>
+
+            <!-- IA — ações em lote sobre as tags, mesmo padrão do menu "IA" das listagens -->
+            <DropdownMenu
+              v-if="hasOpenRouterKey !== false && tags.length > 0"
+              root-class="relative shrink-0"
+              :buttonClass="AI_TRIGGER_CLASS"
+              menuClass="absolute right-0 top-full mt-2 z-40 w-60 p-2 space-y-1 bg-white border border-gray-200 rounded-2xl shadow-lg dark:border-gray-700 dark:bg-gray-800"
+            >
+              <template #icon>
+                <ActionIcon name="ai" />
+                <span>IA</span>
+                <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+              </template>
+              <template #menu>
+                <button
+                  :disabled="enriching !== null || tagsWithoutDescription === 0"
+                  @click="handleFillDescriptions"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="fa-file-alt" class="w-4 h-4 shrink-0 text-gray-400" />
+                  <span class="flex-1">{{ enriching === 'descriptions' ? 'Preenchendo...' : 'Preencher descrições' }}</span>
+                  <span v-if="tagsWithoutDescription > 0" class="text-xs text-gray-400">{{ tagsWithoutDescription }}</span>
+                </button>
+                <button
+                  :disabled="enriching !== null"
+                  @click="colorsConfirm = true"
+                  class="flex items-center gap-2 w-full px-3 py-2 text-sm font-medium text-left text-gray-700 rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700 disabled:opacity-50"
+                >
+                  <VIcon name="md-palette" class="w-4 h-4 shrink-0 text-gray-400" />
+                  {{ enriching === 'colors' ? 'Escolhendo cores...' : 'Escolher cores' }}
+                </button>
+              </template>
+            </DropdownMenu>
           </div>
         </div>
       </div>
@@ -120,16 +153,14 @@
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Instruções pra IA (opcional)
               </label>
-              <Button
+              <AiButton
                 v-if="hasOpenRouterKey !== false"
-                type="button"
-                variant="outline"
-                size="sm"
-                :disabled="generatingInstructions || !modal.form.name"
-                :on-click="handleGenerateTagInstructions"
+                :loading="generatingInstructions"
+                :disabled="!modal.form.name"
+                @click="handleGenerateTagInstructions"
               >
                 {{ generatingInstructions ? 'Gerando...' : 'Gerar com IA' }}
-              </Button>
+              </AiButton>
             </div>
             <textarea
               v-model="modal.form.ai_instructions"
@@ -169,6 +200,18 @@
         </p>
       </template>
     </ConfirmModal>
+
+    <ConfirmModal
+      :show="colorsConfirm"
+      title="Escolher cores com IA"
+      :message="`A IA vai escolher uma cor pra cada uma das ${tags.length} tags, pelo nome e pela descrição. As cores atuais serão substituídas.`"
+      confirm-label="Escolher cores"
+      confirming-label="Escolhendo..."
+      variant="default"
+      :loading="enriching === 'colors'"
+      @cancel="colorsConfirm = false"
+      @confirm="handleChooseColors"
+    />
   </AdminLayout>
 
 
@@ -251,6 +294,11 @@ import IconButton from "@/components/ui/IconButton.vue";
 import BaseModal from "@/components/ui/BaseModal.vue";
 import ConfirmModal from "@/components/ui/ConfirmModal.vue";
 import Button from "@/components/ui/Button.vue";
+import AiButton from "@/components/ui/AiButton.vue";
+import ActionIcon from "@/components/ui/ActionIcon.vue";
+import DropdownMenu from "@/components/common/DropdownMenu.vue";
+import { AI_TRIGGER_CLASS } from "@/components/ui/aiStyles";
+import { useCatalogEnrich, describeFillResult, describeColorsResult, type CatalogEnrichMode, type CatalogEnrichResult } from "@/composables/useCatalogEnrich";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
@@ -342,6 +390,40 @@ const handleGenerateTagInstructions = async () => {
   } finally {
     generatingInstructions.value = false;
   }
+};
+
+// IA em lote (enrich-catalog, via useCatalogEnrich): preencher descrições
+// das tags sem descrição / escolher a cor de todas pelo nome + descrição.
+const TAG_NOUN = { singular: 'tag', plural: 'tags' };
+const { enriching, enrich } = useCatalogEnrich();
+const colorsConfirm = ref(false);
+const tagsWithoutDescription = computed(() => tags.value.filter(t => !t.ai_instructions?.trim()).length);
+
+const runEnrich = async (mode: CatalogEnrichMode): Promise<CatalogEnrichResult | null> => {
+  if (!currentWorkspace.value || enriching.value) return null;
+  try {
+    return await enrich(currentWorkspace.value.id, 'tags', mode);
+  } catch (err) {
+    error('Erro', err instanceof Error ? err.message : 'Não foi possível falar com a IA agora.');
+    return null;
+  }
+};
+
+const handleFillDescriptions = async () => {
+  const r = await runEnrich('descriptions');
+  if (!r) return;
+  await fetchTags();
+  const message = describeFillResult(r, TAG_NOUN);
+  if (message) success('Descrições preenchidas', message);
+  else error('Nenhuma descrição preenchida', 'A IA não devolveu descrições desta vez. Tente de novo.');
+};
+
+const handleChooseColors = async () => {
+  const r = await runEnrich('colors');
+  colorsConfirm.value = false;
+  if (!r) return;
+  await fetchTags();
+  success('Cores escolhidas', describeColorsResult(r, TAG_NOUN));
 };
 
 const deleteModal = ref<{ show: boolean; loading: boolean; tag: Tag | null }>({
@@ -455,7 +537,7 @@ const goToTransactions = async (tag: any) => {
       .from('transactions')
       .select(`
         id, date, merchant_name, amount, type, account_id, credit_card_id,
-        categories (id, name, color, icon_slug),
+        categories:category_resolved(id, name, color, icon_slug),
         accounts:accounts!transactions_account_id_fkey (name),
         credit_cards (name),
         transaction_tags ( tags (id, name, color) )
@@ -578,7 +660,7 @@ const openTransactionDetail = async (txId: string) => {
     .from('transactions')
     .select(`
       *,
-      categories (id, name, color, icon_slug),
+      categories:category_resolved(id, name, color, icon_slug),
       accounts:accounts!transactions_account_id_fkey (id, name),
       credit_cards (id, name, brand, last_4_digits),
       invoices (id, month, year, status),

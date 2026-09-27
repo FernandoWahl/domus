@@ -1,6 +1,7 @@
 import { aiChat, type WorkspaceAi } from './ai-client.ts'
-import { normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
+import { brandLabel, normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
 import { unitLabel } from './units.ts'
+import { hideGlobalCategory, saveCategoryChanges } from './category-writes.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
 import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors, CALENDAR_PROMPT, CALENDAR_TOOL_DEFINITIONS } from './cato-calendar.ts'
 
@@ -698,6 +699,7 @@ export function buildToolDefinitions() {
             brand_name: { type: 'string', description: 'Marca, se o usuário informou' },
             unit: { type: 'string', description: 'Unidade de contagem (un, pacote, garrafa, caixa) — só relevante se for criar item novo. Default: un' },
             expiration_date: { type: 'string', description: 'Data de validade no formato YYYY-MM-DD, se informada' },
+            unit_price: { type: 'number', description: 'Preço pago por unidade, ex: 5.49' },
             notes: { type: 'string' }
           },
           required: ['item_name', 'quantity']
@@ -848,7 +850,7 @@ async function applyCommonTransactionFilters(supabase: any, workspaceId: string,
   if (args.merchant_search) query = query.ilike('merchant_name', `%${args.merchant_search}%`);
 
   if (args.category_name) {
-    const { data: cats } = await supabase.from('categories').select('id').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).ilike('name', `%${args.category_name}%`);
+    const { data: cats } = await supabase.from('categories_resolved').select('id').eq('workspace_id', workspaceId).ilike('name', `%${args.category_name}%`);
     const ids = (cats || []).map((c: any) => c.id);
     if (!ids.length) return { empty: true, note: `Nenhuma categoria parecida com "${args.category_name}" encontrada.` };
     query = query.in('category_id', ids);
@@ -894,7 +896,7 @@ async function resolveLinkTarget(supabase: any, workspaceId: string, l: any): Pr
   switch (l.target) {
     case 'transactions_by_category': {
       if (!l.categoryName) return null;
-      const { data } = await supabase.from('categories').select('id').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).ilike('name', `%${l.categoryName}%`).limit(1);
+      const { data } = await supabase.from('categories_resolved').select('id').eq('workspace_id', workspaceId).ilike('name', `%${l.categoryName}%`).limit(1);
       if (!data?.length) return null;
       return { label: l.label, target: l.target, params: { categoryId: data[0].id, type } };
     }
@@ -968,15 +970,31 @@ async function resolveOrCreateEstoqueBrand(supabase: any, workspaceId: string, r
   return created?.id || null;
 }
 
+// Preço por unidade vindo da IA/payload: positivo ou null (mesmo contrato do
+// check estoque_lotes_unit_price_check).
+export function parseUnitPrice(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
+// Entrada só soma num lote existente se não mudar o preço dele: preço
+// diferente vira lote novo, senão o preço antigo sumiria do lote e do
+// estoque_price_history (uma linha por lote).
+export function canMergeIntoLote(lotePrice: unknown, unitPrice: number | null): boolean {
+  if (unitPrice === null) return true;
+  return parseUnitPrice(lotePrice) === unitPrice;
+}
+
 // ai: null em contextos sem IA (comandos diretos do Telegram) — só a sugestão
 // de categoria de item novo de estoque depende dela.
 export function buildToolExecutors(supabase: any, workspaceId: string, ai: WorkspaceAi | null): Record<string, (args: any) => Promise<any>> {
   return {
     list_categories: async () => {
       const { data, error } = await supabase
-        .from('categories')
+        .from('categories_resolved')
         .select('name, type, parent_id')
-        .or(`workspace_id.eq.${workspaceId},workspace_id.is.null`)
+        .eq('workspace_id', workspaceId).eq('is_hidden', false)
         .order('name');
       if (error) return { error: error.message };
       return { categories: data };
@@ -993,7 +1011,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
         .from('transactions')
         // accounts precisa da FK explícita — accounts.initial_balance_transaction_id
         // aponta de volta pra transactions, criando ambiguidade no embed default.
-        .select('id, merchant_name, amount, type, date, done, installment_number, installment_total, recurrence_id, categories(name), accounts!transactions_account_id_fkey(name), credit_cards(name)')
+        .select('id, merchant_name, amount, type, date, done, installment_number, installment_total, recurrence_id, categories:category_resolved(name), accounts!transactions_account_id_fkey(name), credit_cards(name)')
         .eq('workspace_id', workspaceId);
 
       const applied = await applyCommonTransactionFilters(supabase, workspaceId, args, query);
@@ -1059,7 +1077,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       if (!data?.length) return { month, year, categories: [] };
 
       const ids = data.map((d: any) => d.category_id);
-      const { data: cats } = await supabase.from('categories').select('id, name').in('id', ids);
+      const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).in('id', ids);
       const nameById = Object.fromEntries((cats || []).map((c: any) => [c.id, c.name]));
 
       return {
@@ -1214,7 +1232,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
 
       let category_id = null, categoryLabel = '';
       if (args.category_name) {
-        const { data: cats } = await supabase.from('categories').select('id, name').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', args.type).ilike('name', `%${args.category_name}%`);
+        const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', args.type).ilike('name', `%${args.category_name}%`);
         if (cats?.length) { category_id = cats[0].id; categoryLabel = cats[0].name; }
       }
 
@@ -1262,7 +1280,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       if (typeof args.done === 'boolean') { changes.done = args.done; parts.push(args.done ? 'marcar como confirmada' : 'marcar como pendente'); }
       if (args.notes !== undefined) { changes.notes = args.notes; }
       if (args.category_name) {
-        const { data: cats } = await supabase.from('categories').select('id, name').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', tx.type).ilike('name', `%${args.category_name}%`);
+        const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', tx.type).ilike('name', `%${args.category_name}%`);
         if (!cats?.length) return { error: `Nenhuma categoria parecida com "${args.category_name}" pro tipo ${tx.type}.` };
         changes.category_id = cats[0].id;
         parts.push(`categoria pra ${cats[0].name}`);
@@ -1301,7 +1319,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       if (!['income', 'expense'].includes(args.type)) return { error: 'Tipo precisa ser income ou expense.' };
       let parent_id = null, parentLabel = '';
       if (args.parent_name) {
-        const { data: parents } = await supabase.from('categories').select('id, name').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', args.type).ilike('name', `%${args.parent_name}%`);
+        const { data: parents } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', args.type).ilike('name', `%${args.parent_name}%`);
         if (!parents?.length) return { error: `Nenhuma categoria-pai parecida com "${args.parent_name}".` };
         parent_id = parents[0].id; parentLabel = parents[0].name;
       }
@@ -1320,9 +1338,10 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
     },
 
     propose_rename_category: async (args: any) => {
-      const { data: cats } = await supabase.from('categories').select('id, name').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', args.type).ilike('name', `%${args.category_name}%`);
+      const { data: cats } = await supabase.from('categories_resolved').select('id, name, system_key').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', args.type).ilike('name', `%${args.category_name}%`);
       if (!cats?.length) return { error: `Nenhuma categoria parecida com "${args.category_name}".` };
       if (cats.length > 1) return { error: `Mais de uma categoria bate: ${cats.map((c: any) => c.name).join(', ')}.` };
+      if (cats[0].system_key) return { error: `"${cats[0].name}" é categoria de sistema — o nome não pode ser alterado (cor e instrução de IA podem, pela tela de Categorias).` };
       const summary = `Renomear categoria "${cats[0].name}" pra "${args.new_name}".`;
       return {
         requires_confirmation: true, action: 'rename_category', summary, payload: { category_id: cats[0].id, new_name: args.new_name },
@@ -1331,10 +1350,21 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
     },
 
     propose_delete_category: async (args: any) => {
-      const { data: cats } = await supabase.from('categories').select('id, name').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', args.type).ilike('name', `%${args.category_name}%`);
+      const { data: cats } = await supabase.from('categories_resolved').select('id, name, is_global, system_key').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', args.type).ilike('name', `%${args.category_name}%`);
       if (!cats?.length) return { error: `Nenhuma categoria parecida com "${args.category_name}".` };
       if (cats.length > 1) return { error: `Mais de uma categoria bate: ${cats.map((c: any) => c.name).join(', ')}.` };
       const catId = cats[0].id;
+      if (cats[0].system_key) return { error: `"${cats[0].name}" é categoria de sistema e não pode ser removida.` };
+
+      // Categoria padrão não é apagada: fica oculta só neste espaço (dá pra
+      // restaurar em Categorias > Ocultas). Transações antigas mantêm o nome.
+      if (cats[0].is_global) {
+        const summary = `Ocultar a categoria padrão "${cats[0].name}" neste espaço (subcategorias somem junto; lançamentos antigos continuam com ela e dá pra restaurar).`;
+        return {
+          requires_confirmation: true, action: 'delete_category', summary, payload: { category_id: catId, name: cats[0].name, hide: true },
+          card: { title: 'Ocultar categoria', items: [{ label: 'Nome', value: cats[0].name }, { label: 'Restaurar', value: 'Categorias > Ocultas' }] }
+        };
+      }
 
       const { count: txCount } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('category_id', catId);
       const { count: budgetCount } = await supabase.from('budgets').select('id', { count: 'exact', head: true }).eq('category_id', catId);
@@ -1399,7 +1429,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
 
       let category_id = null, categoryLabel = '';
       if (args.category_name) {
-        const { data: cats } = await supabase.from('categories').select('id, name').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', 'expense').ilike('name', `%${args.category_name}%`);
+        const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', 'expense').ilike('name', `%${args.category_name}%`);
         if (cats?.length) { category_id = cats[0].id; categoryLabel = cats[0].name; }
       }
 
@@ -1436,7 +1466,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       if (typeof args.active === 'boolean') { changes.active = args.active; parts.push(args.active ? 'reativar' : 'pausar'); }
       if (args.next_due_date) { changes.next_due_date = args.next_due_date; parts.push(`próximo vencimento pra ${args.next_due_date}`); }
       if (args.category_name) {
-        const { data: cats } = await supabase.from('categories').select('id, name').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`).eq('type', 'expense').ilike('name', `%${args.category_name}%`);
+        const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', 'expense').ilike('name', `%${args.category_name}%`);
         if (cats?.length) { changes.category_id = cats[0].id; parts.push(`categoria pra ${cats[0].name}`); }
       }
       if (!Object.keys(changes).length) return { error: 'Nenhuma alteração especificada.' };
@@ -1493,6 +1523,8 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       const itemName = (args.item_name || '').trim();
       if (!itemName) return { error: 'Nome do item é obrigatório.' };
       const expirationDate = args.expiration_date || null;
+      const unitPrice = parseUnitPrice(args.unit_price);
+      const priceLabel = unitPrice ? ` a R$ ${unitPrice.toFixed(2)}/un` : '';
 
       // Resolve item existente — por EAN exato primeiro (mais confiável), senão por nome fuzzy.
       let item: any = null;
@@ -1506,28 +1538,29 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
         else if (matches?.length > 1) return { error: `Mais de um item bate com "${itemName}": ${matches.map((i: any) => i.name).join(', ')}. Seja mais específico.` };
       }
 
-      // ---- ITEM JÁ EXISTE: resolve lote pela validade (mesma validade soma, senão cria lote novo) ----
+      // ---- ITEM JÁ EXISTE: resolve lote pela validade (mesma validade e mesmo preço soma, senão cria lote novo) ----
       if (item) {
-        let loteQuery = supabase.from('estoque_lotes').select('id, quantity').eq('item_id', item.id);
+        let loteQuery = supabase.from('estoque_lotes').select('id, quantity, unit_price').eq('item_id', item.id);
         loteQuery = expirationDate ? loteQuery.eq('expiration_date', expirationDate) : loteQuery.is('expiration_date', null);
         const { data: lotes } = await loteQuery;
-        const existingLote = lotes?.[0] || null;
+        const existingLote = (lotes || []).find((l: any) => canMergeIntoLote(l.unit_price, unitPrice)) || null;
         const unit = item.unit || args.unit || 'un';
 
         const summary = existingLote
-          ? `Somar ${args.quantity} ${unitLabel(unit)} ao lote existente de "${item.name}"${expirationDate ? ` (validade ${expirationDate})` : ' (sem validade)'} — saldo desse lote vai de ${existingLote.quantity} para ${Number(existingLote.quantity) + Number(args.quantity)}.`
-          : `Criar novo lote de ${args.quantity} ${unitLabel(unit)} pra "${item.name}"${expirationDate ? ` com validade ${expirationDate}` : ' sem validade'}.`;
+          ? `Somar ${args.quantity} ${unitLabel(unit)} ao lote existente de "${item.name}"${priceLabel}${expirationDate ? ` (validade ${expirationDate})` : ' (sem validade)'} — saldo desse lote vai de ${existingLote.quantity} para ${Number(existingLote.quantity) + Number(args.quantity)}.`
+          : `Criar novo lote de ${args.quantity} ${unitLabel(unit)} pra "${item.name}"${priceLabel}${expirationDate ? ` com validade ${expirationDate}` : ' sem validade'}.`;
 
         return {
           requires_confirmation: true,
           action: 'estoque_entry',
           summary,
-          payload: { item_id: item.id, item_name: item.name, lote_id: existingLote?.id || null, quantity: args.quantity, expiration_date: expirationDate, notes: args.notes || null },
+          payload: { item_id: item.id, item_name: item.name, lote_id: existingLote?.id || null, quantity: args.quantity, unit_price: unitPrice, expiration_date: expirationDate, notes: args.notes || null },
           card: {
             title: 'Entrada de estoque',
             items: [
               { label: 'Item', value: item.name },
               { label: 'Quantidade', value: `${args.quantity} ${unitLabel(unit)}` },
+              ...(unitPrice ? [{ label: 'Preço unitário', value: `R$ ${unitPrice.toFixed(2)}` }] : []),
               { label: 'Validade', value: expirationDate || 'Sem validade' },
               { label: 'Lote', value: existingLote ? 'Já existe — vai somar' : 'Será criado' },
             ],
@@ -1562,9 +1595,10 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       // Sugestão de categoria por IA — best-effort, item criado sem categoria se falhar/não achar.
       let categoryId: string | null = null;
       try {
-        const { data: categories } = await supabase.from('categories').select('id, name, ai_instructions').eq('type', 'estoque').or(`workspace_id.eq.${workspaceId},workspace_id.is.null`);
+        const { data: categories } = await supabase.from('categories_resolved').select('id, name, ai_instructions').eq('type', 'estoque').eq('workspace_id', workspaceId).eq('is_hidden', false);
         if (categories?.length && ai) {
-          const brandName = brandId ? (await supabase.from('estoque_brands').select('name').eq('id', brandId).maybeSingle()).data?.name || '' : '';
+          const brandRow = brandId ? (await supabase.from('estoque_brands').select('name, ai_instructions').eq('id', brandId).eq('workspace_id', workspaceId).maybeSingle()).data : null;
+          const brandName = brandLabel(brandRow?.name, brandRow?.ai_instructions);
           const hints = categories.map((c: any) => ({ name: c.name, aiInstructions: c.ai_instructions }));
           const suggestions = await suggestEstoqueCategoriesForBatch(
             [{ rowNumber: 1, id: 'x', name, brand: brandName, notes: args.notes || '' }],
@@ -1581,7 +1615,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       }
 
       const unit = args.unit || 'un';
-      const summary = `Criar item "${name}"${ean ? ` (EAN ${ean})` : ''} com ${args.quantity} ${unitLabel(unit)}${expirationDate ? `, validade ${expirationDate}` : ''}.`;
+      const summary = `Criar item "${name}"${ean ? ` (EAN ${ean})` : ''} com ${args.quantity} ${unitLabel(unit)}${priceLabel}${expirationDate ? `, validade ${expirationDate}` : ''}.`;
 
       return {
         requires_confirmation: true,
@@ -1590,13 +1624,14 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
         payload: {
           item_id: null,
           new_item: { name, ean, brand_id: brandId, category_id: categoryId, unit, product_catalog_id: productCatalogId, source, off_nutrition: offNutrition },
-          lote_id: null, quantity: args.quantity, expiration_date: expirationDate, notes: args.notes || null,
+          lote_id: null, quantity: args.quantity, unit_price: unitPrice, expiration_date: expirationDate, notes: args.notes || null,
         },
         card: {
           title: 'Novo item de estoque',
           items: [
             { label: 'Nome', value: name },
             { label: 'Quantidade', value: `${args.quantity} ${unitLabel(unit)}` },
+            ...(unitPrice ? [{ label: 'Preço unitário', value: `R$ ${unitPrice.toFixed(2)}` }] : []),
             { label: 'Validade', value: expirationDate || 'Sem validade' },
             ...(ean ? [{ label: 'EAN', value: ean }] : []),
           ],
@@ -1749,13 +1784,18 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       return `Categoria "${payload.name}" criada.`;
     },
 
+    // Própria: update direto; padrão: vira personalização do workspace
+    // (category_overrides) — ver category-writes.ts.
     rename_category: async (payload: any) => {
-      const { error } = await supabase.from('categories').update({ name: payload.new_name }).eq('id', payload.category_id).eq('workspace_id', workspaceId);
-      if (error) throw new Error(error.message);
+      await saveCategoryChanges(supabase, workspaceId, payload.category_id, { name: payload.new_name });
       return `Categoria renomeada pra "${payload.new_name}".`;
     },
 
     delete_category: async (payload: any) => {
+      if (payload.hide) {
+        await hideGlobalCategory(supabase, workspaceId, payload.category_id);
+        return `Categoria "${payload.name}" ocultada neste espaço.`;
+      }
       const { error } = await supabase.from('categories').delete().eq('id', payload.category_id).eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message);
       return `Categoria "${payload.name}" apagada.`;
@@ -1818,43 +1858,52 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
     // 'manual'/'openfoodfacts', então o item recém-criado não carrega essa
     // marca, só os lotes/movimentos em item já existente).
     estoque_entry: async (payload: any) => {
+      const unitPrice = parseUnitPrice(payload.unit_price);
+      const priceMsg = unitPrice ? ` a R$ ${unitPrice.toFixed(2)}/un` : '';
+
       if (!payload.item_id) {
         const ni = payload.new_item;
+        // Preço vai na própria RPC: lote inicial nasce com ele, na mesma transação.
         const { data: newItemId, error } = await supabase.rpc('upsert_estoque_item_with_lote', {
           p_item_id: null, p_workspace_id: workspaceId, p_name: ni.name, p_brand_id: ni.brand_id,
           p_ean: ni.ean, p_unit: ni.unit || 'un', p_category_id: ni.category_id, p_product_catalog_id: ni.product_catalog_id,
           p_source: ni.source || 'manual', p_min_quantity: 0, p_notes: payload.notes, p_image_path: null,
           p_initial_quantity: payload.quantity, p_expiration_date: payload.expiration_date, p_location_id: null,
+          p_unit_price: unitPrice,
         });
         if (error) throw new Error(error.message);
         if (newItemId && ni.off_nutrition) {
           await supabase.from('estoque_items').update({ off_nutrition: ni.off_nutrition, off_nutrition_fetched_at: new Date().toISOString() }).eq('id', newItemId);
         }
-        return `Item "${ni.name}" criado com ${payload.quantity} ${unitLabel(ni.unit || 'un')}${payload.expiration_date ? ` (validade ${payload.expiration_date})` : ''}.`;
+        return `Item "${ni.name}" criado com ${payload.quantity} ${unitLabel(ni.unit || 'un')}${priceMsg}${payload.expiration_date ? ` (validade ${payload.expiration_date})` : ''}.`;
       }
 
       if (payload.lote_id) {
-        const { data: lote, error: fetchErr } = await supabase.from('estoque_lotes').select('quantity').eq('id', payload.lote_id).eq('workspace_id', workspaceId).maybeSingle();
+        const { data: lote, error: fetchErr } = await supabase.from('estoque_lotes').select('quantity, unit_price').eq('id', payload.lote_id).eq('workspace_id', workspaceId).maybeSingle();
         if (fetchErr) throw new Error(fetchErr.message);
         if (!lote) throw new Error('Lote não encontrado.');
-        const { error: movErr } = await supabase.from('estoque_movements').insert({
-          item_id: payload.item_id, lote_id: payload.lote_id, workspace_id: workspaceId, type: 'in', quantity: payload.quantity, source: 'ia', notes: payload.notes,
-        });
-        if (movErr) throw new Error(movErr.message);
-        const { error: updErr } = await supabase.from('estoque_lotes').update({ quantity: Number(lote.quantity) + Number(payload.quantity) }).eq('id', payload.lote_id).eq('workspace_id', workspaceId);
-        if (updErr) throw new Error(updErr.message);
-        return `${payload.quantity} adicionado ao lote existente de "${payload.item_name}".`;
+        // Preço do lote mudou entre a proposta e a confirmação: não soma
+        // (sobrescreveria o preço antigo) — cai no fluxo de lote novo abaixo.
+        if (canMergeIntoLote(lote.unit_price, unitPrice)) {
+          const { error: movErr } = await supabase.from('estoque_movements').insert({
+            item_id: payload.item_id, lote_id: payload.lote_id, workspace_id: workspaceId, type: 'in', quantity: payload.quantity, source: 'ia', notes: payload.notes,
+          });
+          if (movErr) throw new Error(movErr.message);
+          const { error: updErr } = await supabase.from('estoque_lotes').update({ quantity: Number(lote.quantity) + Number(payload.quantity) }).eq('id', payload.lote_id).eq('workspace_id', workspaceId);
+          if (updErr) throw new Error(updErr.message);
+          return `${payload.quantity} adicionado ao lote existente de "${payload.item_name}"${priceMsg}.`;
+        }
       }
 
       const { data: newLote, error: loteErr } = await supabase.from('estoque_lotes').insert({
-        item_id: payload.item_id, workspace_id: workspaceId, quantity: payload.quantity, expiration_date: payload.expiration_date,
+        item_id: payload.item_id, workspace_id: workspaceId, quantity: payload.quantity, expiration_date: payload.expiration_date, unit_price: unitPrice,
       }).select('id').single();
       if (loteErr) throw new Error(loteErr.message);
       const { error: movErr } = await supabase.from('estoque_movements').insert({
         item_id: payload.item_id, lote_id: newLote.id, workspace_id: workspaceId, type: 'in', quantity: payload.quantity, source: 'ia', notes: payload.notes,
       });
       if (movErr) throw new Error(movErr.message);
-      return `Novo lote de ${payload.quantity} criado pra "${payload.item_name}".`;
+      return `Novo lote de ${payload.quantity} criado pra "${payload.item_name}"${priceMsg}.`;
     },
     ...buildCalendarCommitHandlers(supabase, workspaceId),
   };
