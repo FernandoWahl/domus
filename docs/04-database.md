@@ -121,7 +121,9 @@ Internas / triggers:
 - Padrão de policy: `EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = <tabela>.workspace_id AND user_id = auth.uid())`.
 - `workspace_members` só é gravada por `service_role` (nunca por insert direto do client) — a inserção do owner acontece via trigger `SECURITY DEFINER`.
 - Toda função `SECURITY DEFINER` tem `search_path` fixado (`'public'` ou `'public, extensions'`).
-- `extensions.vector` habilitada via `create extension if not exists "vector" with schema "extensions"`.
+- `extensions.vector` habilitada via `create extension if not exists "vector" with schema "extensions"`; `pg_net` também registrada em `extensions` (objetos continuam no schema `net`: `net.http_post`).
+- Permissão de `EXECUTE` (migration `20260927070000`): nenhuma função `SECURITY DEFINER` do `public` é chamável sem login. Funções de trigger não são chamáveis pela API; as usadas só por edge functions (`increment_invoice_total`, `get/count_transactions_without_tags`) só pela `service_role`; as demais por `authenticated` + `service_role`, conferindo membro do workspace. `monthly_category_spending` só é lida via RPC.
+- **Função nova `SECURITY DEFINER`**: o Postgres dá `EXECUTE` a `PUBLIC` por padrão (e o anon herda). Toda migration que cria uma precisa do `revoke execute on function ... from public, anon;` + `grant ... to authenticated, service_role;` (ou só `service_role`). Conferência: `tests/sql/security_hardening_check.sql`.
 
 ## O que foi excluído de propósito na reconstrução
 
