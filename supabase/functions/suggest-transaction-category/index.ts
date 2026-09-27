@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { buildCategoryHints, resolveCategory, suggestCategoriesForBatch, type Category } from '../_shared/ai-categorize.ts'
+import { buildCategoryHints, loadCategoryExamples, resolveCategory, suggestCategoriesForBatch, type Category } from '../_shared/ai-categorize.ts'
 
 // Sugere categoria por IA pra 1 transação avulsa — botão "IA" por linha na
 // tabela de preview do import (Import.vue), pra quando o usuário quer só
@@ -90,6 +90,7 @@ serve(async (req) => {
       categoryHints,
       ai,
       'suggest-transaction-category',
+      await loadCategoryExamples(supabaseClient, workspaceId),
     )
 
     const suggestedName = suggestions.get(1)

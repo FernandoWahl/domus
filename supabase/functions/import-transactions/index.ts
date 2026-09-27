@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as XLSX from 'npm:xlsx@0.18.5'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
-import { buildCategoryHints, normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
+import { buildCategoryHints, loadCategoryExamples, normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
 import { sanitizeImportRow } from '../_shared/import-row-guard.ts'
 
 // Importação em massa de transações (conta ou cartão de crédito) via XLSX.
@@ -480,6 +480,7 @@ serve(async (req) => {
           ai,
           'import-transactions',
           (processed, total) => sendProgress(processed, total),
+          await loadCategoryExamples(supabaseClient, workspaceId),
         )
         log('suggestCategoriesForRows terminou — sugestões recebidas:', suggestions.size)
 

@@ -52,6 +52,132 @@ export function buildCategoryHints(
 
 export const normalize = (s: unknown) => (s ?? '').toString().trim().toLowerCase()
 
+// Exemplo few-shot: como o próprio workspace categorizou um estabelecimento
+// (RPC get_category_examples, migration 20260927030000).
+export interface CategoryExample {
+  key: string
+  description: string
+  category: string
+  type: 'income' | 'expense'
+  n: number
+}
+
+// Espelho de public.normalize_merchant_key (SQL) — mudou lá, muda aqui.
+export function normalizeMerchantKey(text: unknown): string {
+  const cleaned = (text ?? '').toString().toLowerCase()
+    .replace(/\S*\d\S*/g, ' ')
+    .replace(/[^a-zà-öø-ÿ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(pg|pag|ifd|mp|pp|dl|ec|pix) /, '')
+  return cleaned.split(' ').slice(0, 3).join(' ')
+}
+
+const EXAMPLES_PER_BATCH = 25
+const MIN_TOKEN_LENGTH = 4
+
+// Best-effort: sem exemplos o prompt fica igual ao de antes, então erro aqui
+// só loga e segue.
+// deno-lint-ignore no-explicit-any
+export async function loadCategoryExamples(supabase: any, workspaceId: string): Promise<CategoryExample[]> {
+  try {
+    const { data, error } = await supabase.rpc('get_category_examples', { p_workspace_id: workspaceId })
+    if (error) {
+      console.error('[ai-categorize] get_category_examples falhou:', error.message)
+      return []
+    }
+    return ((data ?? []) as { merchant_key: string; sample_description: string; category_name: string; type: string; n: number }[])
+      .filter((r) => r.merchant_key && r.category_name && (r.type === 'income' || r.type === 'expense'))
+      .map((r) => ({
+        key: r.merchant_key,
+        description: r.sample_description,
+        category: r.category_name,
+        type: r.type as 'income' | 'expense',
+        n: Number(r.n) || 0,
+      }))
+  } catch (err) {
+    console.error('[ai-categorize] get_category_examples exceção:', err instanceof Error ? err.message : err)
+    return []
+  }
+}
+
+const tokensOf = (key: string) => key.split(' ').filter((t) => t.length >= MIN_TOKEN_LENGTH)
+
+// Escolhe os exemplos mais úteis pro lote: (1) mesmo estabelecimento,
+// (2) alguma palavra em comum, (3) completa com os mais frequentes de
+// categorias ainda não representadas. Só entra exemplo cuja categoria existe
+// (e é compatível com o tipo) na lista de categorias do prompt.
+export function pickExamplesForBatch(
+  batch: { description: string; type: 'income' | 'expense' }[],
+  examples: CategoryExample[],
+  hints: CategoryHint[],
+  max = EXAMPLES_PER_BATCH,
+): CategoryExample[] {
+  if (max <= 0 || batch.length === 0 || examples.length === 0) return []
+
+  const valid = examples.filter((ex) =>
+    hints.some((h) => normalize(h.name) === normalize(ex.category) && (h.type === ex.type || h.type === 'both')),
+  )
+  if (valid.length === 0) return []
+
+  const picked: CategoryExample[] = []
+  const pickedKeys = new Set<string>()
+  const add = (ex: CategoryExample) => {
+    const id = `${ex.key}|${ex.type}`
+    if (picked.length >= max || pickedKeys.has(id)) return
+    pickedKeys.add(id)
+    picked.push(ex)
+  }
+
+  const batchKeys = new Set(batch.map((r) => `${normalizeMerchantKey(r.description)}|${r.type}`))
+  for (const ex of valid) if (batchKeys.has(`${ex.key}|${ex.type}`)) add(ex)
+
+  const batchTokens = new Set(batch.flatMap((r) => tokensOf(normalizeMerchantKey(r.description))))
+  for (const ex of valid) if (tokensOf(ex.key).some((t) => batchTokens.has(t))) add(ex)
+
+  const coveredCategories = new Set(picked.map((ex) => normalize(ex.category)))
+  for (const ex of valid) {
+    if (coveredCategories.has(normalize(ex.category))) continue
+    coveredCategories.add(normalize(ex.category))
+    add(ex)
+  }
+
+  return picked
+}
+
+export function buildCategorizePrompt(
+  batch: { rowNumber: number; description: string; amount: number; type: 'income' | 'expense'; notes: string }[],
+  categories: CategoryHint[],
+  examples: CategoryExample[] = [],
+): string {
+  const categoryLines = categories.map((c) => {
+    const typeLabel = categoryTypeLabel(c)
+    return `- ${c.name}${typeLabel ? ` [${typeLabel}]` : ''}${c.aiInstructions ? ` (dica: ${c.aiInstructions})` : ''}`
+  })
+  const exampleLines = examples.length === 0 ? [] : [
+    'Exemplos de como este espaço categoriza (siga o padrão quando a descrição for parecida):',
+    ...examples.map((ex) => `- [${ex.type === 'income' ? 'receita' : 'despesa'}] ${ex.description} → ${ex.category}`),
+    '',
+  ]
+  return [
+    'Você categoriza transações financeiras pessoais. Para cada transação numerada abaixo, escolha a',
+    'categoria mais adequada usando o nome EXATAMENTE como aparece na lista de categorias disponíveis',
+    '(ignore a "dica" na escolha do nome — ela só ajuda a decidir qual categoria encaixa melhor).',
+    'Se nenhuma categoria da lista fizer sentido pra transação, use uma string vazia "". Nunca invente',
+    'um nome de categoria que não esteja na lista.',
+    'Respeite o tipo entre colchetes: transação [receita] só recebe categoria [receita], [despesa] só',
+    '[despesa]. Categoria [transferência] só pra dinheiro movido entre contas ou enviado/recebido de',
+    'pessoas sem ser compra, salário ou venda — nunca pra uma compra identificável.',
+    '',
+    'Categorias disponíveis:',
+    ...categoryLines,
+    '',
+    ...exampleLines,
+    'Transações:',
+    ...batch.map((r) => `${r.rowNumber}. [${r.type === 'income' ? 'receita' : 'despesa'}] ${r.description}${r.notes ? ` (${r.notes})` : ''} — R$ ${r.amount.toFixed(2)}`),
+  ].join('\n')
+}
+
 export function resolveCategory(
   name: string,
   rowType: 'income' | 'expense',
@@ -88,33 +214,16 @@ export async function suggestCategoriesForBatch(
   categories: CategoryHint[],
   ai: WorkspaceAi,
   source: string,
+  examples: CategoryExample[] = [],
 ): Promise<Map<number, string>> {
   const suggestions = new Map<number, string>()
-  const categoryLines = categories.map((c) => {
-    const typeLabel = categoryTypeLabel(c)
-    return `- ${c.name}${typeLabel ? ` [${typeLabel}]` : ''}${c.aiInstructions ? ` (dica: ${c.aiInstructions})` : ''}`
-  })
-  const prompt = [
-    'Você categoriza transações financeiras pessoais. Para cada transação numerada abaixo, escolha a',
-    'categoria mais adequada usando o nome EXATAMENTE como aparece na lista de categorias disponíveis',
-    '(ignore a "dica" na escolha do nome — ela só ajuda a decidir qual categoria encaixa melhor).',
-    'Se nenhuma categoria da lista fizer sentido pra transação, use uma string vazia "". Nunca invente',
-    'um nome de categoria que não esteja na lista.',
-    'Respeite o tipo entre colchetes: transação [receita] só recebe categoria [receita], [despesa] só',
-    '[despesa]. Categoria [transferência] só pra dinheiro movido entre contas ou enviado/recebido de',
-    'pessoas sem ser compra, salário ou venda — nunca pra uma compra identificável.',
-    '',
-    'Categorias disponíveis:',
-    ...categoryLines,
-    '',
-    'Transações:',
-    ...batch.map((r) => `${r.rowNumber}. [${r.type === 'income' ? 'receita' : 'despesa'}] ${r.description}${r.notes ? ` (${r.notes})` : ''} — R$ ${r.amount.toFixed(2)}`),
-  ].join('\n')
+  const batchExamples = pickExamplesForBatch(batch, examples, categories)
+  const prompt = buildCategorizePrompt(batch, categories, batchExamples)
 
   // Timeout por lote (dentro do aiChat): lote lento vira "sem sugestão" em vez
   // de travar a importação inteira.
   const AI_CATEGORIZE_BATCH_TIMEOUT_MS = 30_000
-  console.log(`[ai-categorize] lote de ${batch.length} linhas — chamando IA (timeout ${AI_CATEGORIZE_BATCH_TIMEOUT_MS}ms)`)
+  console.log(`[ai-categorize] lote de ${batch.length} linhas, ${batchExamples.length} exemplos — chamando IA (timeout ${AI_CATEGORIZE_BATCH_TIMEOUT_MS}ms)`)
   const result = await aiChat(ai, 'classification', {
     messages: [{ role: 'user', content: prompt }],
     temperature: 0,
@@ -181,6 +290,7 @@ export async function suggestCategoriesForRows(
   ai: WorkspaceAi | null,
   source: string,
   onProgress?: (processed: number, total: number) => void | Promise<void>,
+  examples: CategoryExample[] = [],
 ): Promise<Map<number, string>> {
   if (!ai?.configured('classification') || rows.length === 0 || categories.length === 0) return new Map()
 
@@ -195,7 +305,7 @@ export async function suggestCategoriesForRows(
   for (let i = 0; i < batches.length; i += AI_CATEGORIZE_CONCURRENCY) {
     const group = batches.slice(i, i + AI_CATEGORIZE_CONCURRENCY)
     console.log(`[ai-categorize] iniciando grupo de ${group.length} lotes em paralelo (${i}-${i + group.length} de ${batches.length})`)
-    const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categories, ai, source)))
+    const results = await Promise.all(group.map((batch) => suggestCategoriesForBatch(batch, categories, ai, source, examples)))
     console.log(`[ai-categorize] grupo terminou`)
     for (const result of results) {
       for (const [rowNumber, category] of result) merged.set(rowNumber, category)
