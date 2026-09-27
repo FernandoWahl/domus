@@ -188,7 +188,7 @@ create or replace function "public"."category_resolved"(public.estoque_items) re
 --    Filtros por nome de sistema ('Pagamento Cartão'...) continuam na tabela
 --    base — nome de sistema é travado.
 -- ---------------------------------------------------------------------------
-create or replace view "public"."budget_status" as
+create or replace view "public"."budget_status" with (security_invoker = true) as
  SELECT b.id AS budget_id,
     b.workspace_id,
     COALESCE(c.name, tg.name) AS name,
