@@ -6,6 +6,7 @@ import {
   buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI,
 } from "../_shared/cato-core.ts"
 import { resolvePendingAction } from "../_shared/pending-action.ts"
+import { loadConversationHistory } from "../_shared/cato-history.ts"
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // mora em _shared/cato-core.ts — reusado também pelo telegram-webhook. Esse
@@ -206,27 +207,10 @@ serve(async (req) => {
     const contextText = await buildStaticContext(supabase, workspaceId, workspace.financial_goals);
 
     // 6. CONSTRUÇÃO DO PROMPT (Synthesis)
-    let conversationHistory = "";
-
-    // Buscar histórico da conversa atual (últimas 10 mensagens)
-    if (conversationId) {
-      const { data: historyMessages } = await supabase
-        .from('chat_messages')
-        .select('content, is_user, created_at')
-        .eq('conversation_id', conversationId)
-        .eq('workspace_id', workspaceId)
-        .order('created_at', { ascending: true })
-        .limit(10);
-
-      if (historyMessages?.length) {
-        conversationHistory = "\n### HISTÓRICO DA CONVERSA ATUAL:\n";
-        historyMessages.forEach((msg: any) => {
-          const speaker = msg.is_user ? "Usuário" : "Cato";
-          conversationHistory += `${speaker}: ${msg.content}\n`;
-        });
-        conversationHistory += "\n";
-      }
-    }
+    // Últimas mensagens da conversa (ver _shared/cato-history.ts).
+    const conversationHistory = conversationId
+      ? await loadConversationHistory(supabase, { conversationId, workspaceId })
+      : "";
 
     const systemPrompt = buildSystemPrompt(catoMode, workspaceName, contextText, conversationHistory);
 

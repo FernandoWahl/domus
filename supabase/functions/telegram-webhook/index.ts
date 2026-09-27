@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI } from "../_shared/cato-core.ts"
+import { loadConversationHistory, telegramHistorySince } from "../_shared/cato-history.ts"
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
 import decodeJpeg from "https://esm.sh/@jsquash/jpeg@1.4.0/decode"
@@ -289,22 +290,15 @@ const runCatoFlow = async (supabase: any, chatId: number | string, link: Channel
 
     const contextText = await buildStaticContext(supabase, link.workspace_id, workspace?.financial_goals ?? null)
 
-    let conversationHistory = ''
-    if (link.conversation_id) {
-      const { data: historyMessages } = await supabase
-        .from('chat_messages')
-        .select('content, is_user')
-        .eq('conversation_id', link.conversation_id)
-        .order('created_at', { ascending: true })
-        .limit(10)
-      if (historyMessages?.length) {
-        conversationHistory = '\n### HISTÓRICO DA CONVERSA ATUAL:\n'
-        historyMessages.forEach((msg: any) => {
-          conversationHistory += `${msg.is_user ? 'Usuário' : 'Cato'}: ${msg.content}\n`
+    // Conversa única por chat: só as últimas mensagens das últimas horas
+    // (ver _shared/cato-history.ts).
+    const conversationHistory = link.conversation_id
+      ? await loadConversationHistory(supabase, {
+          conversationId: link.conversation_id,
+          workspaceId: link.workspace_id,
+          since: telegramHistorySince(),
         })
-        conversationHistory += '\n'
-      }
-    }
+      : ''
 
     const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory)
     const tools = buildToolDefinitions()
