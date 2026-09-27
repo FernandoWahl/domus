@@ -8,6 +8,7 @@
           :items="[
             { label: 'Orçamento de receita', tone: 'income', action: () => openNewBudget('income') },
             { label: 'Orçamento de despesa', tone: 'expense', action: () => openNewBudget('expense') },
+            { label: 'Sugerir do histórico', tone: 'neutral', action: openSuggestions },
           ]"
         />
       </template>
@@ -271,6 +272,15 @@
         </template>
     </BaseModal>
 
+    <BudgetSuggestionsModal
+      :show="suggestionsModal.show"
+      :loading="suggestionsModal.loading"
+      :months="suggestionsModal.months"
+      :suggestions="suggestionsModal.suggestions"
+      @close="suggestionsModal.show = false"
+      @saved="fetchAll"
+    />
+
     <!-- Modal Exclusão -->
     <ConfirmModal
       :show="deleteModal.show"
@@ -385,6 +395,8 @@ import BaseModal from '@/components/ui/BaseModal.vue';
 import EntityDetailModal from '@/components/common/EntityDetailModal.vue';
 import TransactionMiniList from '@/components/common/TransactionMiniList.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import BudgetSuggestionsModal from '@/components/budgets/BudgetSuggestionsModal.vue';
+import { fetchBudgetSuggestions, type BudgetSuggestion } from '@/composables/useBudgetSuggestions';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
@@ -548,6 +560,29 @@ const setLinkMode = (mode: 'category' | 'tag') => {
   if (modal.value.form.linkMode === mode) return;
   modal.value.form.linkMode = mode;
   resetLink();
+};
+
+// "Sugerir do histórico": orçamentos mensais por categoria com base nos
+// últimos meses (edge function suggest-budgets).
+const suggestionsModal = ref<{ show: boolean; loading: boolean; months: number; suggestions: BudgetSuggestion[] }>({
+  show: false, loading: false, months: 6, suggestions: []
+});
+
+const openSuggestions = async () => {
+  if (!currentWorkspace.value) return;
+  typeTab.value = 'expense';
+  suggestionsModal.value = { show: true, loading: true, months: 6, suggestions: [] };
+  try {
+    const result = await fetchBudgetSuggestions(currentWorkspace.value.id);
+    suggestionsModal.value.months = result.months;
+    suggestionsModal.value.suggestions = result.suggestions;
+  } catch (err) {
+    console.error('Erro ao sugerir orçamentos:', err);
+    error('Erro', (err as { message?: string })?.message || 'Não foi possível sugerir orçamentos.');
+    suggestionsModal.value.show = false;
+  } finally {
+    suggestionsModal.value.loading = false;
+  }
 };
 
 const fetchAll = async () => {
