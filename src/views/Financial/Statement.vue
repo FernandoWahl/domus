@@ -13,38 +13,51 @@
       </svg>
       Voltar
     </button>
-    <PageBreadcrumb :pageTitle="isCardStatement ? 'Extrato do Cartão' : 'Extrato'" />
+    <PageBreadcrumb :pageTitle="isCardStatement ? 'Extrato do Cartão' : 'Extrato'">
+      <!-- Cartão: navega entre faturas; conta: seletor de mês -->
+      <template v-if="isCardStatement">
+        <div class="flex h-11 min-w-0 flex-1 items-center rounded-[10px] border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-900 sm:h-10 sm:flex-none">
+          <button type="button" aria-label="Fatura anterior" class="flex h-full w-11 shrink-0 items-center justify-center rounded-l-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(-1)">
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
+          </button>
+          <span class="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[15px] font-semibold text-gray-900 dark:text-white sm:min-w-[180px] sm:text-sm">
+            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Fatura</span>
+            <span class="truncate">{{ invoiceLabel || 'Sem fatura' }}</span>
+          </span>
+          <button type="button" aria-label="Próxima fatura" class="flex h-full w-11 shrink-0 items-center justify-center rounded-r-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(1)">
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
+          </button>
+        </div>
+        <button
+          v-if="isViewingOtherInvoice"
+          type="button"
+          class="inline-flex items-center gap-2 h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10 justify-center"
+          title="Voltar pra fatura atual"
+          @click="goToCurrentInvoice"
+        ><ActionIcon name="today" size="sm" />
+          Atual
+        </button>
+      </template>
+      <MonthCarousel v-else v-model="selectedMonth" full-width />
+      <template #actions>
+        <PageAddButton
+          v-if="!isCardStatement"
+          label="Novo"
+          sheet-title="Novo lançamento"
+          :items="[
+            { label: 'Receita', tone: 'income', action: () => openNewTransaction('income') },
+            { label: 'Despesa', tone: 'expense', action: () => openNewTransaction('expense') },
+            { label: 'Transferência', tone: 'transfer', action: () => openNewTransaction('transfer') },
+          ]"
+        />
+      </template>
+    </PageBreadcrumb>
     
     <PageCard bare>
 
       <!-- Header / Search -->
       <div class="mb-6 flex flex-col sm:flex-row gap-4 justify-between items-center">
         <div class="flex items-center gap-3 min-w-0 w-full sm:w-auto">
-          <!-- Cartão: navega entre faturas; conta: seletor de mês -->
-          <template v-if="isCardStatement">
-            <div class="flex h-11 min-w-0 flex-1 items-center rounded-[10px] border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-900 sm:h-10 sm:flex-none">
-              <button type="button" aria-label="Fatura anterior" class="flex h-full w-11 shrink-0 items-center justify-center rounded-l-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(-1)">
-                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
-              </button>
-              <span class="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[15px] font-semibold text-gray-900 dark:text-white sm:min-w-[180px] sm:text-sm">
-                <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Fatura</span>
-                <span class="truncate">{{ invoiceLabel || 'Sem fatura' }}</span>
-              </span>
-              <button type="button" aria-label="Próxima fatura" class="flex h-full w-11 shrink-0 items-center justify-center rounded-r-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(1)">
-                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
-              </button>
-            </div>
-            <button
-              v-if="isViewingOtherInvoice"
-              type="button"
-              class="inline-flex items-center gap-2 h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10 justify-center"
-              title="Voltar pra fatura atual"
-              @click="goToCurrentInvoice"
-            ><ActionIcon name="today" size="sm" />
-              Atual
-            </button>
-          </template>
-          <MonthCarousel v-else v-model="selectedMonth" full-width />
           <span class="hidden md:inline text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
             {{ loading ? 'Carregando...' : `${transactions.length} ${transactions.length === 1 ? 'transação' : 'transações'}` }}
           </span>
@@ -251,59 +264,6 @@
         @switch-transaction="openDetails"
       />
 
-    <!-- Floating Action Menu (não aparece no Extrato de um cartão específico —
-         criar transação de cartão fica pra outra hora) -->
-    <div v-if="!isCardStatement" class="fixed bottom-6 right-6 flex flex-col items-end space-y-4 z-[99999]" v-click-outside="() => showFabMenu = false">
-      <Transition
-        enter-active-class="transition-all duration-200 ease-out"
-        enter-from-class="opacity-0 translate-y-4 scale-95"
-        enter-to-class="opacity-100 translate-y-0 scale-100"
-        leave-active-class="transition-all duration-150 ease-in"
-        leave-from-class="opacity-100 translate-y-0 scale-100"
-        leave-to-class="opacity-0 translate-y-4 scale-95"
-      >
-        <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-          <!-- Nova Receita -->
-          <button @click="openNewTransaction('income')" class="flex items-center gap-3 group mr-2">
-            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Receita</span>
-            <div class="w-10 h-10 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
-            </div>
-          </button>
-
-          <!-- Nova Despesa -->
-          <button @click="openNewTransaction('expense')" class="flex items-center gap-3 group mr-2">
-            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Despesa</span>
-            <div class="w-10 h-10 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
-            </div>
-          </button>
-
-          <!-- Nova Transferência -->
-          <button @click="openNewTransaction('transfer')" class="flex items-center gap-3 group mr-2">
-            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Transferência</span>
-            <div class="w-10 h-10 bg-blue-500 hover:bg-blue-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
-            </div>
-          </button>
-        </div>
-      </Transition>
-
-      <!-- Main FAB -->
-      <button
-          @click="toggleFabMenu"
-          class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 transform"
-          :class="{ 'rotate-45': showFabMenu }"
-          title="Nova Transação"
-      >
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-          </svg>
-      </button>
-
-      <!-- Backdrop for mobile/click-outside -->
-      <div v-if="showFabMenu" class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40" @click="showFabMenu = false"></div>
-    </div>
 
   </AdminLayout>
   <div v-else>
@@ -544,6 +504,7 @@ import { callEdgeFunction } from "@/composables/useEdgeFunction";
 import { useEmbedded } from "@/composables/useEmbedded";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
 import { dayRange, effectiveDayKey, monthRange } from '@/utils/dateRange';
@@ -561,7 +522,6 @@ import FiltersModal, { type FilterSection } from '@/components/common/FiltersMod
 import TransactionRow from '@/components/financial/TransactionRow.vue';
 import TagFilterList from '@/components/common/TagFilterList.vue';
 import CategoryFilterList from '@/components/common/CategoryFilterList.vue';
-import vClickOutside from '@/components/common/v-click-outside.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import StatementSummary, { type AccountSummaryData, type CardSummaryData } from '@/components/financial/StatementSummary.vue';
 import {
@@ -775,7 +735,6 @@ useScrollLock(isDetailsModalOpen);
 // Edição / criação
 const showTransactionModal = ref(false);
 const editingTransaction = ref<any>(null);
-const showFabMenu = ref(false);
 const fabTransactionType = ref<'income' | 'expense' | 'transfer' | null>(null);
 
 // Prefill do CardTransactionModal quando "Reajustar Fatura" cai na opção
@@ -1218,12 +1177,8 @@ const handleEdit = (tx: any) => {
   router.push({ path: `${statementBasePath.value}/${tx.id}/edit`, query: route.query });
 };
 
-const toggleFabMenu = () => {
-  showFabMenu.value = !showFabMenu.value;
-};
 
 const openNewTransaction = (type: 'income' | 'expense' | 'transfer') => {
-  showFabMenu.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = type;
   showTransactionModal.value = true;

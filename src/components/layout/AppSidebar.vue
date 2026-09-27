@@ -13,37 +13,32 @@
     @mouseenter="!isExpanded && (isHovered = true)"
     @mouseleave="isHovered = false"
   >
+    <!-- Topo: espaço atual + recolher (desktop) e o atalho do Cato. Substitui
+         o antigo AppHeader no desktop; no mobile aparece dentro da gaveta. -->
     <div
       :class="[
-        'py-8 hidden lg:flex',
-        !isExpanded && !isHovered ? 'lg:justify-center' : 'justify-start',
+        'flex items-center gap-2 pt-5 pb-3 lg:pt-6',
+        isFull ? 'justify-between' : 'lg:justify-center',
       ]"
     >
-      <router-link to="/">
-        <img
-          v-if="isExpanded || isHovered || isMobileOpen"
-          class="dark:hidden"
-          src="/images/logo/logo.svg"
-          alt="Logo"
-          width="150"
-          height="40"
-        />
-        <img
-          v-if="isExpanded || isHovered || isMobileOpen"
-          class="hidden dark:block"
-          src="/images/logo/logo-dark.svg"
-          alt="Logo"
-          width="150"
-          height="40"
-        />
-        <img
-          v-else
-          src="/images/logo/logo-icon.svg"
-          alt="Logo"
-          width="32"
-          height="32"
-        />
-      </router-link>
+      <WorkspaceSwitcher :compact="!isFull" />
+      <button
+        v-if="isFull"
+        class="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-200 lg:flex"
+        :aria-label="isExpanded ? 'Recolher menu' : 'Fixar menu aberto'"
+        :title="isExpanded ? 'Recolher menu' : 'Fixar menu aberto'"
+        @click="toggleSidebar"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M9 4v16" />
+          <path v-if="isExpanded" d="M16 10l-2 2 2 2" />
+          <path v-else d="M14 10l2 2-2 2" />
+        </svg>
+      </button>
+    </div>
+    <div v-if="currentWorkspace" :class="['pb-5', isFull ? '' : 'lg:flex lg:justify-center']">
+      <SearchBar :compact="!isFull" />
     </div>
 
     <!-- Banner de Espaço Necessário -->
@@ -256,16 +251,20 @@
       </nav>
     </div>
 
-    <!-- Versão do build — confirma visualmente se um deploy atualizou de
-         verdade (version do package.json + hash do commit, injetados em
-         build time via vite.config.ts). Só mostra com sidebar expandida —
-         não cabe no modo ícone (90px). -->
+    <!-- Rodapé: conta e notificações (antes no header). O "ocultar saldos"
+         fica no título das telas com valores (Resumo, Contas, Cartões...). "relative"
+         ancora os dropdowns, que abrem para cima. -->
     <div
-      v-if="isExpanded || isHovered || isMobileOpen"
-      class="mt-auto pb-4 pt-2 text-center text-[11px] text-gray-400 dark:text-gray-500"
+      :class="[
+        'relative mt-auto flex items-center gap-1 border-t border-gray-200 pt-3 dark:border-gray-800',
+        isFull ? 'flex-row' : 'flex-col',
+      ]"
+      style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px))"
     >
-      v{{ appVersion }} · {{ appCommit }}
+      <UserMenu :compact="!isFull" />
+      <NotificationMenu />
     </div>
+
   </aside>
 </template>
 
@@ -300,12 +299,19 @@ import {
 } from "../../icons";
 import BoxCubeIcon from "@/icons/BoxCubeIcon.vue";
 import { useSidebar } from "@/composables/useSidebar";
+import WorkspaceSwitcher from "./header/WorkspaceSelector.vue";
+import SearchBar from "./header/SearchBar.vue";
+import UserMenu from "./header/UserMenu.vue";
+import NotificationMenu from "./header/NotificationMenu.vue";
 
 const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
-const { isExpanded, isMobileOpen, isHovered, openSubmenu, navScrollTop } = useSidebar();
+const { isExpanded, isMobileOpen, isHovered, openSubmenu, navScrollTop, toggleSidebar } = useSidebar();
+
+// Sidebar mostrando rótulos: fixa aberta, expandida por hover ou gaveta mobile.
+const isFull = computed(() => isExpanded.value || isHovered.value || isMobileOpen.value);
 
 // Cada rota tem seu próprio <AdminLayout>/<AppSidebar>, então a sidebar
 // desmonta e remonta a cada navegação — sem isso, clicar num item mais
@@ -320,8 +326,6 @@ const saveNavScroll = () => {
   if (navScrollRef.value) navScrollTop.value = navScrollRef.value.scrollTop;
 };
 
-const appVersion = __APP_VERSION__;
-const appCommit = __APP_COMMIT__;
 
 // No mobile o menu é um drawer sobreposto — clicar num item navega mas
 // ficava aberto por cima da tela nova até o usuário fechar na mão.

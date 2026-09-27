@@ -1,5 +1,6 @@
 <template>
   <AdminLayout>
+    <PageBreadcrumb v-if="!isEmbedded" pageTitle="Falar com Cato" />
     <!-- Cato é 100% dependente de IA — sem chave configurada pro workspace,
          nem mostra a UI de chat. hasOpenRouterKey null = ainda checando. -->
     <div v-if="hasOpenRouterKey === null" class="flex items-center justify-center" :class="isEmbedded ? 'h-dvh' : 'h-[calc(100vh-140px)]'">
@@ -28,7 +29,16 @@
 
     <!-- Cato é uma experiência própria — sempre escura, independente do tema
          claro/escuro do resto do app, como o resto da marca posiciona o assistente. -->
-    <div v-else class="flex -m-4 md:-m-6 bg-gray-900 overflow-hidden" :class="isEmbedded ? 'h-dvh' : 'h-[calc(100dvh-77px)]'">
+    <!-- Fora do app nativo: cartão que preenche a tela abaixo do título.
+         Altura = viewport - header mobile (lg+ não tem) - padding do AdminLayout
+         (16px / md 24px em cima e embaixo) - linha do título (40px + mb-6). -->
+    <div
+      v-else
+      class="flex bg-gray-900 overflow-hidden"
+      :class="isEmbedded
+        ? 'h-dvh -m-4 md:-m-6'
+        : 'h-[calc(100dvh-var(--app-header-offset)-96px)] md:h-[calc(100dvh-var(--app-header-offset)-112px)] lg:h-[calc(100dvh-112px)] rounded-2xl border border-gray-800'"
+    >
 
       <!-- Rail de conversas (desktop) — colapsa pra tira de ícones de 56px -->
       <div v-if="sidebarCollapsed" class="hidden md:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-gray-800 py-4">
@@ -432,6 +442,7 @@
 import { ref, computed, nextTick, onMounted, watch, defineComponent, h } from "vue";
 import { useRoute } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
+import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import { useEmbedded } from "@/composables/useEmbedded";
 import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import CatoCard from "@/components/chat/CatoCard.vue";

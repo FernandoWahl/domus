@@ -1,6 +1,12 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <!-- Sem sentido pra estoque/objetivo: não tem "gasto do mês". -->
+      <MonthCarousel v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" v-model="selectedMonth" full-width />
+      <template #actions>
+        <PageAddButton label="Nova categoria" @click="openCreateModal" />
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <div class="mb-6 space-y-4">
         <div class="flex items-center justify-between">
@@ -40,10 +46,9 @@
         </div>
       </div>
 
-      <!-- Mês + total — sem sentido pra categoria de estoque/objetivo (não
+      <!-- Total do mês (o seletor de mês fica no PageBreadcrumb) — sem sentido pra categoria de estoque/objetivo (não
            tem "gasto do mês", é só um dicionário de nome/ícone/cor). -->
-      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <MonthCarousel v-model="selectedMonth" full-width />
+      <div v-if="typeFilter !== 'estoque' && typeFilter !== 'goal'" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         <div class="flex items-baseline justify-between gap-3 sm:justify-end">
           <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Total do mês</span>
           <span class="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{{ formatCurrency(typeTotal) }}</span>
@@ -218,16 +223,6 @@
     </ConfirmModal>
   </AdminLayout>
 
-  <!-- Floating Action Button -->
-  <button
-    @click="openCreateModal"
-    class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 group"
-    title="Nova Categoria"
-  >
-    <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-    </svg>
-  </button>
 
   <!-- Modal de Detalhes (Detalhes / Transações) -->
   <EntityDetailModal
@@ -300,6 +295,7 @@ import { ref, onMounted, computed, watch } from "vue";
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import CategoryItem from "@/components/categories/CategoryItem.vue";
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import IconSelector from "@/components/common/IconSelector.vue";

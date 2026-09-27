@@ -1,20 +1,21 @@
 <template>
   <AdminLayout>
-    <div class="mb-5 flex flex-wrap items-center gap-3">
-      <h2 class="mr-1 text-xl font-semibold text-gray-800 dark:text-white/90">Resumo</h2>
-      <MonthCarousel v-model="selectedMonth" />
-      <span class="flex-1"></span>
-      <button
-        v-if="!showBalances"
-        type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 text-gray-500 transition-colors hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-400 dark:hover:bg-white/[0.04]"
-        :title="revealed ? 'Ocultar valores' : 'Mostrar valores'"
-        :aria-pressed="revealed"
-        @click="revealed = !revealed"
-      >
-        <VIcon :name="revealed ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-      </button>
-    </div>
+    <PageBreadcrumb pageTitle="Resumo">
+      <MonthCarousel v-model="selectedMonth" full-width />
+      <template #actions>
+        <PageAddButton
+          label="Novo"
+          sheet-title="Novo lançamento"
+          :items="[
+            { label: 'Receita', tone: 'income', action: () => openNewTransaction('income') },
+            { label: 'Despesa', tone: 'expense', action: () => openNewTransaction('expense') },
+            { label: 'Transferência', tone: 'transfer', action: () => openNewTransaction('transfer') },
+            { label: 'Despesa de cartão', tone: 'expense', action: () => openNewCardTransaction('expense') },
+            { label: 'Estorno de cartão', tone: 'income', action: () => openNewCardTransaction('income') },
+          ]"
+        />
+      </template>
+    </PageBreadcrumb>
 
     <DashboardInsights class="mb-6" />
 
@@ -185,101 +186,6 @@
     </div>
   </AdminLayout>
 
-  <!-- Menu flutuante de ação rápida — dentro do app nativo (embed) a
-       WebView já termina exatamente acima da bottom nav do shell Flutter,
-       sem barra de gestos do sistema pra evitar ali; somar
-       env(safe-area-inset-bottom) nesse caso conta o inset errado (do
-       Android, não da WebView) e empurra o FAB pra cima à toa. -->
-  <div
-    class="fixed right-6 flex flex-col items-end space-y-4 z-[99999]"
-    :style="isEmbedded ? 'bottom: 1.5rem' : 'bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))'"
-    v-click-outside="() => showFabMenu = false"
-  >
-    <Transition
-      enter-active-class="transition-all duration-200 ease-out"
-      enter-from-class="opacity-0 translate-y-4 scale-95"
-      enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition-all duration-150 ease-in"
-      leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 translate-y-4 scale-95"
-    >
-      <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-        <!-- Grupo Cartão — cor roxa + ícone de cartão em ambos, pra ficar
-             visualmente separado do grupo Conta (vermelho/verde/azul) mesmo
-             sem ler o rótulo. -->
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 pr-1">Cartão</span>
-
-        <!-- Estorno de Cartão -->
-        <button @click="openNewCardTransaction('income')" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Estorno de Cartão</span>
-          <div class="relative w-11 h-11 bg-blue-light-500 hover:bg-blue-light-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-            <span class="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-900">
-              <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
-            </span>
-          </div>
-        </button>
-
-        <!-- Despesa de Cartão -->
-        <button @click="openNewCardTransaction('expense')" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Despesa de Cartão</span>
-          <div class="relative w-11 h-11 bg-blue-light-500 hover:bg-blue-light-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-            <span class="absolute -bottom-1 -right-1 w-4 h-4 bg-rose-500 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-900">
-              <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
-            </span>
-          </div>
-        </button>
-
-        <!-- Divisor entre grupo Cartão e grupo Conta -->
-        <div class="w-full flex items-center gap-2 py-0.5">
-          <span class="flex-1 border-t border-gray-200 dark:border-gray-700"></span>
-        </div>
-
-        <!-- Grupo Conta -->
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 pr-1">Conta</span>
-
-        <!-- Nova Transferência -->
-        <button @click="openNewTransaction('transfer')" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Transferência</span>
-          <div class="w-11 h-11 bg-blue-500 hover:bg-blue-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
-          </div>
-        </button>
-
-        <!-- Nova Despesa -->
-        <button @click="openNewTransaction('expense')" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Despesa</span>
-          <div class="w-11 h-11 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
-          </div>
-        </button>
-
-        <!-- Nova Receita -->
-        <button @click="openNewTransaction('income')" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Nova Receita</span>
-          <div class="w-11 h-11 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
-          </div>
-        </button>
-      </div>
-    </Transition>
-
-    <!-- Main FAB -->
-    <button
-      @click="toggleFabMenu"
-      class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 transform"
-      :class="{ 'rotate-45': showFabMenu }"
-      title="Nova Transação"
-    >
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-      </svg>
-    </button>
-
-    <!-- Backdrop for mobile/click-outside -->
-    <div v-if="showFabMenu" class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40" @click="showFabMenu = false"></div>
-  </div>
 
   <!-- Nova Receita/Despesa/Transferência -->
   <Teleport to="body">
@@ -314,7 +220,6 @@
 // - Limite livre = limite somado − todas as faturas não pagas.
 import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useEmbedded } from '@/composables/useEmbedded';
 import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
 import { buildProjection, balanceEffect, type BalanceEvent } from '@/utils/dashboardProjection';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
@@ -324,35 +229,27 @@ import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
-import vClickOutside from '@/components/common/v-click-outside.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { showBalances } = useBalanceVisibility();
-const { isEmbedded } = useEmbedded();
 
 const loading = ref(false);
 const loaded = ref(false);
 const selectedMonth = ref(new Date());
 
-// Menu flutuante de ação rápida (mesmo padrão de Transactions.vue/
-// CreditCards.vue) — na home, junta num só lugar as 5 formas de lançar
-// dinheiro: conta (receita/despesa/transferência) e cartão (despesa/estorno).
-const showFabMenu = ref(false);
 const showTransactionModal = ref(false);
 const transactionModalType = ref<'income' | 'expense' | 'transfer'>('expense');
 const showCardTransactionModal = ref(false);
 const cardTransactionType = ref<'expense' | 'income'>('expense');
 
-const toggleFabMenu = () => {
-  showFabMenu.value = !showFabMenu.value;
-};
 
 const openNewTransaction = (type: 'income' | 'expense' | 'transfer') => {
-  showFabMenu.value = false;
   transactionModalType.value = type;
   showTransactionModal.value = true;
 };
@@ -367,7 +264,6 @@ const handleTransactionSaved = () => {
 };
 
 const openNewCardTransaction = (type: 'expense' | 'income') => {
-  showFabMenu.value = false;
   cardTransactionType.value = type;
   showCardTransactionModal.value = true;
 };
@@ -384,8 +280,7 @@ const handleCardTransactionSaved = () => {
 // ─── Valores ocultos ────────────────────────────────────────────────────────
 // Com a preferência global oculta, o olho da página revela só enquanto a
 // tela estiver aberta (não persiste).
-const revealed = ref(false);
-const visible = computed(() => showBalances.value || revealed.value);
+const visible = computed(() => showBalances.value);
 const mask = (value: number) => (visible.value ? formatBRL(value) : '••••••');
 
 // ─── Estado bruto ───────────────────────────────────────────────────────────

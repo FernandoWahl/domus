@@ -1,15 +1,16 @@
 <template>
-  <div v-if="currentWorkspace" class="relative" ref="dropdownRef">
+  <!-- Sem "relative" aqui: o dropdown se ancora no rodapé da sidebar (pai relative). -->
+  <div v-if="currentWorkspace" ref="dropdownRef">
     <button
-      class="relative flex h-11 w-11 items-center justify-center rounded-lg border border-gray-200 bg-transparent text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-900 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
+      class="relative flex h-11 w-11 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white"
       aria-label="Notificações"
       @click="toggleDropdown"
     >
       <span
         :class="{ hidden: unreadCount === 0, flex: unreadCount > 0 }"
-        class="absolute right-0 top-0.5 z-1 h-2 w-2 rounded-full bg-orange-400"
+        class="absolute right-2.5 top-2.5 z-1 h-2 w-2 rounded-full bg-brand-500"
       >
-        <span class="absolute inline-flex w-full h-full bg-orange-400 rounded-full opacity-75 -z-1 animate-ping"></span>
+        <span class="absolute inline-flex w-full h-full bg-brand-500 rounded-full opacity-75 -z-1 motion-safe:animate-ping"></span>
       </span>
       <svg class="fill-current" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path
@@ -24,7 +25,7 @@
     <!-- Dropdown Start -->
     <div
       v-if="dropdownOpen"
-      class="fixed left-4 right-4 top-[4.5rem] z-50 flex max-h-[70vh] flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900 lg:absolute lg:left-auto lg:right-0 lg:top-auto lg:mt-[17px] lg:h-[480px] lg:max-h-none lg:w-[361px]"
+      class="absolute bottom-full left-0 z-50 mb-3 flex max-h-[70vh] w-full flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900 lg:h-[480px] lg:w-[361px]"
     >
       <div class="flex items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
         <h5 class="text-lg font-semibold text-gray-800 dark:text-white/90">Notificações</h5>

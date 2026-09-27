@@ -1,6 +1,18 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <MonthCarousel v-model="selectedMonth" full-width />
+      <template #actions>
+        <PageAddButton
+          label="Novo"
+          :items="[
+            { label: 'Despesa de cartão', tone: 'expense', action: () => openNewCardTransaction('expense') },
+            { label: 'Estorno de cartão', tone: 'income', action: () => openNewCardTransaction('income') },
+            { label: 'Novo cartão', action: () => openCreateModal() },
+          ]"
+        />
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <!-- Header com busca -->
       <div class="mb-6 space-y-4">
@@ -8,7 +20,6 @@
           <p class="text-sm text-gray-500 dark:text-gray-400 lg:flex-1">
             Gerencie seus cartões de crédito, limites e faturas.
           </p>
-          <MonthCarousel v-model="selectedMonth" full-width />
 
           <!-- Busca + Toggle Ativos/Arquivados -->
           <div class="flex items-center gap-2 w-full sm:w-auto sm:flex-1 sm:max-w-md">
@@ -770,62 +781,6 @@
     </ConfirmModal>
   </AdminLayout>
 
-  <!-- Floating Action Menu -->
-  <div class="fixed bottom-6 right-6 flex flex-col items-end space-y-4 z-[99999]" v-click-outside="() => showFabMenu = false">
-    <Transition
-      enter-active-class="transition-all duration-200 ease-out"
-      enter-from-class="opacity-0 translate-y-4 scale-95"
-      enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition-all duration-150 ease-in"
-      leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 translate-y-4 scale-95"
-    >
-      <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-        <!-- Despesa de Cartão -->
-        <button @click="openNewCardTransaction('expense')" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Despesa de Cartão</span>
-          <div class="w-10 h-10 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
-          </div>
-        </button>
-
-        <!-- Estorno de Cartão -->
-        <button @click="openNewCardTransaction('income')" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Estorno de Cartão</span>
-          <div class="w-10 h-10 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" /></svg>
-          </div>
-        </button>
-
-        <!-- Novo Cartão -->
-        <button @click="openCreateModal" class="flex items-center gap-3 group mr-2">
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Novo Cartão</span>
-          <div class="w-10 h-10 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
-          </div>
-        </button>
-      </div>
-    </Transition>
-
-    <!-- Main FAB -->
-    <button
-      @click="toggleFabMenu"
-      class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 transform"
-      :class="{ 'rotate-45': showFabMenu }"
-      title="Novo"
-    >
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-      </svg>
-    </button>
-
-    <!-- Backdrop for mobile/click-outside -->
-    <div
-        v-if="showFabMenu"
-        class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40"
-        @click="showFabMenu = false"
-    ></div>
-  </div>
 
   <!-- Modal de Despesa/Estorno de Cartão -->
   <Teleport to="body">
@@ -900,6 +855,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -915,7 +871,6 @@ import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { storeToRefs } from 'pinia';
-import vClickOutside from '@/components/common/v-click-outside.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import { ArchiveIcon } from '@/icons';
@@ -951,7 +906,6 @@ const searchQuery = ref('');
 const statusFilter = ref<'active' | 'archived'>('active');
 const activeAddDropdown = ref<string | null>(null);
 const activeActionsDropdown = ref<string | null>(null);
-const showFabMenu = ref(false);
 const showCardTransactionModal = ref(false);
 const cardTransactionType = ref<'expense' | 'income'>('expense');
 const cardTransactionPresetId = ref<string | undefined>(undefined);
@@ -1723,12 +1677,8 @@ const addRefund = (cardId: string) => {
   openCardTransactionModal('income', cardId);
 };
 
-const toggleFabMenu = () => {
-  showFabMenu.value = !showFabMenu.value;
-};
 
 const openCardTransactionModal = (type: 'expense' | 'income', presetCardId?: string) => {
-  showFabMenu.value = false;
   cardTransactionType.value = type;
   cardTransactionPresetId.value = presetCardId;
   showCardTransactionModal.value = true;

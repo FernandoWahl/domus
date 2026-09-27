@@ -1,6 +1,17 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <MonthCarousel v-model="selectedMonth" full-width />
+      <template #actions>
+        <PageAddButton
+          label="Novo orçamento"
+          :items="[
+            { label: 'Orçamento de receita', tone: 'income', action: () => openNewBudget('income') },
+            { label: 'Orçamento de despesa', tone: 'expense', action: () => openNewBudget('expense') },
+          ]"
+        />
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <!-- Header -->
       <div class="mb-6 space-y-4">
@@ -17,7 +28,6 @@
               { value: 'income', label: 'Receitas', activeColor: 'text-green-600', count: incomeBudgets.length },
             ]"
           />
-          <MonthCarousel v-model="selectedMonth" full-width class="shrink-0" />
         </div>
       </div>
 
@@ -81,41 +91,6 @@
       </CardGrid>
     </PageCard>
 
-    <!-- FAB -->
-    <div class="fixed bottom-6 right-6 flex flex-col items-end space-y-4 z-[99999]" v-click-outside="() => showFabMenu = false">
-      <Transition
-        enter-active-class="transition-all duration-200 ease-out"
-        enter-from-class="opacity-0 translate-y-4 scale-95"
-        enter-to-class="opacity-100 translate-y-0 scale-100"
-        leave-active-class="transition-all duration-150 ease-in"
-        leave-from-class="opacity-100 translate-y-0 scale-100"
-        leave-to-class="opacity-0 translate-y-4 scale-95"
-      >
-        <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-          <button @click="openNewBudget('income')" class="flex items-center gap-3 group mr-2">
-            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Orçamento de Receita</span>
-            <div class="w-10 h-10 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" /></svg>
-            </div>
-          </button>
-          <button @click="openNewBudget('expense')" class="flex items-center gap-3 group mr-2">
-            <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">Orçamento de Despesa</span>
-            <div class="w-10 h-10 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" /></svg>
-            </div>
-          </button>
-        </div>
-      </Transition>
-      <button
-        @click="showFabMenu = !showFabMenu"
-        class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 transform"
-        :class="{ 'rotate-45': showFabMenu }"
-        title="Novo orçamento"
-      >
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-      </button>
-      <div v-if="showFabMenu" class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40" @click="showFabMenu = false"></div>
-    </div>
 
     <!-- Modal Criar/Editar -->
     <BaseModal :show="modal.show" size="md" :title="modal.isEdit ? 'Editar Orçamento' : 'Novo Orçamento'" @close="closeModal" :footer-close="false">
@@ -370,6 +345,7 @@ import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import ColorSwatchPicker from '@/components/common/ColorSwatchPicker.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
@@ -392,7 +368,6 @@ import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useNotification } from '@/composables/useNotification';
 import { storeToRefs } from 'pinia';
-import vClickOutside from '@/components/common/v-click-outside.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -412,7 +387,6 @@ const periodLabels: Record<string, string> = {
 const loading = ref(false);
 const selectedMonth = ref(new Date());
 const typeTab = ref<'expense' | 'income'>('expense');
-const showFabMenu = ref(false);
 
 const budgetsStatus = ref<any[]>([]);
 const rawBudgets = ref<any[]>([]);
@@ -570,7 +544,6 @@ const fetchAll = async () => {
 };
 
 const openNewBudget = (type: 'income' | 'expense') => {
-  showFabMenu.value = false;
   router.push(`/budgets/new?type=${type}`);
 };
 

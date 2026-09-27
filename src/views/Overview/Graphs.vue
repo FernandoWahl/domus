@@ -1,6 +1,8 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb pageTitle="Gráficos" />
+    <PageBreadcrumb pageTitle="Gráficos">
+      <MonthCarousel v-model="selectedMonth" full-width />
+    </PageBreadcrumb>
     <PageCard bare>
       <div class="lg:grid lg:gap-7" :class="railCollapsed ? 'lg:grid-cols-[2.75rem_minmax(0,1fr)]' : 'lg:grid-cols-[12.5rem_minmax(0,1fr)]'">
       <!-- Computador: menu lateral com os gráficos agrupados (recolhível: só ícones) -->
@@ -55,7 +57,6 @@
           <svg class="h-4 w-4 shrink-0 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
         <h2 class="hidden text-base font-semibold text-gray-800 dark:text-white/90 lg:block">{{ activeOption.label }}</h2>
-        <MonthCarousel v-model="selectedMonth" full-width class="shrink-0" />
       </div>
 
       <!-- Resumo -->

@@ -1,11 +1,13 @@
 <template>
   <AdminLayout>
+    <PageBreadcrumb pageTitle="Calendário">
+      <template #actions>
+        <PageAddButton label="Novo evento" @click="openNewEvent(selected)" />
+      </template>
+    </PageBreadcrumb>
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-      <!-- Lateral (desktop): novo, mês pequeno e camadas -->
+      <!-- Lateral (desktop): mês pequeno e camadas ("Novo evento" fica no PageBreadcrumb) -->
       <aside class="hidden flex-col gap-6 lg:flex">
-        <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg bg-brand-500 text-sm font-semibold text-gray-900 transition-colors hover:bg-brand-600 justify-center" @click="openNewEvent(selected)"><ActionIcon name="plus" size="sm" />
-          Novo evento
-        </button>
 
         <div class="flex flex-col gap-2">
           <div class="flex items-center justify-between text-sm font-semibold text-gray-900 dark:text-white">
@@ -84,9 +86,8 @@
       </aside>
 
       <section class="flex min-w-0 flex-col gap-4">
-        <!-- Barra: navegação + visão -->
+        <!-- Barra: navegação + visão (título e "ocultar saldos" ficam no PageBreadcrumb) -->
         <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <h2 class="mr-1 text-xl font-semibold text-gray-800 dark:text-white/90">Calendário</h2>
           <div class="flex h-10 items-center rounded-lg border border-gray-300 dark:border-white/[0.1]">
             <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" :aria-label="`${stepLabel} anterior`" @click="step(-1)">‹</button>
             <span class="min-w-[9.5rem] px-1 text-center text-sm font-semibold text-gray-900 dark:text-white">{{ periodLabel }}</span>
@@ -94,17 +95,6 @@
           </div>
           <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-300 dark:hover:bg-white/[0.04] justify-center" @click="selectDay(today)"><ActionIcon name="today" size="sm" />Hoje</button>
           <span class="flex-1"></span>
-          <button
-            v-if="!showBalances"
-            type="button"
-            class="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 dark:border-white/[0.1] dark:text-gray-400 dark:hover:bg-white/[0.04]"
-            :title="revealed ? 'Ocultar valores' : 'Mostrar valores'"
-            :aria-pressed="revealed"
-            @click="revealed = !revealed"
-          >
-            <VIcon :name="revealed ? 'fa-eye' : 'fa-eye-slash'" class="size-4" />
-          </button>
-          <button type="button" class="inline-flex items-center gap-2 h-10 rounded-lg bg-brand-500 px-3 text-sm font-semibold text-gray-900 hover:bg-brand-600 lg:hidden justify-center" @click="openNewEvent(selected)"><ActionIcon name="plus" size="sm" />Evento</button>
           <div role="tablist" aria-label="Visão" class="flex w-full gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-white/[0.07] dark:bg-white/[0.03] sm:w-auto">
             <button
               v-for="option in VIEWS"
@@ -363,6 +353,8 @@ import LayerToggle from '@/components/calendar/LayerToggle.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import { useFinanceTimeline, type TimelineItem, type TimelineLayer } from '@/composables/useFinanceTimeline';
 import { useCalendarEvents } from '@/composables/useCalendarEvents';
 import { useToast } from '@/composables/useToast';
@@ -458,8 +450,7 @@ const toggleCalendar = (id: string) => {
 };
 
 // ─── Valores ocultos ────────────────────────────────────────────────────────
-const revealed = ref(false);
-const visible = computed(() => showBalances.value || revealed.value);
+const visible = computed(() => showBalances.value);
 const mask = (value: number) => (visible.value ? formatBRL(value) : '••••••');
 
 // ─── Datas ──────────────────────────────────────────────────────────────────

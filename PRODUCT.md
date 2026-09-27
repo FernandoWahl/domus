@@ -18,6 +18,25 @@ Acolhedor, claro, leve. Um lar organizado, não uma agência bancária. Tom em p
 
 Referência de sensação: Organizze (planilha amigável, totais sempre visíveis, lista por dia fácil de escanear).
 
+## Tema
+
+**Somente escuro. Não existe modo claro.** O `ThemeProvider` força a classe `dark` no `<html>` e o toggle de tema não faz nada. Mockups, protótipos e telas novas devem ser desenhados só no tema escuro; não criar variante clara nem botão de alternar tema.
+
+Paleta base (zinc, de `src/assets/main.css`):
+
+| Papel | Token | Hex |
+|---|---|---|
+| Fundo da página | `gray-950` | `#09090b` |
+| Cartões, header, sidebar | `gray-900` | `#18181b` |
+| Bordas | `gray-800` | `#27272a` |
+| Texto secundário | `gray-400` | `#a1a1aa` |
+| Texto principal | `white/90` | — |
+| Marca (âmbar) | `brand-400` | `#f59e0b` |
+
+Fonte: Outfit.
+
+As classes `dark:` do Tailwind são as que valem; as classes sem prefixo (claras) só existem por herança do template e não aparecem na tela.
+
 ## Anti-references
 
 - Painel de banco corporativo: cinza, burocrático, tabelas frias, jargão.

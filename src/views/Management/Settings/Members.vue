@@ -1,6 +1,22 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <template #actions>
+        <PageAddButton
+          v-if="currentUserRole === 'owner' || currentUserRole === 'admin'"
+          label="Convidar membro"
+          @click="router.push('/settings/members/invite')"
+        />
+        <button
+          v-if="currentUserRole === 'member' || currentUserRole === 'viewer'"
+          type="button"
+          class="flex h-10 items-center rounded-lg border border-red-500/40 px-3.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400 max-sm:h-11"
+          @click="confirmLeaveWorkspace"
+        >
+          Sair do espaço
+        </button>
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <div class="mb-6 flex items-center justify-between">
         <div>
@@ -311,32 +327,6 @@
     />
   </AdminLayout>
 
-  <!-- Floating Action Buttons -->
-  <div class="fixed bottom-6 right-6 flex flex-col gap-3 z-50">
-    <!-- Botão Convidar (para owners/admins) -->
-    <button
-      v-if="currentUserRole === 'owner' || currentUserRole === 'admin'"
-      @click="router.push('/settings/members/invite')"
-      class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
-      title="Convidar Membro"
-    >
-      <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-      </svg>
-    </button>
-    
-    <!-- Botão Sair (para members/viewers) -->
-    <button
-      v-if="currentUserRole === 'member' || currentUserRole === 'viewer'"
-      @click="confirmLeaveWorkspace"
-      class="w-14 h-14 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center group"
-      title="Sair do Espaço"
-    >
-      <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-      </svg>
-    </button>
-  </div>
 </template>
 
 <script setup lang="ts">
@@ -344,6 +334,7 @@ import { ref, onMounted, computed, watch } from "vue";
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import { supabase, supabaseUrl } from "@/lib/supabase";
 import { useAuth } from "@/composables/useAuth";
 import { useWorkspaceStore } from "@/stores/workspace";

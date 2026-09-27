@@ -1,6 +1,10 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <template #actions>
+        <PageAddButton label="Nova instituição" @click="router.push('/settings/institutions/new')" />
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <div class="mb-6">
         <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -225,16 +229,6 @@
     />
   </AdminLayout>
 
-  <!-- Floating Action Button -->
-  <button
-    @click="router.push('/settings/institutions/new')"
-    class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 group"
-    title="Nova Instituição"
-  >
-    <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-    </svg>
-  </button>
 </template>
 
 <script setup lang="ts">
@@ -244,6 +238,7 @@ import { useRoute, useRouter } from 'vue-router';
 import DOMPurify from 'dompurify';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';

@@ -1,6 +1,19 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <MonthCarousel v-model="selectedMonth" full-width />
+      <template #actions>
+        <PageAddButton
+          label="Novo"
+          :items="[
+            { label: 'Receita', tone: 'income', action: () => openNewIncome() },
+            { label: 'Despesa', tone: 'expense', action: () => openNewExpense() },
+            { label: 'Transferência', tone: 'transfer', action: () => openNewTransfer() },
+            { label: 'Nova conta', action: () => openCreateModal() },
+          ]"
+        />
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <!-- Header com busca e filtros -->
       <div class="mb-6 space-y-4">
@@ -8,7 +21,6 @@
           <p class="text-sm text-gray-500 dark:text-gray-400">
             Gerencie suas contas bancárias, investimentos e dinheiro.
           </p>
-          <MonthCarousel v-model="selectedMonth" full-width />
           <button
             class="hidden"
           >
@@ -620,97 +632,6 @@
     />
   </AdminLayout>
 
-  <!-- Floating Action Menu -->
-  <div class="fixed bottom-6 right-6 flex flex-col items-end space-y-4 z-[99999]" v-click-outside="() => showFabMenu = false">
-    <!-- Menu Items -->
-    <Transition
-      enter-active-class="transition-all duration-200 ease-out"
-      enter-from-class="opacity-0 translate-y-4 scale-95"
-      enter-to-class="opacity-100 translate-y-0 scale-100"
-      leave-active-class="transition-all duration-150 ease-in"
-      leave-from-class="opacity-100 translate-y-0 scale-100"
-      leave-to-class="opacity-0 translate-y-4 scale-95"
-    >
-      <div v-if="showFabMenu" class="flex flex-col items-end space-y-3 mb-2 relative z-50">
-        <!-- Nova Receita -->
-        <button
-          @click="openNewIncome"
-          class="flex items-center gap-3 group mr-2"
-        >
-           <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">
-            Nova Receita
-          </span>
-          <div class="w-10 h-10 bg-green-500 hover:bg-green-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
-            </svg>
-          </div>
-        </button>
-
-        <!-- Nova Despesa -->
-        <button
-          @click="openNewExpense"
-          class="flex items-center gap-3 group mr-2"
-        >
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">
-            Nova Despesa
-          </span>
-          <div class="w-10 h-10 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-            </svg>
-          </div>
-        </button>
-
-         <!-- Nova Transferência -->
-        <button
-          @click="openNewTransfer"
-          class="flex items-center gap-3 group mr-2"
-        >
-          <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">
-            Nova Transferência
-          </span>
-          <div class="w-10 h-10 bg-blue-500 hover:bg-blue-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
-          </div>
-        </button>
-        
-        <!-- Nova Conta -->
-        <button
-          @click="openCreateModal"
-          class="flex items-center gap-3 group mr-2"
-        >
-           <span class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg shadow-md text-sm font-medium whitespace-nowrap">
-            Nova Conta
-          </span>
-          <div class="w-10 h-10 bg-blue-500 hover:bg-blue-600 text-white rounded-full shadow-lg flex items-center justify-center transition-transform hover:scale-110">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-            </svg>
-          </div>
-        </button>
-      </div>
-    </Transition>
-
-    <!-- Main FAB -->
-    <button
-      @click="toggleFabMenu"
-      class="w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50 transform"
-      :class="{ 'rotate-45': showFabMenu }"
-      title="Novo"
-    >
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-      </svg>
-    </button>
-    
-    <!-- Backdrop for mobile/click-outside -->
-    <div 
-        v-if="showFabMenu" 
-        class="fixed inset-0 bg-black/20 backdrop-blur-[1px] z-40"
-        @click="showFabMenu = false"
-    ></div>
-  </div>
 </template>
 
 <script setup lang="ts">
@@ -719,6 +640,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import CheckboxSingle from '@/components/forms/FormElements/CheckboxSingle.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -731,7 +653,6 @@ import { useToast } from '@/composables/useToast';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { storeToRefs } from 'pinia';
-import vClickOutside from '@/components/common/v-click-outside.vue';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
@@ -768,7 +689,6 @@ const searchQuery = ref('');
 const statusFilter = ref<'active' | 'archived'>('active');
 const activeFilters = ref<string[]>([]);
 const activeActionsDropdown = ref<string | null>(null);
-const showFabMenu = ref(false);
 const showTransactionModal = ref(false);
 const transactionModalType = ref<'income' | 'expense' | 'transfer'>('expense');
 const prefilledAccountId = ref<string | undefined>(undefined);
@@ -785,24 +705,18 @@ const adjustBalanceMonthLabel = computed(() => {
   return label.charAt(0).toUpperCase() + label.slice(1);
 });
 
-const toggleFabMenu = () => {
-  showFabMenu.value = !showFabMenu.value;
-};
 
 const openNewExpense = () => {
-  showFabMenu.value = false;
   router.push('/accounts/transactions/statement/expense');
 };
 
 const openNewTransfer = () => {
-  showFabMenu.value = false;
   router.push('/accounts/transactions/statement/transfer');
 };
 
 
 
 const openNewIncome = () => {
-    showFabMenu.value = false;
     router.push('/accounts/transactions/statement/income');
 };
 
@@ -1489,7 +1403,6 @@ const getSelectedInstitution = () => {
 };
 
 const openCreateModal = () => {
-  showFabMenu.value = false;
   router.push('/accounts/new');
 };
 

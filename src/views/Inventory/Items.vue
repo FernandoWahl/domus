@@ -1,6 +1,16 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb pageTitle="Estoque" />
+    <PageBreadcrumb pageTitle="Estoque">
+      <template #actions>
+        <PageAddButton
+          label="Novo"
+          :items="[
+            { label: 'Novo item', action: () => router.push('/inventory/items/new') },
+            { label: 'Escanear código', action: () => openScanFromFab() },
+          ]"
+        />
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <div class="mb-6 space-y-4">
         <div class="flex items-center gap-2 w-full sm:w-auto">
@@ -502,34 +512,7 @@
     />
   </AdminLayout>
 
-  <!-- Floating Action Button — desktop mantém o "+" de sempre (cria item
-       manual); mobile vira o FAB de scan (vermelho), sem submenu. -->
-  <button
-    @click="router.push('/inventory/items/new')"
-    class="hidden sm:flex fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 items-center justify-center z-50 group"
-    title="Novo Item"
-  >
-    <svg class="w-6 h-6 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-    </svg>
-  </button>
 
-  <!-- Dentro do app nativo (embed) a WebView já termina exatamente acima
-       da bottom nav do shell Flutter, sem barra de gestos do sistema pra
-       evitar ali — somar env(safe-area-inset-bottom) nesse caso conta o
-       inset errado e empurra o FAB pra cima à toa.
-       Mobile/PWA: FAB só abre o scanner direto, sem submenu — "criar item
-       manual" já é redundante (o próprio scanner tem entrada manual de
-       código, e a tela de Itens tem o "+" de sempre pra quem quiser criar
-       sem escanear nada). -->
-  <button
-    @click="openScanFromFab"
-    class="sm:hidden fixed right-6 w-14 h-14 bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-50"
-    :style="isEmbedded ? 'bottom: 1.5rem' : 'bottom: max(1.5rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))'"
-    title="Escanear"
-  >
-    <VIcon name="md-qrcodescanner" class="w-6 h-6" />
-  </button>
 
   <BarcodeScannerModal
     :show="showScanner"
@@ -545,6 +528,7 @@ import { storeToRefs } from 'pinia';
 import { useEmbedded } from '@/composables/useEmbedded';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import PageCard from '@/components/ui/PageCard.vue';
 import CardGrid from '@/components/ui/CardGrid.vue';
 import Button from '@/components/ui/Button.vue';

@@ -1,6 +1,10 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb :pageTitle="currentPageTitle" />
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <template #actions>
+        <PageAddButton label="Nova assinatura" @click="router.push('/subscriptions/new')" />
+      </template>
+    </PageBreadcrumb>
     <PageCard bare>
       <!-- Header com busca e filtros -->
       <div class="mb-6 space-y-4">
@@ -143,14 +147,6 @@
       />
     </PageCard>
 
-    <!-- FAB -->
-    <button
-      @click="router.push('/subscriptions/new')"
-      class="fixed bottom-6 right-6 w-14 h-14 bg-brand-500 hover:bg-brand-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center z-[99999]"
-      title="Nova assinatura"
-    >
-      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
-    </button>
 
     <!-- Modal de Detalhes (Detalhes / Transações) -->
     <EntityDetailModal
@@ -345,6 +341,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageAddButton from '@/components/common/PageAddButton.vue';
 import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
 import EntityDetailModal from '@/components/common/EntityDetailModal.vue';
 import TransactionMiniList from '@/components/common/TransactionMiniList.vue';

@@ -18,6 +18,7 @@
         <button type="button" class="flex h-full w-9 items-center justify-center text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white" aria-label="Próximo ano" @click="selectedYear++">›</button>
       </div>
       <span class="flex-1"></span>
+      <BalanceVisibilityToggle />
       <button type="button" :class="OUTLINE_BUTTON" @click="router.push(`/credit-cards/${cardId}/statement`)">
         <VIcon name="fa-receipt" class="h-3.5 w-3.5 text-gray-400" aria-hidden="true" />Extrato
       </button>
@@ -205,6 +206,7 @@ import CardTransactionModal from '@/components/financial/CardTransactionModal.vu
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import BalanceVisibilityToggle from '@/components/layout/header/BalanceVisibilityToggle.vue';
 import { formatBRL } from '@/utils/transactionDisplay';
 import { toDayKey } from '@/utils/dateRange';
 import { SERIES_COLORS } from '@/utils/chartTheme';
