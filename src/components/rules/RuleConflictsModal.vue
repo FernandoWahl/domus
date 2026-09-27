@@ -112,6 +112,7 @@ const SOURCE_LABEL: Record<string, string> = {
   ai: 'IA',
   import: 'importação',
   cato: 'Cato',
+  mcp: 'Integração (MCP)',
   rule: 'outra regra',
 };
 

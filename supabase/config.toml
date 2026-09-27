@@ -420,6 +420,12 @@ verify_jwt = false
 # participação no workspace dentro da function (ver index.ts).
 verify_jwt = false
 
+[functions.mcp]
+# Servidor MCP (Claude Code/Desktop, n8n...). O cliente manda o token pessoal
+# do Domus (domus_mcp_…, Configurações › Integrações), não um JWT do
+# Supabase. Validação real: touch_mcp_token dentro da function (ver index.ts).
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

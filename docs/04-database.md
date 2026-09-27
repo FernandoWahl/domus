@@ -68,6 +68,7 @@ erDiagram
 
 | Tabela | Descrição |
 |---|---|
+| `mcp_tokens` | Tokens pessoais do servidor MCP (1 usuário + 1 espaço): só `token_hash` (sha256) e `token_prefix`, `use_count`, `last_used_at`, `revoked_at`. RLS: leitura dos próprios; escrita só por `create_mcp_token` / `revoke_mcp_token`; a edge function `mcp` valida com `touch_mcp_token` (service_role). Ver [11](./11-mcp.md). |
 | `memories` | Memória de longo prazo não-financeira (`content`, `importance` 1-5, `embedding`). |
 | `chat_conversations` / `chat_messages` | Histórico de chat com o Cato, por workspace. |
 

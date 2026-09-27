@@ -1,0 +1,210 @@
+// Servidor MCP do Domus (edge function supabase/functions/mcp): expõe as
+// ferramentas do Cato (cato-core.ts, agenda inclusa) pra clientes MCP —
+// Claude Code/Desktop, n8n etc. Aqui só o protocolo e o mapeamento, sem
+// Supabase nem rede, pra ser testável (mcp-server.test.ts).
+//
+// - Consultas do Cato: mesmo nome, executor direto.
+// - propose_* (escrita): sem o prefixo; valida com o executor propose_* e
+//   grava na hora com o commit handler — quem pede confirmação é o cliente
+//   MCP (o Claude mostra cada chamada antes de executar).
+// - render_*: fora (blocos visuais do chat).
+// - get_workspace_overview (extra): o contexto que o Cato recebe no prompt.
+//
+// Transporte: Streamable HTTP stateless — cada POST é um JSON-RPC (ou lote)
+// respondido em application/json; sem sessão nem SSE.
+
+export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
+export const MCP_SERVER_INFO = { name: 'domus', title: 'Domus', version: '1.0.0' }
+
+export const MCP_INSTRUCTIONS = [
+  'Domus é o gestor financeiro e da casa de uma família. Este servidor dá acesso a UM espaço, em nome de UM usuário.',
+  'Antes de gravar algo, chame get_workspace_overview pra saber os nomes exatos de contas, cartões, categorias e a agenda.',
+  'Datas em YYYY-MM-DD no fuso de Brasília. Valores sempre positivos (o tipo income/expense diz o sentido).',
+  'Lançamento vai em uma conta OU um cartão, nunca os dois. Para editar ou apagar, ache antes o lançamento/evento com query_transactions/query_events.',
+  'Ferramentas que gravam executam na hora, sem confirmação do Domus: confirme com o usuário antes quando o pedido for ambíguo.',
+].join('\n')
+
+export const OVERVIEW_TOOL = 'get_workspace_overview'
+
+// deno-lint-ignore no-explicit-any
+export type CatoToolDefinition = { type: string; function: { name: string; description: string; parameters: any } }
+
+export interface McpTool {
+  name: string
+  title?: string
+  description: string
+  // deno-lint-ignore no-explicit-any
+  inputSchema: any
+  annotations: { readOnlyHint: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint: boolean }
+}
+
+export interface McpRoute {
+  catoName: string | null // null = ferramenta própria do MCP (overview)
+  kind: 'read' | 'write' | 'overview'
+}
+
+const EXCLUDED = new Set(['render_card', 'render_choices', 'render_links', 'render_chart'])
+const RENAMES: Record<string, string> = {
+  propose_estoque_consumption: 'consume_estoque_item',
+  propose_estoque_entry: 'add_estoque_entry',
+}
+
+export function mcpNameFor(catoName: string): string {
+  return RENAMES[catoName] ?? catoName.replace(/^propose_/, '')
+}
+
+// "Propõe criar X. Retorna um resumo pro usuário confirmar antes de gravar."
+// → "Criar X. Grava na hora (sem etapa de confirmação no Domus)."
+export function adaptWriteDescription(description: string): string {
+  const withoutConfirm = description
+    .replace(/\s*Retorna um resumo (?:pro usuário |para o usuário |pra )?confirmar antes de gravar\.?/gi, '')
+    .trim()
+  const verb = withoutConfirm.replace(/^Propõe\s+(\S)/, (_m, first: string) => first.toUpperCase())
+  return `${verb} Grava na hora (sem etapa de confirmação no Domus).`
+}
+
+export function buildMcpTools(definitions: CatoToolDefinition[]): { tools: McpTool[]; routes: Map<string, McpRoute> } {
+  const tools: McpTool[] = [{
+    name: OVERVIEW_TOOL,
+    title: 'Resumo do espaço',
+    description: 'Resumo do espaço: contas e cartões (com nomes exatos), categorias, metas e a agenda dos próximos dias — o mesmo contexto que o Cato recebe. Chame antes de gravar qualquer coisa.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }]
+  const routes = new Map<string, McpRoute>([[OVERVIEW_TOOL, { catoName: null, kind: 'overview' }]])
+
+  for (const def of definitions) {
+    const catoName = def.function.name
+    if (EXCLUDED.has(catoName)) continue
+    const isWrite = catoName.startsWith('propose_')
+    const name = mcpNameFor(catoName)
+    tools.push({
+      name,
+      description: isWrite ? adaptWriteDescription(def.function.description) : def.function.description,
+      inputSchema: def.function.parameters ?? { type: 'object', properties: {} },
+      annotations: isWrite
+        ? { readOnlyHint: false, destructiveHint: name.startsWith('delete_'), idempotentHint: false, openWorldHint: false }
+        : { readOnlyHint: true, openWorldHint: false },
+    })
+    routes.set(name, { catoName, kind: isWrite ? 'write' : 'read' })
+  }
+  return { tools, routes }
+}
+
+export interface ToolResult {
+  content: { type: 'text'; text: string }[]
+  isError?: boolean
+}
+
+export interface ToolDeps {
+  // deno-lint-ignore no-explicit-any
+  executors: Record<string, (args: any) => Promise<any>>
+  // deno-lint-ignore no-explicit-any
+  commitHandlers: Record<string, (payload: any) => Promise<string>>
+  overview: () => Promise<string>
+}
+
+const text = (value: string, isError = false): ToolResult => (isError ? { content: [{ type: 'text', text: value }], isError: true } : { content: [{ type: 'text', text: value }] })
+
+export async function callTool(name: string, args: unknown, routes: Map<string, McpRoute>, deps: ToolDeps): Promise<ToolResult> {
+  const route = routes.get(name)
+  if (!route) return text(`Ferramenta desconhecida: ${name}`, true)
+  const input = args && typeof args === 'object' && !Array.isArray(args) ? args : {}
+
+  try {
+    if (route.kind === 'overview') return text(await deps.overview())
+
+    const executor = deps.executors[route.catoName!]
+    if (!executor) return text(`Ferramenta indisponível: ${name}`, true)
+    const result = await executor(input)
+    if (result?.error) return text(String(result.error), true)
+    if (route.kind === 'read') return text(JSON.stringify(result))
+
+    // Escrita: o executor propose_* já validou e resolveu nomes → ids.
+    const commit = result?.action ? deps.commitHandlers[result.action] : undefined
+    if (!commit) return text('Não consegui preparar essa ação — confira os dados e tente de novo.', true)
+    const message = await commit(result.payload)
+    return text(result.summary ? `${message}\n\n${result.summary}` : message)
+  } catch (err) {
+    // Handlers lançam Error com mensagem pro usuário; nunca a stack.
+    return text(err instanceof Error ? err.message : 'Erro ao executar a ferramenta.', true)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// JSON-RPC
+// ---------------------------------------------------------------------------
+
+export interface RpcContext {
+  tools: McpTool[]
+  callTool: (name: string, args: unknown) => Promise<ToolResult>
+}
+
+type RpcId = string | number | null
+// deno-lint-ignore no-explicit-any
+type RpcResponse = { jsonrpc: '2.0'; id: RpcId; result?: any; error?: { code: number; message: string } }
+
+const rpcError = (id: RpcId, code: number, message: string): RpcResponse => ({ jsonrpc: '2.0', id, error: { code, message } })
+
+// Uma mensagem → resposta; notificação (sem id) → null.
+// deno-lint-ignore no-explicit-any
+async function handleOne(message: any, ctx: RpcContext): Promise<RpcResponse | null> {
+  if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
+    return rpcError(message?.id ?? null, -32600, 'Invalid Request')
+  }
+  const isNotification = !('id' in message)
+  const id: RpcId = message.id ?? null
+  if (isNotification) return null
+
+  switch (message.method) {
+    case 'initialize': {
+      const requested = message.params?.protocolVersion
+      return {
+        jsonrpc: '2.0', id,
+        result: {
+          protocolVersion: MCP_PROTOCOL_VERSIONS.includes(requested) ? requested : MCP_PROTOCOL_VERSIONS[0],
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: MCP_SERVER_INFO,
+          instructions: MCP_INSTRUCTIONS,
+        },
+      }
+    }
+    case 'ping':
+      return { jsonrpc: '2.0', id, result: {} }
+    case 'tools/list':
+      return { jsonrpc: '2.0', id, result: { tools: ctx.tools } }
+    case 'tools/call': {
+      const name = message.params?.name
+      if (typeof name !== 'string' || !name) return rpcError(id, -32602, 'params.name é obrigatório')
+      return { jsonrpc: '2.0', id, result: await ctx.callTool(name, message.params?.arguments) }
+    }
+    default:
+      return rpcError(id, -32601, `Method not found: ${message.method}`)
+  }
+}
+
+// Mensagem única ou lote. null = só notificações (HTTP 202 sem corpo).
+export async function handleJsonRpc(body: unknown, ctx: RpcContext): Promise<RpcResponse | RpcResponse[] | null> {
+  if (Array.isArray(body)) {
+    if (body.length === 0) return rpcError(null, -32600, 'Invalid Request')
+    const responses = (await Promise.all(body.map((m) => handleOne(m, ctx)))).filter((r): r is RpcResponse => r !== null)
+    return responses.length ? responses : null
+  }
+  return handleOne(body, ctx)
+}
+
+export const PARSE_ERROR = rpcError(null, -32700, 'Parse error')
+export const unauthorizedError = (message: string) => rpcError(null, -32001, message)
+
+// sha256 hex — mesmo valor que encode(sha256(convert_to(token,'UTF8')),'hex')
+// em create_mcp_token (migration 20260928010000).
+export async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// "Bearer domus_mcp_…" → token, ou null.
+export function bearerToken(header: string | null): string | null {
+  const match = /^Bearer\s+(domus_mcp_[A-Za-z0-9]{20,})\s*$/.exec(header ?? '')
+  return match ? match[1] : null
+}

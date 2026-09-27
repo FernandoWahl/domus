@@ -1747,7 +1747,12 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
 
 // userId: autor das transações criadas (transactions.created_by) — o cliente
 // aqui é service_role, então auth.uid() é nulo e o banco não preenche sozinho.
-export function buildCommitHandlers(supabase: any, workspaceId: string, userId: string | null = null): Record<string, (payload: any) => Promise<string>> {
+// origin: quem gravou — 'cato' (chat/Telegram, após confirmação) ou 'mcp'
+// (cliente MCP, que confirma do lado dele). Vai em transactions.source,
+// category_source e categorization_rules.origin.
+export type CommitOrigin = 'cato' | 'mcp';
+
+export function buildCommitHandlers(supabase: any, workspaceId: string, userId: string | null = null, origin: CommitOrigin = 'cato'): Record<string, (payload: any) => Promise<string>> {
   return {
     create_transaction: async (payload: any) => {
       // get_or_create_invoice_for_card e register_estoque_consumption têm proteção
@@ -1780,8 +1785,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         category_id: payload.category_id,
         done: true,
         created_by: userId,
-        source: 'cato',
-        category_source: payload.category_id ? 'cato' : null,
+        source: origin,
+        category_source: payload.category_id ? origin : null,
       }).select('id').single();
       if (txErr) throw new Error(txErr.message);
 
@@ -1844,7 +1849,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         match_type: payload.match_type, terms: payload.terms, tx_type: payload.tx_type,
         min_amount: payload.min_amount, max_amount: payload.max_amount,
         category_id: payload.category_id, tag_ids: payload.tag_ids || [],
-        origin: 'cato',
+        origin,
       }).select('id').single();
       if (error) throw new Error(error.message);
       const { data: applied, error: applyError } = await supabase.rpc('apply_categorization_rules', { p_workspace_id: workspaceId, p_rule_id: rule.id });

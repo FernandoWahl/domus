@@ -385,6 +385,7 @@ const SOURCE_LABELS: Record<string, string> = {
   import: 'Importação de planilha',
   open_finance: 'Open Finance',
   cato: 'Cato (chat / Telegram)',
+  mcp: 'Integração (MCP)',
   subscription: 'Assinatura recorrente',
   system: 'Sistema (saldo inicial)',
 };
@@ -393,6 +394,7 @@ const CATEGORY_SOURCE_LABELS: Record<string, string> = {
   ai: 'IA',
   import: 'Planilha importada',
   cato: 'Cato',
+  mcp: 'Integração (MCP)',
 };
 const TYPE_LABELS: Record<string, string> = { income: 'Receita', expense: 'Despesa', transfer: 'Transferência' };
 

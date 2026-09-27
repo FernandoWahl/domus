@@ -477,6 +477,7 @@ const menuGroups = [
           { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
           { name: "Inteligência Artificial", path: "/settings/openrouter", icon: PlugInIcon, group: "Integrações" },
           { name: "Telegram", path: "/settings/telegram", icon: PlugInIcon },
+          { name: "Integrações (MCP)", path: "/settings/mcp", icon: PlugInIcon },
           // { name: "Open Finance", path: "/settings/pluggy", icon: PlugInIcon },
           // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },
         ],

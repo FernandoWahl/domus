@@ -14,6 +14,7 @@
 | [08-ideias-ia.md](./08-ideias-ia.md) | Backlog único de IA (telas, Cato, automações) com prioridade e histórico do que foi feito |
 | [09-notificacoes-android-fcm.md](./09-notificacoes-android-fcm.md) | Plano (não implementado) de notificações push nativas no Android via FCM |
 | [10-melhorias-sugeridas.md](./10-melhorias-sugeridas.md) | Backlog de funcionalidades e melhorias técnicas sem IA, com prioridade |
+| [11-mcp.md](./11-mcp.md) | Servidor MCP: ferramentas do Cato pra Claude Code/Desktop, n8n e outros, com token pessoal |
 
 ## Contexto rápido
 

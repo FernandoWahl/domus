@@ -481,6 +481,12 @@ const router = createRouter({
       meta: { title: 'Inteligência Artificial', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/mcp',
+      name: 'SettingsMcp',
+      component: () => import('../views/Management/Settings/McpConfig.vue'),
+      meta: { title: 'Integrações (MCP)', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/settings/telegram',
       name: 'SettingsTelegram',
       component: () => import('../views/Management/Settings/TelegramConfig.vue'),

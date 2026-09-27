@@ -155,7 +155,7 @@ export interface RuleConflict {
   category_id: string;
   category_name: string | null;
   category_color: string | null;
-  category_source: 'manual' | 'ai' | 'import' | 'cato' | 'rule' | null;
+  category_source: 'manual' | 'ai' | 'import' | 'cato' | 'rule' | 'mcp' | null;
   // Primeira regra ativa que pega o lançamento; != da regra aberta = outra
   // regra acima já decide esse lançamento.
   effective_rule_id: string | null;
