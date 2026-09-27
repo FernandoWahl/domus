@@ -2,7 +2,13 @@
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle">
       <template #actions>
-        <PageAddButton label="Nova assinatura" @click="router.push('/subscriptions/new')" />
+        <PageAddButton
+          label="Nova assinatura"
+          :items="[
+            { label: 'Nova assinatura', action: () => router.push('/subscriptions/new') },
+            { label: 'Detectar no histórico', action: openDetection },
+          ]"
+        />
       </template>
     </PageBreadcrumb>
     <PageCard bare>
@@ -316,6 +322,17 @@
     </BaseModal>
 
     <!-- Modal de Confirmação de Exclusão -->
+    <SubscriptionSuggestionsModal
+      :show="detection.show"
+      :loading="detection.loading"
+      :candidates="detection.candidates"
+      :categories="categories"
+      :accounts="accounts"
+      :credit-cards="creditCards"
+      @close="detection.show = false"
+      @created="fetchSubscriptions"
+    />
+
     <ConfirmModal
       :show="deleteModal.show"
       title="Excluir Assinatura"
@@ -360,6 +377,8 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import SubscriptionSuggestionsModal from '@/components/subscriptions/SubscriptionSuggestionsModal.vue';
+import { fetchSubscriptionCandidates, type SubscriptionCandidate } from '@/composables/useSubscriptionDetection';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
@@ -821,6 +840,26 @@ const deleteSubscription = async () => {
     showToastError('Erro ao excluir assinatura: ' + (err.message || 'Erro desconhecido'));
   } finally {
     deleteModal.value.loading = false;
+  }
+};
+
+// "Detectar no histórico": cobranças recorrentes que ainda não são
+// assinatura (edge function detect-subscriptions).
+const detection = ref<{ show: boolean; loading: boolean; candidates: SubscriptionCandidate[] }>({
+  show: false, loading: false, candidates: []
+});
+
+const openDetection = async () => {
+  if (!currentWorkspace.value) return;
+  detection.value = { show: true, loading: true, candidates: [] };
+  try {
+    detection.value.candidates = await fetchSubscriptionCandidates(currentWorkspace.value.id);
+  } catch (err) {
+    console.error('Erro ao detectar assinaturas:', err);
+    showToastError((err as { message?: string })?.message || 'Não foi possível detectar assinaturas.');
+    detection.value.show = false;
+  } finally {
+    detection.value.loading = false;
   }
 };
 
