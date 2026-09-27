@@ -1,54 +1,80 @@
 # Melhorias sugeridas
 
-> Levantamento de 24/09/2026 (versão web 2.4.0 / app 1.2.0+3), feito a partir do estado atual do código e do backlog em [06-status-e-pendencias.md](./06-status-e-pendencias.md) e [08-ideias-ia.md](./08-ideias-ia.md). Itens que já estavam no backlog de IA não foram repetidos (ver seção final).
+Funcionalidades e melhorias técnicas **sem IA**. Tudo que envolve IA (inclusive Cato) fica em [08-ideias-ia.md](./08-ideias-ia.md). Pendências operacionais em [06-status-e-pendencias.md](./06-status-e-pendencias.md).
 
-## Prioridade sugerida
+> Levantamento inicial em 24/09/2026 (web 2.4.0 / app 1.2.0+3), revisado em 27/09/2026.
+
+## Backlog (por prioridade)
 
 | # | Item | Grupo | Por quê |
 |---|---|---|---|
-| 1 | ~~Cato cuidando do estoque pelo Telegram~~ — **feito** | IA | Preço por unidade gravado no lote |
+| 1 | Lista de compras automática | Estoque ↔ Finanças | Base pronta (`get_low_stock_items`) |
+| 2 | Testes no CI | Técnico | Protege saldo/regras de regressão |
+| 3 | Compra vira entrada de estoque | Estoque ↔ Finanças | Alimenta `estoque_price_history` sozinho |
+| 4 | Alerta de duplicata ao lançar manual | Extrato | Mesma lógica do import, sem LLM |
+| 5 | Alerta de preço na hora da compra | Estoque ↔ Finanças | `get_estoque_price_stats` já existe |
+| 6 | Notificações nativas no Android | App | Plano pronto em [09](./09-notificacoes-android-fcm.md) |
+| 7 | Relatório mensal PDF/CSV + backup completo | Dados | Portabilidade / LGPD |
+| 8 | Divisão de despesas entre membros | Workspace | Quem pagou, quem deve a quem |
+| 9 | Lançamentos offline no app | App | Fila local de transações e scanner |
 
----
+### Detalhes
 
-## 1. Funcionalidades
+1. **Lista de compras automática** — itens abaixo do mínimo + itens vencendo. Marcar como comprado cria o lote (com preço por unidade) e, opcionalmente, a despesa. Pré-requisito da previsão de consumo (doc 08).
+2. **Testes no CI** — rodar `tests/sql/account_balance_simulation.sql` e as suítes Robot Framework (`tests/`) a cada push.
+3. **Compra vira entrada de estoque** — ao lançar despesa de mercado, escolher os itens comprados; cada um vira lote com preço por unidade.
+4. **Alerta de duplicata** — valor + data + descrição, igual ao import, no modal de lançamento manual.
+5. **Alerta de preço** — no scanner, avisar quando o preço está acima da mediana do item. Complemento: ranking dos itens que mais subiram (inflação pessoal).
+6. **Notificações nativas Android** — FCM, ver doc 09.
+7. **Relatório/backup** — relatório mensal e export completo dos dados do workspace.
+8. **Divisão de despesas** — saldo entre membros do workspace.
+9. **Offline** — PWA já tem `OfflineBanner`/`useOnlineStatus`; falta fila de escrita enviada quando a conexão volta.
 
-### Estoque ↔ Finanças
+## Ideias novas — organização familiar (a priorizar)
 
-- **Lista de compras automática** — itens abaixo do mínimo (`get_low_stock_items` já existe) + itens vencendo. Marcar como comprado cria o lote (com preço por unidade) e, opcionalmente, a despesa.
-- **Compra vira entrada de estoque** — ao lançar despesa de mercado, escolher os itens comprados; cada um vira lote com preço por unidade. O histórico de preços (`estoque_price_history`) passa a se alimentar sozinho.
-- **Alerta de preço na hora da compra** — no scanner, avisar quando o preço digitado está acima da mediana do item (`get_estoque_price_stats`). Complemento: ranking dos itens que mais subiram (inflação pessoal).
+Foco em tornar o Domus o painel da casa inteira, não só do dinheiro. Entram na tabela acima quando priorizadas. Versões com IA estão no doc 08.
 
-### Saldo e contas
+### Membros e papéis
+- **Papéis por membro** — além de admin/membro: perfil "dependente" (filho) com visão restrita (só a própria mesada, tarefas e lista de compras) e perfil "convidado" (babá, diarista: só tarefas/lista).
+- **Contas e lançamentos privados** — conta pessoal dentro do workspace familiar, visível só pro dono, mas somando no patrimônio da família (opcional).
+- **Mesada / semanada** — carteira por filho com crédito recorrente (reusa `recurrences`), regras de bônus/desconto por tarefa cumprida e meta própria ("cofrinho").
+- **Divisão proporcional à renda** — complemento da divisão de despesas: casal define % de cada um nas despesas da casa; fechamento mensal mostra quem deve completar quanto.
 
-- **"Saldo Inicial" com data escolhida** — hoje ele é datado na criação da conta; transações lançadas com data anterior também somam, o que gera dúvida se o saldo inicial já as incluía (caso observado na conta Caixinha Mercado Pago).
-- ~~**Regras fixas de categorização**~~ — **feito** (tela Gestão › Regras, migration `20260927010000_categorization_rules.sql`). Descrição contém/começa/é igual (vários termos em "ou") + filtros de tipo, valor e conta/cartão → categoria e/ou tags. Trigger aplica em todo lançamento novo sem categoria; modal de lançamento pré-preenche; importação e "Categorizar pendentes" rodam as regras antes da IA. IA: sugerir regras do histórico, montar por exemplos, criar por descrição (também pelo Cato), refinar regra com conflito. Prévia com conflitos e regras que sombreiam, saúde (precisão/parada), cobertura e próxima ocorrência prevista. Aviso "Criar regra?" ao corrigir uma categoria.
+### Rotina da casa
+- **Tarefas domésticas** — tarefa com responsável, recorrência e prazo (reusa `recurrences` + calendário). Rodízio automático entre membros; histórico de quem fez.
+- **Calendário familiar por membro** — camada/cor por pessoa, eventos escolares, aniversários, consultas; vencimentos de contas e faturas no mesmo lugar.
+- **Cardápio semanal** — planejar refeições da semana; ingredientes faltantes vão pra lista de compras, ingredientes usados dão baixa no estoque.
+- **Lista de compras compartilhada em tempo real** — Supabase Realtime: quem está no mercado marca, os outros veem na hora; "estou indo ao mercado" avisa a família pra completar a lista.
+- **Mural de recados** — avisos rápidos da família (fixados, com validade), também enviados pelo Telegram.
 
-### Uso compartilhado e app
+### Casa, bens e documentos
+- **Cofre de documentos com validade** — CNH, passaporte, RG das crianças, IPVA, IPTU, seguros, licenciamento: anexo + data de vencimento + alerta (reusa notificações).
+- **Garantias e notas fiscais** — nota anexada à despesa; alerta antes de vencer a garantia do eletrodoméstico.
+- **Manutenção da casa e do carro** — revisões periódicas (óleo, filtro de água, ar-condicionado, dedetização, botijão de gás) com custo histórico por bem.
+- **Consumo de luz/água/gás** — registrar kWh/m³ junto da conta; gráfico de consumo x valor e comparação com o mesmo mês do ano anterior.
+- **Pets** — perfil do pet com vacinas, vermífugo, ração no estoque (previsão de acabar) e gastos por pet (tag automática).
+- **Leitura de NFC-e pelo QR code** — consulta a nota na SEFAZ e traz itens, preços e mercado: vira despesa + entradas de estoque sem digitar (base pro item 4 do backlog).
 
-- **Divisão de despesas entre membros do workspace** — quem pagou e quem deve a quem.
-- **Notificações nativas no Android** — plano pronto em [09-notificacoes-android-fcm.md](./09-notificacoes-android-fcm.md).
-- **Lançamentos offline no app** — fila local de transações e do scanner, enviada quando a conexão volta.
-- **Relatório mensal em PDF/CSV e backup completo** dos dados do workspace.
+### Saúde e educação
+- **Saúde da família** — consultas, exames e remédios em uso por membro; remédios no estoque com validade e dose (previsão de acabar).
+- **Reembolso de plano de saúde** — despesa médica marcada "aguardando reembolso"; baixa automática quando o crédito cai; relatório do pendente.
+- **Pasta do Imposto de Renda** — despesas dedutíveis (saúde, educação, previdência) por membro/dependente ao longo do ano, com checklist de comprovantes e relatório anual.
+- **Escola** — mensalidade, material, uniforme e eventos escolares por filho; planejamento da volta às aulas (janeiro).
 
-### Melhorias técnicas
+### Planejamento financeiro familiar
+- **Fechamento do mês em família** — tela de "reunião mensal": resumo, metas, orçamentos estourados, pendências (faturas, conciliação, itens sem categoria) e decisões anotadas.
+- **Fundo de emergência** — meta especial calculada em meses de custo fixo da família, com indicador de cobertura.
+- **Eventos com orçamento próprio** — viagem, aniversário, Natal: mini-orçamento com checklist, despesas marcadas no evento e comparação planejado x real.
+- **Gastos sazonais previstos** — IPVA/IPTU, material escolar, presentes de fim de ano, seguro anual: provisão mensal sugerida pra não pesar no mês do vencimento.
+- **Dívidas e empréstimos** — financiamentos com saldo devedor e amortização; empréstimos a/de parentes com lembrete.
+- **Patrimônio da família** — contas + investimentos + bens (carro, imóvel) - dívidas, evolução mensal.
 
-- ~~**Datas: lançamento com hora, efetivação só dia**~~ — **feito**. Data de Lançamento (`created_at`) tem dia + hora em todos os tipos, inclusive transferência (`DateTimeInput`). Data de Efetivação (`date`) é só dia: trigger `trg_normalize_effective_date` (migration `20260924200000_normalize_effective_date.sql`) grava o dia de Brasília às 00:00 UTC — lançamento das 21h não cai mais no dia seguinte. Extrato, Dashboard e Gráficos passaram a filtrar o mês em UTC (`src/utils/dateRange.ts`): antes o dia 1º ficava de fora e o 1º do mês seguinte entrava; o Extrato também agrupava as transações um dia antes. A coluna não virou `date` porque views e muitos filtros comparam com timestamp.
-- ~~**Arredondar valores em centavos no banco**~~ — **feito** (migration `20260924180000_round_money_columns.sql`): trigger `round_money_columns` arredonda para 2 casas toda escrita nas colunas de dinheiro (`transactions`, `invoices`, `accounts`, `credit_cards`, `subscriptions`, `budgets`, `goals`, `goal_deposits`) e corrige os valores já gravados (ex.: `239.0699999999997` → `239.07`).
-- **Testes no CI** — rodar `tests/sql/account_balance_simulation.sql` e as suítes Robot Framework (`tests/`) a cada push.
+### App e acesso rápido
+- **Widget Android** — saldo do mês, lançamento rápido e lista de compras na tela inicial.
+- **Atalho de voz / compartilhar** — "compartilhar" comprovante ou print pro Domus cria lançamento (entrada pra leitura com IA do doc 08).
 
----
+## Feito
 
-## 2. Uso de IA
-
-- ~~**Cato cuidando do estoque pelo Telegram**~~ — **feito**. "acabou o leite" dá baixa; "comprei 6 leites a 5,49" cria o lote com preço. `supabase/functions/_shared/cato-core.ts` aceita `unit_price` na ferramenta `propose_estoque_entry` e grava no lote. Item novo passa o preço direto pra `upsert_estoque_item_with_lote` (`p_unit_price`, migration `20260926030000_add_unit_price_to_upsert_estoque_item.sql`), na mesma transação. Só soma num lote existente (mesma validade) quando o preço é igual ou não foi informado; preço diferente cria lote novo, pra não apagar o preço anterior do `estoque_price_history`.
-- **Previsão de quando o item acaba** — consumo médio a partir de `estoque_movements`; o item entra na lista de compras antes de zerar.
-- **Resumo semanal do Cato no Telegram** — gastos da semana, desvios, contas que vencem e itens vencendo, usando a infraestrutura de notificações já existente.
-- **Receitas com itens perto de vencer** — cruza lotes vencendo com os dados do Open Food Facts já salvos no item.
-- **Conciliação assistida** — quando o saldo não bate com o banco, a IA aponta transações que provavelmente faltam ou estão duplicadas.
-- **Categorização que aprende com o usuário** — enviar exemplos das categorizações anteriores do próprio workspace (few-shot), não só a lista de categorias.
-
----
-
-## Já no backlog de IA (docs/08)
-
-Não repetidos acima: busca em linguagem natural no extrato, detecção de anomalia em cartão, auto-detecção de assinatura, sugestão de orçamento e sugestão de merge de categorias/tags quase duplicadas.
+- **Regras fixas de categorização** — Gestão › Regras (`20260927010000_categorization_rules.sql`). Descrição contém/começa/é igual (vários termos em "ou") + filtros de tipo, valor e conta/cartão → categoria e/ou tags. Trigger aplica em lançamento novo sem categoria; modal pré-preenche; import e "Categorizar pendentes" rodam regras antes da IA. Prévia com conflitos e sombreamento, saúde (precisão/parada), cobertura, próxima ocorrência e aviso "Criar regra?" ao corrigir categoria. Parte de IA listada no doc 08.
+- **Datas: lançamento com hora, efetivação só dia** — `created_at` com dia + hora em todos os tipos (`DateTimeInput`). `date` só dia: trigger `trg_normalize_effective_date` (`20260924200000`) grava o dia de Brasília às 00:00 UTC. Extrato, Dashboard e Gráficos filtram o mês em UTC (`src/utils/dateRange.ts`). Coluna não virou `date` porque views e filtros comparam com timestamp.
+- **Valores em centavos no banco** — trigger `round_money_columns` (`20260924180000`) arredonda pra 2 casas em `transactions`, `invoices`, `accounts`, `credit_cards`, `subscriptions`, `budgets`, `goals`, `goal_deposits`, com correção retroativa.

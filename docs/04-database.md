@@ -62,6 +62,7 @@ erDiagram
 | `tags` | Etiquetas transversais, N:N com transações via `transaction_tags`. |
 | `budgets` | Aponta pra `category_id` **OU** `tag_id` (nunca os dois). Limite absoluto (`amount_limit`) ou percentual da renda (`percentage_of_income`). |
 | `subscriptions` | Recorrência (`monthly`/`yearly`/`weekly`) processada por `process_subscriptions()`. |
+| `subscription_candidate_dismissals` | Chaves de estabelecimento (`normalize_merchant_key`) que a detecção de assinaturas não deve mais sugerir: "Não é assinatura" ou já aceita. PK `(workspace_id, merchant_key)`, RLS por membro. |
 
 ### IA / Cato
 
@@ -93,10 +94,14 @@ Chamadas pelo frontend (`supabase.rpc(...)`):
 | `get_monthly_category_spending(...)` | Lê a materialized view acima, por workspace/mês. |
 | `get_budget_status(...)` | Wrapper RPC da view `budget_status`, filtrado por workspace. |
 | `search_memories(...)` / `search_transactions(...)` | Busca semântica via pgvector (cosine similarity), usadas pelo Cato. |
+| `suggest_budgets(workspace, meses = 6, ref)` | Orçamento mensal sugerido por categoria (mediana/p75 dos meses completos, tendência, cartões usados, orçamento existente, motivo). Via edge function `suggest-budgets`. |
+| `detect_subscription_candidates(workspace, hoje)` | Cobranças recorrentes que ainda não são assinatura (frequência, próxima cobrança futura, ids das transações). Via edge function `detect-subscriptions`. |
+| `accept_subscription_candidate(...)` | Cria a assinatura detectada e vincula as cobranças passadas (`subscription_id`); recusa próxima cobrança no passado. |
+| `get_category_examples(workspace, limite)` | Como o workspace categorizou cada estabelecimento (few-shot da IA de categorização). |
 
 Internas / triggers:
 
-`is_workspace_member`, `is_member_of`, `get_my_workspace_ids` (helpers de RLS/negócio), `check_workspace_limit`, `prevent_delete_last_workspace`, `handle_new_user`, `handle_new_workspace_owner`, `handle_default_account`, `handle_main_credit_card`, `get_or_create_invoice_for_card`, `create_installment_transaction`, `process_subscriptions`, `cleanup_old_chat_messages`, `update_conversation_timestamp`.
+`is_workspace_member`, `is_member_of`, `get_my_workspace_ids` (helpers de RLS/negócio), `check_workspace_limit`, `prevent_delete_last_workspace`, `handle_new_user`, `handle_new_workspace_owner`, `handle_default_account`, `handle_main_credit_card`, `get_or_create_invoice_for_card`, `create_installment_transaction`, `process_subscriptions`, `normalize_merchant_key` (chave de estabelecimento; espelhada em `_shared/ai-categorize.ts`), `cleanup_old_chat_messages`, `update_conversation_timestamp`.
 
 ## Triggers
 
