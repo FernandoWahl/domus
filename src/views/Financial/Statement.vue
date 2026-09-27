@@ -1136,11 +1136,11 @@ const handleCategorizePending = async () => {
   if (!currentWorkspace.value) return;
   categorizingPending.value = true;
   try {
-    const r = await callEdgeFunction<{ processed: number; categorized: number; remaining: number }>(
+    const r = await callEdgeFunction<{ processed: number; categorized: number; byRules?: number; remaining: number }>(
       'categorize-pending-transactions',
       { workspaceId: currentWorkspace.value.id },
     );
-    toast.success(`${r.categorized} de ${r.processed} transações categorizadas por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
+    toast.success(`${r.byRules ? `${r.byRules} por regras. ` : ''}${r.categorized} de ${r.processed} transações categorizadas por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
     await fetchTransactions();
   } catch (err: any) {
     toast.error(err?.message || 'Erro ao categorizar pendentes.');

@@ -75,6 +75,16 @@ serve(async (req) => {
       return notConfiguredResponse(corsHeaders)
     }
 
+    // Regras de categorização primeiro (sem custo): o que elas pegam não vai
+    // pra IA. Falha aqui não impede a IA de rodar.
+    let byRules = 0
+    const { data: ruleCount, error: ruleError } = await supabaseClient.rpc('apply_categorization_rules', {
+      p_workspace_id: workspaceId,
+      p_limit: MAX_TRANSACTIONS_PER_CALL,
+    })
+    if (ruleError) console.error('Erro ao aplicar regras de categorização:', ruleError.message)
+    else byRules = Number(ruleCount) || 0
+
     // Transferências não têm categoria (schema de categories só cobre
     // income/expense/both) — excluídas da seleção.
     const { data: pending } = await supabaseClient
@@ -134,6 +144,7 @@ serve(async (req) => {
     return jsonResponse({
       processed: pendingRows.length,
       categorized,
+      byRules,
       skipped: pendingRows.length - categorized,
       remaining: remaining ?? 0,
     })

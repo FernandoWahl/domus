@@ -279,3 +279,21 @@ Deno.test('estoque_consumption rejeita item_id de outro workspace (RPC pula is_w
 
   await assertRejects(() => handlers.estoque_consumption({ item_id: 'item-b', quantity: 1, notes: null }))
 })
+
+Deno.test('create_rule do Cato grava no workspace do chamador (ignora workspace do payload) e aplica a regra', async () => {
+  const db: any = seedDb()
+  db.categorization_rules = []
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  const msg = await handlers.create_rule({
+    workspace_id: WORKSPACE_B, match_type: 'contains', terms: ['UBER'], tx_type: 'expense',
+    min_amount: null, max_amount: null, category_id: 'cat-x', tag_ids: [],
+  })
+  assertEquals(db.categorization_rules.length, 1)
+  assertEquals(db.categorization_rules[0].workspace_id, WORKSPACE_A)
+  assertEquals(db.categorization_rules[0].origin, 'cato')
+  assertEquals(fake.rpcCalls[0].name, 'apply_categorization_rules')
+  assertEquals(fake.rpcCalls[0].args.p_workspace_id, WORKSPACE_A)
+  assertEquals(msg, 'Regra criada.')
+})

@@ -314,6 +314,12 @@ const router = createRouter({
       meta: { title: 'Categorias', requiresAuth: true }
     },
     {
+      path: '/rules',
+      name: 'Rules',
+      component: () => import('../views/Management/Rules.vue'),
+      meta: { title: 'Regras', requiresAuth: true }
+    },
+    {
       path: '/tags',
       name: 'Tags',
       component: () => import('../views/Management/Tags.vue'),

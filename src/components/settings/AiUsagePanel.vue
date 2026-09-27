@@ -192,6 +192,11 @@ const SOURCE_LABELS: Record<string, string> = {
   'enrich-catalog-descriptions': 'Preencher descrições (cadastros)',
   'enrich-catalog-colors': 'Escolher cores (cadastros)',
   'enrich-catalog-describe': 'Gerar descrição (cadastros)',
+  'categorization-rules-suggest': 'Sugerir regras',
+  'categorization-rules-refine': 'Refinar regra',
+  'categorization-rules-from-examples': 'Regra por exemplos',
+  'categorization-rules-from-text': 'Regra por descrição',
+  'cato-create-rule': 'Regra pelo Cato',
 };
 
 // Paleta pra nodes de modelo — hub fica com a cor brand (#f59e0b), então os

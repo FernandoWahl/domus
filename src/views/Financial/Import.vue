@@ -217,6 +217,13 @@
                           @click="handleSuggestCategoryForRow(row)"
                         />
                         <span
+                          v-if="row.categorySource === 'rule'"
+                          class="inline-flex items-center rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                          title="Categorizada por uma regra"
+                        >
+                          Regra
+                        </span>
+                        <span
                           v-if="row.categorySource === 'ai'"
                           class="inline-flex items-center rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
                           title="Sugerida por IA"
@@ -336,7 +343,7 @@ interface ValidatedRow {
   type: 'income' | 'expense'
   categoryId: string | null
   categoryName: string | null
-  categorySource: 'manual' | 'ai' | 'import' | null
+  categorySource: 'manual' | 'ai' | 'import' | 'rule' | null
   tagIds: string[]
   paid: boolean
   installments: number

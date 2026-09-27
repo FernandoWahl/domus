@@ -15,6 +15,7 @@
     <WorkspaceSelector />
     <CatoSpotlight v-if="!isEmbedded" />
     <ToastContainer />
+    <RulePrompt />
   </div>
 </template>
 
@@ -25,6 +26,7 @@ import NotificationContainer from '../common/NotificationContainer.vue'
 import WorkspaceSelector from '../common/WorkspaceSelector.vue'
 import ToastContainer from '../common/ToastContainer.vue'
 import CatoSpotlight from '../chat/CatoSpotlight.vue'
+import RulePrompt from '../rules/RulePrompt.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useEmbedded } from '@/composables/useEmbedded'
 import Backdrop from './Backdrop.vue'

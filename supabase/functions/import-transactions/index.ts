@@ -58,7 +58,7 @@ interface ValidatedRow {
   categoryId: string | null
   categoryName: string | null
   // 'import' = veio da planilha, 'ai' = sugestão da IA, 'manual' = escolhida no preview
-  categorySource: 'manual' | 'ai' | 'import' | null
+  categorySource: 'manual' | 'ai' | 'import' | 'rule' | null
   tagIds: string[]
   paid: boolean
   installments: number
@@ -372,6 +372,35 @@ serve(async (req) => {
       // Categorização por IA — só pras linhas que chegaram com "Categoria"
       // em branco (categoryId null e nenhum erro, já que categoria inválida
       // preenchida vira erro em validateRow, não fica null em silêncio).
+      // Regras de categorização primeiro (sem custo, previsíveis) — a IA só
+      // recebe o que nenhuma regra pegou.
+      const rowsForRules = results.filter((r) => r.status !== 'error' && r.categoryId === null)
+      if (rowsForRules.length > 0) {
+        const { data: ruleMatches, error: ruleError } = await supabaseClient.rpc('match_categorization_rules_batch', {
+          p_workspace_id: workspaceId,
+          p_rows: rowsForRules.map((r) => ({
+            idx: r.rowNumber, description: r.description, amount: r.amount ?? 0, type: r.type,
+            account_id: type === 'account' ? targetId : null,
+            credit_card_id: type === 'account' ? null : targetId,
+          })),
+        })
+        if (ruleError) {
+          console.error('Erro ao aplicar regras de categorização na importação:', ruleError.message)
+        } else {
+          const byRow = new Map(results.map((r) => [r.rowNumber, r]))
+          for (const m of (ruleMatches ?? []) as { idx: number; category_id: string | null; tag_ids: string[] }[]) {
+            const row = byRow.get(m.idx)
+            if (!row || row.categoryId) continue
+            if (m.category_id) {
+              row.categoryId = m.category_id
+              row.categoryName = (categories ?? []).find((c) => c.id === m.category_id)?.name ?? null
+              row.categorySource = 'rule'
+            }
+            if (m.tag_ids?.length) row.tagIds = [...new Set([...row.tagIds, ...m.tag_ids])]
+          }
+        }
+      }
+
       const categoryHints = buildCategoryHints(categories ?? [])
       const rowsNeedingCategory = results
         .filter((r) => r.status !== 'error' && r.categoryId === null)

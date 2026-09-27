@@ -2,6 +2,7 @@ import { aiChat, type WorkspaceAi } from './ai-client.ts'
 import { brandLabel, normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
 import { unitLabel } from './units.ts'
 import { hideGlobalCategory, saveCategoryChanges } from './category-writes.ts'
+import { MATCH_TYPE_LABELS, ruleDraftFromText } from './categorization-rules.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
 import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors, CALENDAR_PROMPT, CALENDAR_TOOL_DEFINITIONS } from './cato-calendar.ts'
 
@@ -263,7 +264,9 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     invente número — se a ferramenta não achar nada, diga que não encontrou.
 
     FERRAMENTAS DE ESCRITA (propose_*): criar/editar/apagar transação, categoria,
-    tag, assinatura, registrar baixa de item de estoque (propose_estoque_consumption)
+    tag, assinatura, regra de categorização automática (propose_create_rule —
+    "sempre que aparecer UBER, põe em Transporte"; "tudo de posto vai pra
+    combustível"), registrar baixa de item de estoque (propose_estoque_consumption)
     ou dar entrada de estoque (propose_estoque_entry — "comprei 20 coca-cola,
     validade 18/10/2027": cria o item se não existir, buscando dados no
     OpenFoodFacts quando o usuário der o EAN, e soma na quantidade do lote que já
@@ -530,6 +533,20 @@ export function buildToolDefinitions() {
           type: 'object',
           properties: { transaction_id: { type: 'string' } },
           required: ['transaction_id']
+        }
+      }
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'propose_create_rule',
+        description: 'Propõe criar uma regra de categorização automática (descrição contém X → categoria/tags). Passe o pedido do usuário como está. Retorna um resumo pra confirmar antes de gravar.',
+        parameters: {
+          type: 'object',
+          properties: {
+            request: { type: 'string', description: 'O pedido do usuário, ex: "tudo de posto vai pra combustível"' }
+          },
+          required: ['request']
         }
       }
     },
@@ -1315,6 +1332,47 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       };
     },
 
+    propose_create_rule: async (args: any) => {
+      if (!ai) return { error: 'IA não configurada neste espaço — crie a regra pela tela Regras.' };
+      const request = (args.request || '').toString().trim();
+      if (request.length < 5) return { error: 'Diga o texto a procurar na descrição e a categoria.' };
+      const draft = await ruleDraftFromText(supabase, ai, workspaceId, request, 'cato-create-rule');
+      if (!draft) return { error: 'Não entendi a regra. Diga o texto a procurar e a categoria (ex: "UBER vai pra Transporte").' };
+
+      const { data: cat } = draft.category_id
+        ? await supabase.from('categories_resolved').select('name').eq('id', draft.category_id).eq('workspace_id', workspaceId).maybeSingle()
+        : { data: null };
+      const { data: tagRows } = draft.tag_ids.length
+        ? await supabase.from('tags').select('name').eq('workspace_id', workspaceId).in('id', draft.tag_ids)
+        : { data: [] };
+      const tagNames = (tagRows || []).map((t: any) => `#${t.name}`).join(' ');
+      const condition = `descrição ${MATCH_TYPE_LABELS[draft.match_type]} ${draft.terms.map((t) => `"${t}"`).join(' ou ')}`;
+      const filters = [
+        draft.tx_type ? (draft.tx_type === 'income' ? 'só receitas' : 'só despesas') : null,
+        draft.min_amount !== null || draft.max_amount !== null ? `valor ${draft.min_amount ?? 0}–${draft.max_amount ?? '∞'}` : null,
+      ].filter(Boolean).join(', ');
+      const action = [cat?.name, tagNames].filter(Boolean).join(' + ');
+      const summary = `Criar regra: quando a ${condition}${filters ? ` (${filters})` : ''} → ${action}. Também aplico nos lançamentos antigos sem categoria.`;
+      return {
+        requires_confirmation: true,
+        action: 'create_rule',
+        summary,
+        payload: {
+          match_type: draft.match_type, terms: draft.terms, tx_type: draft.tx_type,
+          min_amount: draft.min_amount, max_amount: draft.max_amount,
+          category_id: draft.category_id, tag_ids: draft.tag_ids,
+        },
+        card: {
+          title: 'Nova regra',
+          items: [
+            { label: 'Quando', value: condition },
+            ...(filters ? [{ label: 'Só se', value: filters }] : []),
+            { label: 'Então', value: action || '—' },
+          ],
+        },
+      };
+    },
+
     propose_create_category: async (args: any) => {
       if (!['income', 'expense'].includes(args.type)) return { error: 'Tipo precisa ser income ou expense.' };
       let parent_id = null, parentLabel = '';
@@ -1776,6 +1834,23 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       }
 
       return 'Transação apagada com sucesso.';
+    },
+
+    // Regra criada pelo Cato: workspace sempre o do chamador (nunca do
+    // payload) e já aplicada nos lançamentos antigos sem categoria.
+    create_rule: async (payload: any) => {
+      const { data: rule, error } = await supabase.from('categorization_rules').insert({
+        workspace_id: workspaceId,
+        match_type: payload.match_type, terms: payload.terms, tx_type: payload.tx_type,
+        min_amount: payload.min_amount, max_amount: payload.max_amount,
+        category_id: payload.category_id, tag_ids: payload.tag_ids || [],
+        origin: 'cato',
+      }).select('id').single();
+      if (error) throw new Error(error.message);
+      const { data: applied, error: applyError } = await supabase.rpc('apply_categorization_rules', { p_workspace_id: workspaceId, p_rule_id: rule.id });
+      if (applyError) console.error('Erro ao aplicar regra nova:', applyError.message);
+      const n = Number(applied) || 0;
+      return `Regra criada${n ? ` e aplicada em ${n} lançamento${n === 1 ? '' : 's'} sem categoria` : ''}.`;
     },
 
     create_category: async (payload: any) => {

@@ -136,6 +136,9 @@
                       <div v-else>
                         <label :class="fieldLabel">Categoria</label>
                         <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="categoryType" allow-create @created="(c) => categories.push(c as Category)" />
+                        <p v-if="ruleMatch && ruleMatch.category_id && form.category_id === ruleMatch.category_id" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                          Preenchida por uma <router-link to="/rules" class="font-medium text-brand-600 hover:underline dark:text-brand-400">regra</router-link>
+                        </p>
                       </div>
 
                       <!-- Vencimento (transferência: data) + Efetivada -->
@@ -352,6 +355,8 @@
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import AiButton from '@/components/ui/AiButton.vue';
 import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
+import { useRulePrefill } from '@/composables/useRulePrefill';
+import { offerRuleFromCorrection } from '@/composables/useRulePrompt';
 import { ref, computed, watch, onMounted } from 'vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'
@@ -462,6 +467,9 @@ interface TransactionPayload {
     fees: number;
     created_at: string;
     destination_account_id?: string | null;
+    // Categoria veio de regra (pré-preenchimento) — rastreio de precisão.
+    category_rule_id?: string | null;
+    category_source?: 'rule';
 }
 
 // State
@@ -574,6 +582,54 @@ const handleAiFill = async () => {
     } catch (err) {
         showError(err instanceof Error ? err.message : 'Não foi possível falar com a IA agora.');
     }
+};
+
+// Regras de categorização: na criação, a descrição digitada pré-preenche
+// categoria (se vazia ou vinda de regra) e soma as tags da regra.
+let ruleCategoryApplied: string | null = null;
+const { ruleMatch, reset: resetRuleMatch } = useRulePrefill(
+    () => (props.isOpen && !isEditing.value && currentWorkspace.value && (form.value.type === 'income' || form.value.type === 'expense'))
+        ? {
+            workspaceId: currentWorkspace.value.id,
+            description: form.value.description,
+            amount: Number(form.value.amount) || 0,
+            type: form.value.type,
+            account_id: paymentMethod.value === 'account' ? form.value.account_id : null,
+            credit_card_id: paymentMethod.value === 'credit_card' ? form.value.credit_card_id : null,
+        }
+        : null,
+    (match) => {
+        if (match.category_id && (!form.value.category_id || form.value.category_id === ruleCategoryApplied)) {
+            form.value.category_id = match.category_id;
+            ruleCategoryApplied = match.category_id;
+        }
+        for (const id of match.tag_ids) if (!form.value.tags.includes(id)) form.value.tags.push(id);
+    },
+);
+
+const categoryDisplayName = (id: string) => {
+    const c = categories.value.find(x => x.id === id) as (Category & { parent_id?: string | null }) | undefined;
+    if (!c) return '';
+    const parent = c.parent_id ? categories.value.find(x => x.id === c.parent_id) : null;
+    return parent ? `${parent.name} › ${c.name}` : c.name;
+};
+
+// Correção de categoria (editar, ou trocar a sugerida pela regra) → aviso
+// "Sempre categorizar X como Y?". Não bloqueia o salvar.
+const maybeOfferRule = (previousCategoryId: string | null) => {
+    const categoryId = form.value.category_id;
+    if (!currentWorkspace.value || !categoryId || categoryId === previousCategoryId) return;
+    if (form.value.type !== 'income' && form.value.type !== 'expense') return;
+    offerRuleFromCorrection({
+        workspaceId: currentWorkspace.value.id,
+        description: form.value.description,
+        amount: Number(form.value.amount) || 0,
+        type: form.value.type,
+        categoryId,
+        categoryName: categoryDisplayName(categoryId),
+        accountId: form.value.account_id,
+        creditCardId: form.value.credit_card_id,
+    });
 };
 
 // Criação: conta principal (is_default) e, se o método for cartão, cartão
@@ -1021,7 +1077,12 @@ const handleSubmit = async () => {
                     .eq('id', transactionId);
                 if (error) throw error;
                 success('Transação atualizada com sucesso!');
+                maybeOfferRule(props.transactionToEdit.category_id ?? null);
             } else {
+                if (ruleMatch.value?.category_id && form.value.category_id === ruleMatch.value.category_id) {
+                    payload.category_rule_id = ruleMatch.value.rule_id;
+                    payload.category_source = 'rule';
+                }
                 const { data, error } = await supabase
                     .from('transactions')
                     .insert(payload)
@@ -1030,6 +1091,8 @@ const handleSubmit = async () => {
                 if (error) throw error;
                 transactionId = data.id;
                 success('Transação criada com sucesso!');
+                // Troca da categoria que a regra sugeriu também é correção.
+                if (ruleMatch.value?.category_id) maybeOfferRule(ruleMatch.value.category_id);
             }
 
             // Handle Tags
@@ -1042,7 +1105,8 @@ const handleSubmit = async () => {
                          transaction_id: transactionId,
                          tag_id: tagId
                      }));
-                     await supabase.from('transaction_tags').insert(tagInserts);
+                     // upsert: as tags da regra já podem ter entrado pelo trigger
+                     await supabase.from('transaction_tags').upsert(tagInserts, { onConflict: 'transaction_id,tag_id', ignoreDuplicates: true });
                  }
 
                  // Handle Receipt
@@ -1082,6 +1146,8 @@ onMounted(() => {
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) {
+        resetRuleMatch();
+        ruleCategoryApplied = null;
         recurrence.value = defaultRecurrence();
         editScope.value = null;
         editScopeOpen.value = false;

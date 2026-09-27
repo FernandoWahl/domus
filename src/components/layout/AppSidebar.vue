@@ -296,6 +296,7 @@ import {
   TrashIcon,
   SendIcon,
   BellIcon,
+  ListIcon,
 } from "../../icons";
 import BoxCubeIcon from "@/icons/BoxCubeIcon.vue";
 import { useSidebar } from "@/composables/useSidebar";
@@ -446,6 +447,11 @@ const menuGroups = [
         icon: PageIcon,
         name: "Tags",
         path: "/tags",
+      },
+      {
+        icon: ListIcon,
+        name: "Regras",
+        path: "/rules",
       },
       {
         icon: BoxCubeIcon,

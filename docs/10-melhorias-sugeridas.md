@@ -21,7 +21,7 @@
 ### Saldo e contas
 
 - **"Saldo Inicial" com data escolhida** — hoje ele é datado na criação da conta; transações lançadas com data anterior também somam, o que gera dúvida se o saldo inicial já as incluía (caso observado na conta Caixinha Mercado Pago).
-- **Regras fixas de categorização** — ex.: descrição contém "UBER" → categoria Transporte. Roda antes da IA: sem custo e previsível.
+- ~~**Regras fixas de categorização**~~ — **feito** (tela Gestão › Regras, migration `20260927010000_categorization_rules.sql`). Descrição contém/começa/é igual (vários termos em "ou") + filtros de tipo, valor e conta/cartão → categoria e/ou tags. Trigger aplica em todo lançamento novo sem categoria; modal de lançamento pré-preenche; importação e "Categorizar pendentes" rodam as regras antes da IA. IA: sugerir regras do histórico, montar por exemplos, criar por descrição (também pelo Cato), refinar regra com conflito. Prévia com conflitos e regras que sombreiam, saúde (precisão/parada), cobertura e próxima ocorrência prevista. Aviso "Criar regra?" ao corrigir uma categoria.
 
 ### Uso compartilhado e app
 

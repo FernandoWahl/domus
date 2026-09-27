@@ -103,6 +103,9 @@
                     <div class="col-span-1">
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
                       <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type" allow-create @created="(c) => categories.push(c as Category)" />
+                      <p v-if="ruleMatch && ruleMatch.category_id && form.category_id === ruleMatch.category_id" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Preenchida por uma <router-link to="/rules" class="font-medium text-brand-600 hover:underline dark:text-brand-400">regra</router-link>
+                      </p>
                     </div>
 
                     <!-- Fees -->
@@ -379,6 +382,8 @@
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import AiButton from '@/components/ui/AiButton.vue';
 import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
+import { useRulePrefill } from '@/composables/useRulePrefill';
+import { offerRuleFromCorrection } from '@/composables/useRulePrompt';
 import { ref, computed, watch, onMounted } from 'vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'
@@ -479,6 +484,9 @@ interface TransactionPayload {
     due_date: string | null;
     fees: number;
     created_at: string;
+    // Categoria veio de regra (pré-preenchimento) — rastreio de precisão.
+    category_rule_id?: string | null;
+    category_source?: 'rule';
 }
 
 // State
@@ -683,6 +691,52 @@ const applyDefaultCard = () => {
     const main = creditCards.value.find(c => (c as { is_main?: boolean; archived?: boolean }).is_main && !(c as { archived?: boolean }).archived)
         ?? creditCards.value.find(c => !(c as { archived?: boolean }).archived);
     if (main) handleCreditCardSelect(main.id);
+};
+
+// Regras de categorização: na criação, a descrição pré-preenche categoria
+// (se vazia ou vinda de regra) e soma as tags da regra.
+let ruleCategoryApplied: string | null = null;
+const { ruleMatch, reset: resetRuleMatch } = useRulePrefill(
+    () => (props.isOpen && !isEditing.value && currentWorkspace.value)
+        ? {
+            workspaceId: currentWorkspace.value.id,
+            description: form.value.description,
+            amount: Number(form.value.amount) || 0,
+            type: form.value.type,
+            account_id: null,
+            credit_card_id: form.value.credit_card_id,
+        }
+        : null,
+    (match) => {
+        if (match.category_id && (!form.value.category_id || form.value.category_id === ruleCategoryApplied)) {
+            form.value.category_id = match.category_id;
+            ruleCategoryApplied = match.category_id;
+        }
+        for (const id of match.tag_ids) if (!form.value.tags.includes(id)) form.value.tags.push(id);
+    },
+);
+
+const categoryDisplayName = (id: string) => {
+    const c = categories.value.find(x => x.id === id) as (Category & { parent_id?: string | null }) | undefined;
+    if (!c) return '';
+    const parent = c.parent_id ? categories.value.find(x => x.id === c.parent_id) : null;
+    return parent ? `${parent.name} › ${c.name}` : c.name;
+};
+
+// Correção de categoria (editar, ou trocar a sugerida pela regra) → aviso
+// "Sempre categorizar X como Y?". Não bloqueia o salvar.
+const maybeOfferRule = (previousCategoryId: string | null) => {
+    const categoryId = form.value.category_id;
+    if (!currentWorkspace.value || !categoryId || categoryId === previousCategoryId) return;
+    offerRuleFromCorrection({
+        workspaceId: currentWorkspace.value.id,
+        description: form.value.description,
+        amount: Number(form.value.amount) || 0,
+        type: form.value.type,
+        categoryId,
+        categoryName: categoryDisplayName(categoryId),
+        creditCardId: form.value.credit_card_id,
+    });
 };
 
 // IA: categoria + tags a partir da descrição (criar e editar). Sobrescreve
@@ -1023,7 +1077,7 @@ const handleSubmit = async () => {
             await supabase.from('transaction_tags').delete().eq('transaction_id', tx.id);
             if (form.value.tags.length > 0) {
                 const tagInserts = form.value.tags.map(tagId => ({ transaction_id: tx.id, tag_id: tagId }));
-                await supabase.from('transaction_tags').insert(tagInserts);
+                await supabase.from('transaction_tags').upsert(tagInserts, { onConflict: 'transaction_id,tag_id', ignoreDuplicates: true });
             }
 
             if (selectedReceiptFile.value) {
@@ -1042,6 +1096,7 @@ const handleSubmit = async () => {
             if (scope === 'forward') await applyForwardChanges(tx.id);
 
             success('Transação atualizada com sucesso!');
+            maybeOfferRule(tx.category_id ?? null);
         } else {
             // Criação normal (1x, não editando) — resolve a fatura e ajusta
             // total_amount na mão (mesmo padrão das outras RPCs de cartão).
@@ -1064,6 +1119,10 @@ const handleSubmit = async () => {
                 created_at: form.value.created_at
             };
 
+            if (ruleMatch.value?.category_id && form.value.category_id === ruleMatch.value.category_id) {
+                payload.category_rule_id = ruleMatch.value.rule_id;
+                payload.category_source = 'rule';
+            }
             const { data, error } = await supabase.from('transactions').insert(payload).select('id').single();
             if (error) throw error;
             const transactionId = data.id;
@@ -1072,7 +1131,8 @@ const handleSubmit = async () => {
 
             if (form.value.tags.length > 0) {
                 const tagInserts = form.value.tags.map(tagId => ({ transaction_id: transactionId, tag_id: tagId }));
-                await supabase.from('transaction_tags').insert(tagInserts);
+                // upsert: as tags da regra já podem ter entrado pelo trigger
+                await supabase.from('transaction_tags').upsert(tagInserts, { onConflict: 'transaction_id,tag_id', ignoreDuplicates: true });
             }
 
             if (selectedReceiptFile.value) {
@@ -1083,6 +1143,7 @@ const handleSubmit = async () => {
             }
 
             success(form.value.type === 'expense' ? 'Despesa de cartão criada com sucesso!' : 'Estorno de cartão criado com sucesso!');
+            if (ruleMatch.value?.category_id) maybeOfferRule(ruleMatch.value.category_id);
         }
 
         emit('save');
@@ -1127,6 +1188,8 @@ watch(isBenefitCard, (benefit) => {
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) {
+        resetRuleMatch();
+        ruleCategoryApplied = null;
         balanceError.value = '';
         fetchBenefitBalances();
         recurrence.value = defaultRecurrence();
