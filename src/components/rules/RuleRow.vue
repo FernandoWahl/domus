@@ -46,13 +46,23 @@
         <span v-for="tag in tagLabels" :key="tag" class="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-gray-800 dark:text-gray-300">#{{ tag }}</span>
       </div>
       <div v-if="badges.length || health?.next_expected_date" class="flex flex-wrap items-center gap-1.5">
-        <span
-          v-for="badge in badges"
-          :key="badge.kind"
-          :title="badge.title"
-          class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
-          :class="BADGE_CLASSES[badge.kind]"
-        >{{ badge.label }}</span>
+        <template v-for="badge in badges" :key="badge.kind">
+          <!-- "Conflito" abre a lista pra escolher quais trocar -->
+          <button
+            v-if="badge.kind === 'conflict'"
+            type="button"
+            :title="badge.title"
+            class="rounded-full px-2 py-0.5 text-[11px] font-semibold underline-offset-2 hover:underline"
+            :class="BADGE_CLASSES[badge.kind]"
+            @click.stop="$emit('conflicts')"
+          >{{ badge.label }}</button>
+          <span
+            v-else
+            :title="badge.title"
+            class="rounded-full px-2 py-0.5 text-[11px] font-semibold"
+            :class="BADGE_CLASSES[badge.kind]"
+          >{{ badge.label }}</span>
+        </template>
         <span
           v-if="health?.next_expected_date"
           class="text-xs text-gray-500 dark:text-gray-400"
@@ -94,6 +104,9 @@
             <button type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('apply')">
               <ActionIcon name="sync" /> Aplicar agora
             </button>
+            <button v-if="conflictCount > 0 && rule.category_id" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('conflicts')">
+              <ActionIcon name="sync" /> Revisar divergentes ({{ conflictCount }})
+            </button>
             <button v-if="canRefine" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-brand-700 hover:bg-brand-500/10 dark:text-brand-400" @click="$emit('refine')">
               <ActionIcon name="ai" /> Refinar com IA
             </button>
@@ -128,7 +141,9 @@ const props = defineProps<{
   canRefine: boolean;
 }>();
 
-defineEmits<{ toggle: []; edit: []; apply: []; refine: []; delete: [] }>();
+defineEmits<{ toggle: []; edit: []; apply: []; refine: []; conflicts: []; delete: [] }>();
+
+const conflictCount = computed(() => props.health?.conflicts ?? 0);
 
 const typeBadge = computed(() => txTypeBadge(props.rule.tx_type));
 

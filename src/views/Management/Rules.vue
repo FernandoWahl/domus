@@ -126,6 +126,7 @@
               @edit="openEdit(element)"
               @apply="handleApplyOne(element)"
               @refine="openRefine(element)"
+              @conflicts="openConflicts(element)"
               @delete="confirmDelete(element)"
             />
           </template>
@@ -141,11 +142,12 @@
             @edit="openEdit(rule)"
             @apply="handleApplyOne(rule)"
             @refine="openRefine(rule)"
+            @conflicts="openConflicts(rule)"
             @delete="confirmDelete(rule)"
           />
         </div>
         <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">
-          {{ canReorder ? 'Arraste pela alça pra mudar a ordem. ' : 'Limpe a busca e o filtro pra reordenar. ' }}Regras só preenchem lançamentos sem categoria; a IA entra quando nenhuma regra bate.
+          {{ canReorder ? 'Arraste pela alça pra mudar a ordem. ' : 'Limpe a busca e o filtro pra reordenar. ' }}Regras só preenchem lançamentos sem categoria; a IA entra quando nenhuma regra bate. Pra trocar os que já estão em outra categoria, use o selo “Conflito”.
         </p>
       </template>
     </PageCard>
@@ -173,6 +175,16 @@
       @close="suggestions.show = false"
       @edit="editDraft"
       @created="loadAll"
+    />
+
+    <RuleConflictsModal
+      :show="conflictsModal.show"
+      :rule-id="conflictsModal.rule?.id ?? null"
+      :rule-title="conflictsModal.rule ? ruleTitle(conflictsModal.rule) : ''"
+      :target-label="conflictsModal.rule ? categoryName(conflictsModal.rule.category_id) : ''"
+      :target-color="conflictsModal.rule ? categories.find((c) => c.id === conflictsModal.rule?.category_id)?.color ?? null : null"
+      @close="conflictsModal.show = false"
+      @applied="loadAll"
     />
 
     <ConfirmModal
@@ -211,6 +223,7 @@ import ActionIcon from '@/components/ui/ActionIcon.vue';
 import RuleRow from '@/components/rules/RuleRow.vue';
 import RuleFormModal from '@/components/rules/RuleFormModal.vue';
 import RuleSuggestionsModal from '@/components/rules/RuleSuggestionsModal.vue';
+import RuleConflictsModal from '@/components/rules/RuleConflictsModal.vue';
 import { AI_TRIGGER_CLASS } from '@/components/ui/aiStyles';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -375,6 +388,14 @@ const handleApplyAll = async () => {
   } finally {
     applyingAll.value = false;
   }
+};
+
+// Selo "Conflito" / "Revisar divergentes": escolher quais lançamentos que a
+// regra pega (mas estão em outra categoria) passam pra categoria dela.
+const conflictsModal = ref<{ show: boolean; rule: CategorizationRule | null }>({ show: false, rule: null });
+const openConflicts = (rule: CategorizationRule) => {
+  if (!rule.category_id) return;
+  conflictsModal.value = { show: true, rule };
 };
 
 const handleApplyOne = async (rule: CategorizationRule) => {

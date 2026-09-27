@@ -142,6 +142,42 @@ export async function applyRules(workspaceId: string, ruleId?: string | null): P
   return Number(data) || 0;
 }
 
+// Lançamentos que batem com a regra mas estão em outra categoria (selo
+// "Conflito"), pra escolher quais trocar (migration 20260927060000).
+export interface RuleConflict {
+  transaction_id: string;
+  date: string;
+  merchant_name: string | null;
+  amount: number;
+  type: 'income' | 'expense';
+  account_id: string | null;
+  credit_card_id: string | null;
+  category_id: string;
+  category_name: string | null;
+  category_color: string | null;
+  category_source: 'manual' | 'ai' | 'import' | 'cato' | 'rule' | null;
+  // Primeira regra ativa que pega o lançamento; != da regra aberta = outra
+  // regra acima já decide esse lançamento.
+  effective_rule_id: string | null;
+}
+
+export async function getRuleConflicts(workspaceId: string, ruleId: string): Promise<RuleConflict[]> {
+  const { data, error } = await supabase.rpc('get_categorization_rule_conflicts', { p_workspace_id: workspaceId, p_rule_id: ruleId });
+  if (error) throw error;
+  return ((data ?? []) as RuleConflict[]).map((c) => ({ ...c, amount: Number(c.amount) || 0 }));
+}
+
+// Troca pra categoria da regra só os lançamentos escolhidos. Retorna quantos mudaram.
+export async function forceApplyRule(workspaceId: string, ruleId: string, transactionIds: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('force_apply_categorization_rule', {
+    p_workspace_id: workspaceId,
+    p_rule_id: ruleId,
+    p_transaction_ids: transactionIds,
+  });
+  if (error) throw error;
+  return Number(data) || 0;
+}
+
 export async function previewRule(workspaceId: string, input: RuleInput, ruleId?: string | null): Promise<RulePreview> {
   const { data, error } = await supabase.rpc('preview_categorization_rule', {
     p_workspace_id: workspaceId,
