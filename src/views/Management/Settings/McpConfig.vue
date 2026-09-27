@@ -9,7 +9,7 @@
       </p>
 
       <!-- Endereço -->
-      <PageCard>
+      <PageCard bare>
         <div class="space-y-2">
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">Endereço do servidor</h3>
@@ -34,7 +34,7 @@
       </PageCard>
 
       <!-- Tokens -->
-      <PageCard>
+      <PageCard bare>
         <div class="space-y-4">
           <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -98,7 +98,7 @@
       </PageCard>
 
       <!-- Como conectar -->
-      <PageCard>
+      <PageCard bare>
         <div class="space-y-3">
           <div>
             <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">Como conectar</h3>
@@ -114,7 +114,7 @@
       </PageCard>
 
       <!-- O que pode fazer -->
-      <PageCard>
+      <PageCard bare>
         <div class="space-y-4">
           <div>
             <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">O que o cliente pode fazer</h3>
