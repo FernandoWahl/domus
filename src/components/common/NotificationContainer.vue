@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed bottom-4 right-4 z-[99999] space-y-2">
+  <div class="fixed bottom-[calc(var(--app-bottom-nav)+1rem)] right-4 z-[99999] space-y-2">
     <div
       v-for="notification in notifications"
       :key="notification.id"

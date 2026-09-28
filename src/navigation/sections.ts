@@ -1,0 +1,104 @@
+// Estrutura do menu (opção 3 do replanejamento): 5 destinos fixos + "Mais".
+// Usada pela sidebar (desktop), pela barra inferior (PWA no celular) e pelas
+// abas de seção que aparecem no topo das telas agrupadas.
+
+export interface SectionTab {
+  label: string
+  icon: string
+  path: string
+}
+
+export interface NavDestination {
+  name: string
+  /** Rótulo curto pra barra inferior do celular. */
+  shortName?: string
+  icon: string
+  path: string
+  /** Telas que viram abas dentro deste destino. */
+  tabs?: SectionTab[]
+}
+
+export const PRIMARY_DESTINATIONS: NavDestination[] = [
+  { name: 'Início', icon: 'md-home', path: '/dashboard' },
+  {
+    name: 'Lançamentos',
+    icon: 'md-receiptlong',
+    path: '/transactions/statement',
+    tabs: [
+      { label: 'Extrato', icon: 'fa-file-alt', path: '/transactions/statement' },
+      { label: 'Receitas', icon: 'fa-plus-circle', path: '/transactions/income' },
+      { label: 'Despesas', icon: 'fa-minus-circle', path: '/transactions/expense' },
+      { label: 'Transferências', icon: 'fa-exchange-alt', path: '/transactions/transfer' },
+      // Importar fica fora enquanto a tela está sem manutenção; a rota
+      // /transactions/import continua acessível pela URL.
+    ],
+  },
+  {
+    name: 'Contas e cartões',
+    shortName: 'Contas',
+    icon: 'md-accountbalancewallet',
+    path: '/accounts',
+    tabs: [
+      { label: 'Contas', icon: 'md-accountbalance', path: '/accounts' },
+      { label: 'Cartões', icon: 'fa-credit-card', path: '/credit-cards' },
+    ],
+  },
+  {
+    name: 'Planejar',
+    icon: 'md-savings',
+    path: '/budgets',
+    tabs: [
+      { label: 'Orçamentos', icon: 'fa-chart-pie', path: '/budgets' },
+      { label: 'Assinaturas', icon: 'fa-sync-alt', path: '/subscriptions' },
+      { label: 'Objetivos', icon: 'fa-flag', path: '/goals' },
+    ],
+  },
+  { name: 'Casa', icon: 'md-kitchen', path: '/inventory/items' },
+]
+
+export const MORE_DESTINATIONS: NavDestination[] = [
+  { name: 'Cato', icon: 'fa-comments', path: '/chat' },
+  { name: 'Calendário', icon: 'md-event', path: '/calendar' },
+  { name: 'Gráficos', icon: 'fa-chart-line', path: '/graphs' },
+  {
+    name: 'Categorias, tags e regras',
+    icon: 'md-category',
+    path: '/categories',
+    tabs: [
+      { label: 'Categorias', icon: 'fa-folder', path: '/categories' },
+      { label: 'Tags', icon: 'fa-tag', path: '/tags' },
+      { label: 'Regras', icon: 'md-tune', path: '/rules' },
+    ],
+  },
+  { name: 'Localizações e marcas', icon: 'md-locationon', path: '/inventory/catalogs' },
+  { name: 'Configurações', icon: 'md-settings', path: '/settings' },
+]
+
+// Rotas que pertencem a um destino sem estar nas abas dele (telas de detalhe,
+// séries recorrentes etc.).
+const EXTRA_PREFIXES: Record<string, string[]> = {
+  '/transactions/statement': ['/transactions'],
+  '/inventory/items': ['/inventory/scan'],
+}
+
+/** `path` é a rota ou uma sub-rota dela (ex.: /credit-cards/:id/invoices). */
+export function pathMatches(routePath: string, path: string): boolean {
+  return routePath === path || (path !== '/' && routePath.startsWith(`${path}/`))
+}
+
+export function destinationMatches(dest: NavDestination, routePath: string): boolean {
+  const prefixes = [dest.path, ...(dest.tabs ?? []).map((t) => t.path), ...(EXTRA_PREFIXES[dest.path] ?? [])]
+  return prefixes.some((p) => pathMatches(routePath, p))
+}
+
+/** Destino (fixo ou do "Mais") que contém a rota atual. */
+export function findDestination(routePath: string): NavDestination | undefined {
+  return [...PRIMARY_DESTINATIONS, ...MORE_DESTINATIONS].find((d) => destinationMatches(d, routePath))
+}
+
+/** Aba ativa: a de caminho mais longo que casa com a rota (evita /transactions pegar tudo). */
+export function findActiveTab(tabs: SectionTab[], routePath: string): SectionTab | undefined {
+  return tabs
+    .filter((t) => pathMatches(routePath, t.path))
+    .sort((a, b) => b.path.length - a.path.length)[0]
+}

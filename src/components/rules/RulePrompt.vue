@@ -8,7 +8,7 @@
     <div
       v-if="rulePrompt.visible"
       role="status"
-      class="fixed bottom-24 left-4 right-4 z-[60] rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl dark:border-gray-700 dark:bg-gray-900 sm:bottom-6 sm:left-auto sm:right-6 sm:w-[520px]"
+      class="fixed bottom-[calc(var(--app-bottom-nav)+1rem)] left-4 right-4 z-[60] rounded-2xl border border-gray-200 bg-white p-4 shadow-2xl dark:border-gray-700 dark:bg-gray-900 sm:left-auto sm:right-6 sm:w-[520px] lg:bottom-6"
     >
       <div class="flex items-start gap-3">
         <svg class="mt-0.5 h-5 w-5 shrink-0 text-brand-500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h7M4 18h10" /><path d="M16 10l4 4-4 4" /></svg>

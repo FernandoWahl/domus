@@ -77,10 +77,16 @@
     >
       <nav class="mb-6 pt-[5px] lg:pt-0">
         <div class="flex flex-col gap-4">
-          <div v-for="(menuGroup, groupIndex) in menuGroups" :key="groupIndex">
+          <div
+            v-for="(menuGroup, groupIndex) in menuGroups"
+            :key="groupIndex"
+            :class="menuGroup.compact ? 'border-t border-gray-200 pt-4 dark:border-gray-800' : ''"
+          >
             <h2
+              v-if="menuGroup.title"
               :class="[
-                'mb-4 text-xs uppercase flex leading-[20px] text-gray-400',
+                menuGroup.compact ? 'mb-2' : 'mb-4',
+                'text-xs uppercase flex leading-[20px] text-gray-400',
                 !isExpanded && !isHovered
                   ? 'lg:justify-center'
                   : 'justify-start',
@@ -91,7 +97,7 @@
               </template>
               <HorizontalDots v-else />
             </h2>
-            <ul class="flex flex-col gap-4">
+            <ul :class="['flex flex-col', menuGroup.compact ? 'gap-0.5' : 'gap-1']">
               <li v-for="(item, index) in menuGroup.items" :key="item.name">
                 <button
                   v-if="item.subItems"
@@ -141,20 +147,22 @@
                   @click="closeMobileMenu"
                   :class="[
                     'menu-item group',
+                    menuGroup.compact && '!min-h-8 !py-1 !text-[13px] !font-normal',
+                    menuGroup.compact && !isItemActive(item) && '!text-gray-500 dark:!text-gray-400',
                     {
-                      'menu-item-active': isActive(item.path),
-                      'menu-item-inactive': !isActive(item.path),
+                      'menu-item-active': isItemActive(item),
+                      'menu-item-inactive': !isItemActive(item),
                     },
                   ]"
                 >
                   <span
                     :class="[
-                      isActive(item.path)
+                      isItemActive(item)
                         ? 'menu-item-icon-active'
                         : 'menu-item-icon-inactive',
                     ]"
                   >
-                    <VIcon v-if="typeof item.icon === 'string'" :name="item.icon" />
+                    <VIcon v-if="typeof item.icon === 'string'" :name="item.icon" :class="menuGroup.compact ? 'size-4' : ''" />
                     <component v-else :is="item.icon" />
                   </span>
                   <span
@@ -163,6 +171,30 @@
                     >{{ item.name }}</span
                   >
                 </router-link>
+                <!-- Abas do destino ativo (ex.: Lançamentos → Extrato, Receitas...)
+                     aparecem como subitens; no celular o título da tela vira
+                     o seletor (SectionTitleMenu). -->
+                <ul
+                  v-if="item.dest?.tabs && isItemActive(item) && isFull"
+                  class="mt-1 mb-1 ml-[1.625rem] flex flex-col gap-0.5 border-l border-gray-200 pl-2.5 dark:border-gray-700"
+                >
+                  <li v-for="tab in item.dest.tabs" :key="tab.path">
+                    <router-link
+                      :to="tab.path"
+                      @click="closeMobileMenu"
+                      :aria-current="activeTabPath === tab.path ? 'page' : undefined"
+                      :class="[
+                        'flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px]',
+                        activeTabPath === tab.path
+                          ? 'bg-gray-100 font-semibold text-brand-600 dark:bg-white/5 dark:text-brand-400'
+                          : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-200',
+                      ]"
+                    >
+                      <VIcon :name="tab.icon" class="size-3.5 shrink-0" />
+                      {{ tab.label }}
+                    </router-link>
+                  </li>
+                </ul>
                 <transition
                   @enter="startTransition"
                   @after-enter="endTransition"
@@ -274,32 +306,9 @@ import { useRoute } from "vue-router";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from 'pinia';
 
-import {
-  GridIcon,
-  CalenderIcon,
-  UserCircleIcon,
-  ChatIcon,
-  MailIcon,
-  DocsIcon,
-  PieChartIcon,
-  ChevronDownIcon,
-  HorizontalDots,
-  PageIcon,
-  FolderIcon,
-  FlagIcon,
-  PlugInIcon,
-  HomeIcon,
-  UserGroupIcon,
-  SettingsIcon,
-  RefreshIcon,
-  PlusIcon,
-  TrashIcon,
-  SendIcon,
-  BellIcon,
-  ListIcon,
-} from "../../icons";
-import BoxCubeIcon from "@/icons/BoxCubeIcon.vue";
+import { ChevronDownIcon, HorizontalDots } from "../../icons";
 import { useSidebar } from "@/composables/useSidebar";
+import { PRIMARY_DESTINATIONS, MORE_DESTINATIONS, pathMatches, destinationMatches, findDestination, findActiveTab } from "@/navigation/sections";
 import WorkspaceSwitcher from "./header/WorkspaceSelector.vue";
 import SearchBar from "./header/SearchBar.vue";
 import UserMenu from "./header/UserMenu.vue";
@@ -334,161 +343,27 @@ const closeMobileMenu = () => {
   isMobileOpen.value = false;
 };
 
+// Opção 3 do replanejamento: 5 destinos fixos + "Mais" (ver
+// src/navigation/sections.ts, compartilhado com a barra inferior e as abas).
+const toMenuItem = (dest) => ({ icon: dest.icon, name: dest.name, path: dest.path, dest });
+
 const menuGroups = [
-  {
-    title: "VISÃO GERAL",
-    items: [
-      {
-        icon: GridIcon,
-        name: "Resumo",
-        path: "/dashboard",
-      },
-      {
-        icon: ChatIcon,
-        name: "Falar com Cato",
-        path: "/chat",
-      },
-      {
-        icon: CalenderIcon,
-        name: "Calendário",
-        path: "/calendar",
-      },
-      {
-        icon: "fa-chart-line",
-        name: "Gráficos",
-        path: "/graphs",
-      },
-    ],
-  },
-  {
-    title: "FINANCEIRO",
-    items: [
-      {
-        icon: "fa-plus-circle",
-        name: "Receitas",
-        path: "/transactions/income",
-      },
-      {
-        icon: "fa-minus-circle",
-        name: "Despesas",
-        path: "/transactions/expense",
-      },
-      {
-        icon: "fa-exchange-alt",
-        name: "Transferências",
-        path: "/transactions/transfer",
-      },
-      {
-        icon: "fa-file-alt",
-        name: "Extrato",
-        path: "/transactions/statement",
-      },
-      {
-        icon: UserCircleIcon,
-        name: "Contas",
-        path: "/accounts",
-      },
-      {
-        icon: DocsIcon,
-        name: "Cartões",
-        path: "/credit-cards",
-      },
-      // {
-      //   icon: PieChartIcon,
-      //   name: "Planejamento",
-      //   path: "/planning",
-      // },
-    ],
-  },
-  {
-    title: "PLANEJAMENTO",
-    items: [
-      {
-        icon: RefreshIcon,
-        name: "Assinaturas",
-        path: "/subscriptions",
-      },
-      {
-        icon: PieChartIcon,
-        name: "Orçamentos",
-        path: "/budgets",
-      },
-      {
-        icon: FlagIcon,
-        name: "Objetivos",
-        path: "/goals",
-      },
-    ],
-  },
-  {
-    title: "ESTOQUE",
-    items: [
-      {
-        icon: "fa-box",
-        name: "Itens",
-        path: "/inventory/items",
-      },
-      {
-        icon: "fa-clipboard-list",
-        name: "Cadastros",
-        path: "/inventory/catalogs",
-      },
-    ],
-  },
-  {
-    title: "GESTÃO",
-    items: [
-      {
-        icon: FolderIcon,
-        name: "Categorias",
-        path: "/categories",
-      },
-      {
-        icon: PageIcon,
-        name: "Tags",
-        path: "/tags",
-      },
-      {
-        icon: ListIcon,
-        name: "Regras",
-        path: "/rules",
-      },
-      {
-        icon: BoxCubeIcon,
-        name: "Instituições",
-        path: "/settings/institutions",
-      },
-      // Importação escondida do menu enquanto a tela está sem manutenção — a
-      // rota /transactions/import continua existindo (acesso direto pela URL).
-      // Pra voltar, é só descomentar.
-      // {
-      //   icon: "fa-file-upload",
-      //   name: "Importar Transações",
-      //   path: "/transactions/import",
-      // },
-      {
-        icon: PlugInIcon,
-        name: "Configurações",
-        path: "/settings",
-        subItems: [
-          { name: "Perfil do Usuário", path: "/settings/user-profile", icon: UserCircleIcon, group: "Conta" },
-          { name: "Notificações", path: "/settings/notifications", icon: BellIcon },
-          { name: "Membros", path: "/settings/members", icon: UserGroupIcon, group: "Workspace" },
-          { name: "Meus Espaços", path: "/settings/my-spaces", icon: HomeIcon },
-          { name: "Inteligência Artificial", path: "/settings/openrouter", icon: PlugInIcon, group: "Integrações" },
-          { name: "Telegram", path: "/settings/telegram", icon: PlugInIcon },
-          { name: "Integrações (MCP)", path: "/settings/mcp", icon: PlugInIcon },
-          // { name: "Open Finance", path: "/settings/pluggy", icon: PlugInIcon },
-          // { name: "Preferências", path: "/settings/preferences", icon: SettingsIcon },
-        ],
-      },
-    ],
-  },
+  { title: "", items: PRIMARY_DESTINATIONS.map(toMenuItem) },
+  { title: "MAIS", compact: true, items: MORE_DESTINATIONS.map(toMenuItem) },
 ];
 
 // Rotas aninhadas (ex: /credit-cards/:id/statement) marcam o item pai do
 // menu como ativo também, não só o match exato do path.
-const isActive = (path) => route.path === path || (path !== '/' && route.path.startsWith(`${path}/`));
+const isActive = (path) => pathMatches(route.path, path);
+
+// Aba (subitem) ativa do destino atual.
+const activeTabPath = computed(() => {
+  const tabs = findDestination(route.path)?.tabs;
+  return tabs ? findActiveTab(tabs, route.path)?.path : undefined;
+});
+
+// Destino agrupado (ex.: Lançamentos) fica ativo em qualquer aba dele.
+const isItemActive = (item) => (item.dest ? destinationMatches(item.dest, route.path) : isActive(item.path));
 
 const toggleSubmenu = (groupIndex, itemIndex) => {
   const key = `${groupIndex}-${itemIndex}`;

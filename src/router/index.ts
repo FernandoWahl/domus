@@ -394,7 +394,9 @@ const router = createRouter({
     // Configurações
     {
       path: '/settings',
-      redirect: '/settings/preferences'
+      name: 'Settings',
+      component: () => import('../views/Management/Settings.vue'),
+      meta: { title: 'Configurações', requiresAuth: true }
     },
     {
       path: '/settings/user-profile',

@@ -37,7 +37,7 @@
       class="flex bg-gray-900 overflow-hidden"
       :class="isEmbedded
         ? 'h-dvh -m-4 md:-m-6'
-        : 'h-[calc(100dvh-var(--app-header-offset)-96px)] md:h-[calc(100dvh-var(--app-header-offset)-112px)] lg:h-[calc(100dvh-112px)] rounded-2xl border border-gray-800'"
+        : 'h-[calc(100dvh-var(--app-header-offset)-var(--app-bottom-nav)-96px)] md:h-[calc(100dvh-var(--app-header-offset)-var(--app-bottom-nav)-112px)] lg:h-[calc(100dvh-112px)] rounded-2xl border border-gray-800'"
     >
 
       <!-- Rail de conversas (desktop) — colapsa pra tira de ícones de 56px -->
