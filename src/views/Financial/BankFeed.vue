@@ -98,7 +98,7 @@
           <div
             v-for="e in group.entries"
             :key="e.id"
-            class="flex flex-col gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-800 xl:flex-row xl:items-center xl:gap-3"
+            class="flex min-w-0 flex-col gap-2 overflow-hidden border-t border-gray-100 px-4 py-3 dark:border-gray-800 xl:flex-row xl:items-center xl:gap-3"
           >
             <div class="flex min-w-0 flex-1 items-center gap-3">
               <input
@@ -111,12 +111,12 @@
               />
               <BankLogo :entry="e" />
               <button type="button" class="min-w-0 flex-1 text-left" @click="open(e)">
-                <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90">{{ entryTitle(e) }}</p>
-                <p class="truncate text-xs text-gray-500 dark:text-gray-400">
+                <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90" :title="fullDescription(e)">{{ entryTitle(e) }}</p>
+                <p class="truncate text-xs text-gray-500 dark:text-gray-400" :title="bankAccountName(e)">
                   {{ bankAccountName(e) }} · {{ formatTime(e.date) }}
                   <template v-if="e.bank_status === 'PENDING'"> · pendente</template>
                 </p>
-                <p v-if="e.installment_total" class="truncate text-xs font-medium text-brand-600 dark:text-brand-400">{{ installmentLabel(e) }}</p>
+                <p v-if="e.installment_total" class="truncate text-xs font-medium text-brand-600 dark:text-brand-400" :title="installmentLabel(e) ?? ''">{{ installmentLabel(e) }}</p>
               </button>
               <span :class="['shrink-0 whitespace-nowrap text-sm font-semibold xl:hidden', e.direction === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500']">
                 {{ e.direction === 'in' ? '+' : '−' }} {{ formatCurrency(e.amount) }}
@@ -131,9 +131,10 @@
                   </span>
                 </template>
                 <template v-else-if="e.status === 'pending'">
-                  <span class="max-w-full truncate rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">{{ destinationName(e) }}</span>
+                  <span class="max-w-[12rem] truncate rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200" :title="destinationName(e)">{{ destinationName(e) }}</span>
                   <span
-                    :class="['max-w-full truncate rounded-md border border-dashed px-2 py-0.5 text-xs', e.suggested_category_id ? 'border-gray-400 text-gray-700 dark:text-gray-300' : 'border-brand-500 text-brand-600 dark:text-brand-400']"
+                    :title="categoryName(e.suggested_category_id) ?? 'Sem categoria'"
+                    :class="['max-w-[12rem] truncate rounded-md border border-dashed px-2 py-0.5 text-xs', e.suggested_category_id ? 'border-gray-400 text-gray-700 dark:text-gray-300' : 'border-brand-500 text-brand-600 dark:text-brand-400']"
                   >{{ categoryName(e.suggested_category_id) ?? 'Sem categoria' }}</span>
                   <span v-if="e.suggested_match_id" class="rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-300">Possível duplicado</span>
                 </template>
@@ -405,6 +406,11 @@ const destinationName = (e: BankFeedEntry) => {
   if (pa?.credit_card_id) return cardsList.value.find((c) => c.id === pa.credit_card_id)?.name ?? 'Cartão';
   if (pa?.account_id) return accountsList.value.find((a) => a.id === pa.account_id)?.name ?? 'Conta';
   return 'Escolher conta';
+};
+// Tooltip: nome mostrado + texto original do banco, quando diferentes.
+const fullDescription = (e: BankFeedEntry) => {
+  const title = entryTitle(e);
+  return e.description && e.description !== title ? `${title} — ${e.description}` : title;
 };
 const bankAccountName = (e: BankFeedEntry) => e.pluggy_accounts?.name || e.pluggy_accounts?.pluggy_items?.connector_name || 'Banco';
 

@@ -4,7 +4,7 @@
       <div v-if="entry" class="flex min-w-0 items-center gap-3">
         <InstitutionAvatar :entry="entry" />
         <div class="min-w-0">
-          <p class="truncate text-lg font-semibold text-gray-800 dark:text-white/90">{{ entryTitle(entry) }}</p>
+          <p class="truncate text-lg font-semibold text-gray-800 dark:text-white/90" :title="entryTitle(entry)">{{ entryTitle(entry) }}</p>
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ positionLabel }}</p>
         </div>
       </div>
@@ -15,19 +15,19 @@
       </span>
     </template>
 
-    <div v-if="entry" class="grid gap-6 md:grid-cols-[1fr_1.25fr]">
+    <div v-if="entry" class="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
       <!-- Esquerda: como veio do banco + possível duplicado -->
       <section class="flex min-w-0 flex-col gap-4">
         <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Como veio do banco</h3>
         <dl class="flex flex-col gap-2 rounded-xl border border-gray-200 p-4 text-sm dark:border-gray-800">
-          <div class="flex justify-between gap-3"><dt class="text-gray-500">Descrição</dt><dd class="text-right text-gray-800 dark:text-gray-200">{{ entry.description || '—' }}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="shrink-0 text-gray-500">Descrição</dt><dd class="min-w-0 truncate text-right text-gray-800 dark:text-gray-200" :title="entry.description || ''">{{ entry.description || '—' }}</dd></div>
           <div class="flex justify-between gap-3"><dt class="text-gray-500">Data</dt><dd class="text-gray-800 dark:text-gray-200">{{ formatDateTime(entry.date) }}</dd></div>
-          <div class="flex justify-between gap-3"><dt class="text-gray-500">Conta no banco</dt><dd class="text-right text-gray-800 dark:text-gray-200">{{ bankAccountLabel }}</dd></div>
+          <div class="flex justify-between gap-3"><dt class="shrink-0 text-gray-500">Conta no banco</dt><dd class="min-w-0 truncate text-right text-gray-800 dark:text-gray-200" :title="bankAccountLabel">{{ bankAccountLabel }}</dd></div>
           <div class="flex justify-between gap-3"><dt class="text-gray-500">Situação</dt><dd class="text-gray-800 dark:text-gray-200">{{ entry.bank_status === 'PENDING' ? 'Pendente no banco' : 'Lançado' }}</dd></div>
           <div v-if="entry.installment_total" class="flex justify-between gap-3"><dt class="text-gray-500">Parcela</dt><dd class="text-gray-800 dark:text-gray-200">{{ entry.installment_number }}/{{ entry.installment_total }}</dd></div>
           <div v-if="entry.installment_total_amount != null" class="flex justify-between gap-3"><dt class="text-gray-500">Valor total da compra</dt><dd class="text-gray-800 dark:text-gray-200">{{ formatCurrency(entry.installment_total_amount) }}</dd></div>
           <div v-if="entry.purchase_date" class="flex justify-between gap-3"><dt class="text-gray-500">Data da compra</dt><dd class="text-gray-800 dark:text-gray-200">{{ formatDate(`${entry.purchase_date}T12:00:00`) }}</dd></div>
-          <div v-if="entry.bank_category" class="flex justify-between gap-3"><dt class="text-gray-500">Categoria do banco</dt><dd class="text-right text-gray-800 dark:text-gray-200">{{ entry.bank_category }}</dd></div>
+          <div v-if="entry.bank_category" class="flex justify-between gap-3"><dt class="shrink-0 text-gray-500">Categoria do banco</dt><dd class="min-w-0 truncate text-right text-gray-800 dark:text-gray-200" :title="entry.bank_category">{{ entry.bank_category }}</dd></div>
         </dl>
 
         <template v-if="match">
@@ -35,7 +35,7 @@
           <div class="flex flex-col gap-3 rounded-xl border border-blue-400/60 bg-blue-500/5 p-3">
             <div class="flex items-center justify-between gap-3 text-sm">
               <div class="min-w-0">
-                <p class="truncate font-semibold text-gray-800 dark:text-white/90">{{ match.merchant_name || 'Lançamento' }}</p>
+                <p class="truncate font-semibold text-gray-800 dark:text-white/90" :title="match.merchant_name || ''">{{ match.merchant_name || 'Lançamento' }}</p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">{{ formatDate(match.date) }} · {{ matchSourceLabel }}</p>
               </div>
               <span class="whitespace-nowrap font-semibold text-gray-800 dark:text-white/90">{{ formatCurrency(Number(match.amount)) }}</span>
