@@ -10,6 +10,8 @@ import {
   type AiTask,
 } from '../_shared/ai-client.ts'
 import { checkRouterUrl } from '../_shared/router-url.ts'
+import { buildTranscriptionBody, cleanTranscript } from '../_shared/audio-transcription.ts'
+import { PROBE_AUDIO_BASE64, PROBE_AUDIO_EXPECTED, PROBE_AUDIO_FORMAT } from '../_shared/transcription-probe.ts'
 
 // Configurações → IA: provedor (OpenRouter padrão ou 9Router do usuário),
 // modelo por tarefa, plano B, teste de conexão e teste por tarefa.
@@ -27,7 +29,7 @@ const corsHeaders = {
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
-const TASKS: AiTask[] = ['classification', 'short_text', 'chat', 'search']
+const TASKS: AiTask[] = ['classification', 'short_text', 'chat', 'search', 'transcription']
 const TEST_TIMEOUT_MS = 8_000
 
 // 16×16 vermelho — teste de leitura de imagem do Cato.
@@ -142,6 +144,20 @@ async function probeTask(workspaceId: string, route: AiRoute, task: AiTask) {
     const text = r.ok ? String(r.data?.choices?.[0]?.message?.content ?? '').toLowerCase() : ''
     const ok = /vermelh|red/.test(text)
     checks.push({ name: 'Ler imagem', ok, detail: r.ok ? (ok ? undefined : 'Não reconheceu a imagem — fotos de comprovante não serão entendidas') : r.error })
+  }
+
+  if (task === 'transcription') {
+    // Áudio curto de verdade (voz "Vinte reais no mercado", OGG/Opus como o
+    // Telegram manda) — confirma que o provedor repassa input_audio e que o
+    // modelo entende fala em português.
+    const r = await chatWithRoute(workspaceId, route, buildTranscriptionBody(PROBE_AUDIO_BASE64, PROBE_AUDIO_FORMAT), opts)
+    const text = r.ok ? cleanTranscript(r.data?.choices?.[0]?.message?.content) : ''
+    const ok = PROBE_AUDIO_EXPECTED.test(text)
+    checks.push({
+      name: 'Entender áudio',
+      ok,
+      detail: r.ok ? (ok ? `"${text.slice(0, 80)}"` : (text ? `Entendeu "${text.slice(0, 80)}" — esperado "20 reais no mercado"` : 'Não transcreveu o áudio')) : r.error,
+    })
   }
 
   return { ok: checks.every((c) => c.ok), checks, latencyMs: Date.now() - started }

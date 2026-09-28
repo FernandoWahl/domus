@@ -248,7 +248,7 @@ import { useNotification } from '@/composables/useNotification';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
 import { useWorkspaceStore } from '@/stores/workspace';
 
-type TaskKey = 'classification' | 'short_text' | 'chat' | 'search';
+type TaskKey = 'classification' | 'short_text' | 'chat' | 'search' | 'transcription';
 
 interface TestResult { ok: boolean; checks: { name: string; ok: boolean; detail?: string }[]; latencyMs: number }
 interface ModelEntry { id: string; combo: boolean }
@@ -267,6 +267,7 @@ const TASKS: { key: TaskKey; label: string; description: string; requires: strin
   { key: 'short_text', label: 'Textos curtos', description: 'Comentário do Cato na transação, instruções de categoria/tag', requires: ['texto'] },
   { key: 'chat', label: 'Cato', description: 'Chat e Telegram', requires: ['funções', 'imagem'] },
   { key: 'search', label: 'Busca e memória', description: 'Busca em linguagem natural, memória do Cato', requires: ['funções', 'JSON'] },
+  { key: 'transcription', label: 'Transcrição de áudio', description: 'Mensagens de voz no Telegram (até 40 s)', requires: ['áudio'] },
 ];
 
 const currentPageTitle = ref('Inteligência Artificial');
@@ -278,11 +279,11 @@ const loadingStatus = ref(true);
 const canManage = ref(false);
 const openRouter = reactive({ configured: false, updatedAt: null as string | null });
 const router = reactive({ configured: false, baseUrl: null as string | null, checkedAt: null as string | null, models: [] as ModelEntry[] });
-const defaults = ref<Record<TaskKey, string[]>>({ classification: [], short_text: [], chat: [], search: [] });
+const defaults = ref<Record<TaskKey, string[]>>({ classification: [], short_text: [], chat: [], search: [], transcription: [] });
 
 // Estado editável + último salvo (para "Descartar" e detectar mudança).
 const provider = ref<'openrouter' | '9router'>('openrouter');
-const taskModels = reactive<Record<TaskKey, string | null>>({ classification: null, short_text: null, chat: null, search: null });
+const taskModels = reactive<Record<TaskKey, string | null>>({ classification: null, short_text: null, chat: null, search: null, transcription: null });
 const fallbackToOpenRouter = ref(true);
 const savedState = reactive({ provider: 'openrouter', taskModels: {} as Record<string, string | null>, fallbackToOpenRouter: true });
 
@@ -295,8 +296,8 @@ const removing = ref(false);
 const confirmRemoveKey = ref(false);
 const confirmRemoveRouter = ref(false);
 const showConnect = ref(false);
-const testing = reactive<Record<TaskKey, boolean>>({ classification: false, short_text: false, chat: false, search: false });
-const testResults = reactive<Record<TaskKey, TestResult | null>>({ classification: null, short_text: null, chat: null, search: null });
+const testing = reactive<Record<TaskKey, boolean>>({ classification: false, short_text: false, chat: false, search: false, transcription: false });
+const testResults = reactive<Record<TaskKey, TestResult | null>>({ classification: null, short_text: null, chat: null, search: null, transcription: null });
 
 const usingRouter = computed(() => provider.value === '9router' && router.configured);
 const comboOptions = computed(() => router.models.filter((m) => m.combo).map((m) => m.id));

@@ -13,19 +13,24 @@ import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from './openroute
 //     o prompt e quebram respostas JSON.
 // Com "plano B" ligado, falha no 9Router cai no OpenRouter.
 
-export type AiTask = 'classification' | 'short_text' | 'chat' | 'search'
+export type AiTask = 'classification' | 'short_text' | 'chat' | 'search' | 'transcription'
 export type AiProvider = 'openrouter' | '9router'
 
 // "Padrão do Domus" — escolhidos por preço + seguir json_schema/tool calling
 // (ver histórico em ai-categorize.ts e cato-core.ts).
 const MISTRAL_TRIO = ['mistralai/mistral-small-24b-instruct-2501', 'mistralai/mistral-nemo', 'meta-llama/llama-3.1-8b-instruct']
 const QWEN_GLM = ['qwen/qwen3.5-9b', 'z-ai/glm-5.3-flash']
+// Transcrição de áudio (voz do Telegram) — comparados com o mesmo áudio em
+// set/2026, ver _shared/audio-transcription.ts. Conferir expiration_date em
+// https://openrouter.ai/api/v1/models ao trocar (o 2.5-flash-lite expira).
+const GEMINI_AUDIO = ['google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite']
 
 export const DOMUS_DEFAULT_MODELS: Record<AiTask, string[]> = {
   classification: MISTRAL_TRIO,
   short_text: MISTRAL_TRIO,
   chat: QWEN_GLM,
   search: QWEN_GLM,
+  transcription: GEMINI_AUDIO,
 }
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions'
@@ -260,11 +265,6 @@ export async function chatWithRoute(
 
 export const routerRoute = (baseUrl: string, apiKey: string, model: string): AiRoute =>
   ({ provider: '9router', url: routerChatUrl(baseUrl), apiKey, models: [model] })
-
-// Rota OpenRouter com modelos escolhidos pelo chamador (ex.: transcrição de
-// áudio, que não é uma tarefa configurável por espaço).
-export const openRouterRoute = (apiKey: string, models: string[]): AiRoute =>
-  ({ provider: 'openrouter', url: OPENROUTER_CHAT_URL, apiKey, models })
 
 export const openRouterDefaultRoute = (apiKey: string, task: AiTask): AiRoute =>
   ({ provider: 'openrouter', url: OPENROUTER_CHAT_URL, apiKey, models: DOMUS_DEFAULT_MODELS[task] })

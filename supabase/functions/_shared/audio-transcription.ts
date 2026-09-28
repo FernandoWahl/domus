@@ -1,19 +1,18 @@
-import { chatWithRoute, aiMessageContent, openRouterRoute } from './ai-client.ts'
-import { getWorkspaceOpenRouterKey } from './openrouter.ts'
+import { aiChat, aiMessageContent, DOMUS_DEFAULT_MODELS, getWorkspaceAi } from './ai-client.ts'
 
-// Transcrição de áudio do Telegram (mensagem de voz) pelo OpenRouter, com a
-// chave de IA do próprio espaço. Sempre OpenRouter — mesmo quando o espaço
-// usa 9Router, que pode não ter modelo de áudio.
+// Transcrição de áudio do Telegram (mensagem de voz). Tarefa "transcription"
+// do ai-client: segue o provedor do espaço como as outras — modelo/combo do
+// 9Router escolhido em Configurações › IA (com plano B no OpenRouter), ou o
+// Padrão do Domus no OpenRouter.
 //
-// Modelo (comparado em set/2026 com o mesmo áudio): gemini-3.5-flash-lite
-// transcreveu certo, em ~2 s, a US$ 0,30/M tokens de áudio (~32 tokens/s →
-// áudio de 40 s ≈ US$ 0,0005). Reserva: gemini-3.1-flash-lite (mesmo
-// resultado). Descartados: gemini-2.5-flash-lite (expira em 20/10/2026),
-// xiaomi mimo (errou e falhou), qwen omni (mais lento, sem ganho), meta muse
-// (exige verificação), :free (limite diário baixo). Ao trocar, conferir
-// expiration_date em https://openrouter.ai/api/v1/models.
+// Padrão do Domus (comparado em set/2026 com o mesmo áudio):
+// gemini-3.5-flash-lite transcreveu certo, em ~2 s, a US$ 0,30/M tokens de
+// áudio (~32 tokens/s → áudio de 40 s ≈ US$ 0,0005). Reserva:
+// gemini-3.1-flash-lite (mesmo resultado). Descartados: gemini-2.5-flash-lite
+// (expira em 20/10/2026), xiaomi mimo (errou e falhou), qwen omni (mais
+// lento, sem ganho), meta muse (exige verificação), :free (limite diário).
 
-export const TRANSCRIPTION_MODELS = ['google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite']
+export const TRANSCRIPTION_MODELS = DOMUS_DEFAULT_MODELS.transcription
 export const MAX_VOICE_SECONDS = 40
 const NO_SPEECH = '[SEM_FALA]'
 
@@ -67,15 +66,15 @@ export type TranscriptionResult =
   | { ok: false; reason: 'not_configured' | 'failed' | 'empty' }
 
 export async function transcribeAudio(workspaceId: string, base64: string, format: string): Promise<TranscriptionResult> {
-  const apiKey = await getWorkspaceOpenRouterKey(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', workspaceId)
-  if (!apiKey) return { ok: false, reason: 'not_configured' }
+  const ai = await getWorkspaceAi(workspaceId)
+  if (!ai.configured('transcription')) return { ok: false, reason: 'not_configured' }
 
-  const result = await chatWithRoute(workspaceId, openRouterRoute(apiKey, TRANSCRIPTION_MODELS), buildTranscriptionBody(base64, format), {
+  const result = await aiChat(ai, 'transcription', buildTranscriptionBody(base64, format), {
     source: 'telegram-voice',
     title: 'Domus Transcrição de Áudio',
     timeoutMs: 45_000,
   })
-  if (!result.ok) return { ok: false, reason: 'failed' }
+  if (!result.ok) return { ok: false, reason: result.notConfigured ? 'not_configured' : 'failed' }
   const text = cleanTranscript(aiMessageContent(result.data))
   return text ? { ok: true, text } : { ok: false, reason: 'empty' }
 }

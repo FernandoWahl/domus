@@ -74,7 +74,7 @@ DIRETRIZES:
 - **Categorização automática:** lê `merchant_name`, busca padrão histórico via vetor, preenche `category_id`/tags.
 - **Projeção de fluxo de caixa:** cruza saldo atual com faturas/assinaturas futuras pra responder "posso comprar X?" considerando compromissos já assumidos, não só o saldo bruto.
 - **Auditoria de hábitos:** agrupa gastos recentes por tag/categoria, compara com médias anteriores.
-- **Áudio no Telegram:** mensagem de voz de até 40 s é transcrita (`_shared/audio-transcription.ts`, modelo `google/gemini-3.5-flash-lite` via OpenRouter com a chave do espaço, reserva `gemini-3.1-flash-lite`) e segue o fluxo como texto digitado — inclusive "sim"/"não" pra confirmar. O bot ecoa a transcrição (🎙️) antes de responder. Custo ~US$ 0,0005 por áudio de 40 s; aparece no uso de IA como `telegram-voice`. Sempre OpenRouter, mesmo com 9Router.
+- **Áudio no Telegram:** mensagem de voz de até 40 s é transcrita (`_shared/audio-transcription.ts`, tarefa `transcription` do `ai-client`) e segue o fluxo como texto digitado — inclusive "sim"/"não" pra confirmar. O bot ecoa a transcrição (🎙️) antes de responder. Segue o provedor do espaço: modelo/combo do 9Router escolhido em Configurações › IA › "Transcrição de áudio" (com Plano B), ou o Padrão do Domus no OpenRouter (`google/gemini-3.5-flash-lite`, reserva `gemini-3.1-flash-lite`, ~US$ 0,0005 por áudio de 40 s). O "Testar" manda um áudio curto de verdade (`_shared/transcription-probe.ts`) — nem todo modelo do 9Router entende áudio. Uso aparece como `telegram-voice`.
 
 ## Edge Functions relacionadas (`supabase/functions/`)
 
