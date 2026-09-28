@@ -174,15 +174,14 @@
                 <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
                 <div class="mt-4" v-if="!isRecurringPurchase">
                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Fatura</label>
-                     <select
+                     <InvoicePicker
                        v-model="selectedInvoiceKey"
-                       required
+                       :options="invoiceOptions"
+                       :current-key="currentInvoiceKey"
+                       :suggested-key="suggestedInvoiceKey"
                        :disabled="!form.credit_card_id"
-                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11 disabled:opacity-50 disabled:cursor-not-allowed"
-                     >
-                        <option value="" disabled>{{ form.credit_card_id ? 'Selecione a fatura' : 'Selecione o cartão primeiro' }}</option>
-                        <option v-for="opt in invoiceOptions" :key="opt.key" :value="opt.key">{{ invoiceOptionLabel(opt) }}</option>
-                     </select>
+                       :placeholder="form.credit_card_id ? 'Selecione a fatura' : 'Selecione o cartão primeiro'"
+                     />
                 </div>
 
                 <!-- Tags -->
@@ -394,6 +393,8 @@ import { useToast } from '@/composables/useToast';
 import { useAuth } from '@/composables/useAuth';
 import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
 import CreditCardPicker from '@/components/financial/CreditCardPicker.vue';
+import InvoicePicker from '@/components/financial/InvoicePicker.vue';
+import { closingDate, invoiceKey, type InvoicePickerOption } from '@/utils/invoicePicker';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
@@ -521,33 +522,22 @@ const formatCurrencyShort = (value: number) => {
 };
 
 
-interface InvoiceOption {
-    key: string;
-    month: number;
-    year: number;
-    id: string | null;
-    status: string | null;
-    total_amount: number | null;
-}
+type InvoiceOption = InvoicePickerOption;
 
 const invoiceOptions = ref<InvoiceOption[]>([]);
+// Fatura aberta de hoje (destaque "Fatura atual") e a que corresponde à data
+// da compra ("desta compra") — mesma regra do banco
+// (compute_invoice_period_for_card), sem criar fatura.
+const currentInvoiceKey = ref<string | null>(null);
+const suggestedInvoiceKey = ref<string | null>(null);
 const selectedInvoiceKey = ref('');
 const pendingConfirmClosedInvoice = ref(false);
 const confirmedClosedInvoice = ref(false);
-
-const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 const invoiceStatusLabel = (status: string | null) => {
     if (status === 'closed') return 'fechada';
     if (status === 'paid') return 'paga';
     return 'aberta';
-};
-
-const invoiceOptionLabel = (opt: InvoiceOption) => {
-    const base = `${MONTH_NAMES[opt.month - 1]}/${opt.year}`;
-    if (!opt.id) return `${base} — nova fatura`;
-    const amount = opt.total_amount != null ? ` · ${formatCurrencyShort(opt.total_amount)}` : '';
-    return `${base} — ${invoiceStatusLabel(opt.status)}${amount}`;
 };
 
 const selectedInvoiceOption = computed(() => invoiceOptions.value.find(o => o.key === selectedInvoiceKey.value) || null);
@@ -556,55 +546,96 @@ const selectedInvoiceStatusLabel = computed(() => invoiceStatusLabel(selectedInv
 // Janela de 12 meses pra trás / 12 pra frente relativa a HOJE (não à data
 // escolhida no form) — busca as faturas já existentes desse cartão e monta
 // as 25 opções, marcando "nova fatura" onde ainda não existe.
+const invoicePeriodKey = async (cardId: string, isoDate: string): Promise<string | null> => {
+    const { data, error } = await supabase.rpc('compute_invoice_period_for_card', { p_card_id: cardId, p_date: isoDate.slice(0, 10) });
+    const row = Array.isArray(data) ? data[0] : data;
+    if (error || !row?.out_month) return null;
+    return invoiceKey(row.out_year, row.out_month);
+};
+
+type InvoiceRow = { id: string; month: number; year: number; status: string | null; total_amount: number | null; due_date: string | null };
+
+const toOption = (month: number, year: number, inv: InvoiceRow | null | undefined, counts: Map<string, number>): InvoiceOption => {
+    const card = creditCards.value.find(c => c.id === form.value.credit_card_id) as Parameters<typeof closingDate>[0];
+    const due = inv?.due_date ? inv.due_date.slice(0, 10) : null;
+    return {
+        key: invoiceKey(year, month),
+        month,
+        year,
+        id: inv?.id ?? null,
+        status: inv?.status ?? null,
+        total_amount: inv?.total_amount ?? null,
+        due_date: due,
+        closing_date: closingDate(card, year, month, due),
+        count: inv?.id ? counts.get(inv.id) ?? 0 : 0,
+    };
+};
+
+// Garante que a fatura (mês/ano) esteja na lista — sugestão por data antiga
+// ou fatura da transação editada fora da janela de 25 meses.
+const ensureInvoiceOption = async (cardId: string, key: string) => {
+    if (invoiceOptions.value.some(o => o.key === key)) return;
+    const [year, month] = key.split('-').map(Number);
+    const { data: inv } = await supabase
+        .from('invoices')
+        .select('id, month, year, status, total_amount, due_date')
+        .eq('credit_card_id', cardId).eq('month', month).eq('year', year)
+        .maybeSingle();
+    let counts = new Map<string, number>();
+    if (inv?.id) {
+        const { count } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('invoice_id', inv.id);
+        counts = new Map([[inv.id, count ?? 0]]);
+    }
+    if (form.value.credit_card_id !== cardId || invoiceOptions.value.some(o => o.key === key)) return;
+    invoiceOptions.value = [...invoiceOptions.value, toOption(month, year, inv as InvoiceRow | null, counts)];
+};
+
+// Janela de 12 meses pra trás / 12 pra frente relativa a HOJE — busca as
+// faturas já existentes desse cartão (com vencimento, total e quantos
+// lançamentos) e monta as 25 opções, marcando "nova" onde ainda não existe.
 const loadInvoiceOptions = async (cardId: string | null, preselectInvoiceId?: string | null) => {
     invoiceOptions.value = [];
     selectedInvoiceKey.value = '';
+    currentInvoiceKey.value = null;
+    suggestedInvoiceKey.value = null;
     if (!cardId) return;
 
     const { data } = await supabase
         .from('invoices')
-        .select('id, month, year, status, total_amount')
+        .select('id, month, year, status, total_amount, due_date')
         .eq('credit_card_id', cardId);
-    const existing = new Map((data || []).map((inv: any) => [`${inv.year}-${inv.month}`, inv]));
+    const rows = (data || []) as InvoiceRow[];
+    const existing = new Map(rows.map((inv) => [invoiceKey(inv.year, inv.month), inv]));
 
     const today = new Date();
-    const options: InvoiceOption[] = [];
+    const windowKeys: { month: number; year: number }[] = [];
     for (let offset = -12; offset <= 12; offset++) {
         const d = new Date(today.getFullYear(), today.getMonth() + offset, 1);
-        const month = d.getMonth() + 1;
-        const year = d.getFullYear();
-        const key = `${year}-${month}`;
-        const inv = existing.get(key);
-        options.push({
-            key,
-            month,
-            year,
-            id: inv?.id ?? null,
-            status: inv?.status ?? null,
-            total_amount: inv?.total_amount ?? null,
-        });
+        windowKeys.push({ month: d.getMonth() + 1, year: d.getFullYear() });
     }
+
+    // Quantos lançamentos em cada fatura da janela (só ids — leve).
+    const windowIds = windowKeys.map(k => existing.get(invoiceKey(k.year, k.month))?.id).filter((id): id is string => !!id);
+    const counts = new Map<string, number>();
+    if (windowIds.length) {
+        const { data: txs } = await supabase.from('transactions').select('invoice_id').in('invoice_id', windowIds).limit(10000);
+        for (const t of (txs || []) as { invoice_id: string }[]) counts.set(t.invoice_id, (counts.get(t.invoice_id) ?? 0) + 1);
+    }
+    if (form.value.credit_card_id !== cardId) return; // trocou de cartão no meio
+
+    const options: InvoiceOption[] = windowKeys.map(k => toOption(k.month, k.year, existing.get(invoiceKey(k.year, k.month)), counts));
 
     // Transação sendo editada pode ter fatura fora da janela de 25 meses
     // (caso raro) — injeta como opção extra pra não desaparecer do form.
     if (preselectInvoiceId && !options.some(o => o.id === preselectInvoiceId)) {
-        const { data: outlier } = await supabase
-            .from('invoices')
-            .select('id, month, year, status, total_amount')
-            .eq('id', preselectInvoiceId)
-            .maybeSingle();
+        const outlier = rows.find(r => r.id === preselectInvoiceId);
         if (outlier) {
-            options.unshift({
-                key: `${outlier.year}-${outlier.month}`,
-                month: outlier.month,
-                year: outlier.year,
-                id: outlier.id,
-                status: outlier.status,
-                total_amount: outlier.total_amount,
-            });
+            const { count } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('invoice_id', outlier.id);
+            options.unshift(toOption(outlier.month, outlier.year, outlier, new Map([[outlier.id, count ?? 0]])));
         }
     }
 
+    currentInvoiceKey.value = await invoicePeriodKey(cardId, new Date().toLocaleDateString('en-CA'));
     invoiceOptions.value = options;
     if (preselectInvoiceId) {
         const match = options.find(o => o.id === preselectInvoiceId);
@@ -624,16 +655,13 @@ const loadInvoiceOptions = async (cardId: string | null, preselectInvoiceId?: st
             } else {
                 const { data: current } = await supabase
                     .from('invoices')
-                    .select('id, month, year, status, total_amount')
+                    .select('id, month, year, status, total_amount, due_date')
                     .eq('id', currentInvoiceId)
                     .maybeSingle();
                 if (current) {
-                    const key = `${current.year}-${current.month}`;
-                    invoiceOptions.value = [
-                        { key, month: current.month, year: current.year, id: current.id, status: current.status, total_amount: current.total_amount },
-                        ...invoiceOptions.value,
-                    ];
-                    selectedInvoiceKey.value = key;
+                    const option = toOption(current.month, current.year, current as InvoiceRow, new Map());
+                    invoiceOptions.value = [option, ...invoiceOptions.value];
+                    selectedInvoiceKey.value = option.key;
                 }
             }
         }
@@ -1285,6 +1313,22 @@ watch(() => form.value.type, () => {
 watch(selectedInvoiceKey, () => {
     pendingConfirmClosedInvoice.value = false;
     confirmedClosedInvoice.value = false;
+});
+
+// "Fatura desta compra": a que corresponde à data (efetivada) ou ao
+// vencimento (pendente) — só sugere; quem troca é o usuário ("Usar essa").
+const purchaseDate = computed(() => ((form.value.done ? form.value.date : form.value.due_date || form.value.date) || '').slice(0, 10));
+let suggestionRequest = 0;
+watch([purchaseDate, () => form.value.credit_card_id, () => invoiceOptions.value.length], async ([date, cardId]) => {
+    const request = ++suggestionRequest;
+    if (!cardId || !date || !invoiceOptions.value.length) {
+        suggestedInvoiceKey.value = null;
+        return;
+    }
+    const key = await invoicePeriodKey(cardId, date);
+    if (request !== suggestionRequest) return;
+    if (key) await ensureInvoiceOption(cardId, key);
+    if (request === suggestionRequest) suggestedInvoiceKey.value = key;
 });
 
 watch(() => props.initialType, (newType) => {
