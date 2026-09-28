@@ -170,6 +170,10 @@
                     class="menu-item-text"
                     >{{ item.name }}</span
                   >
+                  <span
+                    v-if="item.dest?.badge === 'bankFeed' && bankFeedCounts.pending && !isItemActive(item) && isFull"
+                    class="ml-auto rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950"
+                  >{{ bankFeedCounts.pending }}</span>
                 </router-link>
                 <!-- Abas do destino ativo (ex.: Lançamentos → Extrato, Receitas...)
                      aparecem como subitens; no celular o título da tela vira
@@ -192,6 +196,7 @@
                     >
                       <VIcon :name="tab.icon" class="size-3.5 shrink-0" />
                       {{ tab.label }}
+                      <span v-if="tab.badge === 'bankFeed' && bankFeedCounts.pending" class="ml-auto rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950">{{ bankFeedCounts.pending }}</span>
                     </router-link>
                   </li>
                 </ul>
@@ -301,7 +306,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from 'pinia';
@@ -309,6 +314,7 @@ import { storeToRefs } from 'pinia';
 import { ChevronDownIcon, HorizontalDots } from "../../icons";
 import { useSidebar } from "@/composables/useSidebar";
 import { PRIMARY_DESTINATIONS, MORE_DESTINATIONS, pathMatches, destinationMatches, findDestination, findActiveTab } from "@/navigation/sections";
+import { useBankFeedCounts } from "@/composables/useBankFeed";
 import WorkspaceSwitcher from "./header/WorkspaceSelector.vue";
 import SearchBar from "./header/SearchBar.vue";
 import UserMenu from "./header/UserMenu.vue";
@@ -317,6 +323,10 @@ import NotificationMenu from "./header/NotificationMenu.vue";
 const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
+
+// Contador de Lançamentos › A conferir (Open Finance).
+const { counts: bankFeedCounts, refresh: refreshBankFeedCounts } = useBankFeedCounts();
+watch(() => currentWorkspace.value?.id, (id) => refreshBankFeedCounts(id), { immediate: true });
 
 const { isExpanded, isMobileOpen, isHovered, openSubmenu, navScrollTop, toggleSidebar } = useSidebar();
 

@@ -6,6 +6,8 @@ export interface SectionTab {
   label: string
   icon: string
   path: string
+  /** Mostra o contador de "A conferir" (Open Finance) ao lado. */
+  badge?: 'bankFeed'
 }
 
 export interface NavDestination {
@@ -14,6 +16,7 @@ export interface NavDestination {
   shortName?: string
   icon: string
   path: string
+  badge?: 'bankFeed'
   /** Telas que viram abas dentro deste destino. */
   tabs?: SectionTab[]
 }
@@ -24,11 +27,13 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
     name: 'Lançamentos',
     icon: 'md-receiptlong',
     path: '/transactions/statement',
+    badge: 'bankFeed',
     tabs: [
       { label: 'Extrato', icon: 'fa-file-alt', path: '/transactions/statement' },
       { label: 'Receitas', icon: 'fa-plus-circle', path: '/transactions/income' },
       { label: 'Despesas', icon: 'fa-minus-circle', path: '/transactions/expense' },
       { label: 'Transferências', icon: 'fa-exchange-alt', path: '/transactions/transfer' },
+      { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'bankFeed' },
       // Importar fica fora enquanto a tela está sem manutenção; a rota
       // /transactions/import continua acessível pela URL.
     ],

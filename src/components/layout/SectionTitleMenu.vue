@@ -31,6 +31,7 @@
       >
         <VIcon :name="tab.icon" class="size-4 shrink-0" />
         {{ tab.label }}
+        <span v-if="tab.badge === 'bankFeed' && bankFeedCounts.pending" class="ml-auto rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950">{{ bankFeedCounts.pending }}</span>
       </router-link>
     </div>
 
@@ -44,6 +45,7 @@
       >
         <VIcon :name="tab.icon" class="size-4 shrink-0" />
         {{ tab.label }}
+        <span v-if="tab.badge === 'bankFeed' && bankFeedCounts.pending" class="ml-auto rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950">{{ bankFeedCounts.pending }}</span>
       </router-link>
     </ActionSheet>
   </div>
@@ -53,6 +55,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import ActionSheet from '@/components/common/ActionSheet.vue'
 import type { SectionTab } from '@/navigation/sections'
+import { useBankFeedCounts } from '@/composables/useBankFeed'
 
 const props = defineProps<{
   title: string
@@ -62,6 +65,7 @@ const props = defineProps<{
 }>()
 
 const open = ref(false)
+const { counts: bankFeedCounts } = useBankFeedCounts()
 const rootRef = ref<HTMLElement | null>(null)
 
 const itemClass = (tab: SectionTab) => [

@@ -57,6 +57,7 @@ const groups = [
       { name: "Inteligência artificial", description: "Chave e modelos usados pelo Cato", path: "/settings/openrouter", icon: "md-psychology" },
       { name: "Telegram", description: "Falar com o Cato pelo Telegram", path: "/settings/telegram", icon: "md-send" },
       { name: "Integrações (MCP)", description: "Tokens pra Claude e outros clientes", path: "/settings/mcp", icon: "md-router" },
+      { name: "Open Finance", description: "Conexão com bancos pelo Pluggy", path: "/settings/pluggy", icon: "md-accountbalance" },
     ],
   },
 ];

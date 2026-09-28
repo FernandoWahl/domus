@@ -1,0 +1,406 @@
+<template>
+  <AdminLayout>
+    <PageBreadcrumb :pageTitle="currentPageTitle">
+      <template #actions>
+        <button
+          v-if="items.length"
+          type="button"
+          class="inline-flex h-11 items-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
+          :disabled="fetchingBank"
+          @click="fetchFromBank"
+        >
+          <VIcon name="fa-sync-alt" :class="['size-3.5', fetchingBank ? 'animate-spin' : '']" />
+          <span class="hidden sm:inline">{{ fetchingBank ? 'Buscando…' : 'Buscar no banco agora' }}</span>
+        </button>
+      </template>
+    </PageBreadcrumb>
+
+    <PageCard bare>
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <FilterPillSelector v-model="filter" sheet-title="Mostrar" :options="filterOptions" />
+        <select
+          v-if="bankAccounts.length > 1"
+          v-model="accountFilter"
+          class="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+          aria-label="Conta do banco"
+        >
+          <option :value="null">Todas as contas do banco</option>
+          <option v-for="a in bankAccounts" :key="a.id" :value="a.id">{{ a.label }}</option>
+        </select>
+      </div>
+
+      <!-- Lote -->
+      <div
+        v-if="selected.size && filter !== 'changed' && filter !== 'decided'"
+        class="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-800"
+      >
+        <strong class="text-gray-800 dark:text-white/90">{{ selected.size }} selecionado{{ selected.size > 1 ? 's' : '' }}</strong>
+        <span class="text-gray-500 dark:text-gray-400">· {{ formatCurrency(selectedTotal) }}</span>
+        <span class="flex-1"></span>
+        <button v-if="filter === 'ignored'" type="button" class="h-9 rounded-lg border border-gray-300 px-3 font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="bulkBusy" @click="restoreSelected">Voltar pra a conferir</button>
+        <template v-else>
+          <button type="button" class="h-9 rounded-lg border border-gray-300 px-3 font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="bulkBusy" @click="runBulk('ignore')">Ignorar</button>
+          <button type="button" class="h-9 rounded-lg bg-brand-500 px-3 font-semibold text-gray-950 disabled:opacity-50" :disabled="bulkBusy" @click="runBulk('import_suggested')">
+            Importar com as sugestões
+          </button>
+        </template>
+      </div>
+
+      <LoadingSpinner v-if="loading" />
+
+      <EmptyState
+        v-else-if="!items.length"
+        icon="md-accountbalance"
+        title="Nenhum banco conectado"
+        description="Conecte um banco em Configurações › Open Finance. O que chegar do banco aparece aqui pra você decidir."
+        action-label="Abrir Open Finance"
+        :on-action="() => router.push('/settings/pluggy')"
+      />
+
+      <EmptyState
+        v-else-if="!entries.length"
+        icon="fa-check-circle"
+        :title="emptyTitle"
+        :description="filter === 'pending' ? 'Quando o banco mandar lançamentos novos, eles aparecem aqui.' : undefined"
+      />
+
+      <div v-else class="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800">
+        <template v-for="group in groups" :key="group.day">
+          <div class="flex items-center justify-between bg-gray-50 px-4 py-2 text-xs font-semibold text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">
+            <span>{{ group.label }}</span>
+            <span>{{ group.entries.length }}</span>
+          </div>
+          <div
+            v-for="e in group.entries"
+            :key="e.id"
+            class="flex flex-col gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-800 md:flex-row md:items-center md:gap-3"
+          >
+            <div class="flex min-w-0 flex-1 items-center gap-3">
+              <input
+                v-if="selectable"
+                type="checkbox"
+                class="size-4 shrink-0 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800"
+                :checked="selected.has(e.id)"
+                :aria-label="`Selecionar ${entryTitle(e)}`"
+                @change="toggle(e.id)"
+              />
+              <BankLogo :entry="e" />
+              <button type="button" class="min-w-0 flex-1 text-left" @click="open(e)">
+                <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90">{{ entryTitle(e) }}</p>
+                <p class="truncate text-xs text-gray-500 dark:text-gray-400">
+                  {{ bankAccountName(e) }} · {{ formatTime(e.date) }}
+                  <template v-if="e.installment_total"> · parcela {{ e.installment_number }}/{{ e.installment_total }}</template>
+                  <template v-if="e.bank_status === 'PENDING'"> · pendente</template>
+                </p>
+              </button>
+              <span :class="['whitespace-nowrap text-sm font-semibold md:hidden', e.direction === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500']">
+                {{ e.direction === 'in' ? '+' : '−' }} {{ formatCurrency(e.amount) }}
+              </span>
+            </div>
+
+            <div class="flex min-w-0 flex-wrap items-center gap-1.5 md:w-[38%]">
+              <template v-if="filter === 'changed' || e.bank_change">
+                <span class="rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-600 dark:text-red-300">
+                  {{ e.bank_change === 'deleted' ? 'Sumiu do banco' : 'Mudou no banco' }}
+                </span>
+              </template>
+              <template v-else-if="e.status === 'pending'">
+                <span class="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">{{ destinationName(e) }}</span>
+                <span
+                  :class="['rounded-md border border-dashed px-2 py-0.5 text-xs', e.suggested_category_id ? 'border-gray-400 text-gray-700 dark:text-gray-300' : 'border-brand-500 text-brand-600 dark:text-brand-400']"
+                >{{ categoryName(e.suggested_category_id) ?? 'Sem categoria' }}</span>
+                <span v-if="e.suggested_match_id" class="rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-300">Possível duplicado</span>
+              </template>
+              <template v-else>
+                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ STATUS_LABEL[e.status] }}</span>
+              </template>
+            </div>
+
+            <span :class="['hidden w-28 whitespace-nowrap text-right text-sm font-semibold md:block', e.direction === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500']">
+              {{ e.direction === 'in' ? '+' : '−' }} {{ formatCurrency(e.amount) }}
+            </span>
+
+            <div class="flex shrink-0 justify-end gap-1.5 md:w-48">
+              <template v-if="filter === 'changed'">
+                <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'dismiss_change')">Manter</button>
+                <button v-if="e.bank_change === 'updated'" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="act(e, 'apply_change')">Atualizar</button>
+              </template>
+              <template v-else-if="e.status === 'pending'">
+                <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="open(e)">Abrir</button>
+                <button v-if="!e.suggested_match_id && canQuickImport(e)" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="quickImport(e)">Importar</button>
+              </template>
+              <template v-else-if="e.status === 'ignored'">
+                <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'restore')">Voltar</button>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+      <p v-if="filter === 'pending' && entries.length" class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+        Categoria tracejada é sugestão (regra); vira definitiva ao importar. "Importar com as sugestões" pula quem está sem categoria, sem conta vinculada ou com possível duplicado.
+      </p>
+    </PageCard>
+
+    <BankFeedDecisionModal
+      :entry="current"
+      :position="currentIndex + 1"
+      :total="filter === 'pending' || filter === 'duplicates' ? entries.length : 0"
+      :accounts="accountsList"
+      :cards="cardsList"
+      :categories="categoriesList"
+      :tags="tagsList"
+      @close="current = null"
+      @skip="openNext(current?.id)"
+      @decided="onDecided"
+    />
+  </AdminLayout>
+</template>
+
+<script setup lang="ts">
+import { computed, defineComponent, h, onMounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { storeToRefs } from 'pinia';
+import AdminLayout from '@/components/layout/AdminLayout.vue';
+import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
+import PageCard from '@/components/ui/PageCard.vue';
+import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
+import EmptyState from '@/components/ui/EmptyState.vue';
+import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
+import BankFeedDecisionModal from '@/components/financial/BankFeedDecisionModal.vue';
+import { supabase } from '@/lib/supabase';
+import { useWorkspaceStore } from '@/stores/workspace';
+import { useNotification } from '@/composables/useNotification';
+import { callEdgeFunction } from '@/composables/useEdgeFunction';
+import {
+  bulkEntries, entryTitle, fetchBankFeed, importEntry, setEntryStatus, useBankFeedCounts,
+  type BankFeedEntry, type BankFeedFilter,
+} from '@/composables/useBankFeed';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const currentPageTitle = 'A conferir';
+const router = useRouter();
+const { currentWorkspace } = storeToRefs(useWorkspaceStore());
+const { success, error: notifyError } = useNotification();
+const { counts, refresh: refreshCounts } = useBankFeedCounts();
+
+const STATUS_LABEL: Record<string, string> = { imported: 'Importado', linked: 'Vinculado', ignored: 'Ignorado', pending: 'A conferir' };
+
+const filter = ref<BankFeedFilter>('pending');
+const accountFilter = ref<string | null>(null);
+const entries = ref<BankFeedEntry[]>([]);
+const loading = ref(true);
+const fetchingBank = ref(false);
+const bulkBusy = ref(false);
+const selected = ref(new Set<string>());
+const current = ref<BankFeedEntry | null>(null);
+
+const items = ref<any[]>([]);
+const bankAccounts = ref<{ id: string; label: string }[]>([]);
+const accountsList = ref<any[]>([]);
+const cardsList = ref<any[]>([]);
+const categoriesList = ref<any[]>([]);
+const tagsList = ref<any[]>([]);
+
+const filterOptions = computed(() => [
+  { value: 'pending', label: 'A conferir', count: counts.value.pending },
+  { value: 'duplicates', label: 'Possível duplicado', count: counts.value.duplicates },
+  { value: 'changed', label: 'Mudou no banco', count: counts.value.changed },
+  { value: 'decided', label: 'Decididos' },
+  { value: 'ignored', label: 'Ignorados' },
+]);
+const emptyTitle = computed(() => ({
+  pending: 'Tudo conferido',
+  duplicates: 'Nenhum possível duplicado',
+  changed: 'Nada mudou no banco',
+  decided: 'Nada decidido ainda',
+  ignored: 'Nada ignorado',
+}[filter.value]));
+const selectable = computed(() => ['pending', 'duplicates', 'ignored'].includes(filter.value));
+const currentIndex = computed(() => Math.max(0, entries.value.findIndex((e) => e.id === current.value?.id)));
+const selectedTotal = computed(() => entries.value.filter((e) => selected.value.has(e.id)).reduce((s, e) => s + Number(e.amount), 0));
+
+const groups = computed(() => {
+  const map = new Map<string, BankFeedEntry[]>();
+  for (const e of entries.value) {
+    const day = new Date(e.date).toLocaleDateString('sv-SE');
+    if (!map.has(day)) map.set(day, []);
+    map.get(day)!.push(e);
+  }
+  return [...map.entries()].map(([day, list]) => ({ day, label: dayLabel(day), entries: list }));
+});
+
+const loadLists = async () => {
+  const ws = currentWorkspace.value?.id;
+  if (!ws) return;
+  const [its, pas, accs, cards, cats, tags] = await Promise.all([
+    supabase.from('pluggy_items').select('id, pluggy_item_id, connector_name').eq('workspace_id', ws),
+    supabase.from('pluggy_accounts').select('id, name, number, kind, enabled, pluggy_items(connector_name)').eq('workspace_id', ws),
+    supabase.from('accounts').select('id, name, archived, institutions(logo_base64)').eq('workspace_id', ws).order('name'),
+    supabase.from('credit_cards').select('id, name, brand, last_4_digits, archived').eq('workspace_id', ws).order('name'),
+    supabase.from('categories_resolved').select('*').eq('workspace_id', ws).order('name'),
+    supabase.from('tags').select('id, name, color').eq('workspace_id', ws).order('name'),
+  ]);
+  items.value = its.data ?? [];
+  bankAccounts.value = (pas.data ?? []).map((a: any) => ({
+    id: a.id,
+    label: [a.pluggy_items?.connector_name, a.name].filter(Boolean).join(' · '),
+  }));
+  accountsList.value = accs.data ?? [];
+  cardsList.value = cards.data ?? [];
+  categoriesList.value = cats.data ?? [];
+  tagsList.value = tags.data ?? [];
+};
+
+const loadEntries = async () => {
+  const ws = currentWorkspace.value?.id;
+  if (!ws) return;
+  loading.value = true;
+  try {
+    entries.value = await fetchBankFeed(ws, filter.value, accountFilter.value);
+    selected.value = new Set();
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível carregar A conferir.');
+  } finally {
+    loading.value = false;
+  }
+};
+
+const reload = async () => {
+  await Promise.all([loadEntries(), refreshCounts(currentWorkspace.value?.id, true)]);
+};
+
+const fetchFromBank = async () => {
+  fetchingBank.value = true;
+  let inserted = 0;
+  try {
+    for (const it of items.value) {
+      const r = await callEdgeFunction<{ inserted: number }>('pluggy-sync', { itemId: it.pluggy_item_id, workspaceId: currentWorkspace.value?.id });
+      inserted += r.inserted ?? 0;
+    }
+    success('Pronto', inserted ? `${inserted} lançamento(s) novo(s) do banco.` : 'Nada novo no banco.');
+    await reload();
+  } catch (err: unknown) {
+    notifyError('Erro ao buscar no banco', err instanceof Error ? err.message : 'Tente de novo.');
+  } finally {
+    fetchingBank.value = false;
+  }
+};
+
+const toggle = (id: string) => {
+  const next = new Set(selected.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  selected.value = next;
+};
+
+const runBulk = async (action: 'import_suggested' | 'ignore') => {
+  bulkBusy.value = true;
+  try {
+    const r = await bulkEntries([...selected.value], action);
+    const verb = action === 'ignore' ? 'ignorado(s)' : 'importado(s)';
+    success('Pronto', `${r.done} ${verb}${r.skipped ? ` · ${r.skipped} pulado(s) — abra pra decidir` : ''}.`);
+    await reload();
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível concluir.');
+  } finally {
+    bulkBusy.value = false;
+  }
+};
+
+const restoreSelected = async () => {
+  bulkBusy.value = true;
+  try {
+    for (const id of selected.value) await setEntryStatus(id, 'restore');
+    await reload();
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível concluir.');
+  } finally {
+    bulkBusy.value = false;
+  }
+};
+
+const act = async (e: BankFeedEntry, action: 'restore' | 'dismiss_change' | 'apply_change') => {
+  try {
+    await setEntryStatus(e.id, action);
+    await reload();
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível concluir.');
+  }
+};
+
+const canQuickImport = (e: BankFeedEntry) =>
+  !!e.suggested_category_id && !!(e.pluggy_accounts?.account_id || e.pluggy_accounts?.credit_card_id);
+
+const quickImport = async (e: BankFeedEntry) => {
+  try {
+    await importEntry(e.id, {});
+    entries.value = entries.value.filter((x) => x.id !== e.id);
+    refreshCounts(currentWorkspace.value?.id, true);
+  } catch (err: unknown) {
+    notifyError('Erro ao importar', err instanceof Error ? err.message : 'Tente de novo.');
+  }
+};
+
+const open = (e: BankFeedEntry) => {
+  current.value = e;
+};
+
+const openNext = (fromId?: string) => {
+  const idx = entries.value.findIndex((e) => e.id === fromId);
+  const rest = entries.value.filter((e) => e.id !== fromId);
+  current.value = rest.length ? rest[Math.min(Math.max(idx, 0), rest.length - 1)] : null;
+};
+
+const onDecided = (entryId: string) => {
+  const idx = entries.value.findIndex((e) => e.id === entryId);
+  entries.value = entries.value.filter((e) => e.id !== entryId);
+  refreshCounts(currentWorkspace.value?.id, true);
+  const stay = filter.value === 'pending' || filter.value === 'duplicates';
+  current.value = stay && entries.value.length ? entries.value[Math.min(Math.max(idx, 0), entries.value.length - 1)] : null;
+};
+
+const categoryName = (id: string | null) => (id ? categoriesList.value.find((c) => c.id === id)?.name ?? null : null);
+const destinationName = (e: BankFeedEntry) => {
+  const pa = e.pluggy_accounts;
+  if (pa?.credit_card_id) return cardsList.value.find((c) => c.id === pa.credit_card_id)?.name ?? 'Cartão';
+  if (pa?.account_id) return accountsList.value.find((a) => a.id === pa.account_id)?.name ?? 'Conta';
+  return 'Escolher conta';
+};
+const bankAccountName = (e: BankFeedEntry) => e.pluggy_accounts?.name || e.pluggy_accounts?.pluggy_items?.connector_name || 'Banco';
+
+const formatCurrency = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0);
+const formatTime = (v: string) => new Date(v).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dayLabel = (day: string) => {
+  const today = new Date().toLocaleDateString('sv-SE');
+  const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString('sv-SE');
+  const d = new Date(`${day}T12:00:00`);
+  const base = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  if (day === today) return `Hoje, ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+  if (day === yesterday) return `Ontem, ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`;
+  return base.charAt(0).toUpperCase() + base.slice(1);
+};
+
+const BankLogo = defineComponent({
+  props: { entry: { type: Object as () => BankFeedEntry, required: true } },
+  setup(p) {
+    return () => {
+      const item = p.entry.pluggy_accounts?.pluggy_items;
+      if (item?.connector_image_url) {
+        return h('img', { src: item.connector_image_url, alt: '', class: 'size-9 shrink-0 rounded-lg bg-white object-contain p-1' });
+      }
+      return h('span', { class: 'flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-xs font-bold text-gray-700 dark:bg-gray-700 dark:text-gray-200' }, (item?.connector_name ?? 'Bc').slice(0, 2));
+    };
+  },
+});
+
+watch([filter, accountFilter], loadEntries);
+watch(currentWorkspace, async () => {
+  await loadLists();
+  await reload();
+});
+
+onMounted(async () => {
+  await loadLists();
+  await reload();
+});
+</script>

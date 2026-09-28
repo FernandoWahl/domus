@@ -14,10 +14,14 @@
         :to="dest.path"
         :aria-current="isActive(dest) ? 'page' : undefined"
         :class="[
-          'flex flex-col items-center justify-center gap-1 text-[11px]',
+          'relative flex flex-col items-center justify-center gap-1 text-[11px]',
           isActive(dest) ? 'font-semibold text-brand-500' : 'text-gray-500 dark:text-gray-400',
         ]"
       >
+        <span
+          v-if="dest.badge === 'bankFeed' && bankFeedCounts.pending"
+          class="absolute left-1/2 top-1.5 ml-2 rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950"
+        >{{ bankFeedCounts.pending }}</span>
         <VIcon :name="dest.icon" class="size-5" />
         {{ dest.shortName ?? dest.name }}
       </router-link>
@@ -74,6 +78,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ActionSheet from '@/components/common/ActionSheet.vue'
+import { useBankFeedCounts } from '@/composables/useBankFeed'
 import {
   MORE_DESTINATIONS,
   PRIMARY_DESTINATIONS,
@@ -83,6 +88,7 @@ import {
 
 const route = useRoute()
 const showMore = ref(false)
+const { counts: bankFeedCounts } = useBankFeedCounts()
 
 // Na barra cabem 4 destinos + "Mais": Casa vai pro "Mais" no celular.
 const barDestinations = PRIMARY_DESTINATIONS.slice(0, 4)
