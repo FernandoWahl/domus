@@ -16,7 +16,7 @@ import { useAuth } from './composables/useAuth'
 // Oh Vue Icons — Material Design e FontAwesome. Import seletivo (não
 // `import * as` do módulo inteiro): os pacotes md/fa juntos têm >10 mil
 // ícones — importar tudo inflava o bundle principal pra quase 7MB. Lista
-// abaixo é o conjunto exato usado hoje (ícones fixos no código + os 141
+// abaixo é o conjunto exato usado hoje (ícones fixos no código + os 213
 // oferecidos no seletor de ícone de categoria, src/assets/fontawesome_categories.json,
 // + defaults de categoria nas migrations). Ao usar um ícone `md-`/`fa-` novo,
 // adicione o export correspondente aqui.
@@ -51,6 +51,7 @@ import {
   MdTablet, MdTag, MdTheaters, MdTrain, MdTrendingdown, MdTrendingup,
   MdTune, MdTv, MdVaccines, MdVideocamoffRound, MdVisibility, MdVolunteeractivism, MdWarning,
   MdWatch, MdWindow, MdWinebar, MdWork, MdYard,
+  MdAutostories, MdBabychangingstation, MdBadge, MdBalance, MdBedroombaby, MdBlender, MdBolt, MdCelebration, MdChildcare, MdChildfriendly, MdChurch, MdCoffeemaker, MdCreditscore, MdCrib, MdDirectionsrun, MdEgg, MdElderly, MdElectricalservices, MdElectriccar, MdEmojifoodbeverage, MdEscalatorwarning, MdEvstation, MdFaceretouchingnatural, MdFitnesscenter, MdGasmeter, MdGroups, MdHiking, MdHotel, MdIron, MdLiquor, MdLivetv, MdLocalbar, MdLocalgrocerystore, MdLocalshipping, MdLoyalty, MdLuggage, MdMasks, MdMicrowave, MdPhotocamera, MdPolicy, MdPool, MdPregnantwoman, MdPropane, MdRamendining, MdSanitizer, MdSetmeal, MdShoppingbasket, MdSportsesports, MdSportsgymnastics, MdStorefront, MdTakeoutdining, MdTapas, MdTheatercomedy, MdToys, MdTwowheeler, MdWallet, MdWater, MdWaterdrop, MdWeekend, MdWifi,
 } from 'oh-vue-icons/icons/md'
 import {
   FaAppleAlt, FaBalanceScale, FaBan, FaBell, FaBolt, FaBox, FaBoxOpen,
@@ -94,6 +95,7 @@ addIcons(
   MdTablet, MdTag, MdTheaters, MdTrain, MdTrendingdown, MdTrendingup,
   MdTune, MdTv, MdVaccines, MdVideocamoffRound, MdVisibility, MdVolunteeractivism, MdWarning,
   MdWatch, MdWindow, MdWinebar, MdWork, MdYard,
+  MdAutostories, MdBabychangingstation, MdBadge, MdBalance, MdBedroombaby, MdBlender, MdBolt, MdCelebration, MdChildcare, MdChildfriendly, MdChurch, MdCoffeemaker, MdCreditscore, MdCrib, MdDirectionsrun, MdEgg, MdElderly, MdElectricalservices, MdElectriccar, MdEmojifoodbeverage, MdEscalatorwarning, MdEvstation, MdFaceretouchingnatural, MdFitnesscenter, MdGasmeter, MdGroups, MdHiking, MdHotel, MdIron, MdLiquor, MdLivetv, MdLocalbar, MdLocalgrocerystore, MdLocalshipping, MdLoyalty, MdLuggage, MdMasks, MdMicrowave, MdPhotocamera, MdPolicy, MdPool, MdPregnantwoman, MdPropane, MdRamendining, MdSanitizer, MdSetmeal, MdShoppingbasket, MdSportsesports, MdSportsgymnastics, MdStorefront, MdTakeoutdining, MdTapas, MdTheatercomedy, MdToys, MdTwowheeler, MdWallet, MdWater, MdWaterdrop, MdWeekend, MdWifi,
   FaAppleAlt, FaBalanceScale, FaBan, FaBell, FaBolt, FaBox, FaBoxOpen,
   FaCalculator, FaCalendarCheck, FaCalendarDay, FaCcAmex, FaCcMastercard, FaCcVisa, FaChartLine, FaChartPie, FaCheckCircle,
   FaClipboardList, FaCloudDownloadAlt, FaComments, FaCopy, FaCreditCard, FaDownload,

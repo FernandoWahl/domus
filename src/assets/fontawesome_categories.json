@@ -16,7 +16,15 @@
         { "icon": "md-payment", "name": "Pagamento" },
         { "icon": "md-requestquote", "name": "Orçamento" },
         { "icon": "md-pricechange", "name": "Preço" },
-        { "icon": "md-sell", "name": "Venda" }
+        { "icon": "md-sell", "name": "Venda" },
+        { "icon": "md-payments", "name": "Pagamentos" },
+        { "icon": "md-paid", "name": "Pago" },
+        { "icon": "md-wallet", "name": "Carteira Digital" },
+        { "icon": "md-showchart", "name": "Investimentos" },
+        { "icon": "md-creditscore", "name": "Score" },
+        { "icon": "md-loyalty", "name": "Fidelidade" },
+        { "icon": "md-redeem", "name": "Cashback" },
+        { "icon": "md-currencybitcoin", "name": "Cripto" }
       ]
     },
     {
@@ -33,7 +41,12 @@
         { "icon": "md-doorfront", "name": "Porta" },
         { "icon": "md-window", "name": "Janela" },
         { "icon": "md-stairs", "name": "Escada" },
-        { "icon": "md-roofing", "name": "Telhado" }
+        { "icon": "md-roofing", "name": "Telhado" },
+        { "icon": "md-weekend", "name": "Sofá" },
+        { "icon": "md-microwave", "name": "Micro-ondas" },
+        { "icon": "md-blender", "name": "Liquidificador" },
+        { "icon": "md-coffeemaker", "name": "Cafeteira" },
+        { "icon": "md-iron", "name": "Passar Roupa" }
       ]
     },
     {
@@ -50,7 +63,12 @@
         { "icon": "md-electricscooter", "name": "Patinete" },
         { "icon": "md-directionsboat", "name": "Barco" },
         { "icon": "md-localgasstation", "name": "Posto de Gasolina" },
-        { "icon": "md-carrepair", "name": "Oficina" }
+        { "icon": "md-carrepair", "name": "Oficina" },
+        { "icon": "md-electriccar", "name": "Carro Elétrico" },
+        { "icon": "md-evstation", "name": "Recarga Elétrica" },
+        { "icon": "md-twowheeler", "name": "Motocicleta" },
+        { "icon": "md-localshipping", "name": "Frete" },
+        { "icon": "md-luggage", "name": "Bagagem" }
       ]
     },
     {
@@ -69,7 +87,19 @@
         { "icon": "md-breakfastdining", "name": "Café da Manhã" },
         { "icon": "md-dinnerdining", "name": "Jantar" },
         { "icon": "md-lunchdining", "name": "Almoço" },
-        { "icon": "md-bakerydining", "name": "Padaria" }
+        { "icon": "md-bakerydining", "name": "Padaria" },
+        { "icon": "md-storefront", "name": "Feira" },
+        { "icon": "md-shoppingbasket", "name": "Cesta de Compras" },
+        { "icon": "md-localgrocerystore", "name": "Mercearia" },
+        { "icon": "md-egg", "name": "Ovos" },
+        { "icon": "md-setmeal", "name": "Peixaria" },
+        { "icon": "md-ramendining", "name": "Comida Oriental" },
+        { "icon": "md-takeoutdining", "name": "Marmita" },
+        { "icon": "md-deliverydining", "name": "Delivery" },
+        { "icon": "md-localbar", "name": "Bar" },
+        { "icon": "md-liquor", "name": "Bebidas" },
+        { "icon": "md-tapas", "name": "Petiscos" },
+        { "icon": "md-emojifoodbeverage", "name": "Chá" }
       ]
     },
     {
@@ -89,7 +119,14 @@
         { "icon": "md-museum", "name": "Museu" },
         { "icon": "md-festival", "name": "Festival" },
         { "icon": "md-nightlife", "name": "Vida Noturna" },
-        { "icon": "md-casino", "name": "Casino" }
+        { "icon": "md-casino", "name": "Casino" },
+        { "icon": "md-hotel", "name": "Hotel" },
+        { "icon": "md-theatercomedy", "name": "Comédia" },
+        { "icon": "md-livetv", "name": "TV ao Vivo" },
+        { "icon": "md-sportsesports", "name": "Videogame" },
+        { "icon": "md-autostories", "name": "Leitura" },
+        { "icon": "md-celebration", "name": "Festa" },
+        { "icon": "md-photocamera", "name": "Câmera" }
       ]
     },
     {
@@ -106,7 +143,10 @@
         { "icon": "md-bloodtype", "name": "Exame de Sangue" },
         { "icon": "md-emergency", "name": "Emergência" },
         { "icon": "md-medicalinformation", "name": "Dentista" },
-        { "icon": "md-localpharmacy", "name": "Farmácia" }
+        { "icon": "md-localpharmacy", "name": "Farmácia" },
+        { "icon": "md-medicalservices", "name": "Consulta" },
+        { "icon": "md-masks", "name": "Máscaras" },
+        { "icon": "md-monitorheart", "name": "Cardiologia" }
       ]
     },
     {
@@ -191,7 +231,63 @@
         { "icon": "md-spa", "name": "Massagem" },
         { "icon": "md-pets", "name": "Veterinário" },
         { "icon": "md-healthandsafety", "name": "Seguro" },
-        { "icon": "md-gavel", "name": "Jurídico" }
+        { "icon": "md-gavel", "name": "Jurídico" },
+        { "icon": "md-electricalservices", "name": "Eletricista" },
+        { "icon": "md-handyman", "name": "Reparos" },
+        { "icon": "md-policy", "name": "Apólice" },
+        { "icon": "md-balance", "name": "Advogado" },
+        { "icon": "md-badge", "name": "Documentos" }
+      ]
+    },
+    {
+      "name": "Contas da Casa",
+      "icons": [
+        { "icon": "md-water", "name": "Água" },
+        { "icon": "md-waterdrop", "name": "Conta de Água" },
+        { "icon": "md-bolt", "name": "Energia" },
+        { "icon": "md-propane", "name": "Gás de Botijão" },
+        { "icon": "md-gasmeter", "name": "Gás Encanado" },
+        { "icon": "md-wifi", "name": "Internet" },
+        { "icon": "md-router", "name": "Wi-Fi" },
+        { "icon": "md-phoneiphone", "name": "Celular" },
+        { "icon": "md-subscriptions", "name": "Assinaturas" },
+        { "icon": "md-apartment", "name": "Condomínio" },
+        { "icon": "md-receiptlong", "name": "Boleto" },
+        { "icon": "md-security", "name": "Seguro Residencial" }
+      ]
+    },
+    {
+      "name": "Família",
+      "icons": [
+        { "icon": "md-groups", "name": "Família" },
+        { "icon": "md-childcare", "name": "Criança" },
+        { "icon": "md-childfriendly", "name": "Carrinho de Bebê" },
+        { "icon": "md-crib", "name": "Berço" },
+        { "icon": "md-babychangingstation", "name": "Fraldas" },
+        { "icon": "md-bedroombaby", "name": "Quarto do Bebê" },
+        { "icon": "md-toys", "name": "Brinquedos" },
+        { "icon": "md-pregnantwoman", "name": "Gestação" },
+        { "icon": "md-escalatorwarning", "name": "Filhos" },
+        { "icon": "md-elderly", "name": "Idosos" },
+        { "icon": "md-school", "name": "Escola" },
+        { "icon": "md-pets", "name": "Pets" }
+      ]
+    },
+    {
+      "name": "Esporte e Bem-estar",
+      "icons": [
+        { "icon": "md-fitnesscenter", "name": "Academia" },
+        { "icon": "md-sportsgymnastics", "name": "Ginástica" },
+        { "icon": "md-pool", "name": "Natação" },
+        { "icon": "md-directionsrun", "name": "Corrida" },
+        { "icon": "md-hiking", "name": "Trilha" },
+        { "icon": "md-directionsbike", "name": "Ciclismo" },
+        { "icon": "md-spa", "name": "Massagem" },
+        { "icon": "md-faceretouchingnatural", "name": "Beleza" },
+        { "icon": "md-contentcut", "name": "Cabelo" },
+        { "icon": "md-soap", "name": "Higiene" },
+        { "icon": "md-sanitizer", "name": "Álcool em Gel" },
+        { "icon": "md-psychology", "name": "Terapia" }
       ]
     },
     {
@@ -212,7 +308,9 @@
         { "icon": "md-warning", "name": "Aviso" },
         { "icon": "md-error", "name": "Erro" },
         { "icon": "md-check", "name": "Confirmar" },
-        { "icon": "md-close", "name": "Fechar" }
+        { "icon": "md-close", "name": "Fechar" },
+        { "icon": "md-volunteeractivism", "name": "Doação" },
+        { "icon": "md-church", "name": "Igreja" }
       ]
     }
   ]
