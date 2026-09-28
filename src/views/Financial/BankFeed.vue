@@ -69,9 +69,28 @@
       />
 
       <div v-else class="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800">
+        <label v-if="selectable" class="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200">
+          <input
+            type="checkbox"
+            class="size-4 shrink-0 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800"
+            :checked="allSelected"
+            :indeterminate.prop="selected.size > 0 && !allSelected"
+            @change="toggleAll"
+          />
+          {{ allSelected ? 'Desmarcar todos' : `Selecionar todos (${entries.length})` }}
+        </label>
         <template v-for="group in groups" :key="group.day">
-          <div class="flex items-center justify-between bg-gray-50 px-4 py-2 text-xs font-semibold text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">
-            <span>{{ group.label }}</span>
+          <div class="flex items-center gap-3 bg-gray-50 px-4 py-2 text-xs font-semibold text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">
+            <input
+              v-if="selectable"
+              type="checkbox"
+              class="size-4 shrink-0 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800"
+              :checked="groupSelected(group.entries)"
+              :indeterminate.prop="groupPartial(group.entries)"
+              :aria-label="`Selecionar ${group.label}`"
+              @change="toggleGroup(group.entries)"
+            />
+            <span class="flex-1">{{ group.label }}</span>
             <span>{{ group.entries.length }}</span>
           </div>
           <!-- Até xl: nome e valor numa linha, etiquetas e botões embaixo.
@@ -292,6 +311,19 @@ const fetchFromBank = async () => {
   } finally {
     fetchingBank.value = false;
   }
+};
+
+const allSelected = computed(() => entries.value.length > 0 && entries.value.every((e) => selected.value.has(e.id)));
+const toggleAll = () => {
+  selected.value = allSelected.value ? new Set() : new Set(entries.value.map((e) => e.id));
+};
+const groupSelected = (list: BankFeedEntry[]) => list.every((e) => selected.value.has(e.id));
+const groupPartial = (list: BankFeedEntry[]) => !groupSelected(list) && list.some((e) => selected.value.has(e.id));
+const toggleGroup = (list: BankFeedEntry[]) => {
+  const next = new Set(selected.value);
+  const on = !groupSelected(list);
+  list.forEach((e) => (on ? next.add(e.id) : next.delete(e.id)));
+  selected.value = next;
 };
 
 const toggle = (id: string) => {
