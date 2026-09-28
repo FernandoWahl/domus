@@ -25,6 +25,8 @@
           <div class="flex justify-between gap-3"><dt class="text-gray-500">Conta no banco</dt><dd class="text-right text-gray-800 dark:text-gray-200">{{ bankAccountLabel }}</dd></div>
           <div class="flex justify-between gap-3"><dt class="text-gray-500">Situação</dt><dd class="text-gray-800 dark:text-gray-200">{{ entry.bank_status === 'PENDING' ? 'Pendente no banco' : 'Lançado' }}</dd></div>
           <div v-if="entry.installment_total" class="flex justify-between gap-3"><dt class="text-gray-500">Parcela</dt><dd class="text-gray-800 dark:text-gray-200">{{ entry.installment_number }}/{{ entry.installment_total }}</dd></div>
+          <div v-if="entry.installment_total_amount != null" class="flex justify-between gap-3"><dt class="text-gray-500">Valor total da compra</dt><dd class="text-gray-800 dark:text-gray-200">{{ formatCurrency(entry.installment_total_amount) }}</dd></div>
+          <div v-if="entry.purchase_date" class="flex justify-between gap-3"><dt class="text-gray-500">Data da compra</dt><dd class="text-gray-800 dark:text-gray-200">{{ formatDate(`${entry.purchase_date}T12:00:00`) }}</dd></div>
           <div v-if="entry.bank_category" class="flex justify-between gap-3"><dt class="text-gray-500">Categoria do banco</dt><dd class="text-right text-gray-800 dark:text-gray-200">{{ entry.bank_category }}</dd></div>
         </dl>
 

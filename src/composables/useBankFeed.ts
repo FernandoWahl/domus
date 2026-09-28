@@ -22,6 +22,8 @@ export interface BankFeedEntry {
   bank_status: 'PENDING' | 'POSTED' | null;
   installment_number: number | null;
   installment_total: number | null;
+  installment_total_amount: number | null;
+  purchase_date: string | null;
   status: BankFeedStatus;
   bank_change: 'updated' | 'deleted' | null;
   suggested_category_id: string | null;
@@ -48,7 +50,7 @@ export interface BankFeedCounts {
 
 const ENTRY_SELECT = `
   id, workspace_id, pluggy_account_row_id, pluggy_transaction_id, date, amount, direction, description,
-  merchant_name, bank_category, bank_status, installment_number, installment_total, status, bank_change,
+  merchant_name, bank_category, bank_status, installment_number, installment_total, installment_total_amount, purchase_date, status, bank_change,
   suggested_category_id, suggested_tag_ids, suggested_rule_id, suggested_match_id, transaction_id, decided_at,
   pluggy_accounts ( name, number, kind, account_id, credit_card_id, pluggy_items ( connector_name, connector_image_url ) )
 `;
@@ -129,3 +131,18 @@ export async function bulkEntries(entryIds: string[], action: 'import_suggested'
 // Texto do banco pra mostrar: estabelecimento quando veio, senão a descrição.
 export const entryTitle = (e: Pick<BankFeedEntry, 'merchant_name' | 'description'>) =>
   e.merchant_name || e.description || 'Lançamento do banco';
+
+// "parcela 2/6 de R$ 966,00 · compra em 12/07" (cartão parcelado).
+export function installmentLabel(e: Pick<BankFeedEntry, 'installment_number' | 'installment_total' | 'installment_total_amount' | 'purchase_date'>): string | null {
+  if (!e.installment_total) return null;
+  const parts = [`parcela ${e.installment_number ?? '?'}/${e.installment_total}`];
+  if (e.installment_total_amount != null) {
+    parts[0] += ` de ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(e.installment_total_amount)}`;
+  }
+  if (e.purchase_date) {
+    const [y, m, d] = e.purchase_date.split('-');
+    const sameYear = Number(y) === new Date().getFullYear();
+    parts.push(`compra em ${d}/${m}${sameYear ? '' : `/${y}`}`);
+  }
+  return parts.join(' · ');
+}

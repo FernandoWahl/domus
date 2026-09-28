@@ -16,12 +16,16 @@
     </PageBreadcrumb>
 
     <PageCard bare>
-      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <FilterPillSelector v-model="filter" sheet-title="Mostrar" :options="filterOptions" />
+      <!-- Filtros e seletor de conta só dividem a linha em tela larga (xl):
+           abaixo disso o seletor desce, senão era empurrado pra fora. -->
+      <div class="mb-4 flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
+          <FilterPillSelector v-model="filter" sheet-title="Mostrar" :options="filterOptions" />
+        </div>
         <select
           v-if="bankAccounts.length > 1"
           v-model="accountFilter"
-          class="h-10 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+          class="h-10 w-full min-w-0 rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 sm:w-auto sm:max-w-xs"
           aria-label="Conta do banco"
         >
           <option :value="null">Todas as contas do banco</option>
@@ -70,10 +74,12 @@
             <span>{{ group.label }}</span>
             <span>{{ group.entries.length }}</span>
           </div>
+          <!-- Até xl: nome e valor numa linha, etiquetas e botões embaixo.
+               xl+: tudo numa linha só (xl:contents solta o bloco de baixo). -->
           <div
             v-for="e in group.entries"
             :key="e.id"
-            class="flex flex-col gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-800 md:flex-row md:items-center md:gap-3"
+            class="flex flex-col gap-2 border-t border-gray-100 px-4 py-3 dark:border-gray-800 xl:flex-row xl:items-center xl:gap-3"
           >
             <div class="flex min-w-0 flex-1 items-center gap-3">
               <input
@@ -89,49 +95,51 @@
                 <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90">{{ entryTitle(e) }}</p>
                 <p class="truncate text-xs text-gray-500 dark:text-gray-400">
                   {{ bankAccountName(e) }} · {{ formatTime(e.date) }}
-                  <template v-if="e.installment_total"> · parcela {{ e.installment_number }}/{{ e.installment_total }}</template>
                   <template v-if="e.bank_status === 'PENDING'"> · pendente</template>
                 </p>
+                <p v-if="e.installment_total" class="truncate text-xs font-medium text-brand-600 dark:text-brand-400">{{ installmentLabel(e) }}</p>
               </button>
-              <span :class="['whitespace-nowrap text-sm font-semibold md:hidden', e.direction === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500']">
+              <span :class="['shrink-0 whitespace-nowrap text-sm font-semibold xl:hidden', e.direction === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500']">
                 {{ e.direction === 'in' ? '+' : '−' }} {{ formatCurrency(e.amount) }}
               </span>
             </div>
 
-            <div class="flex min-w-0 flex-wrap items-center gap-1.5 md:w-[38%]">
-              <template v-if="filter === 'changed' || e.bank_change">
-                <span class="rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-600 dark:text-red-300">
-                  {{ e.bank_change === 'deleted' ? 'Sumiu do banco' : 'Mudou no banco' }}
-                </span>
-              </template>
-              <template v-else-if="e.status === 'pending'">
-                <span class="rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">{{ destinationName(e) }}</span>
-                <span
-                  :class="['rounded-md border border-dashed px-2 py-0.5 text-xs', e.suggested_category_id ? 'border-gray-400 text-gray-700 dark:text-gray-300' : 'border-brand-500 text-brand-600 dark:text-brand-400']"
-                >{{ categoryName(e.suggested_category_id) ?? 'Sem categoria' }}</span>
-                <span v-if="e.suggested_match_id" class="rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-300">Possível duplicado</span>
-              </template>
-              <template v-else>
-                <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ STATUS_LABEL[e.status] }}</span>
-              </template>
-            </div>
+            <div class="flex min-w-0 flex-wrap items-center justify-between gap-2 xl:contents">
+              <div class="flex min-w-0 flex-wrap items-center gap-1.5 xl:w-[32%] xl:shrink-0">
+                <template v-if="filter === 'changed' || e.bank_change">
+                  <span class="rounded-full bg-red-500/10 px-2 py-0.5 text-xs font-semibold text-red-600 dark:text-red-300">
+                    {{ e.bank_change === 'deleted' ? 'Sumiu do banco' : 'Mudou no banco' }}
+                  </span>
+                </template>
+                <template v-else-if="e.status === 'pending'">
+                  <span class="max-w-full truncate rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-200">{{ destinationName(e) }}</span>
+                  <span
+                    :class="['max-w-full truncate rounded-md border border-dashed px-2 py-0.5 text-xs', e.suggested_category_id ? 'border-gray-400 text-gray-700 dark:text-gray-300' : 'border-brand-500 text-brand-600 dark:text-brand-400']"
+                  >{{ categoryName(e.suggested_category_id) ?? 'Sem categoria' }}</span>
+                  <span v-if="e.suggested_match_id" class="rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-300">Possível duplicado</span>
+                </template>
+                <template v-else>
+                  <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ STATUS_LABEL[e.status] }}</span>
+                </template>
+              </div>
 
-            <span :class="['hidden w-28 whitespace-nowrap text-right text-sm font-semibold md:block', e.direction === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500']">
-              {{ e.direction === 'in' ? '+' : '−' }} {{ formatCurrency(e.amount) }}
-            </span>
+              <span :class="['hidden w-28 shrink-0 whitespace-nowrap text-right text-sm font-semibold xl:block', e.direction === 'in' ? 'text-green-600 dark:text-green-400' : 'text-red-500']">
+                {{ e.direction === 'in' ? '+' : '−' }} {{ formatCurrency(e.amount) }}
+              </span>
 
-            <div class="flex shrink-0 justify-end gap-1.5 md:w-48">
-              <template v-if="filter === 'changed'">
-                <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'dismiss_change')">Manter</button>
-                <button v-if="e.bank_change === 'updated'" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="act(e, 'apply_change')">Atualizar</button>
-              </template>
-              <template v-else-if="e.status === 'pending'">
-                <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="open(e)">Abrir</button>
-                <button v-if="!e.suggested_match_id && canQuickImport(e)" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="quickImport(e)">Importar</button>
-              </template>
-              <template v-else-if="e.status === 'ignored'">
-                <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'restore')">Voltar</button>
-              </template>
+              <div class="flex shrink-0 justify-end gap-1.5 xl:w-44">
+                <template v-if="filter === 'changed'">
+                  <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'dismiss_change')">Manter</button>
+                  <button v-if="e.bank_change === 'updated'" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="act(e, 'apply_change')">Atualizar</button>
+                </template>
+                <template v-else-if="e.status === 'pending'">
+                  <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="open(e)">Abrir</button>
+                  <button v-if="!e.suggested_match_id && canQuickImport(e)" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="quickImport(e)">Importar</button>
+                </template>
+                <template v-else-if="e.status === 'ignored'">
+                  <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'restore')">Voltar</button>
+                </template>
+              </div>
             </div>
           </div>
         </template>
@@ -172,7 +180,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useNotification } from '@/composables/useNotification';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
 import {
-  bulkEntries, entryTitle, fetchBankFeed, importEntry, setEntryStatus, useBankFeedCounts,
+  bulkEntries, entryTitle, fetchBankFeed, importEntry, installmentLabel, setEntryStatus, useBankFeedCounts,
   type BankFeedEntry, type BankFeedFilter,
 } from '@/composables/useBankFeed';
 

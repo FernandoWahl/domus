@@ -117,6 +117,8 @@ export function mapTransaction(tx: any, kind: AccountKind) {
     bank_status: tx.status === 'PENDING' ? 'PENDING' : 'POSTED',
     installment_number: intOrNull(meta.installmentNumber),
     installment_total: intOrNull(meta.totalInstallments),
+    installment_total_amount: meta.totalAmount != null ? Math.round(Math.abs(Number(meta.totalAmount)) * 100) / 100 : null,
+    purchase_date: dateOnly(meta.purchaseDate),
     pluggy_bill_id: meta.billId ?? null,
     raw: tx,
   };

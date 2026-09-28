@@ -28,7 +28,7 @@ Deno.test('mapTransaction: valor positivo, parcela, fatura, pendente e nome do e
     category: 'Shopping',
     status: 'PENDING',
     merchant: { name: 'AMAZON SERVICOS' },
-    creditCardMetadata: { installmentNumber: 2, totalInstallments: 6, billId: 'bill-9' },
+    creditCardMetadata: { installmentNumber: 2, totalInstallments: 6, totalAmount: -966, purchaseDate: '2026-07-12T03:00:00.000Z', billId: 'bill-9' },
   }, 'credit');
   assertEquals(m.pluggy_transaction_id, 'tx-1');
   assertEquals(m.amount, 161);
@@ -37,6 +37,8 @@ Deno.test('mapTransaction: valor positivo, parcela, fatura, pendente e nome do e
   assertEquals(m.installment_number, 2);
   assertEquals(m.installment_total, 6);
   assertEquals(m.pluggy_bill_id, 'bill-9');
+  assertEquals(m.installment_total_amount, 966);
+  assertEquals(m.purchase_date, '2026-07-12');
   assertEquals(m.merchant_name, 'Amazon Servicos');
   assertEquals(m.bank_category, 'Shopping');
 });
@@ -47,6 +49,8 @@ Deno.test('mapTransaction: sem merchant fica null (a tela usa a descrição); st
   assertEquals(m.merchant_name, null);
   assertEquals(m.bank_status, 'POSTED');
   assertEquals(m.installment_number, null);
+  assertEquals(m.installment_total_amount, null);
+  assertEquals(m.purchase_date, null);
 });
 
 Deno.test('mapTransaction: nome com minúsculas é mantido como veio', () => {
