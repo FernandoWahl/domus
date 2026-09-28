@@ -67,7 +67,7 @@
                 v-for="t in tokens"
                 :key="t.id"
                 class="grid grid-cols-1 gap-2 rounded-xl border p-4 lg:grid-cols-[2fr_1.3fr_1fr_1.3fr_110px] lg:items-center lg:gap-4"
-                :class="t.revoked_at ? 'border-dashed border-gray-200 text-gray-500 dark:border-gray-800 dark:text-gray-400' : 'border-gray-200 dark:border-gray-800'"
+                :class="t.revoked_at ? 'border-dashed border-gray-200 text-gray-500 dark:border-gray-800 dark:text-gray-400' : 'border-gray-200 text-gray-700 dark:border-gray-800 dark:text-gray-300'"
               >
                 <div class="min-w-0">
                   <p class="truncate text-sm font-semibold" :class="t.revoked_at ? 'line-through' : 'text-gray-800 dark:text-white/90'">{{ t.name }}</p>

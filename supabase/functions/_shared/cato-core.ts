@@ -989,6 +989,24 @@ async function resolveOrCreateEstoqueBrand(supabase: any, workspaceId: string, r
 
 // Preço por unidade vindo da IA/payload: positivo ou null (mesmo contrato do
 // check estoque_lotes_unit_price_check).
+// Data de compra que o modelo manda: "YYYY-MM-DD" ou "YYYY-MM-DDTHH:MM[:SS]"
+// (horário de Brasília, sem fuso) ou já com fuso/Z. Com hora, vira o
+// created_at (Data de Lançamento = hora real da compra) e a data ganha o fuso
+// -03:00 — sem ele o Postgres lê como UTC e uma compra à 01:00 caía no dia
+// anterior. Só dia: sem created_at (fica o default now()).
+export function purchaseTimestamps(value: unknown): { date: string; createdAt: string | null } {
+  const raw = String(value ?? '').trim();
+  const local = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?$/.exec(raw);
+  if (local) {
+    const iso = `${local[1]}T${local[2]}${local[3] ?? ':00'}-03:00`;
+    return { date: iso, createdAt: iso };
+  }
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/.test(raw)) {
+    return { date: raw, createdAt: raw };
+  }
+  return { date: raw, createdAt: null };
+}
+
 export function parseUnitPrice(value: unknown): number | null {
   if (value === undefined || value === null || value === '') return null;
   const n = Number(value);
@@ -1755,6 +1773,7 @@ export type CommitOrigin = 'cato' | 'mcp';
 export function buildCommitHandlers(supabase: any, workspaceId: string, userId: string | null = null, origin: CommitOrigin = 'cato'): Record<string, (payload: any) => Promise<string>> {
   return {
     create_transaction: async (payload: any) => {
+      const when = purchaseTimestamps(payload.date);
       // get_or_create_invoice_for_card e register_estoque_consumption têm proteção
       // própria por is_workspace_member, mas ela só roda quando o chamador NÃO é
       // service_role — como este handler chama via client SERVICE_ROLE_KEY, a
@@ -1767,7 +1786,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       if (payload.credit_card_id) {
         const { data: card } = await supabase.from('credit_cards').select('id').eq('id', payload.credit_card_id).eq('workspace_id', workspaceId).maybeSingle();
         if (!card) throw new Error('Cartão não encontrado.');
-        const { data: invId, error } = await supabase.rpc('get_or_create_invoice_for_card', { p_card_id: payload.credit_card_id, p_date: payload.date });
+        const { data: invId, error } = await supabase.rpc('get_or_create_invoice_for_card', { p_card_id: payload.credit_card_id, p_date: when.date.slice(0, 10) });
         if (error) throw new Error(error.message);
         invoice_id = invId;
       }
@@ -1776,7 +1795,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         workspace_id: workspaceId,
         type: payload.type,
         amount: payload.amount,
-        date: payload.date,
+        date: when.date,
+        ...(when.createdAt ? { created_at: when.createdAt } : {}),
         merchant_name: payload.merchant_name,
         notes: payload.notes || null,
         account_id: payload.account_id,

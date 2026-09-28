@@ -7,7 +7,7 @@
 // Rodar: deno test supabase/functions/_shared/cato-core.test.ts
 
 import { assertEquals, assertRejects } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
-import { buildCommitHandlers, canMergeIntoLote, parseUnitPrice } from './cato-core.ts'
+import { buildCommitHandlers, canMergeIntoLote, parseUnitPrice, purchaseTimestamps } from './cato-core.ts'
 import { makeFakeSupabase } from './test-utils/fake-supabase.ts'
 
 const WORKSPACE_A = 'workspace-a'
@@ -296,4 +296,37 @@ Deno.test('create_rule do Cato grava no workspace do chamador (ignora workspace 
   assertEquals(fake.rpcCalls[0].name, 'apply_categorization_rules')
   assertEquals(fake.rpcCalls[0].args.p_workspace_id, WORKSPACE_A)
   assertEquals(msg, 'Regra criada.')
+})
+
+// ---- Hora da compra (Data de Lançamento) ----
+
+Deno.test('purchaseTimestamps: hora local ganha fuso de Brasília e vira created_at', () => {
+  assertEquals(purchaseTimestamps('2026-09-27T12:44:00'), { date: '2026-09-27T12:44:00-03:00', createdAt: '2026-09-27T12:44:00-03:00' })
+  assertEquals(purchaseTimestamps('2026-09-27T01:05'), { date: '2026-09-27T01:05:00-03:00', createdAt: '2026-09-27T01:05:00-03:00' })
+  assertEquals(purchaseTimestamps('2026-09-27 08:30:15'), { date: '2026-09-27T08:30:15-03:00', createdAt: '2026-09-27T08:30:15-03:00' })
+})
+
+Deno.test('purchaseTimestamps: fuso explícito mantido; só dia sem created_at', () => {
+  assertEquals(purchaseTimestamps('2026-09-27T15:44:00Z'), { date: '2026-09-27T15:44:00Z', createdAt: '2026-09-27T15:44:00Z' })
+  assertEquals(purchaseTimestamps('2026-09-27T12:44:00-03:00').createdAt, '2026-09-27T12:44:00-03:00')
+  assertEquals(purchaseTimestamps('2026-09-27'), { date: '2026-09-27', createdAt: null })
+  assertEquals(purchaseTimestamps(undefined), { date: '', createdAt: null })
+})
+
+Deno.test('create_transaction grava a hora da compra em created_at', async () => {
+  const db = seedDb()
+  db.accounts.push({ id: 'acc-a', workspace_id: WORKSPACE_A })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A, 'user-a', 'mcp')
+
+  await handlers.create_transaction({ type: 'expense', amount: 10, date: '2026-09-27T11:18:00', merchant_name: 'Feira', account_id: 'acc-a' })
+  // deno-lint-ignore no-explicit-any
+  const rows = db.transactions as any[]
+  const created = rows.find((t) => t.merchant_name === 'Feira')!
+  assertEquals(created.created_at, '2026-09-27T11:18:00-03:00')
+  assertEquals(created.date, '2026-09-27T11:18:00-03:00')
+  assertEquals(created.source, 'mcp')
+
+  await handlers.create_transaction({ type: 'expense', amount: 5, date: '2026-09-27', merchant_name: 'Sem hora', account_id: 'acc-a' })
+  assertEquals('created_at' in rows.find((t) => t.merchant_name === 'Sem hora')!, false)
 })
