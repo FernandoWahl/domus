@@ -7,23 +7,57 @@ Marcadores de viabilidade:
 - 🟡 free arrisca (visão / precisão alta) — modelo pago ou resultado como rascunho pra revisão
 - ⚪ regra/SQL resolve; IA entra só (opcional) pra narrar o resultado
 
+## ⭐ Próxima entrega — Conciliação assistida
+
+> **Principal melhoria a implementar em breve** (definida em 27/09/2026). Vem antes de todo o resto do backlog.
+
+**Problema:** quando o saldo do Domus não bate com o do banco, hoje a única saída é o "Ajuste de Saldo", que esconde a causa. Caso real (27/09/2026): o iFood Benefício mostrava R$ 106,26 no Domus e R$ 46,26 no app. A diferença de R$ 60,00 era uma compra que ficou cortada no print (MarinaTaeHarada, 11:00) e só foi achada na mão.
+
+**Fluxo:**
+1. Botão **"Conferir saldo"** no extrato da conta e do cartão. O usuário informa o saldo real do banco.
+2. O Domus calcula a diferença e procura as causas prováveis **sem IA** (SQL, custo zero):
+   - **duplicatas** (mesmo valor, data próxima, descrição parecida — import + manual, assinatura + import, MCP/voz + manual);
+   - **pendentes que já aconteceram** (não efetivados com vencimento passado);
+   - **recorrências que faltaram** (assinatura ou fixa mensal esperada no período e não lançada);
+   - **combinação que fecha a conta** ("a diferença de R$ 60 bate com o lançamento X", ou a soma de 2–3 lançamentos).
+3. **Com IA (opcional, 🟡):** o usuário manda print, PDF ou CSV do extrato do banco. A IA lê as linhas e compara uma a uma com o Domus: "estas estão no banco e não no Domus" / "esta está no Domus e não no banco".
+4. **Resultado:** lista de sugestões, cada uma com uma ação:
+   - **Lançar** o que falta, já com valor, data, hora e categoria (regras de categorização aplicadas);
+   - **Apagar** a duplicata;
+   - **Efetivar** a pendente;
+   - **Ajustar saldo** só pro que sobrar sem explicação (`BalanceAdjustmentModal`, que já existe).
+
+**Entradas:**
+- tela de extrato da conta e do cartão;
+- Telegram / Cato: "meu saldo no C6 é 1.750" dispara a mesma conferência;
+- MCP: ferramenta de conferência pro Claude;
+- opcional: lembrete mensal "confira o saldo da Conta C6".
+
+**Regras:**
+- nada é gravado sem o usuário confirmar cada sugestão;
+- a leitura de print/extrato é só sugestão (layout muda por banco);
+- nada de guardar a imagem do extrato depois de extrair.
+
+**Complementa:** captura de notificações de banco no app Android (ideia registrada em 27/09/2026). A captura evita o lançamento faltar; a conciliação acha o que escapou.
+
+**Antes de implementar:** mockup da tela "Conferir saldo" (mesmo processo do MCP).
+
 ## Backlog (por prioridade)
 
 | # | Item | Área | Viab. | Base existente |
 |---|---|---|---|---|
+| ⭐ | **Conciliação assistida** — ver seção acima | Contas | ⚪+🟡 | `BalanceAdjustmentModal`, `get_balances_for_month` |
 | 1 | Resumo semanal do Cato no Telegram | Cato | ⚪+🟢 | Infra de notificações Telegram |
 | 2 | Previsão de quando o item acaba | Estoque | ⚪+🟢 | `estoque_movements` |
-| 3 | Conciliação assistida | Contas | 🟡 | `BalanceAdjustmentModal` |
-| 4 | Merge de categorias/tags quase duplicadas | Gestão | 🟢 | — |
-| 5 | Receitas com itens perto de vencer | Estoque | 🟢 | Dados Open Food Facts no item |
+| 3 | Merge de categorias/tags quase duplicadas | Gestão | 🟢 | — |
+| 4 | Receitas com itens perto de vencer | Estoque | 🟢 | Dados Open Food Facts no item |
 
 ### Detalhes
 
 1. **Resumo semanal do Cato** — gastos da semana, desvios, contas que vencem e itens vencendo. Números via SQL, IA só narra.
 2. **Previsão de quando o item acaba** — consumo médio por item; entra na lista de compras antes de zerar (depende da lista de compras, ver doc 10).
-3. **Conciliação assistida** — quando o saldo não bate com o banco, apontar transações que provavelmente faltam ou estão duplicadas.
-4. **Merge de categorias/tags** — comum após importar de fontes diferentes (ex.: Pluggy em inglês). Lista curta, chamada ocasional.
-5. **Receitas com itens perto de vencer** — cruza lotes vencendo com nutrição/ingredientes já salvos no item.
+3. **Merge de categorias/tags** — comum após importar de fontes diferentes (ex.: Pluggy em inglês). Lista curta, chamada ocasional.
+4. **Receitas com itens perto de vencer** — cruza lotes vencendo com nutrição/ingredientes já salvos no item.
 
 ## Ideias novas — organização familiar (a priorizar)
 

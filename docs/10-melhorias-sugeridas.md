@@ -4,6 +4,8 @@ Funcionalidades e melhorias técnicas **sem IA**. Tudo que envolve IA (inclusive
 
 > Levantamento inicial em 24/09/2026 (web 2.4.0 / app 1.2.0+3), revisado em 27/09/2026.
 
+> ⭐ **Próxima entrega do Domus: Conciliação assistida** ("Conferir saldo" — acha por que o saldo não bate com o banco). Especificação em [08-ideias-ia.md › Próxima entrega](./08-ideias-ia.md#-próxima-entrega--conciliação-assistida). Vem antes dos itens abaixo.
+
 ## Backlog (por prioridade)
 
 | # | Item | Grupo | Por quê |
