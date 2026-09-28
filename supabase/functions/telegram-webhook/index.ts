@@ -4,6 +4,7 @@ import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolE
 import { loadConversationHistory, telegramHistorySince } from "../_shared/cato-history.ts"
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
+import { audioFormatFromMime, MAX_VOICE_SECONDS, transcribeAudio } from "../_shared/audio-transcription.ts"
 import decodeJpeg from "https://esm.sh/@jsquash/jpeg@1.4.0/decode"
 import encodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/encode"
 
@@ -425,7 +426,10 @@ serve(async (req) => {
     // ---- mensagem normal ----
     const message = update.message
     const chatId: number | undefined = message?.chat?.id
-    const text: string = (message?.text ?? '').trim()
+    let text: string = (message?.text ?? '').trim()
+    // Mensagem de voz (ou arquivo de áudio): transcrita depois de achar o
+    // vínculo e tratada como se o texto tivesse sido digitado.
+    const voice = !text ? (message?.voice ?? message?.audio ?? null) : null
 
     if (!chatId) {
       return new Response('ok')
@@ -444,15 +448,15 @@ serve(async (req) => {
       await sendTelegramMessage(chatId, '🚫 Só aceito <b>foto</b> de comprovante/nota — arquivo/documento (incluindo PDF) não é suportado.')
       return new Response('ok')
     }
-    if (!text && !message?.photo?.length && (message?.video || message?.voice || message?.audio || message?.sticker || message?.video_note || message?.animation || message?.location || message?.contact)) {
-      await sendTelegramMessage(chatId, '🚫 Esse tipo de mensagem não é suportado — manda texto ou foto do comprovante.')
+    if (!text && !voice && !message?.photo?.length && (message?.video || message?.sticker || message?.video_note || message?.animation || message?.location || message?.contact)) {
+      await sendTelegramMessage(chatId, '🚫 Esse tipo de mensagem não é suportado — manda texto, áudio ou foto do comprovante.')
       return new Response('ok')
     }
 
     const photo = message?.photo?.length ? message.photo[message.photo.length - 1] : null // último = maior resolução
     const hasMedia = !!photo
 
-    if (!hasMedia && !text) {
+    if (!hasMedia && !text && !voice) {
       // Update sem texto nem mídia suportada (ex: mensagem só com emoji de
       // reação, edição de mensagem antiga etc) — silencioso mesmo.
       return new Response('ok')
@@ -520,6 +524,43 @@ serve(async (req) => {
       return new Response('ok')
     }
 
+    // ---- áudio → texto (até MAX_VOICE_SECONDS) ----
+    if (voice) {
+      const seconds = Number(voice.duration) || 0
+      if (seconds > MAX_VOICE_SECONDS) {
+        await sendTelegramMessage(chatId, `🎙️ Áudio de ${seconds}s — mande até ${MAX_VOICE_SECONDS} segundos, por favor.`)
+        return new Response('ok')
+      }
+      const mime = voice.mime_type || 'audio/ogg'
+      const format = audioFormatFromMime(mime)
+      if (!format) {
+        await sendTelegramMessage(chatId, '🚫 Formato de áudio não suportado — grave uma mensagem de voz pelo próprio Telegram.')
+        return new Response('ok')
+      }
+      const stopTyping = startTyping(chatId)
+      try {
+        const file = await downloadTelegramFile(voice.file_id, mime)
+        if (!file) {
+          await sendTelegramMessage(chatId, '⚠️ Não consegui baixar o áudio. Tenta mandar de novo?')
+          return new Response('ok')
+        }
+        const transcription = await transcribeAudio(link.workspace_id, file.base64, format)
+        if (!transcription.ok) {
+          const reply = {
+            not_configured: '⚠️ Pra entender áudio, cadastre a chave do OpenRouter em Configurações › Inteligência Artificial.',
+            empty: '🎙️ Não consegui entender nada no áudio — tenta de novo falando mais perto, ou manda por texto.',
+            failed: '⚠️ Não consegui transcrever o áudio agora. Tenta de novo ou manda por texto.',
+          }[transcription.reason]
+          await sendTelegramMessage(chatId, reply)
+          return new Response('ok')
+        }
+        text = transcription.text
+        await sendTelegramMessage(chatId, `🎙️ <i>${escapeHtml(text)}</i>`)
+      } finally {
+        stopTyping()
+      }
+    }
+
     // ---- comandos fixos (sem IA, sem OpenRouter) — só faz sentido pra texto ----
     if (!hasMedia) {
       const parsedCommand = parseCommand(text)
@@ -545,11 +586,12 @@ serve(async (req) => {
     // "sim"/"não" ou o texto exato de uma opção em vez de clicar no botão ----
     if (!hasMedia) {
       const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
-      if (pendingStillValid && AFFIRMATIVE.test(text)) {
-        await sendTelegramMessage(chatId, await resolvePendingConfirm(supabase, link, text))
+      const answer = text.replace(/[\s.!…]+$/, '')
+      if (pendingStillValid && AFFIRMATIVE.test(answer)) {
+        await sendTelegramMessage(chatId, await resolvePendingConfirm(supabase, link, answer))
         return new Response('ok')
       }
-      if (pendingStillValid && NEGATIVE.test(text)) {
+      if (pendingStillValid && NEGATIVE.test(answer)) {
         await sendTelegramMessage(chatId, await resolvePendingCancel(supabase, link))
         return new Response('ok')
       }

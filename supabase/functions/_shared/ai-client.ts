@@ -261,6 +261,11 @@ export async function chatWithRoute(
 export const routerRoute = (baseUrl: string, apiKey: string, model: string): AiRoute =>
   ({ provider: '9router', url: routerChatUrl(baseUrl), apiKey, models: [model] })
 
+// Rota OpenRouter com modelos escolhidos pelo chamador (ex.: transcrição de
+// áudio, que não é uma tarefa configurável por espaço).
+export const openRouterRoute = (apiKey: string, models: string[]): AiRoute =>
+  ({ provider: 'openrouter', url: OPENROUTER_CHAT_URL, apiKey, models })
+
 export const openRouterDefaultRoute = (apiKey: string, task: AiTask): AiRoute =>
   ({ provider: 'openrouter', url: OPENROUTER_CHAT_URL, apiKey, models: DOMUS_DEFAULT_MODELS[task] })
 
