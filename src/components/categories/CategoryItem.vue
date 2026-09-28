@@ -235,7 +235,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import DropdownMenu from '@/components/common/DropdownMenu.vue'
 import ActionSheet from '@/components/common/ActionSheet.vue'
 import ActionIcon from '@/components/ui/ActionIcon.vue'
@@ -245,6 +245,8 @@ const props = defineProps<{
   level: number
   // Lista "Ocultas": só a ação Restaurar.
   hiddenMode?: boolean
+  // Busca ativa na tela: abre pra mostrar as subcategorias que bateram.
+  expanded?: boolean
 }>()
 
 defineEmits<{
@@ -262,6 +264,7 @@ const canRemove = computed(() => !props.hiddenMode && !props.category.system_key
 const removeLabel = computed(() => (props.category.is_global ? 'Ocultar' : 'Excluir'))
 
 const isExpanded = ref(false)
+watch(() => props.expanded, (open) => { if (open) isExpanded.value = true }, { immediate: true })
 const showSheet = ref(false)
 
 const toggleExpanded = () => {

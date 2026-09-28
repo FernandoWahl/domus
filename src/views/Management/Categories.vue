@@ -118,6 +118,7 @@
           :key="category.id"
           :category="category"
           :level="0"
+          :expanded="isSearching"
           :hidden-mode="typeFilter === 'hidden'"
           @restore-default="confirmRestoreDefault"
           @unhide="unhideCategory"
@@ -513,43 +514,43 @@ const typeTotal = computed(() => {
     .reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
 });
 
-// Computed para organizar categorias em árvore
+// Busca sem caixa nem acento ("alimentacao" acha "Alimentação").
+const normalizeSearch = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const isSearching = computed(() => !!searchQuery.value.trim());
+
+// Árvore (máx. 2 níveis). Na busca: categoria que bate aparece com todas as
+// subcategorias; subcategoria que bate aparece dentro da categoria-pai (antes
+// a pai era filtrada e a subcategoria sumia junto).
 const categoriesTree = computed(() => {
+  const term = normalizeSearch(searchQuery.value);
+  const matches = (cat: Category) => !term || normalizeSearch(cat.name).includes(term);
+
   if (typeFilter.value === 'hidden') {
-    const term = searchQuery.value.toLowerCase();
     return hiddenRoots.value
-      .filter(cat => !term || cat.name.toLowerCase().includes(term))
+      .filter(matches)
       .map(cat => ({ ...cat, children: [] }));
   }
 
-  let filteredCategories = visibleCategories.value;
-
-  // Filtro por busca
-  if (searchQuery.value) {
-    filteredCategories = filteredCategories.filter(cat =>
-      cat.name.toLowerCase().includes(searchQuery.value.toLowerCase())
-    );
-  }
-
-  // Filtro por tipo (sempre aplicado)
-  filteredCategories = filteredCategories.filter(cat =>
-    cat.type === typeFilter.value
-  );
-
-  const buildTree = (parentId: string | null = null): Category[] => {
-    return filteredCategories
-      .filter(cat => cat.parent_id === parentId)
-      .map(cat => {
-        const spending = categorySpending.value[cat.id] || 0;
-        return {
-          ...cat,
-          current_spending: spending,
-          share: typeTotal.value > 0 ? (spending / typeTotal.value) * 100 : 0,
-          children: buildTree(cat.id)
-        };
-      });
+  const ofType = visibleCategories.value.filter(cat => cat.type === typeFilter.value);
+  const withSpending = (cat: Category) => {
+    const spending = categorySpending.value[cat.id] || 0;
+    return {
+      ...cat,
+      current_spending: spending,
+      share: typeTotal.value > 0 ? (spending / typeTotal.value) * 100 : 0,
+      children: [] as Category[],
+    };
   };
-  return buildTree();
+
+  return ofType
+    .filter(cat => !cat.parent_id)
+    .flatMap((root) => {
+      const children = ofType.filter(cat => cat.parent_id === root.id);
+      const rootMatches = matches(root);
+      const shownChildren = rootMatches ? children : children.filter(matches);
+      if (!rootMatches && !shownChildren.length) return [];
+      return [{ ...withSpending(root), children: shownChildren.map(withSpending) }];
+    });
 });
 
 const fetchCategories = async () => {
