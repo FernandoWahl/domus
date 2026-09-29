@@ -116,7 +116,7 @@ do $$
 begin
   set local role anon;
   begin
-    perform public.get_my_workspace_ids();
+    perform public.get_pluggy_webhook_status();
     perform pg_temp.check('anon bloqueado em RPC', false, 'executou');
   exception when insufficient_privilege then
     perform pg_temp.check('anon bloqueado em RPC', true, sqlerrm);
@@ -125,7 +125,7 @@ begin
 end $$;
 
 -- Triggers SECURITY DEFINER continuam disparando pra quem não tem EXECUTE
--- (insert de transação como authenticated dispara trigger_embed_data etc.)
+-- (insert de transação como authenticated dispara os gatilhos de saldo, regras etc.)
 do $$
 declare v_ws uuid; v_user uuid; v_acc uuid; v_tx uuid;
 begin

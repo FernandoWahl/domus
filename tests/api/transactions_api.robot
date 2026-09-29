@@ -1,7 +1,6 @@
 *** Settings ***
 Documentation    Testes de API da lógica financeira de transações: RPC
-...              create_transfer (2 pernas atômicas), create_installment_transaction
-...              (parcelamento — SEM wiring de UI hoje, só testável via RPC direto),
+...              create_transfer (2 pernas atômicas)
 ...              get_balance_before_date, e isolamento multi-tenant nas duas
 ...              primeiras (SECURITY INVOKER, protegidas por RLS normal).
 Resource         ../resources/common.resource
@@ -110,35 +109,6 @@ Insert De Transacao Rejeita account_id De Outro Workspace (Regressao Do Fix)
     ${resp}=    POST    ${SUPABASE_URL}/rest/v1/rpc/create_transfer    headers=${headers}    json=${body}
     ...    expected_status=any
     Status Should Not Be    200    ${resp}
-
-Create Installment Transaction Divide Valor E Resto Fica Na Primeira Parcela
-    [Documentation]    ACHADO: create_installment_transaction existe no banco mas
-    ...                não tem NENHUM ponto de chamada na UI (grep confirma zero
-    ...                uso em src/) — parcelamento não é possível pela interface
-    ...                hoje, mesmo a função estando pronta e correta. Testado aqui
-    ...                direto via RPC pra validar que a lógica em si funciona,
-    ...                documentando o gap de wiring separadamente no plano.
-    ${headers}=    Create Supabase Session    ${USER_A_TOKEN}
-    ${body}=    Create Dictionary
-    ...    p_workspace_id=${WORKSPACE_A_ID}    p_account_id=${ACCOUNT_A1_ID}
-    ...    p_category_id=${NONE}    p_merchant_name=Compra Parcelada QA
-    ...    p_amount_total=100    p_installments_count=3
-    ...    p_first_due_date=2026-01-10    p_description=Compra Parcelada QA
-    ${resp}=    POST    ${SUPABASE_URL}/rest/v1/rpc/create_installment_transaction    headers=${headers}    json=${body}
-    Status Should Be    200    ${resp}
-    ${group_id}=    Set Variable    ${resp.json()}
-
-    ${resp}=    GET
-    ...    url=${SUPABASE_URL}/rest/v1/transactions?installment_group_id=eq.${group_id}&select=amount,installment_number,installment_total,date&order=installment_number
-    ...    headers=${headers}
-    Length Should Be    ${resp.json()}    3
-    Should Be Equal As Numbers    ${resp.json()[0]}[amount]    33.34
-    Should Be Equal As Numbers    ${resp.json()[1]}[amount]    33.33
-    Should Be Equal As Numbers    ${resp.json()[2]}[amount]    33.33
-    Should Be Equal As Integers    ${resp.json()[0]}[installment_total]    3
-    Should Contain    ${resp.json()[0]}[date]    2026-01-10
-    Should Contain    ${resp.json()[1]}[date]    2026-02-10
-    Should Contain    ${resp.json()[2]}[date]    2026-03-10
 
 Get Balance Before Date Soma Corretamente E Ignora Transacoes Posteriores
     [Documentation]    Usa uma conta NOVA e dedicada (não reaproveita

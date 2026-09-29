@@ -101,7 +101,7 @@ Chamadas pelo frontend (`supabase.rpc(...)`):
 
 Internas / triggers:
 
-`is_workspace_member`, `is_member_of`, `get_my_workspace_ids` (helpers de RLS/negócio), `check_workspace_limit`, `prevent_delete_last_workspace`, `handle_new_user`, `handle_new_workspace_owner`, `handle_default_account`, `handle_main_credit_card`, `get_or_create_invoice_for_card`, `create_installment_transaction`, `process_subscriptions`, `normalize_merchant_key` (chave de estabelecimento; espelhada em `_shared/ai-categorize.ts`), `cleanup_old_chat_messages`, `update_conversation_timestamp`.
+`is_workspace_member`, `is_member_of` (helpers de RLS/negócio), `check_workspace_limit`, `prevent_delete_last_workspace`, `handle_new_user`, `handle_new_workspace_owner`, `handle_default_account`, `handle_main_credit_card`, `get_or_create_invoice_for_card`, `create_installment_transaction`, `process_subscriptions`, `normalize_merchant_key` (chave de estabelecimento; espelhada em `_shared/ai-categorize.ts`), `cleanup_old_chat_messages`, `update_conversation_timestamp`.
 
 ## Triggers
 

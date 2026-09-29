@@ -342,7 +342,9 @@ end $$;
 -- 20. Parcelado com 1ª parcela vencida + cron
 do $$
 begin
-  perform public.create_installment_transaction(pg_temp.ctx('ws'), pg_temp.ctx('acc_A'), null, 'SIM Parcelado', 300, 3, current_date - 1, null);
+  perform public.create_recurrence(jsonb_build_object('workspace_id', pg_temp.ctx('ws'), 'kind', 'installment', 'type', 'expense',
+    'account_id', pg_temp.ctx('acc_A'), 'merchant_name', 'SIM Parcelado', 'amount', 300, 'value_mode', 'total',
+    'period', 'monthly', 'total_count', 3, 'first_date', current_date - 1));
   perform public.effectuate_due_transactions();
   -- parcela 1 (ontem) deveria estar efetivada; 2 e 3 caem nos próximos meses (fora do previsto do mês)
   perform pg_temp.expect('A', -100);
