@@ -1738,6 +1738,9 @@ const fetchTransactions = async () => {
     // cujo ciclo contém a data dele.
     // fetchCurrentCard roda em paralelo; sem o cartão não dá pra saber o tipo.
     if (isCardStatement.value && currentCard.value?.id !== effectiveCreditCardId.value) await fetchCurrentCard();
+    // Benefício: o saldo vem de outra consulta — recarrega junto com a lista
+    // (senão, depois de salvar/excluir um gasto, o saldo ficava o antigo).
+    else if (isBenefitCard.value) await fetchBenefitBalance();
     if (isCardStatement.value && isBenefitCard.value && cardInvoice.value?.id) {
       const { data: creditIds, error: creditIdsError } = await supabase.rpc('benefit_credits_for_invoice', { p_invoice_id: cardInvoice.value.id });
       if (creditIdsError) throw creditIdsError;
