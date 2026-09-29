@@ -47,7 +47,7 @@ export interface McpRoute {
 
 const EXCLUDED = new Set(['render_card', 'render_choices', 'render_links', 'render_chart'])
 // Ferramentas do Cato que já gravam no executor (sem propose/commit).
-const DIRECT_WRITES = new Set(['save_memory', 'forget_memory'])
+const DIRECT_WRITES = new Set(['save_memory', 'forget_memory', 'add_shopping_items', 'check_shopping_items'])
 const RENAMES: Record<string, string> = {
   propose_estoque_consumption: 'consume_estoque_item',
   propose_estoque_entry: 'add_estoque_entry',

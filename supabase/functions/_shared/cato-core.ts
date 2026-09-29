@@ -6,6 +6,7 @@ import { MATCH_TYPE_LABELS, ruleDraftFromText } from './categorization-rules.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
 import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors, CALENDAR_PROMPT, CALENDAR_TOOL_DEFINITIONS } from './cato-calendar.ts'
 import { buildMemoryContext, buildMemoryExecutors, MEMORY_PROMPT, MEMORY_TOOL_DEFINITIONS, type MemorySource } from './cato-memory.ts'
+import { buildShoppingCommitHandlers, buildShoppingContext, buildShoppingExecutors, SHOPPING_PROMPT, SHOPPING_TOOL_DEFINITIONS, type ShoppingSource } from './cato-shopping.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // extraído de supabase/functions/chat/index.ts — reusado tanto pelo endpoint
@@ -204,6 +205,7 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
   // Agenda e memórias têm try/catch próprio: falha nelas não derruba o resto.
   contextText += await buildAgendaContext(supabase, workspaceId);
   contextText += await buildMemoryContext(supabase, workspaceId);
+  contextText += await buildShoppingContext(supabase, workspaceId);
 
   return contextText;
 }
@@ -292,6 +294,7 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     query_transactions (leitura) pra pegar o id.
 ${CALENDAR_PROMPT}
 ${MEMORY_PROMPT}
+${SHOPPING_PROMPT}
 
     ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
     mensagem do usuário incluir uma imagem sem instrução clara em texto,
@@ -857,6 +860,7 @@ export function buildToolDefinitions() {
     },
     ...CALENDAR_TOOL_DEFINITIONS,
     ...MEMORY_TOOL_DEFINITIONS,
+    ...SHOPPING_TOOL_DEFINITIONS,
   ];
 }
 
@@ -1027,12 +1031,13 @@ export function canMergeIntoLote(lotePrice: unknown, unitPrice: number | null): 
 
 // ai: null em contextos sem IA (comandos diretos do Telegram) — só a sugestão
 // de categoria de item novo de estoque depende dela.
-// memory: quem grava as memórias (save_memory) — usuário e canal.
+// memory: quem grava memórias e itens da lista de compras — usuário, origem
+// (cato/mcp) e canal (telegram, só pra origem dos itens da lista).
 export function buildToolExecutors(
   supabase: any,
   workspaceId: string,
   ai: WorkspaceAi | null,
-  memory: { userId?: string | null; source?: MemorySource } = {},
+  memory: { userId?: string | null; source?: MemorySource; channel?: ShoppingSource } = {},
 ): Record<string, (args: any) => Promise<any>> {
   return {
     list_categories: async () => {
@@ -1765,6 +1770,7 @@ export function buildToolExecutors(
     },
     ...buildCalendarExecutors(supabase, workspaceId),
     ...buildMemoryExecutors(supabase, workspaceId, memory),
+    ...buildShoppingExecutors(supabase, workspaceId, { userId: memory.userId, source: memory.channel ?? memory.source ?? 'cato' }),
   };
 }
 
@@ -2017,6 +2023,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       return `Novo lote de ${payload.quantity} criado pra "${payload.item_name}"${priceMsg}.`;
     },
     ...buildCalendarCommitHandlers(supabase, workspaceId),
+    ...buildShoppingCommitHandlers(supabase, workspaceId, userId, origin),
   };
 }
 

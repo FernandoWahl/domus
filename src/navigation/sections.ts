@@ -58,7 +58,15 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
       { label: 'Objetivos', icon: 'fa-flag', path: '/goals' },
     ],
   },
-  { name: 'Casa', icon: 'md-kitchen', path: '/inventory/items' },
+  {
+    name: 'Casa',
+    icon: 'md-kitchen',
+    path: '/inventory/items',
+    tabs: [
+      { label: 'Estoque', icon: 'md-kitchen', path: '/inventory/items' },
+      { label: 'Compras', icon: 'md-shoppingcart', path: '/shopping' },
+    ],
+  },
 ]
 
 export const MORE_DESTINATIONS: NavDestination[] = [

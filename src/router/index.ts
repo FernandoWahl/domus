@@ -156,6 +156,30 @@ const router = createRouter({
       meta: { title: 'Estoque', requiresAuth: true }
     },
     {
+      path: '/shopping',
+      name: 'ShoppingLists',
+      component: () => import('../views/Shopping/ShoppingLists.vue'),
+      meta: { title: 'Listas de compras', requiresAuth: true }
+    },
+    {
+      path: '/shopping/:id',
+      name: 'ShoppingList',
+      component: () => import('../views/Shopping/ShoppingListDetail.vue'),
+      meta: { title: 'Lista de compras', requiresAuth: true }
+    },
+    {
+      path: '/shopping/:id/market',
+      name: 'ShoppingMarket',
+      component: () => import('../views/Shopping/ShoppingMarket.vue'),
+      meta: { title: 'Modo mercado', requiresAuth: true }
+    },
+    {
+      path: '/shopping/:id/complete',
+      name: 'ShoppingComplete',
+      component: () => import('../views/Shopping/ShoppingComplete.vue'),
+      meta: { title: 'Concluir compra', requiresAuth: true }
+    },
+    {
       path: '/inventory/items/new',
       name: 'InventoryNew',
       component: () => import('../views/Inventory/Items.vue'),
