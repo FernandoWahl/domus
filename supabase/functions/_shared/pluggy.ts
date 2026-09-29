@@ -150,6 +150,26 @@ function titleCase(s: string): string {
 
 // ─── Gravação ───────────────────────────────────────────────────────────────
 
+// Busca entradas por pluggy_transaction_id em lotes: com centenas de ids o
+// filtro `in.(...)` estourava o tamanho da URL (erro http2 "stream error"
+// na primeira sincronização de uma conta com muito histórico).
+const ID_CHUNK = 100;
+export function chunk<T>(list: T[], size = ID_CHUNK): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+async function selectByPluggyIds(supabase: any, columns: string, ids: string[]): Promise<any[]> {
+  const rows: any[] = [];
+  for (const part of chunk(ids)) {
+    const { data, error } = await supabase.from('bank_feed_entries').select(columns).in('pluggy_transaction_id', part);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+  }
+  return rows;
+}
+
 export interface ItemRow {
   id: string;
   workspace_id: string;
@@ -204,31 +224,29 @@ export async function ingestTransactions(supabase: any, accountRow: any, txs: an
   if (mapped.length === 0) return result;
 
   const ids = mapped.map((m) => m.pluggy_transaction_id);
-  const { data: existing, error } = await supabase
-    .from('bank_feed_entries')
-    .select('id, pluggy_transaction_id, status, amount, date, raw')
-    .in('pluggy_transaction_id', ids);
-  if (error) throw new Error(error.message);
-  const byId = new Map((existing ?? []).map((e: any) => [e.pluggy_transaction_id, e]));
+  const existing = await selectByPluggyIds(supabase, 'id, pluggy_transaction_id, status, amount, date, raw', ids);
+  const byId = new Map(existing.map((e: any) => [e.pluggy_transaction_id, e]));
 
   const touched: string[] = [];
+
+  // Novas: em lote. ignoreDuplicates cobre a corrida com outro
+  // processamento do mesmo evento (a linha já existe → não volta no select).
+  const fresh = mapped
+    .filter((m) => !byId.has(m.pluggy_transaction_id))
+    .map((m) => ({ workspace_id: accountRow.workspace_id, pluggy_account_row_id: accountRow.id, ...m }));
+  for (const part of chunk(fresh)) {
+    const { data: rows, error: insErr } = await supabase
+      .from('bank_feed_entries')
+      .upsert(part, { onConflict: 'pluggy_transaction_id', ignoreDuplicates: true })
+      .select('id');
+    if (insErr) throw new Error(insErr.message);
+    for (const r of rows ?? []) touched.push(r.id);
+    result.inserted += rows?.length ?? 0;
+  }
+
   for (const m of mapped) {
     const prev: any = byId.get(m.pluggy_transaction_id);
-    if (!prev) {
-      const { data: row, error: insErr } = await supabase.from('bank_feed_entries').insert({
-        workspace_id: accountRow.workspace_id,
-        pluggy_account_row_id: accountRow.id,
-        ...m,
-      }).select('id').single();
-      if (insErr) {
-        // Corrida com outro processamento do mesmo evento: já existe, segue.
-        if (insErr.code === '23505') continue;
-        throw new Error(insErr.message);
-      }
-      touched.push(row.id);
-      result.inserted++;
-      continue;
-    }
+    if (!prev) continue;
 
     if (prev.status === 'pending' || prev.status === 'ignored') {
       await supabase.from('bank_feed_entries').update({ ...m, updated_at: new Date().toISOString() }).eq('id', prev.id);
@@ -260,14 +278,10 @@ export async function ingestTransactions(supabase: any, accountRow: any, txs: an
 // id novo). A conferir/ignorada: some. Já decidida: marca pra revisão.
 export async function markDeleted(supabase: any, pluggyTransactionIds: string[]): Promise<{ removed: number; flagged: number }> {
   if (!pluggyTransactionIds.length) return { removed: 0, flagged: 0 };
-  const { data, error } = await supabase
-    .from('bank_feed_entries')
-    .select('id, status')
-    .in('pluggy_transaction_id', pluggyTransactionIds);
-  if (error) throw new Error(error.message);
+  const data = await selectByPluggyIds(supabase, 'id, status', pluggyTransactionIds);
   let removed = 0;
   let flagged = 0;
-  for (const e of data ?? []) {
+  for (const e of data) {
     if (e.status === 'pending' || e.status === 'ignored') {
       await supabase.from('bank_feed_entries').delete().eq('id', e.id);
       removed++;

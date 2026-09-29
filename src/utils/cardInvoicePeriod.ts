@@ -27,3 +27,5 @@ export const MONTH_NAMES = [
 ];
 
 export const invoicePeriodLabel = (p: InvoicePeriod | null) => (p ? `${MONTH_NAMES[p.month - 1]} ${p.year}` : null);
+
+export { invoicePeriodForDate, type PeriodCard } from './invoicePeriodRule';

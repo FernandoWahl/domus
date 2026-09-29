@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts';
-import { accountKindOf, bankChanged, directionOf, mapAccountSnapshot, mapTransaction } from './pluggy.ts';
+import { accountKindOf, bankChanged, chunk, directionOf, mapAccountSnapshot, mapTransaction } from './pluggy.ts';
 
 Deno.test('accountKindOf: CREDIT é cartão, o resto é conta', () => {
   assertEquals(accountKindOf({ type: 'CREDIT' }), 'credit');
@@ -75,4 +75,12 @@ Deno.test('bankChanged: só valor ou data importam', () => {
   assertEquals(bankChanged(prev, { amount: 55.9, date: '2026-09-27T00:00:00Z' }), false);
   assertEquals(bankChanged(prev, { amount: 59.9, date: '2026-09-27T00:00:00Z' }), true);
   assertEquals(bankChanged(prev, { amount: 55.9, date: '2026-09-28T00:00:00Z' }), true);
+});
+
+Deno.test('chunk: divide ids em lotes (evita URL gigante no filtro in.)', () => {
+  const ids = Array.from({ length: 250 }, (_, i) => `id-${i}`);
+  const parts = chunk(ids);
+  assertEquals(parts.map((p) => p.length), [100, 100, 50]);
+  assertEquals(parts.flat(), ids);
+  assertEquals(chunk([]), []);
 });

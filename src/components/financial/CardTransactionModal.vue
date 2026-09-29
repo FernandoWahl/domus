@@ -171,6 +171,17 @@
                      </div>
                 </div>
 
+                <!-- Onde vai cair: sempre visível (à vista = fatura escolhida;
+                     parcelado/fixo = fatura de cada lançamento pela data). -->
+                <p
+                  v-if="invoicePreview"
+                  class="mt-4 flex items-start gap-2 rounded-lg bg-brand-500/10 px-3 py-2 text-sm text-gray-700 dark:text-gray-200"
+                  aria-live="polite"
+                >
+                  <VIcon name="md-receiptlong" class="mt-0.5 size-4 shrink-0 text-brand-500" />
+                  <span>{{ invoicePreview }}</span>
+                </p>
+
                 <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
                 <div class="mt-4" v-if="!isRecurringPurchase">
                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Fatura</label>
@@ -394,7 +405,8 @@ import { useAuth } from '@/composables/useAuth';
 import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
 import CreditCardPicker from '@/components/financial/CreditCardPicker.vue';
 import InvoicePicker from '@/components/financial/InvoicePicker.vue';
-import { closingDate, invoiceKey, type InvoicePickerOption } from '@/utils/invoicePicker';
+import { closingDate, invoiceKey, monthLabel, periodLabel, type InvoicePickerOption } from '@/utils/invoicePicker';
+import { invoicePeriodForDate } from '@/utils/invoicePeriodRule';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
@@ -406,6 +418,7 @@ import {
   createRecurrencePayload,
   defaultRecurrence,
   occurrenceLabel,
+  plannedOccurrences,
   recurrenceIsValid,
   type RecurrenceValue,
 } from '@/utils/recurrence';
@@ -541,6 +554,35 @@ const invoiceStatusLabel = (status: string | null) => {
 };
 
 const selectedInvoiceOption = computed(() => invoiceOptions.value.find(o => o.key === selectedInvoiceKey.value) || null);
+
+// Linha "Vai para a fatura …". Parcelado/fixo: calcula a fatura de cada
+// lançamento pela data (mesma regra do banco, invoicePeriodForDate).
+const invoicePreview = computed(() => {
+    const card = getSelectedCreditCard();
+    if (!card) return null;
+    const short = (p: { month: number; year: number } | null) => (p ? monthLabel(p) : '?');
+
+    if (isRecurringPurchase.value) {
+        const today = new Date().toLocaleDateString('sv-SE');
+        const planned = plannedOccurrences(recurrence.value, form.value.amount || 1, recurrenceFirstDate.value, today);
+        if (!planned.length) return null;
+        const items = planned.map((o) => ({
+            label: o.total ? `${o.number}/${o.total}` : `${o.number}ª`,
+            period: short(invoicePeriodForDate(card, o.date)),
+        }));
+        if (recurrence.value.kind === 'fixed') {
+            return `Começa na fatura ${items[0].period} e segue uma por fatura`;
+        }
+        const shown = items.length <= 4 ? items : [...items.slice(0, 2), null, items[items.length - 1]];
+        const parts = shown.map((i) => (i ? `${i.label} → ${i.period}` : '…'));
+        return `Parcelas: ${parts.join(' · ')}`;
+    }
+
+    const opt = selectedInvoiceOption.value;
+    if (!opt) return null;
+    const dates = periodLabel(opt);
+    return `Vai para a fatura ${monthLabel(opt)}${dates ? ` (${dates})` : ''}`;
+});
 const selectedInvoiceStatusLabel = computed(() => invoiceStatusLabel(selectedInvoiceOption.value?.status ?? null));
 
 // Janela de 12 meses pra trás / 12 pra frente relativa a HOJE (não à data
