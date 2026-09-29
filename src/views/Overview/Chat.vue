@@ -754,11 +754,6 @@ const sendMessage = async () => {
       if (conv) conv.updated_at = new Date().toISOString();
     }
 
-    // (BACKGROUND) Aprendizado de memória - não bloqueia UI
-    supabase.functions.invoke('learn-memory', {
-      body: { message: messageText, workspaceId: currentWorkspace.value?.id }
-    }).catch(() => {});
-
   } catch (error) {
     console.error('Erro ao enviar mensagem:', error);
     messages.value.push({

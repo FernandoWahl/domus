@@ -194,11 +194,6 @@ export function useCatoConversation() {
         uiBlocks: data.uiBlocks || null,
       })
       if (!isOpen.value) hasUnread.value = true
-
-      // Aprendizado de memória em segundo plano (mesmo que o Chat faz).
-      supabase.functions
-        .invoke('learn-memory', { body: { message, workspaceId: workspace.id } })
-        .catch((err) => console.warn('[Cato] learn-memory falhou:', err))
     } catch (err) {
       console.error('[Cato] erro ao enviar mensagem:', err)
       messages.value.push({

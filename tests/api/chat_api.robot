@@ -57,19 +57,6 @@ Membro Do Workspace Conversa Com Cato E Recebe Resposta Real
     Status Should Be    403    ${resp}
     Should Be Equal As Strings    ${resp.json()}[error]    Acesso negado
 
-[REGRESSÃO CORRIGIDA] Learn-Memory Nao Grava Mais Em Workspace Alheio
-    [Documentation]    Mesma classe de vulnerabilidade do teste acima, na
-    ...                function learn-memory (grava "memórias" na tabela
-    ...                memories sem checar membership) — corrigida com o mesmo
-    ...                padrão. Confirma que usuário B não consegue mais injetar
-    ...                memória no workspace de A.
-    ${headers_b}=    Create Supabase Session    ${USER_B_TOKEN}
-    ${body}=    Create Dictionary
-    ...    message=Quero comprar um carro em dezembro    workspaceId=${WORKSPACE_A_ID}
-    ${resp}=    POST    ${SUPABASE_URL}/functions/v1/learn-memory    headers=${headers_b}    json=${body}    expected_status=any
-    Status Should Be    403    ${resp}
-    Should Be Equal As Strings    ${resp.json()}[error]    Acesso negado
-
 
 *** Keywords ***
 Setup Chat Test Users

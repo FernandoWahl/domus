@@ -303,7 +303,7 @@ const runCatoFlow = async (supabase: any, chatId: number | string, link: Channel
 
     const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory)
     const tools = buildToolDefinitions()
-    const toolExecutors = buildToolExecutors(supabase, link.workspace_id, ai)
+    const toolExecutors = buildToolExecutors(supabase, link.workspace_id, ai, { userId: link.user_id })
 
     const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai)
     const choicesBlock = uiBlocks?.find((b: any) => b?.type === 'choices' && Array.isArray(b.options) && b.options.length)

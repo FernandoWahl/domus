@@ -5,6 +5,7 @@ import { hideGlobalCategory, saveCategoryChanges } from './category-writes.ts'
 import { MATCH_TYPE_LABELS, ruleDraftFromText } from './categorization-rules.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
 import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors, CALENDAR_PROMPT, CALENDAR_TOOL_DEFINITIONS } from './cato-calendar.ts'
+import { buildMemoryContext, buildMemoryExecutors, MEMORY_PROMPT, MEMORY_TOOL_DEFINITIONS, type MemorySource } from './cato-memory.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // extraído de supabase/functions/chat/index.ts — reusado tanto pelo endpoint
@@ -200,8 +201,9 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
     console.error('Erro montando contexto estático (continuando sem ele):', contextError);
   }
 
-  // Agenda tem try/catch próprio: falha nela não derruba o resto.
+  // Agenda e memórias têm try/catch próprio: falha nelas não derruba o resto.
   contextText += await buildAgendaContext(supabase, workspaceId);
+  contextText += await buildMemoryContext(supabase, workspaceId);
 
   return contextText;
 }
@@ -289,6 +291,7 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     Editar/apagar transação exige achar o registro certo primeiro com
     query_transactions (leitura) pra pegar o id.
 ${CALENDAR_PROMPT}
+${MEMORY_PROMPT}
 
     ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
     mensagem do usuário incluir uma imagem sem instrução clara em texto,
@@ -853,6 +856,7 @@ export function buildToolDefinitions() {
       }
     },
     ...CALENDAR_TOOL_DEFINITIONS,
+    ...MEMORY_TOOL_DEFINITIONS,
   ];
 }
 
@@ -1023,7 +1027,13 @@ export function canMergeIntoLote(lotePrice: unknown, unitPrice: number | null): 
 
 // ai: null em contextos sem IA (comandos diretos do Telegram) — só a sugestão
 // de categoria de item novo de estoque depende dela.
-export function buildToolExecutors(supabase: any, workspaceId: string, ai: WorkspaceAi | null): Record<string, (args: any) => Promise<any>> {
+// memory: quem grava as memórias (save_memory) — usuário e canal.
+export function buildToolExecutors(
+  supabase: any,
+  workspaceId: string,
+  ai: WorkspaceAi | null,
+  memory: { userId?: string | null; source?: MemorySource } = {},
+): Record<string, (args: any) => Promise<any>> {
   return {
     list_categories: async () => {
       const { data, error } = await supabase
@@ -1754,6 +1764,7 @@ export function buildToolExecutors(supabase: any, workspaceId: string, ai: Works
       return { ui_block: { type: 'chart', chartType, title: args.title, labels, series, valueFormat } };
     },
     ...buildCalendarExecutors(supabase, workspaceId),
+    ...buildMemoryExecutors(supabase, workspaceId, memory),
   };
 }
 

@@ -282,6 +282,7 @@ const CAN_WRITE = [
   'Assinaturas',
   'Estoque — dar baixa e registrar compra',
   'Eventos da agenda',
+  'Memória do Cato — guardar e esquecer fatos',
 ];
 
 const serverUrl = mcpServerUrl();

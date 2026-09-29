@@ -3,7 +3,7 @@
 **Papel:** assistente financeiro pessoal, multi-tenant (isolado por workspace).
 **Engine:** LLM (`qwen/qwen3.5-9b`, fallback `z-ai/glm-5.3-flash`, via OpenRouter) + RAG híbrido (SQL exato + busca vetorial via pgvector).
 
-> Status de implementação: fluxo completo validado localmente (tool-calling, anexo/OCR, memória, embeddings) — ver [06-status-e-pendencias.md](./06-status-e-pendencias.md) pro que ainda falta.
+> Status de implementação: fluxo completo validado localmente (tool-calling, anexo/OCR, memória) — ver [06-status-e-pendencias.md](./06-status-e-pendencias.md) pro que ainda falta.
 
 **Chave de IA:** cada workspace cadastra a própria chave OpenRouter (Configurações → Chave de IA) — sem chave, Cato fica bloqueado na UI. Ver [03-ambiente-local.md](./03-ambiente-local.md).
 
@@ -20,10 +20,16 @@ O Cato combina dois tipos de dado pra nunca alucinar números:
 
 Regra: se o saldo é R$ 10, o Cato sabe que é R$ 10 — nunca inventa números financeiros.
 
-### Dados semânticos (vetor) — "lado direito do cérebro"
+### Memória de longo prazo
 
-- **Histórico de comportamento:** `search_transactions(query_embedding, ...)` — busca por similaridade em `transactions.embedding`.
-- **Memória de longo prazo:** `search_memories(query_embedding, ...)` — fatos pessoais não-financeiros guardados em `memories` (ex: "é vegetariano", "economizando pro casamento").
+Fatos duradouros sobre a família que o Domus não registra em outro lugar ("é vegetariana", "economizando pro casamento", "a Ana faz aniversário em 12/03"), na tabela `memories` (`_shared/cato-memory.ts`, migration `20260929010000_cato_memory_without_embeddings.sql`):
+
+- **Sem vetor.** A lista (até 60, mais importantes primeiro) vai inteira no contexto do prompt (`buildMemoryContext`), no app, no Telegram e no `get_workspace_overview` do MCP.
+- **Quem grava é o próprio Cato**, com as ferramentas `save_memory` / `forget_memory` — sem chamada extra de IA por mensagem. Gravam na hora (não passam pelo Confirmar/Cancelar): memória é nota, reversível pela tela.
+- **O usuário vê e edita** em Configurações › Memória do Cato (`/settings/memory`).
+- Regras no banco: 1–500 caracteres, sem duplicata no espaço (sem diferenciar maiúsculas), `source` `cato`/`mcp`/`manual`, `created_by`.
+
+Até a v2.26 existia um pipeline com pgvector (`embed-data`, `learn-memory`, `search_memories`, `search_transactions`, colunas `embedding`) — nunca chegou a funcionar em produção (segredos do Vault ausentes, 0 embeddings, 0 memórias) e foi removido.
 
 ## Modos de personalidade
 
@@ -38,10 +44,10 @@ Definidos por `workspaces.cato_mode`:
 ## Pipeline de processamento (Edge Function `chat`)
 
 1. **Retrieval SQL:** busca saldos, faturas abertas, status de orçamento (`get_budget_status`).
-2. **Retrieval vetorial:** `search_memories` (fatos pessoais) e `search_transactions` (histórico similar).
+2. **Memórias:** lista de `memories` no contexto (ver acima).
 3. **Synthesis:** monta o system prompt injetando os dados encontrados + modo de personalidade do workspace.
 4. **Generation:** chama o modelo (`qwen/qwen3.5-9b`, fallback `z-ai/glm-5.3-flash`, via OpenRouter) pra gerar a resposta.
-5. **Post-process (aprendizado):** em background, extrai fatos novos da conversa e grava em `memories` (vetorizados) — feito pela função `learn-memory` (`google/gemini-2.5-flash`).
+5. **Memória:** o modelo chama `save_memory`/`forget_memory` quando o usuário conta ou pede pra esquecer um fato.
 
 Cada chamada de IA loga custo real em `ai_usage_log` (Usage Accounting da OpenRouter) — visível em Configurações → Chave de IA.
 
@@ -81,8 +87,6 @@ DIRETRIZES:
 | Function | Papel |
 |---|---|
 | `chat` | Orquestra o pipeline RAG acima e conversa com o LLM |
-| `embed-data` | Gera embeddings (vetoriza texto de transações/memórias) |
-| `learn-memory` | Pós-processamento: extrai fatos novos da conversa e grava em `memories` |
 | `manage-members` | Gestão de membros do workspace (fora do escopo do Cato, mas roda com `service_role`) |
 
-`embed-data` é disparada automaticamente por trigger em `transactions`/`memories` (migration `20260909010000_fix_embed_pipeline.sql`), via `pg_net` + segredo guardado no Supabase Vault — não repete o problema do schema antigo (JWT de produção hardcoded no trigger). Detalhes em [06-status-e-pendencias.md](./06-status-e-pendencias.md) item 5.
+O pipeline de embeddings (`embed-data`, `learn-memory`) foi removido na migration `20260929010000_cato_memory_without_embeddings.sql` — ver "Memória de longo prazo".

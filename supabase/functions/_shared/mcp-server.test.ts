@@ -25,7 +25,7 @@ Deno.test('mapeamento: render_* fora, propose_* sem prefixo, overview incluído'
     assert(byName.has(name), `falta ${name}`)
   }
   assertEquals(new Set(tools.map((t) => t.name)).size, tools.length)
-  // 34 do Cato - 4 render_* + overview
+  // Cato - 4 render_* + overview
   assertEquals(tools.length, buildToolDefinitions().length - 4 + 1)
 })
 
@@ -36,6 +36,10 @@ Deno.test('mapeamento: annotations e schema preservado', () => {
   const original = buildToolDefinitions().find((d) => d.function.name === 'propose_create_transaction')!
   assertEquals(byName.get('create_transaction')!.inputSchema, original.function.parameters)
   assertEquals(routes.get('create_transaction'), { catoName: 'propose_create_transaction', kind: 'write' })
+  // Memória: executor direto, mas grava.
+  assertEquals(byName.get('save_memory')!.annotations, { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false })
+  assertEquals(byName.get('forget_memory')!.annotations.destructiveHint, true)
+  assertEquals(routes.get('save_memory'), { catoName: 'save_memory', kind: 'read' })
 })
 
 Deno.test('nomes e descrições de escrita', () => {

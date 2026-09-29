@@ -6,7 +6,7 @@
 
 1. **Multi-tenancy por workspace:** todo dado financeiro pertence a um `workspace_id`. `profiles` e `institutions` são as únicas tabelas globais.
 2. **RLS em 100% das tabelas.** Isolamento é garantido no banco, não confiar em filtro client-side.
-3. **AI-native:** `transactions` e `memories` têm coluna `embedding vector(1536)` para busca semântica (pgvector).
+3. **AI-native sem vetor:** o Cato lê dados estruturados (RPCs/queries) e a lista de `memories` no contexto — o pgvector foi removido em `20260929010000` (nunca foi usado de fato).
 
 ```mermaid
 erDiagram
@@ -69,7 +69,7 @@ erDiagram
 | Tabela | Descrição |
 |---|---|
 | `mcp_tokens` | Tokens pessoais do servidor MCP (1 usuário + 1 espaço): só `token_hash` (sha256) e `token_prefix`, `use_count`, `last_used_at`, `revoked_at`. RLS: leitura dos próprios; escrita só por `create_mcp_token` / `revoke_mcp_token`; a edge function `mcp` valida com `touch_mcp_token` (service_role). Ver [11](./11-mcp.md). |
-| `memories` | Memória de longo prazo não-financeira (`content`, `importance` 1-5, `embedding`). |
+| `memories` | Memória do Cato: fatos duradouros da família (`content` 1–500, único por espaço sem diferenciar maiúsculas; `importance` 1-5; `source` `cato`/`mcp`/`manual`; `created_by`). Gravada pelas ferramentas `save_memory`/`forget_memory` e pela tela Configurações › Memória do Cato. RLS: membros do espaço. |
 | `chat_conversations` / `chat_messages` | Histórico de chat com o Cato, por workspace. |
 
 ## Views
@@ -94,7 +94,6 @@ Chamadas pelo frontend (`supabase.rpc(...)`):
 | `get_balances_for_month(...)` | Saldo mensal por conta (income/expense/transfers, saldo acumulado). |
 | `get_monthly_category_spending(...)` | Lê a materialized view acima, por workspace/mês. |
 | `get_budget_status(...)` | Wrapper RPC da view `budget_status`, filtrado por workspace. |
-| `search_memories(...)` / `search_transactions(...)` | Busca semântica via pgvector (cosine similarity), usadas pelo Cato. |
 | `suggest_budgets(workspace, meses = 6, ref)` | Orçamento mensal sugerido por categoria (mediana/p75 dos meses completos, tendência, cartões usados, orçamento existente, motivo). Via edge function `suggest-budgets`. |
 | `detect_subscription_candidates(workspace, hoje)` | Cobranças recorrentes que ainda não são assinatura (frequência, próxima cobrança futura, ids das transações). Via edge function `detect-subscriptions`. |
 | `accept_subscription_candidate(...)` | Cria a assinatura detectada e vincula as cobranças passadas (`subscription_id`); recusa próxima cobrança no passado. |

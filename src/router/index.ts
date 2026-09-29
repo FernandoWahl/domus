@@ -489,6 +489,12 @@ const router = createRouter({
       meta: { title: 'Inteligência Artificial', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/memory',
+      name: 'SettingsMemory',
+      component: () => import('../views/Management/Settings/MemoryConfig.vue'),
+      meta: { title: 'Memória do Cato', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/settings/mcp',
       name: 'SettingsMcp',
       component: () => import('../views/Management/Settings/McpConfig.vue'),

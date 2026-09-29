@@ -305,7 +305,7 @@ serve(async (req) => {
 
     // 8. GERAÇÃO DA RESPOSTA (LLM via OpenRouter, com tool calling)
     const tools = buildToolDefinitions();
-    const toolExecutors = buildToolExecutors(supabase, workspaceId, ai);
+    const toolExecutors = buildToolExecutors(supabase, workspaceId, ai, { userId: user.id });
     const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai);
 
     // Carrega o anexo (se imagem) até a etapa de confirmação — mesmo padrão

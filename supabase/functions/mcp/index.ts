@@ -67,7 +67,7 @@ serve(async (req) => {
       if (deps) return deps
       const ai = await getWorkspaceAi(workspaceId)
       deps = {
-        executors: buildToolExecutors(supabase, workspaceId, ai),
+        executors: buildToolExecutors(supabase, workspaceId, ai, { userId, source: 'mcp' }),
         commitHandlers: buildCommitHandlers(supabase, workspaceId, userId, 'mcp'),
         overview: async () => {
           const { data: ws } = await supabase.from('workspaces').select('name, financial_goals').eq('id', workspaceId).single()

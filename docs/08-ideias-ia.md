@@ -100,7 +100,7 @@ Complementam as ideias sem IA do doc 10 (tarefas, mesada, documentos, saúde, ca
 - 🟢 **Dashboard › Insights** — desvio por categoria e transação fora do padrão via SQL a cada carga; IA só narra, com fallback pro texto do SQL (`DashboardInsights.vue` + `dashboard-insights`).
 - **Chave de IA por workspace + relatório de uso** — `/settings/openrouter`: chave no Supabase Vault, custo por dia/feature (`ai_usage_log`). Toda feature de IA nasce gateada por `_shared/openrouter.ts`.
 - 🟢 **Categorizar pendentes** — categoria e tags em lote pra transações existentes sem categoria (Extrato/Transações); regras rodam antes da IA.
-- 🟢 **Busca em linguagem natural no extrato** — `search-transactions-nl`, 1 chamada por busca só pra extrair filtros.
+- 🟢 **Busca em linguagem natural no extrato** — `search-transactions-nl`, 1 chamada por busca só pra extrair filtros. _Removida em 29/09/2026 (a tela deixou de usar desde as telas de detalhe; o Cato cobre com `query_transactions`)._
 - ⚪ **Gasto atípico** — notificação `transaction_anomaly` quando a despesa foge da média da categoria.
 - 🟢 **Regras de categorização com IA** — sugerir regras do histórico, montar por exemplos, criar por descrição (também pelo Cato), refinar regra com conflito (`categorization-rules-ai`).
 - 🟢 **Cato cuidando do estoque pelo Telegram** — "acabou o leite" dá baixa; "comprei 6 leites a 5,49" cria lote com preço (`propose_estoque_entry` com `unit_price`, `upsert_estoque_item_with_lote` com `p_unit_price`, migration `20260926030000`). Preço diferente cria lote novo pra preservar `estoque_price_history`.

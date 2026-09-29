@@ -14,12 +14,26 @@ export interface FakeCall {
   payload?: any
 }
 
+// Padrão LIKE (%, _ e escape com \\) → RegExp sem diferenciar maiúsculas.
+function ilikeToRegExp(pattern: string): RegExp {
+  let source = ''
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i]
+    if (c === '\\' && i + 1 < pattern.length) source += pattern[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    else if (c === '%') source += '.*'
+    else if (c === '_') source += '.'
+    else source += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+  return new RegExp(`^${source}$`, 'is')
+}
+
 export function makeFakeSupabase(tables: Record<string, Row[]>) {
   const calls: FakeCall[] = []
 
   function rowMatches(row: Row, filters: Record<string, any>) {
     return Object.entries(filters).every(([k, v]) => {
       if (v && typeof v === 'object' && '$in' in v) return (v.$in as any[]).includes(row[k])
+      if (v && typeof v === 'object' && '$ilike' in v) return ilikeToRegExp(v.$ilike).test(String(row[k] ?? ''))
       return row[k] === v
     })
   }
@@ -100,6 +114,10 @@ export function makeFakeSupabase(tables: Record<string, Row[]>) {
       },
       in(col: string, vals: any[]) {
         filters[col] = { $in: vals }
+        return chain
+      },
+      ilike(col: string, pattern: string) {
+        filters[col] = { $ilike: pattern }
         return chain
       },
       or() {

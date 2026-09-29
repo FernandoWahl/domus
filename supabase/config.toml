@@ -395,12 +395,6 @@ authorization_url_path = "/oauth/consent"
 # Allow dynamic client registration
 allow_dynamic_registration = false
 
-[functions.embed-data]
-# Database Webhook (chamada pelo trigger via pg_net, não por usuário logado) —
-# não tem JWT de usuário pra verificar. Segurança real é o próprio bearer
-# EMBED_WEBHOOK_SECRET checado dentro da function (ver index.ts).
-verify_jwt = false
-
 [functions.telegram-webhook]
 # Webhook do Telegram (chamado pelo servidor do Telegram, não por usuário
 # logado) — não tem JWT de usuário pra verificar. Segurança real é o header

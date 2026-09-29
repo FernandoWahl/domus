@@ -7,6 +7,8 @@
 // - propose_* (escrita): sem o prefixo; valida com o executor propose_* e
 //   grava na hora com o commit handler — quem pede confirmação é o cliente
 //   MCP (o Claude mostra cada chamada antes de executar).
+// - Escritas diretas do Cato (memória): mesmo nome, executor direto, mas
+//   anotadas como escrita.
 // - render_*: fora (blocos visuais do chat).
 // - get_workspace_overview (extra): o contexto que o Cato recebe no prompt.
 //
@@ -44,6 +46,8 @@ export interface McpRoute {
 }
 
 const EXCLUDED = new Set(['render_card', 'render_choices', 'render_links', 'render_chart'])
+// Ferramentas do Cato que já gravam no executor (sem propose/commit).
+const DIRECT_WRITES = new Set(['save_memory', 'forget_memory'])
 const RENAMES: Record<string, string> = {
   propose_estoque_consumption: 'consume_estoque_item',
   propose_estoque_entry: 'add_estoque_entry',
@@ -77,13 +81,14 @@ export function buildMcpTools(definitions: CatoToolDefinition[]): { tools: McpTo
     const catoName = def.function.name
     if (EXCLUDED.has(catoName)) continue
     const isWrite = catoName.startsWith('propose_')
+    const isDirectWrite = DIRECT_WRITES.has(catoName)
     const name = mcpNameFor(catoName)
     tools.push({
       name,
       description: isWrite ? adaptWriteDescription(def.function.description) : def.function.description,
       inputSchema: def.function.parameters ?? { type: 'object', properties: {} },
-      annotations: isWrite
-        ? { readOnlyHint: false, destructiveHint: name.startsWith('delete_'), idempotentHint: false, openWorldHint: false }
+      annotations: isWrite || isDirectWrite
+        ? { readOnlyHint: false, destructiveHint: name.startsWith('delete_') || name.startsWith('forget_'), idempotentHint: false, openWorldHint: false }
         : { readOnlyHint: true, openWorldHint: false },
     })
     routes.set(name, { catoName, kind: isWrite ? 'write' : 'read' })

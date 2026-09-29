@@ -21,8 +21,8 @@ ${WORKSPACE_B_ID}     ${NONE}
 
 *** Test Cases ***
 Usuario B Nao Le Edita Ou Apaga Memory De A Via REST Direto
-    [Documentation]    memories é escrita normalmente só pela edge function
-    ...                learn-memory (service_role, já valida membership desde
+    [Documentation]    memories é escrita pelo Cato (save_memory, service_role)
+    ...                e pela tela de Configurações (RLS; antes era learn-memory,
     ...                o fix de 04/09) — mas a RLS da tabela em si nunca tinha
     ...                sido exercitada direto via REST.
     ${headers_a}=    Create Supabase Session    ${USER_A_TOKEN}
