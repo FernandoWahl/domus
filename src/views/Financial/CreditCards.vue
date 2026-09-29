@@ -387,8 +387,8 @@
             tabindex="0"
             :aria-label="`Extrato de ${card.name}`"
             class="grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[3.25rem_1.4fr_2.2fr_9.5rem_13rem] lg:gap-4"
-            @click="goToStatement(card)"
-            @keydown.enter="goToStatement(card)"
+            @click="goToBenefitStatement(card)"
+            @keydown.enter="goToBenefitStatement(card)"
           >
             <span class="flex h-8 w-[3.25rem] items-end justify-end overflow-hidden rounded-md bg-teal-600 px-1.5 py-1 dark:bg-teal-700" aria-hidden="true">
               <CardBrandIcon :brand="card.brand" class="h-4 w-4 text-white/85" />
@@ -440,7 +440,7 @@
                 </template>
                 <template #menu>
                   <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="openViewModal(card)">Ver Detalhes</button>
-                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="goToStatement(card)">Extrato</button>
+                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="goToBenefitStatement(card)">Extrato</button>
                   <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="adjustBenefitBalance(card.id)">Reajustar Saldo</button>
                   <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
                   <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="openEditModal(card)">Editar</button>
@@ -1847,6 +1847,13 @@ const goToStatement = (card: any) => {
   const month = selectedMonth.value.getMonth() + 1;
   const year = selectedMonth.value.getFullYear();
   router.push(`/credit-cards/${card.id}/statement?month=${month}&year=${year}`);
+};
+
+// Benefício: o "mês" dele é o do calendário (o mesmo da seção Benefícios),
+// não o mês da fatura selecionada no topo.
+const goToBenefitStatement = (card: { id: string }) => {
+  const d = benefitMonth.value;
+  router.push(`/credit-cards/${card.id}/statement?month=${d.getMonth() + 1}&year=${d.getFullYear()}`);
 };
 
 const goToAccount = (accountId: string) => {

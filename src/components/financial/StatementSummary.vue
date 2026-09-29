@@ -47,6 +47,33 @@
       </div>
     </div>
 
+    <!-- ─── Benefício: mesmo resumo da lista de cartões ─── -->
+    <div v-else-if="mode === 'card' && card && isBenefit" class="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr_auto]">
+      <div class="flex flex-col justify-center gap-1.5 py-3 sm:py-4 sm:pr-6">
+        <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Uso do crédito de {{ card.invoiceLabel?.toLowerCase() || 'este mês' }}</span>
+        <span class="flex items-center gap-2.5">
+          <span class="flex h-2 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08]" role="img" :aria-label="`${benefitPct}% do crédito do mês gasto`">
+            <span class="rounded-full" :class="benefitPct >= 90 ? 'bg-red-500' : 'bg-teal-500'" :style="{ width: `${benefitPct}%` }"></span>
+          </span>
+          <span class="w-9 shrink-0 text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ benefitPct }}%</span>
+        </span>
+        <span class="text-xs text-gray-500 dark:text-gray-400">
+          gastou <strong class="text-red-500 dark:text-red-400">{{ formatBRL(card.benefitSpent ?? 0) }}</strong>
+          <template v-if="(card.benefitCredited ?? 0) > 0"> de <strong class="text-green-600 dark:text-green-400">{{ formatBRL(card.benefitCredited ?? 0) }}</strong> creditados</template>
+          <template v-else> · nenhum crédito no mês</template>
+        </span>
+      </div>
+      <div class="flex flex-col justify-center gap-1 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
+        <span class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Saldo disponível</span>
+        <span class="text-[22px] font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white sm:text-2xl">{{ formatBRL(card.benefitBalance ?? 0) }}</span>
+        <span class="text-xs text-gray-400">inclui sobra de meses anteriores</span>
+      </div>
+      <div class="flex items-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:pl-6">
+        <button type="button" class="flex h-11 flex-1 items-center justify-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 sm:h-10 sm:flex-none" @click="emit('add-expense')">+ Gasto</button>
+        <button type="button" class="flex h-11 flex-1 items-center justify-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800 sm:h-10 sm:flex-none" @click="emit('add-credit')">+ Crédito</button>
+      </div>
+    </div>
+
     <!-- ─── Cartão ─── -->
     <div v-else-if="mode === 'card' && card" class="grid grid-cols-1 sm:grid-cols-[1.1fr_1fr_1.4fr]">
       <div class="flex flex-col gap-1 py-3 sm:gap-1.5 sm:py-4 sm:pr-6">
@@ -143,6 +170,8 @@ export interface CardSummaryData {
   available: number;
   // Cartão de benefício: saldo disponível (null = cartão de crédito comum).
   benefitBalance?: number | null;
+  benefitCredited?: number;
+  benefitSpent?: number;
 }
 
 const props = defineProps<{
@@ -150,9 +179,16 @@ const props = defineProps<{
   account?: AccountSummaryData | null;
   card?: CardSummaryData | null;
 }>();
-const emit = defineEmits<{ pay: []; adjust: []; installments: [] }>();
+const emit = defineEmits<{ pay: []; adjust: []; installments: []; 'add-expense': []; 'add-credit': [] }>();
 
 const isBenefit = computed(() => props.card?.benefitBalance != null);
+// Gasto ÷ creditado do mês (mesma conta da seção Benefícios em Cartões).
+const benefitPct = computed(() => {
+  const credited = props.card?.benefitCredited ?? 0;
+  const spent = props.card?.benefitSpent ?? 0;
+  if (credited <= 0) return spent > 0 ? 100 : 0;
+  return Math.min(100, Math.round((spent / credited) * 100));
+});
 
 const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 

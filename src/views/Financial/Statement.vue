@@ -18,6 +18,7 @@
       <template v-if="isCardStatement">
         <InvoiceNav
           :label="displayedPeriodLabel"
+          :prefix="isBenefitCard ? 'Mês' : 'Fatura'"
           :show-current="isViewingOtherInvoice"
           @prev="goToInvoiceOffset(-1)"
           @next="goToInvoiceOffset(1)"
@@ -26,8 +27,23 @@
       </template>
       <MonthCarousel v-else v-model="selectedMonth" full-width />
       <template #actions>
+        <!-- Cartão: despesa/estorno (benefício: gasto/crédito) já com o cartão escolhido -->
         <PageAddButton
-          v-if="!isCardStatement"
+          v-if="isCardStatement"
+          label="Novo"
+          sheet-title="Novo lançamento no cartão"
+          :items="isBenefitCard
+            ? [
+                { label: 'Gasto', tone: 'expense', action: () => openCardTransaction('expense') },
+                { label: 'Crédito', tone: 'income', action: () => openCardTransaction('income') },
+              ]
+            : [
+                { label: 'Despesa de cartão', tone: 'expense', action: () => openCardTransaction('expense') },
+                { label: 'Estorno', tone: 'income', action: () => openCardTransaction('income') },
+              ]"
+        />
+        <PageAddButton
+          v-else
           label="Novo"
           sheet-title="Novo lançamento"
           :items="[
@@ -179,6 +195,8 @@
         @pay="openRegisterPaymentModal"
         @adjust="openAdjustInvoiceModal"
         @installments="openParcelarFaturaModal"
+        @add-expense="openCardTransaction('expense')"
+        @add-credit="openCardTransaction('income')"
       />
 
       <!-- Carregando: linhas-esqueleto -->
@@ -205,7 +223,7 @@
         <section v-for="group in groupedTransactions" :key="group.date" :aria-label="formatDateHeader(group.date)">
           <h3 class="flex items-baseline justify-between gap-3 border-b border-gray-200 px-1 pb-2 dark:border-white/[0.07]">
             <span class="text-sm font-semibold text-gray-700 first-letter:uppercase dark:text-gray-300">{{ formatDateHeader(group.date) }}</span>
-            <span v-if="isCardStatement" class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ formatBRL(-group.dailyTotal) }}</span>
+            <span v-if="isCardStatement" class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ isBenefitCard ? formatSigned(group.dailyTotal) : formatBRL(-group.dailyTotal) }}</span>
             <span v-else class="text-xs tabular-nums text-gray-500 dark:text-gray-400">
               <span class="hidden sm:inline">no dia {{ formatSigned(group.dailyTotal) }} · </span>saldo <strong class="text-sm font-semibold" :class="group.runningBalance < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-900 dark:text-white'">{{ formatBRL(group.runningBalance) }}</strong>
             </span>
@@ -295,6 +313,8 @@
         @pay="openRegisterPaymentModal"
         @adjust="openAdjustInvoiceModal"
         @installments="openParcelarFaturaModal"
+        @add-expense="openCardTransaction('expense')"
+        @add-credit="openCardTransaction('income')"
       />
 
       <!-- Carregando: linhas-esqueleto -->
@@ -321,7 +341,7 @@
         <section v-for="group in groupedTransactions" :key="group.date" :aria-label="formatDateHeader(group.date)">
           <h3 class="flex items-baseline justify-between gap-3 border-b border-gray-200 px-1 pb-2 dark:border-white/[0.07]">
             <span class="text-sm font-semibold text-gray-700 first-letter:uppercase dark:text-gray-300">{{ formatDateHeader(group.date) }}</span>
-            <span v-if="isCardStatement" class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ formatBRL(-group.dailyTotal) }}</span>
+            <span v-if="isCardStatement" class="text-sm tabular-nums text-gray-500 dark:text-gray-400">{{ isBenefitCard ? formatSigned(group.dailyTotal) : formatBRL(-group.dailyTotal) }}</span>
             <span v-else class="text-xs tabular-nums text-gray-500 dark:text-gray-400">
               <span class="hidden sm:inline">no dia {{ formatSigned(group.dailyTotal) }} · </span>saldo <strong class="text-sm font-semibold" :class="group.runningBalance < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-900 dark:text-white'">{{ formatBRL(group.runningBalance) }}</strong>
             </span>
@@ -998,7 +1018,8 @@ const formatDateHeader = (dateStr: string) => {
 // ─── Linhas e resumo ─────────────────────────────────────────────────────────
 // Cartão: despesa soma na fatura (sem sinal); estorno/pagamento abate (−).
 const statementAmount = (tx: any) => {
-  if (isCardStatement.value) {
+  // Benefício funciona como saldo (crédito +, gasto −), não como fatura.
+  if (isCardStatement.value && !isBenefitCard.value) {
     const value = Math.abs(Number(tx.amount) || 0);
     return tx.type === 'income' ? formatSigned(-value) : formatBRL(value);
   }
@@ -1091,6 +1112,28 @@ const cardClosingLabel = computed(() => {
   return dayMonth(closingDate(card, year, month, due));
 });
 
+// Benefício: creditado (receitas) e gasto (despesas) do mês exibido — as
+// mesmas contas da seção Benefícios da lista de cartões.
+const benefitFlow = computed(() => {
+  if (!isBenefitCard.value) return { credited: 0, spent: 0 };
+  return (transactions.value as { type: string; amount: number | string }[]).reduce(
+    (acc, t) => {
+      if (t.type === 'income') acc.credited += Number(t.amount) || 0;
+      else if (t.type === 'expense') acc.spent += Number(t.amount) || 0;
+      return acc;
+    },
+    { credited: 0, spent: 0 },
+  );
+});
+
+// Novo lançamento no cartão do extrato (despesa/estorno; benefício: gasto/crédito).
+const openCardTransaction = (type: 'expense' | 'income') => {
+  editingTransaction.value = null;
+  cardTransactionType.value = type;
+  cardTransactionPresetId.value = effectiveCreditCardId.value ?? undefined;
+  showTransactionModal.value = true;
+};
+
 const cardSummary = computed<CardSummaryData | null>(() => {
   if (!isCardStatement.value) return null;
   return {
@@ -1104,6 +1147,8 @@ const cardSummary = computed<CardSummaryData | null>(() => {
     limit: Number(currentCard.value?.limit_amount) || 0,
     available: availableCardLimit.value,
     benefitBalance: isBenefitCard.value ? benefitBalance.value ?? 0 : null,
+    benefitCredited: benefitFlow.value.credited,
+    benefitSpent: benefitFlow.value.spent,
   };
 });
 
