@@ -62,10 +62,20 @@ const {
 } = useRegisterSW({
   immediate: true,
   onRegisteredSW(_url, registration) {
-    // Checa por atualização a cada 60min de app aberta — deploys não são
-    // tão frequentes a ponto de justificar polling mais agressivo.
+    // Checa por atualização a cada 60min de app aberta e sempre que o app
+    // volta pra tela (PWA instalada fica dias em segundo plano sem recarregar)
+    // — no máximo 1 checagem a cada 5min.
     if (!registration) return
-    setInterval(() => registration.update(), 60 * 60 * 1000)
+    let lastCheck = Date.now()
+    const check = () => {
+      if (Date.now() - lastCheck < 5 * 60 * 1000) return
+      lastCheck = Date.now()
+      registration.update().catch((err) => console.warn('Falha ao checar atualização do app:', err))
+    }
+    setInterval(check, 60 * 60 * 1000)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') check()
+    })
   },
 })
 

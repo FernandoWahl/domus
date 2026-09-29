@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/composables/useAuth';
+import { pushSupported, subscriptionRow, syncPushSubscription, releaseDevicePush } from '@/lib/pushDevice';
 
 // Web Push subscription flow — pedir permissão, inscrever no push service do
 // browser e persistir endpoint+keys em public.push_subscriptions. Consumido
@@ -20,15 +21,32 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 
 export function usePushNotifications() {
   const { user } = useAuth();
-  const supported = 'serviceWorker' in navigator && 'PushManager' in window;
+  const supported = pushSupported();
   const subscribing = ref(false);
   const subscribed = ref(false);
 
+  // "Ativadas" só quando o aparelho tem inscrição E ela é desta conta (a RLS
+  // só devolve as linhas da própria pessoa).
   const checkSubscription = async () => {
     if (!supported) return false;
-    const registration = await navigator.serviceWorker.ready;
-    const existing = await registration.pushManager.getSubscription();
-    subscribed.value = !!existing;
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const existing = await registration.pushManager.getSubscription();
+      if (!existing) {
+        subscribed.value = false;
+        return false;
+      }
+      const { data, error } = await supabase
+        .from('push_subscriptions')
+        .select('id')
+        .eq('endpoint', existing.endpoint)
+        .maybeSingle();
+      if (error) throw error;
+      subscribed.value = !!data;
+    } catch (err) {
+      console.error('Erro ao conferir push:', err);
+      subscribed.value = false;
+    }
     return subscribed.value;
   };
 
@@ -45,20 +63,18 @@ export function usePushNotifications() {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') return false;
 
+      // Inscrição antiga de outra conta neste aparelho é cancelada antes,
+      // senão o subscribe devolveria a mesma e a RLS recusaria o upsert.
+      await syncPushSubscription(user.value.id);
       const registration = await navigator.serviceWorker.ready;
       const pushSubscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
       });
 
-      const json = pushSubscription.toJSON();
-      const { error } = await supabase.from('push_subscriptions').upsert({
-        user_id: user.value.id,
-        endpoint: json.endpoint,
-        p256dh: json.keys?.p256dh,
-        auth: json.keys?.auth,
-        user_agent: navigator.userAgent,
-      }, { onConflict: 'endpoint' });
+      const { error } = await supabase
+        .from('push_subscriptions')
+        .upsert(subscriptionRow(user.value.id, pushSubscription), { onConflict: 'endpoint' });
       if (error) throw error;
 
       subscribed.value = true;
@@ -73,11 +89,7 @@ export function usePushNotifications() {
 
   const unsubscribe = async () => {
     if (!supported) return;
-    const registration = await navigator.serviceWorker.ready;
-    const existing = await registration.pushManager.getSubscription();
-    if (!existing) return;
-    await supabase.from('push_subscriptions').delete().eq('endpoint', existing.endpoint);
-    await existing.unsubscribe();
+    await releaseDevicePush();
     subscribed.value = false;
   };
 

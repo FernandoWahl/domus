@@ -440,7 +440,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, watch, defineComponent, h } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import { useEmbedded } from "@/composables/useEmbedded";
@@ -455,6 +455,7 @@ import { useAuth } from '@/composables/useAuth';
 import { useToast } from '@/composables/useToast';
 import { storeToRefs } from 'pinia';
 import { supabase } from '@/lib/supabase';
+import { takeSharedPayload } from '@/lib/pwa';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 
@@ -521,6 +522,7 @@ const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
 const { user } = useAuth();
 const { error: showError } = useToast();
 const route = useRoute();
+const router = useRouter();
 
 const messages = ref<Message[]>([]);
 const newMessage = ref("");
@@ -1028,5 +1030,41 @@ watch(currentWorkspace, async (newWorkspace) => {
     newMessage.value = queryMessage;
     setTimeout(() => sendMessage(), 1000);
   }
+
+  if (route.query.shared) await loadSharedContent();
 }, { immediate: true });
+
+// Espera a checagem da chave de IA (o chat só aparece com chave).
+function aiKeyChecked(): Promise<boolean> {
+  if (hasOpenRouterKey.value !== null) return Promise.resolve(hasOpenRouterKey.value);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { stop(); resolve(!!hasOpenRouterKey.value); }, 10_000);
+    const stop = watch(hasOpenRouterKey, (value) => {
+      if (value === null) return;
+      clearTimeout(timer);
+      stop();
+      resolve(value);
+    });
+  });
+}
+
+// "Compartilhar → Domus" no Android (share_target do manifest, src/sw.ts):
+// a foto/arquivo e o texto compartilhados ficam prontos no campo, a pessoa
+// escreve o pedido (ex.: "cria uma lista de compras com isso") e envia.
+async function loadSharedContent() {
+  const shared = await takeSharedPayload();
+  const query = { ...route.query };
+  delete query.shared;
+  router.replace({ query });
+  if (!shared) return;
+  if (!(await aiKeyChecked())) {
+    showError('Configure a chave de IA do Cato pra enviar o que você compartilhou.');
+    return;
+  }
+  if (shared.file) {
+    if (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(shared.file.type)) setPendingFile(shared.file);
+    else showError('Tipo de arquivo não suportado no chat (use foto JPG/PNG/WebP ou PDF).');
+  }
+  if (shared.text && !newMessage.value) newMessage.value = shared.text;
+}
 </script>

@@ -1,11 +1,31 @@
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useBalanceVisibility } from './useBalanceVisibility'
+import { clearPrivateCaches } from '@/lib/pwa'
+import { dropBrowserSubscription, releaseDevicePush, syncPushSubscription } from '@/lib/pushDevice'
 import type { User, Session } from '@supabase/supabase-js'
 
 const user = ref<User | null>(null)
 const session = ref<Session | null>(null)
 const loading = ref(true)
+// Conta cuja inscrição de push já foi conferida neste carregamento da página
+// (o SIGNED_IN do supabase-js se repete ao voltar pra aba).
+let pushSyncedFor: string | null = null
+
+const syncDevicePush = (userId: string) => {
+  if (pushSyncedFor === userId) return
+  pushSyncedFor = userId
+  // Fora do callback do onAuthStateChange: chamada ao Supabase lá dentro
+  // disputa o lock de auth do supabase-js.
+  setTimeout(() => void syncPushSubscription(userId), 0)
+}
+
+// O SW avisa quando o navegador trocou a inscrição de push.
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data?.type === 'PUSH_SUBSCRIPTION_CHANGED' && user.value) void syncPushSubscription(user.value.id)
+  })
+}
 
 interface SignUpData {
   email: string
@@ -54,6 +74,8 @@ export const useAuth = () => {
   }
 
   const signOut = async () => {
+    // Antes do signOut: apagar a inscrição de push exige a sessão.
+    await releaseDevicePush()
     try {
       const { error } = await supabase.auth.signOut()
       if (error && error.status !== 403) throw error
@@ -67,6 +89,8 @@ export const useAuth = () => {
     }
     // Sempre limpar estado local (isAuthenticated é computed, deriva sozinho de user)
     user.value = null
+    pushSyncedFor = null
+    await clearPrivateCaches()
   }
 
   const initialize = async () => {
@@ -77,13 +101,24 @@ export const useAuth = () => {
     const { data: { session: initialSession } } = await supabase.auth.getSession()
     session.value = initialSession
     user.value = initialSession?.user ?? null
-    if (user.value) loadBalanceVisibility(user.value.id)
+    if (user.value) {
+      loadBalanceVisibility(user.value.id)
+      syncDevicePush(user.value.id)
+    }
 
     // Listen for auth changes
-    supabase.auth.onAuthStateChange((_event, newSession) => {
+    supabase.auth.onAuthStateChange((event, newSession) => {
       session.value = newSession
       user.value = newSession?.user ?? null
-      if (user.value) loadBalanceVisibility(user.value.id)
+      if (user.value) {
+        loadBalanceVisibility(user.value.id)
+        syncDevicePush(user.value.id)
+      }
+      if (event === 'SIGNED_OUT') {
+        pushSyncedFor = null
+        void dropBrowserSubscription()
+        void clearPrivateCaches()
+      }
     })
 
     loading.value = false

@@ -35,6 +35,8 @@ Ferramentas do Cato (`supabase/functions/_shared/cato-shopping.ts`), valem no ap
 | `check_shopping_items` | Marca/desmarca pelo nome; avisa ambíguo e não achado | grava na hora |
 | `propose_create_shopping_list` | Lista nova com vários itens ("monta a lista pro churrasco") | pede confirmar |
 
+**Foto da lista de papel pelo celular:** com o Domus instalado (PWA), "Compartilhar → Domus" numa foto ou PDF abre o chat do Cato com o anexo pronto (`share_target` no `public/manifest.webmanifest`, tratado em `src/sw.ts` e lido por `Chat.vue` via `takeSharedPayload`). A pessoa escreve o pedido ("cria uma lista com isso") e envia; o Cato lê a imagem e propõe a lista.
+
 O contexto do Cato inclui as listas ativas e quantos itens faltam. Itens vindos do Telegram ficam com origem `telegram`; do Cato no app, `cato`; do MCP, `mcp`.
 
 ## Banco

@@ -13,6 +13,7 @@ import App from './App.vue'
 import router from './router'
 import VueApexCharts from 'vue3-apexcharts'
 import { useAuth } from './composables/useAuth'
+import { isChunkLoadError, shouldReloadForChunkError } from './lib/pwa'
 
 // Oh Vue Icons — Material Design e FontAwesome. Import seletivo (não
 // `import * as` do módulo inteiro): os pacotes md/fa juntos têm >10 mil
@@ -120,5 +121,16 @@ app.component('VIcon', OhVueIcon)
 // Initialize auth
 const { initialize } = useAuth()
 initialize()
+
+// Chunk da versão antiga sumiu depois de um deploy (src/lib/pwa.ts).
+window.addEventListener('vite:preloadError', (event) => {
+  if (!shouldReloadForChunkError()) return
+  event.preventDefault()
+  window.location.reload()
+})
+router.onError((error, to) => {
+  if (!isChunkLoadError(error) || !shouldReloadForChunkError()) return
+  window.location.assign(to.fullPath)
+})
 
 app.mount('#app')

@@ -60,6 +60,9 @@ serve(async (req) => {
       title: record.title,
       body: record.body ?? '',
       url: '/notifications',
+      // Mesmo assunto (ex.: a mesma fatura) substitui o aviso anterior na
+      // barra do celular em vez de empilhar (src/sw.ts).
+      tag: record.related_entity_id ? `${record.type}:${record.related_entity_id}` : undefined,
     })
 
     await Promise.all(subscriptions.map(async (sub: any) => {
