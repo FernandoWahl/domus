@@ -754,6 +754,14 @@ const onDoneToggle = () => {
     }
 };
 
+// Lançamento novo: trocar o Vencimento leva a Data Efetivação junto (senão
+// ficava "hoje" até salvar, e a fatura/mês sugeridos saíam da data errada).
+// Na edição não mexe — a efetivação real de um lançamento já feito fica.
+watch(() => form.value.due_date, (due, previous) => {
+    if (isEditing.value || !due || due === previous) return;
+    form.value.date = due;
+});
+
 const toggleDone = () => {
     form.value.done = !form.value.done;
     onDoneToggle();
