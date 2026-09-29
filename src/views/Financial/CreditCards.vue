@@ -1,7 +1,15 @@
 <template>
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle">
-      <MonthCarousel v-model="selectedMonth" full-width />
+      <!-- Mesmo seletor do extrato do cartão: navega por fatura (mês de
+           vencimento) e abre na fatura atual, não no mês do calendário. -->
+      <InvoiceNav
+        :label="selectedPeriodLabel"
+        :show-current="isViewingOtherPeriod"
+        @prev="shiftSelectedMonth(-1)"
+        @next="shiftSelectedMonth(1)"
+        @current="goToCurrentPeriod"
+      />
       <template #actions>
         <PageAddButton
           label="Novo"
@@ -111,11 +119,11 @@
 
       <!-- Lista de cartões -->
       <div v-else-if="filteredCards.length > 0">
-        <div class="hidden grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
-          <span></span><span>Cartão</span><span>Fatura</span><span>{{ activeBenefitCards.length ? 'Limite / saldo' : 'Limite' }}</span><span class="text-right">Valor da fatura</span><span></span>
+        <div v-if="mainListCards.length" class="hidden grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
+          <span></span><span>Cartão</span><span>Fatura</span><span>Limite</span><span class="text-right">Valor da fatura</span><span></span>
         </div>
         <div
-          v-for="card in filteredCards"
+          v-for="card in mainListCards"
           :key="card.id"
           role="button"
           tabindex="0"
@@ -361,6 +369,88 @@
               </DropdownMenu>
           </span>
         </div>
+
+        <!-- Benefícios: sem fatura/limite. Mostra o crédito do mês, quanto já
+             foi gasto dele e o saldo disponível (com sobra de meses anteriores). -->
+        <section v-if="benefitListCards.length" aria-label="Cartões de benefício" :class="mainListCards.length ? 'mt-8' : ''">
+          <div class="mb-2 flex items-baseline gap-2 px-1">
+            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">Benefícios</h2>
+            <span class="text-xs text-gray-500 dark:text-gray-400">mês de {{ benefitMonthName }}</span>
+          </div>
+          <div class="hidden grid-cols-[3.25rem_1.4fr_2.2fr_9.5rem_13rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
+            <span></span><span>Cartão</span><span>Uso do crédito do mês</span><span class="text-right">Saldo disponível</span><span></span>
+          </div>
+          <div
+            v-for="card in benefitListCards"
+            :key="card.id"
+            role="button"
+            tabindex="0"
+            :aria-label="`Extrato de ${card.name}`"
+            class="grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[3.25rem_1.4fr_2.2fr_9.5rem_13rem] lg:gap-4"
+            @click="goToStatement(card)"
+            @keydown.enter="goToStatement(card)"
+          >
+            <span class="flex h-8 w-[3.25rem] items-end justify-end overflow-hidden rounded-md bg-teal-600 px-1.5 py-1 dark:bg-teal-700" aria-hidden="true">
+              <CardBrandIcon :brand="card.brand" class="h-4 w-4 text-white/85" />
+            </span>
+
+            <div class="min-w-0">
+              <p class="truncate text-[15px] font-semibold text-gray-900 dark:text-white" :title="card.name">{{ card.name }}</p>
+              <p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+                <template v-if="formatCardDigits(card.last_4_digits)">•••• {{ formatCardDigits(card.last_4_digits) }} · </template>crédito automático dia {{ card.benefit_day }}
+              </p>
+            </div>
+
+            <!-- Uso: barra gasto ÷ creditado + texto -->
+            <div class="col-span-3 flex min-w-0 flex-col gap-1.5 lg:col-span-1">
+              <span class="flex items-center gap-2.5">
+                <span class="flex h-2 flex-1 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08]" role="img" :aria-label="`${benefitMonthPct(card)}% do crédito do mês gasto`">
+                  <span class="rounded-full" :class="benefitMonthPct(card) >= 90 ? 'bg-red-500' : 'bg-teal-500'" :style="{ width: `${benefitMonthPct(card)}%` }"></span>
+                </span>
+                <span class="w-9 shrink-0 text-right text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ benefitMonthPct(card) }}%</span>
+              </span>
+              <span class="truncate text-xs text-gray-500 dark:text-gray-400">
+                <template v-if="isBalanceRevealed(card.id)">
+                  gastou <strong class="text-red-500 dark:text-red-400">{{ formatCurrency(benefitFlowOf(card).spent) }}</strong>
+                  <template v-if="benefitFlowOf(card).credited > 0"> de <strong class="text-green-600 dark:text-green-400">{{ formatCurrency(benefitFlowOf(card).credited) }}</strong> creditados</template>
+                  <template v-else> · nenhum crédito no mês</template>
+                </template>
+                <template v-else>valores ocultos</template>
+              </span>
+            </div>
+
+            <span class="col-start-3 row-start-1 flex flex-col items-end lg:col-start-auto lg:row-start-auto">
+              <span class="whitespace-nowrap text-[15px] font-semibold tabular-nums text-gray-900 dark:text-white sm:text-base">
+                {{ isBalanceRevealed(card.id) ? formatCurrency(benefitBalanceOf(card)) : '••••••' }}
+              </span>
+              <span class="text-[11px] text-gray-500 dark:text-gray-400 lg:hidden">saldo</span>
+            </span>
+
+            <span class="col-span-3 flex justify-end gap-1.5 lg:col-span-1" @click.stop>
+              <button type="button" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800" @click="addExpense(card.id)">+ Gasto</button>
+              <button type="button" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800" @click="addRefund(card.id)">+ Crédito</button>
+              <DropdownMenu
+                button-class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+                menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
+              >
+                <template #icon>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                  </svg>
+                </template>
+                <template #menu>
+                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="openViewModal(card)">Ver Detalhes</button>
+                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="goToStatement(card)">Extrato</button>
+                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="adjustBenefitBalance(card.id)">Reajustar Saldo</button>
+                  <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
+                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="openEditModal(card)">Editar</button>
+                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="confirmArchive(card)">Arquivar</button>
+                  <button class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="confirmDelete(card)">Excluir</button>
+                </template>
+              </DropdownMenu>
+            </span>
+          </div>
+        </section>
       </div>
 
       <!-- Nenhum cartão -->
@@ -872,7 +962,10 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { storeToRefs } from 'pinia';
 import DropdownMenu from '@/components/common/DropdownMenu.vue';
-import MonthCarousel from '@/components/common/MonthCarousel.vue';
+import InvoiceNav from '@/components/financial/InvoiceNav.vue';
+import { currentInvoicePeriod, invoicePeriodLabel, type InvoicePeriod } from '@/utils/cardInvoicePeriod';
+import { closingDate, dayMonth } from '@/utils/invoicePicker';
+import { monthRange } from '@/utils/dateRange';
 import { ArchiveIcon } from '@/icons';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
 import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
@@ -970,6 +1063,42 @@ const deleteFromViewModal = () => {
 };
 
 const selectedMonth = ref(new Date());
+
+// Fatura atual (a que recebe compra feita hoje) do cartão principal — ou do
+// primeiro cartão comum. É onde a tela abre e o alvo do botão "Atual".
+const currentPeriod = ref<InvoicePeriod | null>(null);
+const resolveCurrentPeriod = async () => {
+  if (!currentWorkspace.value) return;
+  const { data } = await supabase
+    .from('credit_cards')
+    .select('id')
+    .eq('workspace_id', currentWorkspace.value.id)
+    .eq('archived', false)
+    .or('card_type.is.null,card_type.neq.benefit')
+    .order('is_main', { ascending: false })
+    .order('name', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  currentPeriod.value = data ? await currentInvoicePeriod(data.id) : null;
+};
+const samePeriod = (d: Date, p: InvoicePeriod | null) => !!p && d.getMonth() + 1 === p.month && d.getFullYear() === p.year;
+const selectedPeriodLabel = computed(() => invoicePeriodLabel({ month: selectedMonth.value.getMonth() + 1, year: selectedMonth.value.getFullYear() }));
+const isViewingOtherPeriod = computed(() => !!currentPeriod.value && !samePeriod(selectedMonth.value, currentPeriod.value));
+const shiftSelectedMonth = (offset: number) => {
+  selectedMonth.value = new Date(selectedMonth.value.getFullYear(), selectedMonth.value.getMonth() + offset, 1);
+};
+const goToCurrentPeriod = () => {
+  const p = currentPeriod.value;
+  if (p) selectedMonth.value = new Date(p.year, p.month - 1, 1);
+};
+// Abre na fatura atual; se já estiver nela, só busca (o watch de
+// selectedMonth busca quando muda).
+const initCards = async () => {
+  await resolveCurrentPeriod();
+  const p = currentPeriod.value;
+  if (p && !samePeriod(selectedMonth.value, p)) selectedMonth.value = new Date(p.year, p.month - 1, 1);
+  else fetchCards();
+};
 
 
 // Estados para modal
@@ -1166,6 +1295,7 @@ const fetchCards = async () => {
     cards.value = data || [];
     fetchPreviousInvoicesTotal();
     fetchBenefitBalances();
+    fetchBenefitFlows();
     await fetchInvoiceBreakdowns(cards.value.map((c: any) => c.invoices?.[0]?.id).filter(Boolean));
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
@@ -1301,8 +1431,9 @@ const getAccountName = (accountId: string | null) => {
 // "Aberta" (é o que vai acontecer quando a invoice de verdade existir).
 const fallbackInvoiceStatus = () => {
   const now = new Date();
+  const current = currentPeriod.value ?? { month: now.getMonth() + 1, year: now.getFullYear() };
   const selectedKey = selectedMonth.value.getFullYear() * 12 + selectedMonth.value.getMonth();
-  const currentKey = now.getFullYear() * 12 + now.getMonth();
+  const currentKey = current.year * 12 + (current.month - 1);
   return selectedKey < currentKey ? 'closed' : 'open';
 };
 
@@ -1340,6 +1471,8 @@ interface CardRow {
   archived?: boolean;
   card_type?: 'standard' | 'benefit' | null;
   benefit_day?: number | null;
+  brand?: string | null;
+  last_4_digits?: string[] | string | null;
   limit_amount?: number | null;
   due_day: number;
   closing_day: number;
@@ -1368,6 +1501,59 @@ const fetchBenefitBalances = async () => {
   );
 };
 const benefitBalanceOf = (card: CardRow) => benefitBalances.value[card.id] ?? 0;
+
+// Lista principal (faturas) sem os benefícios; eles têm a seção própria.
+// Na visão de arquivados todos ficam juntos.
+const mainListCards = computed(() =>
+  statusFilter.value === 'archived' ? filteredCards.value : (filteredCards.value as CardRow[]).filter((c) => !isBenefitCard(c))
+);
+const benefitListCards = computed(() => (statusFilter.value === 'archived' ? [] : activeBenefitCards.value));
+
+// Benefício segue o mês do calendário. Anda junto com o seletor de fatura:
+// na fatura atual mostra o mês de hoje; uma fatura pra trás, o mês anterior.
+const benefitMonth = computed(() => {
+  const now = new Date();
+  const selectedKey = selectedMonth.value.getFullYear() * 12 + selectedMonth.value.getMonth();
+  const cur = currentPeriod.value;
+  const baseKey = cur ? cur.year * 12 + (cur.month - 1) : now.getFullYear() * 12 + now.getMonth();
+  return new Date(now.getFullYear(), now.getMonth() + (selectedKey - baseKey), 1);
+});
+const benefitMonthName = computed(() => benefitMonth.value.toLocaleString('pt-BR', { month: 'long', year: 'numeric' }));
+
+// Creditado (receitas) e gasto (despesas) de cada benefício no mês.
+const benefitFlows = ref<Record<string, { credited: number; spent: number }>>({});
+const fetchBenefitFlows = async () => {
+  const ids = activeBenefitCards.value.map((c) => c.id);
+  if (!ids.length) {
+    benefitFlows.value = {};
+    return;
+  }
+  // Mesmo recorte de mês do resto do app (dia em UTC, ver utils/dateRange).
+  const range = monthRange(benefitMonth.value.getFullYear(), benefitMonth.value.getMonth());
+  const { data, error } = await supabase
+    .from('transactions')
+    .select('credit_card_id, type, amount')
+    .in('credit_card_id', ids)
+    .gte('date', range.start)
+    .lte('date', range.end);
+  if (error) {
+    console.error('Erro ao somar créditos e gastos dos benefícios:', error);
+    return;
+  }
+  const flows: Record<string, { credited: number; spent: number }> = {};
+  for (const t of (data || []) as { credit_card_id: string; type: string; amount: number }[]) {
+    const f = (flows[t.credit_card_id] ??= { credited: 0, spent: 0 });
+    if (t.type === 'income') f.credited += Number(t.amount) || 0;
+    else if (t.type === 'expense') f.spent += Number(t.amount) || 0;
+  }
+  benefitFlows.value = flows;
+};
+const benefitFlowOf = (card: CardRow) => benefitFlows.value[card.id] ?? { credited: 0, spent: 0 };
+const benefitMonthPct = (card: CardRow) => {
+  const { credited, spent } = benefitFlowOf(card);
+  if (credited <= 0) return spent > 0 ? 100 : 0;
+  return Math.min(100, Math.round((spent / credited) * 100));
+};
 const benefitBalancesTotal = computed(() =>
   activeBenefitCards.value.reduce((sum, c) => sum + benefitBalanceOf(c), 0)
 );
@@ -1401,10 +1587,13 @@ const invoiceDates = (card: CardRow) => {
   if (isBenefitCard(card)) return `mês de ${selectedMonthName.value}`;
   const due = card.invoices?.[0]?.due_date ?? undefined;
   const dueText = due ? `${due.slice(8, 10)}/${due.slice(5, 7)}` : `${pad2(card.due_day)}/${month}`;
-  const closing = card.is_closing_date_dynamic
-    ? `fecha ${card.closing_days_buffer}d antes`
-    : `fecha ${pad2(card.closing_day)}/${month}`;
-  return `${closing} · vence ${dueText}`;
+  // Fechamento pela mesma regra do banco (dinâmico = vencimento sem ajuste
+  // de dia útil − dias antes).
+  const y = selectedMonth.value.getFullYear();
+  const m = selectedMonth.value.getMonth() + 1;
+  const rawDue = `${y}-${month}-${pad2(Math.min(card.due_day, new Date(y, m, 0).getDate()))}`;
+  const closing = dayMonth(closingDate(card, y, m, rawDue));
+  return `${closing ? `fecha ${closing} · ` : ''}vence ${dueText}`;
 };
 
 const selectedMonthName = computed(() => selectedMonth.value.toLocaleString('pt-BR', { month: 'long' }));
@@ -2086,7 +2275,7 @@ const formatArchivedDate = (isoDate: string | null) => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchCards();
+    initCards();
     fetchInstitutions();
     fetchAccounts();
   }
@@ -2170,7 +2359,7 @@ onMounted(() => {
 // Watcher para buscar cartões quando workspace for carregado
 watch(currentWorkspace, (newWorkspace) => {
   if (newWorkspace) {
-    fetchCards();
+    initCards();
     fetchInstitutions();
     fetchAccounts();
   }

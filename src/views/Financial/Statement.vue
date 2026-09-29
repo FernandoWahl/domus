@@ -16,27 +16,13 @@
     <PageBreadcrumb :pageTitle="isCardStatement ? 'Extrato do Cartão' : 'Extrato'">
       <!-- Cartão: navega entre faturas; conta: seletor de mês -->
       <template v-if="isCardStatement">
-        <div class="flex h-11 min-w-0 flex-1 items-center rounded-[10px] border border-gray-300 bg-white dark:border-gray-700 dark:bg-gray-900 sm:h-10 sm:flex-none">
-          <button type="button" aria-label="Fatura anterior" class="flex h-full w-11 shrink-0 items-center justify-center rounded-l-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(-1)">
-            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>
-          </button>
-          <span class="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 px-2 text-[15px] font-semibold text-gray-900 dark:text-white sm:min-w-[180px] sm:text-sm">
-            <span class="text-xs font-medium text-gray-500 dark:text-gray-400">Fatura</span>
-            <span class="truncate">{{ invoiceLabel || 'Sem fatura' }}</span>
-          </span>
-          <button type="button" aria-label="Próxima fatura" class="flex h-full w-11 shrink-0 items-center justify-center rounded-r-[10px] text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-gray-800 sm:w-9" @click="goToInvoiceOffset(1)">
-            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd" /></svg>
-          </button>
-        </div>
-        <button
-          v-if="isViewingOtherInvoice"
-          type="button"
-          class="inline-flex items-center gap-2 h-11 shrink-0 rounded-[10px] border border-brand-500/40 bg-brand-500/10 px-3 text-sm font-semibold text-brand-600 hover:bg-brand-500/15 dark:text-brand-400 sm:h-10 justify-center"
-          title="Voltar pra fatura atual"
-          @click="goToCurrentInvoice"
-        ><ActionIcon name="today" size="sm" />
-          Atual
-        </button>
+        <InvoiceNav
+          :label="displayedPeriodLabel"
+          :show-current="isViewingOtherInvoice"
+          @prev="goToInvoiceOffset(-1)"
+          @next="goToInvoiceOffset(1)"
+          @current="goToCurrentInvoice"
+        />
       </template>
       <MonthCarousel v-else v-model="selectedMonth" full-width />
       <template #actions>
@@ -494,6 +480,9 @@ defineOptions({
   name: 'FinancialStatement'
 });
 import { useRoute, useRouter } from 'vue-router';
+import { closingDate, dayMonth } from '@/utils/invoicePicker';
+import { currentInvoicePeriod, invoicePeriodLabel, type InvoicePeriod } from '@/utils/cardInvoicePeriod';
+import InvoiceNav from '@/components/financial/InvoiceNav.vue';
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from "pinia";
@@ -569,6 +558,8 @@ const currentCard = ref<{
   limit_amount: number;
   closing_day: number;
   due_day: number;
+  is_closing_date_dynamic: boolean | null;
+  closing_days_buffer: number | null;
   card_type: 'standard' | 'benefit' | null;
   institutions: { name: string; logo_base64: string | null } | null;
 } | null>(null);
@@ -596,7 +587,7 @@ const fetchCurrentCard = async () => {
   }
   const { data } = await supabase
     .from('credit_cards')
-    .select('id, name, brand, last_4_digits, color, limit_amount, closing_day, due_day, card_type, institutions (name, logo_base64), payment_account:accounts!credit_cards_default_payment_account_id_fkey (institutions (name, logo_base64))')
+    .select('id, name, brand, last_4_digits, color, limit_amount, closing_day, due_day, is_closing_date_dynamic, closing_days_buffer, card_type, institutions (name, logo_base64), payment_account:accounts!credit_cards_default_payment_account_id_fkey (institutions (name, logo_base64))')
     .eq('id', effectiveCreditCardId.value)
     .maybeSingle();
   // Mesma regra da lista de Cartões: o logo é o da instituição da conta que
@@ -671,10 +662,30 @@ const goBack = () => {
 // (sem ?invoice=, que teria prioridade em resolveCardInvoice) pra deixar o
 // resolvedor de fatura achar a fatura daquele mês (ou "Sem fatura" se não
 // existir uma).
+// Fatura atual do cartão (a que recebe compra feita hoje, pela regra de
+// fechamento) — é a que abre por padrão e o alvo do botão "Atual".
+const currentPeriod = ref<InvoicePeriod | null>(null);
+let currentPeriodCardId: string | null = null;
+const loadCurrentPeriod = async () => {
+  const cardId = effectiveCreditCardId.value;
+  if (!cardId || currentPeriodCardId === cardId) return;
+  currentPeriodCardId = cardId;
+  currentPeriod.value = await currentInvoicePeriod(cardId);
+};
+
+// Fatura mostrada: a resolvida, senão a pedida na URL, senão a atual.
+const displayedPeriod = computed<InvoicePeriod | null>(() => {
+  if (cardInvoice.value) return { month: cardInvoice.value.month, year: cardInvoice.value.year };
+  const month = Number(route.query.month);
+  const year = Number(route.query.year);
+  if (month && year) return { month, year };
+  return currentPeriod.value;
+});
+const displayedPeriodLabel = computed(() => invoicePeriodLabel(displayedPeriod.value));
+
 const goToInvoiceOffset = (offset: number) => {
-  const baseMonth = cardInvoice.value?.month ?? (selectedMonth.value.getMonth() + 1);
-  const baseYear = cardInvoice.value?.year ?? selectedMonth.value.getFullYear();
-  const d = new Date(baseYear, baseMonth - 1 + offset, 1);
+  const base = displayedPeriod.value ?? { month: selectedMonth.value.getMonth() + 1, year: selectedMonth.value.getFullYear() };
+  const d = new Date(base.year, base.month - 1 + offset, 1);
   const query: Record<string, any> = { ...route.query };
   delete query.invoice;
   query.month = String(d.getMonth() + 1);
@@ -689,9 +700,10 @@ const goToInvoiceOffset = (offset: number) => {
 // com ?invoice= apontando pra fatura que já é a atual não deve mostrar o
 // atalho "Voltar pra fatura atual".
 const isViewingOtherInvoice = computed(() => {
-  if (!cardInvoice.value) return false;
-  const now = new Date();
-  return cardInvoice.value.month !== now.getMonth() + 1 || cardInvoice.value.year !== now.getFullYear();
+  const shown = displayedPeriod.value;
+  const current = currentPeriod.value;
+  if (!shown || !current) return false;
+  return shown.month !== current.month || shown.year !== current.year;
 });
 
 const goToCurrentInvoice = () => {
@@ -1058,6 +1070,27 @@ const accountSummary = computed<AccountSummaryData | null>(() => {
   };
 });
 
+// Fechamento da fatura exibida, pela mesma regra de
+// compute_invoice_period_for_card: fixo = dia closing_day do mês da fatura;
+// dinâmico = vencimento − closing_days_buffer. Sem fatura criada ainda, o
+// vencimento sai do due_day do cartão no mês pedido na URL.
+const cardClosingLabel = computed(() => {
+  const card = currentCard.value;
+  if (!card) return null;
+  const inv = cardInvoice.value;
+  const year = displayedPeriod.value?.year;
+  const month = displayedPeriod.value?.month;
+  if (!year || !month) return card.is_closing_date_dynamic ? null : card.closing_day ? `dia ${card.closing_day}` : null;
+  // Vencimento "cru" (due_day), sem o ajuste pra dia útil — é o que o banco
+  // usa pra calcular o fechamento dinâmico.
+  let due = inv?.due_date ?? null;
+  if (card.due_day) {
+    const last = new Date(year, month, 0).getDate();
+    due = `${year}-${String(month).padStart(2, '0')}-${String(Math.min(card.due_day, last)).padStart(2, '0')}`;
+  }
+  return dayMonth(closingDate(card, year, month, due));
+});
+
 const cardSummary = computed<CardSummaryData | null>(() => {
   if (!isCardStatement.value) return null;
   return {
@@ -1066,7 +1099,7 @@ const cardSummary = computed<CardSummaryData | null>(() => {
     status: cardInvoice.value?.status ?? 'open',
     statusText: invoiceStatusText.value,
     total: totalBalance.value,
-    closingDay: currentCard.value?.closing_day ?? null,
+    closingLabel: cardClosingLabel.value,
     dueDate: cardInvoice.value?.due_date ?? null,
     limit: Number(currentCard.value?.limit_amount) || 0,
     available: availableCardLimit.value,
@@ -1563,8 +1596,12 @@ const resolveCardInvoice = async () => {
     return;
   }
 
-  const month = Number(route.query.month) || (selectedMonth.value.getMonth() + 1);
-  const year = Number(route.query.year) || selectedMonth.value.getFullYear();
+  // Sem fatura/mês na URL: abre a fatura atual do cartão (não o mês do
+  // calendário — cartão que fecha no começo do mês já está na do mês seguinte).
+  await loadCurrentPeriod();
+  const fallback = currentPeriod.value ?? { month: selectedMonth.value.getMonth() + 1, year: selectedMonth.value.getFullYear() };
+  const month = Number(route.query.month) || fallback.month;
+  const year = Number(route.query.year) || fallback.year;
   const { data, error } = await supabase
     .from('invoices')
     .select('id, month, year, total_amount, status, due_date')

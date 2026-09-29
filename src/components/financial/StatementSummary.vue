@@ -57,7 +57,7 @@
         <span class="text-[22px] font-semibold tabular-nums tracking-tight text-gray-900 dark:text-white sm:text-2xl">{{ formatBRL(card.total) }}</span>
         <span class="text-xs text-gray-500 dark:text-gray-400">
           <template v-if="isBenefit">Fatura = mês do calendário</template>
-          <template v-if="card.closingDay && !isBenefit">Fecha dia <strong class="text-gray-900 dark:text-white">{{ card.closingDay }}</strong></template>
+          <template v-if="card.closingLabel && !isBenefit">Fecha <strong class="text-gray-900 dark:text-white">{{ card.closingLabel }}</strong></template>
           <template v-if="card.dueDate && !isBenefit"> · vence <strong class="text-gray-900 dark:text-white">{{ shortDate(card.dueDate) }}</strong></template>
         </span>
       </div>
@@ -136,7 +136,8 @@ export interface CardSummaryData {
   status: string;
   statusText: string;
   total: number;
-  closingDay: number | null;
+  // "03/10" (fatura exibida) ou "dia 3" quando não dá pra saber o mês.
+  closingLabel: string | null;
   dueDate: string | null;
   limit: number;
   available: number;
