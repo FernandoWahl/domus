@@ -75,7 +75,7 @@
             </button>
 
             <!-- IA — menu único agrupando as ações de IA (categorizar/tag pendentes em lote); não é filtro, fica fora do modal de Filtros -->
-            <DropdownMenu
+            <DropdownMenu v-role="'finance'"
               v-if="hasOpenRouterKey !== false"
               root-class="relative shrink-0"
               :buttonClass="AI_TRIGGER_CLASS"
@@ -182,7 +182,7 @@
         <p class="text-base font-semibold text-gray-900 dark:text-white">{{ emptyTitle }}</p>
         <p class="max-w-sm text-sm text-gray-500 dark:text-gray-400">Use o botão abaixo ou o + para lançar.</p>
         <div class="flex gap-2">
-          <button type="button" class="h-10 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 hover:bg-brand-600" @click="openNewTransaction(transactionModalType)">
+          <button v-role="'finance'" type="button" class="h-10 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 hover:bg-brand-600" @click="openNewTransaction(transactionModalType)">
             {{ emptyActionLabel }}
           </button>
         </div>

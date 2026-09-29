@@ -40,7 +40,7 @@
               </div>
               <span class="whitespace-nowrap font-semibold text-gray-800 dark:text-white/90">{{ formatCurrency(Number(match.amount)) }}</span>
             </div>
-            <button
+            <button v-role="'finance'"
               type="button"
               class="h-10 rounded-lg border border-blue-400 text-sm font-medium text-blue-600 hover:bg-blue-500/10 disabled:opacity-50 dark:text-blue-300"
               :disabled="busy"
@@ -116,10 +116,10 @@
 
     <template #footer>
       <div class="flex w-full flex-wrap items-center gap-2">
-        <button type="button" class="h-11 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300" :disabled="busy" @click="doIgnore">Ignorar</button>
+        <button v-role="'finance'" type="button" class="h-11 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300" :disabled="busy" @click="doIgnore">Ignorar</button>
         <button v-if="hasNext" type="button" class="h-11 rounded-lg px-3 text-sm text-gray-500 dark:text-gray-400" :disabled="busy" @click="$emit('skip')">Pular</button>
         <span class="flex-1"></span>
-        <button
+        <button v-role="'finance'"
           type="button"
           class="h-11 rounded-lg bg-brand-500 px-5 text-sm font-semibold text-gray-950 hover:bg-brand-600 disabled:opacity-50"
           :disabled="busy || !canImport"

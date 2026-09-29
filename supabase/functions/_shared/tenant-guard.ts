@@ -42,3 +42,21 @@ export function sanitizeAuthUser(authUser: any, fallbackUserId: string) {
     banned_until: authUser?.banned_until,
   }
 }
+
+// Quem gerencia quem (docs/13-papeis-e-permissoes.md): o proprietário
+// gerencia todos; o admin só membros e visualizadores (não mexe em admin nem
+// promove ninguém a admin); membro/visualizador não gerenciam ninguém. O
+// proprietário nunca é alterado/removido por aqui (transferir a propriedade
+// é outra ação). Devolve a mensagem de erro, ou null se pode.
+export function memberManagementError(
+  callerRole: string | null | undefined,
+  targetRole: string | null | undefined,
+  newRole?: string | null,
+): string | null {
+  if (callerRole !== 'owner' && callerRole !== 'admin') return 'Sem permissão para esta ação'
+  if (targetRole === 'owner') return 'O proprietário não pode ser alterado ou removido — transfira a propriedade antes'
+  if (callerRole === 'admin' && targetRole === 'admin') return 'Só o proprietário gerencia administradores'
+  if (callerRole === 'admin' && newRole === 'admin') return 'Só o proprietário pode tornar alguém administrador'
+  if (newRole === 'owner') return 'Não é possível definir o papel de proprietário por aqui'
+  return null
+}

@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getWorkspaceMember, assertRoleNotOwner, sanitizeAuthUser } from '../_shared/tenant-guard.ts'
+import { getWorkspaceMember, assertRoleNotOwner, sanitizeAuthUser, memberManagementError } from '../_shared/tenant-guard.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -35,18 +35,26 @@ serve(async (req) => {
     // Ação especial: remove - permite auto-remoção
     if (action === 'remove') {
       const isRemovingSelf = user_id === user.id;
-      
-      if (!isRemovingSelf) {
-        // Se não é removendo a si mesmo, verificar permissões
-        const { data: memberData } = await supabaseClient
-          .from('workspace_members')
-          .select('role')
-          .eq('workspace_id', workspace_id)
-          .eq('user_id', user.id)
-          .single()
+      const target = await getWorkspaceMember(supabaseClient, workspace_id, user_id)
+      if (!target) {
+        return new Response(JSON.stringify({ error: 'Usuário não pertence a este workspace' }), {
+          status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+      if (target.role === 'owner') {
+        return new Response(JSON.stringify({ error: 'O proprietário não sai do espaço — transfira a propriedade antes' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
 
-        if (!memberData || !['owner', 'admin'].includes(memberData.role)) {
-          return new Response(JSON.stringify({ error: 'Sem permissão para esta ação' }), {
+      if (!isRemovingSelf) {
+        // Remover outra pessoa: owner remove qualquer um; admin só membro/visualizador.
+        const caller = await getWorkspaceMember(supabaseClient, workspace_id, user.id)
+        const denied = memberManagementError(caller?.role, target.role)
+        if (denied) {
+          return new Response(JSON.stringify({ error: denied }), {
             status: 403,
             headers: { ...corsHeaders, 'Content-Type': 'application/json' }
           })
@@ -139,6 +147,13 @@ serve(async (req) => {
     }
 
     if (action === 'invite') {
+      const denied = memberManagementError(memberData.role, null, role)
+      if (denied) {
+        return new Response(JSON.stringify({ error: denied }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
       try {
         assertRoleNotOwner(role)
       } catch (e: any) {
@@ -240,9 +255,22 @@ serve(async (req) => {
 
       const targetMember = await getWorkspaceMember(supabaseClient, workspace_id, user_id)
 
-      if (targetMember?.role === 'owner') {
-        return new Response(JSON.stringify({ error: 'Não é possível alterar o papel do proprietário' }), {
+      if (!targetMember) {
+        return new Response(JSON.stringify({ error: 'Usuário não pertence a este workspace' }), {
+          status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+      if (!['admin', 'member', 'viewer'].includes(role)) {
+        return new Response(JSON.stringify({ error: 'Papel inválido' }), {
           status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
+      const roleDenied = memberManagementError(memberData.role, targetMember.role, role)
+      if (roleDenied) {
+        return new Response(JSON.stringify({ error: roleDenied }), {
+          status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
@@ -280,6 +308,13 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
+      const banDenied = memberManagementError(memberData.role, targetMember.role)
+      if (banDenied) {
+        return new Response(JSON.stringify({ error: banDenied }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        })
+      }
 
       const { error } = await admin.updateUserById(user_id, {
         ban_duration: action === 'ban' ? `${hours}h` : 'none'
@@ -301,7 +336,7 @@ serve(async (req) => {
     })
 
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
+    return new Response(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     })

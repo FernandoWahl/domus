@@ -51,7 +51,7 @@
             </div>
 
             <!-- IA — ações em lote sobre as tags, mesmo padrão do menu "IA" das listagens -->
-            <DropdownMenu
+            <DropdownMenu v-role="'finance'"
               v-if="hasOpenRouterKey !== false && tags.length > 0"
               root-class="relative shrink-0"
               :buttonClass="AI_TRIGGER_CLASS"
@@ -108,8 +108,8 @@
             </div>
 
             <div class="flex items-center gap-1">
-              <IconButton icon="edit" title="Editar" @click.stop="openEditModal(tag)" />
-              <IconButton icon="delete" variant="danger" title="Excluir" @click.stop="confirmDelete(tag)" />
+              <IconButton v-role="'finance'" icon="edit" title="Editar" @click.stop="openEditModal(tag)" />
+              <IconButton v-role="'finance'" icon="delete" variant="danger" title="Excluir" @click.stop="confirmDelete(tag)" />
             </div>
           </div>
 
@@ -217,6 +217,7 @@
 
   <!-- Modal de Detalhes (Detalhes / Transações) -->
   <EntityDetailModal
+      requires="finance"
     :show="transactionsModal.show"
     size="lg"
     :title="`#${transactionsModal.tag?.name || ''}`"

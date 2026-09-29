@@ -138,7 +138,7 @@
             <span class="text-xs font-normal text-gray-400 lg:hidden">falta </span>{{ row.remaining > 0.005 ? mask(row.remaining) : '—' }}
           </span>
           <span class="col-span-2 flex justify-end lg:col-span-1">
-            <button
+            <button v-role="'finance'"
               v-if="row.action"
               type="button"
               class="flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold transition-colors"

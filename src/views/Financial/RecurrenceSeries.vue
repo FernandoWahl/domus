@@ -60,10 +60,10 @@
           </span>
           <div class="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" :on-click="clearSelection" icon="cancel">Limpar</Button>
-            <Button variant="outline" size="sm" :disabled="!selectedPending.length || working" :on-click="markSelectedDone" icon="save">
+            <Button v-role="'finance'" variant="outline" size="sm" :disabled="!selectedPending.length || working" :on-click="markSelectedDone" icon="save">
               Marcar como efetivadas
             </Button>
-            <button
+            <button v-role="'finance'"
               type="button"
               class="inline-flex items-center gap-2 h-9 rounded-lg bg-red-600 px-3 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50 justify-center"
               :disabled="working"

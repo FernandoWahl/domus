@@ -115,3 +115,14 @@ export function findActiveTab(tabs: SectionTab[], routePath: string): SectionTab
     .filter((t) => pathMatches(routePath, t.path))
     .sort((a, b) => b.path.length - a.path.length)[0]
 }
+
+// Telas de finanças (docs/13): o Visualizador só lê — some o "Novo" e
+// aparece o aviso de só leitura.
+const FINANCE_PREFIXES = [
+  '/dashboard', '/transactions', '/accounts', '/credit-cards', '/budgets', '/subscriptions', '/goals',
+  '/categories', '/tags', '/rules', '/settings/institutions',
+]
+
+export function isFinanceRoute(routePath: string): boolean {
+  return FINANCE_PREFIXES.some((p) => pathMatches(routePath, p))
+}

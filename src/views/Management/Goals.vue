@@ -83,8 +83,8 @@
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0" @click.stop>
-              <IconButton icon="edit" title="Editar" @click="router.push(`/goals/${g.id}/edit`)" />
-              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(g)" />
+              <IconButton v-role="'finance'" icon="edit" title="Editar" @click="router.push(`/goals/${g.id}/edit`)" />
+              <IconButton v-role="'finance'" icon="delete" variant="danger" title="Excluir" @click="confirmDelete(g)" />
             </div>
           </div>
 
@@ -114,6 +114,7 @@
 
     <!-- Modal de Detalhes (Detalhes / Depósitos ou Transações, conforme o modo) -->
     <EntityDetailModal
+      requires="finance"
       :show="goalDetailModal.show"
       size="lg"
       :title="goalDetailModal.goal?.name || ''"
@@ -168,7 +169,7 @@
 
       <template #deposits>
         <div class="flex justify-end mb-3">
-          <Button variant="outline" size="sm" :on-click="() => goalDetailModal.goal && openDepositModal(goalDetailModal.goal)" icon="plus">+ Novo depósito</Button>
+          <Button v-role="'finance'" variant="outline" size="sm" :on-click="() => goalDetailModal.goal && openDepositModal(goalDetailModal.goal)" icon="plus">+ Novo depósito</Button>
         </div>
         <LoadingSpinner v-if="goalDeposits.loading" size="md" />
         <div v-else-if="goalDeposits.deposits.length === 0" class="text-center py-8 text-sm text-gray-500 dark:text-gray-400">
@@ -190,8 +191,8 @@
               <p v-if="d.notes" class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ d.notes }}</p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <IconButton icon="edit" title="Editar" @click="goalDetailModal.goal && openEditDepositModal(goalDetailModal.goal, d)" />
-              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDeleteDeposit(d)" />
+              <IconButton v-role="'finance'" icon="edit" title="Editar" @click="goalDetailModal.goal && openEditDepositModal(goalDetailModal.goal, d)" />
+              <IconButton v-role="'finance'" icon="delete" variant="danger" title="Excluir" @click="confirmDeleteDeposit(d)" />
             </div>
           </div>
         </div>

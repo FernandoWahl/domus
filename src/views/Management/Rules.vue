@@ -45,7 +45,7 @@
             </p>
             <p class="text-xs text-gray-600 dark:text-gray-300">Descrições que se repetem e você categoriza sempre igual (ou que ainda estão sem categoria).</p>
           </div>
-          <button
+          <button v-role="'finance'"
             type="button"
             class="h-10 shrink-0 rounded-lg border border-brand-500/40 px-4 text-sm font-semibold text-brand-700 hover:bg-brand-500/10 dark:text-brand-300"
             @click="openSuggestions"
@@ -69,7 +69,7 @@
                 <ActionIcon name="cancel" />
               </button>
             </div>
-            <DropdownMenu
+            <DropdownMenu v-role="'finance'"
               v-if="hasOpenRouterKey !== false"
               root-class="relative shrink-0"
               :buttonClass="AI_TRIGGER_CLASS"

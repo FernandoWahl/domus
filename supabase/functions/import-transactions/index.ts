@@ -4,6 +4,7 @@ import * as XLSX from 'npm:xlsx@0.18.5'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { buildCategoryHints, loadCategoryExamples, normalize, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
 import { sanitizeImportRow } from '../_shared/import-row-guard.ts'
+import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-roles.ts'
 
 // Importação em massa de transações (conta ou cartão de crédito) via XLSX.
 // Duas ações no mesmo endpoint, sempre via multipart/form-data:
@@ -295,7 +296,7 @@ serve(async (req) => {
 
     const { data: membership } = await supabaseClient
       .from('workspace_members')
-      .select('user_id')
+      .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', user.id)
       .maybeSingle()
@@ -303,6 +304,12 @@ serve(async (req) => {
     if (!membership) {
       log('membership não encontrada pro usuário nesse workspace')
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
+    }
+
+    if (!canWriteFinance(membership.role)) {
+
+      return jsonResponse({ error: VIEWER_DENIED }, 403)
+
     }
     log('membership confirmada, prosseguindo pra action=', action)
 

@@ -34,7 +34,7 @@
                 Atual
               </span>
               <IconButton
-                v-if="workspace.user_role === 'owner'"
+                v-if="workspace.user_role === 'owner' || workspace.user_role === 'admin'"
                 icon="edit"
                 title="Editar espaço"
                 @click="router.push(`/settings/my-spaces/${workspace.id}/edit`)"

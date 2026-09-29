@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { buildCommitHandlers, buildStaticContext, buildToolDefinitions, buildToolExecutors } from '../_shared/cato-core.ts'
+import { canWriteFinance, commitHandlersForRole, executorsForRole, memberRole, toolsForRole } from '../_shared/cato-roles.ts'
 import {
   bearerToken,
   buildMcpTools,
@@ -31,7 +32,9 @@ const corsHeaders = {
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extra } })
 
-const { tools, routes } = buildMcpTools(buildToolDefinitions())
+// Duas versões da lista: completa e a do Visualizador (_shared/cato-roles.ts).
+const FULL = buildMcpTools(buildToolDefinitions())
+const VIEWER = buildMcpTools(toolsForRole(buildToolDefinitions(), 'viewer'))
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -52,6 +55,9 @@ serve(async (req) => {
     if (!row?.workspace_id) return unauthorized('Token inválido, revogado ou sem acesso ao espaço.')
     const workspaceId: string = row.workspace_id
     const userId: string = row.user_id
+    const role = await memberRole(supabase, workspaceId, userId)
+    if (!role) return unauthorized('Token sem acesso ao espaço.')
+    const { tools, routes } = canWriteFinance(role) ? FULL : VIEWER
 
     let body: unknown
     try {
@@ -67,12 +73,13 @@ serve(async (req) => {
       if (deps) return deps
       const ai = await getWorkspaceAi(workspaceId)
       deps = {
-        executors: buildToolExecutors(supabase, workspaceId, ai, { userId, source: 'mcp' }),
-        commitHandlers: buildCommitHandlers(supabase, workspaceId, userId, 'mcp'),
+        executors: executorsForRole(buildToolExecutors(supabase, workspaceId, ai, { userId, source: 'mcp' }), role),
+        commitHandlers: commitHandlersForRole(buildCommitHandlers(supabase, workspaceId, userId, 'mcp'), role),
         overview: async () => {
           const { data: ws } = await supabase.from('workspaces').select('name, financial_goals').eq('id', workspaceId).single()
           const context = await buildStaticContext(supabase, workspaceId, ws?.financial_goals ?? null)
-          return `Espaço: ${ws?.name ?? '—'}\n${context}`
+          const papel = { owner: 'Proprietário', admin: 'Administrador', member: 'Membro', viewer: 'Visualizador (consulta finanças; grava só casa e memória)' }[role]
+          return `Espaço: ${ws?.name ?? '—'}\nSeu papel: ${papel}\n${context}`
         },
       }
       return deps

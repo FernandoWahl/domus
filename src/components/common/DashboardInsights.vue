@@ -19,7 +19,7 @@
     >
       {{ index + 1 }} de {{ insights.length }} ›
     </button>
-    <button
+    <button v-role="'finance'"
       type="button"
       class="shrink-0 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
       title="Dispensar"

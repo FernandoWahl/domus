@@ -3,8 +3,8 @@
 //
 // Rodar: deno test supabase/functions/_shared/tenant-guard.test.ts
 
-import { assertEquals, assertThrows } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
-import { getWorkspaceMember, assertRoleNotOwner, sanitizeAuthUser } from './tenant-guard.ts'
+import { assert, assertEquals, assertThrows } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
+import { getWorkspaceMember, assertRoleNotOwner, memberManagementError, sanitizeAuthUser } from './tenant-guard.ts'
 import { makeFakeSupabase } from './test-utils/fake-supabase.ts'
 
 const WORKSPACE_A = 'workspace-a'
@@ -63,4 +63,21 @@ Deno.test('F-07 sanitizeAuthUser expõe só os campos que a UI usa', () => {
 Deno.test('F-07 sanitizeAuthUser usa fallbackUserId quando não acha o auth user', () => {
   const sanitized = sanitizeAuthUser(undefined, 'user-x')
   assertEquals(sanitized.id, 'user-x')
+})
+
+Deno.test('memberManagementError: quem gerencia quem', () => {
+  // dono gerencia todos, menos a si mesmo como dono
+  assertEquals(memberManagementError('owner', 'admin', 'member'), null)
+  assertEquals(memberManagementError('owner', 'member', 'admin'), null)
+  assert(memberManagementError('owner', 'owner')?.includes('transfira'))
+  // admin: só membro e visualizador
+  assertEquals(memberManagementError('admin', 'member', 'viewer'), null)
+  assertEquals(memberManagementError('admin', 'viewer'), null)
+  assert(memberManagementError('admin', 'admin')?.includes('proprietário'))
+  assert(memberManagementError('admin', 'member', 'admin')?.includes('administrador'))
+  assert(memberManagementError('admin', null, 'admin')?.includes('administrador'))
+  // membro/visualizador não gerenciam
+  assertEquals(memberManagementError('member', 'viewer'), 'Sem permissão para esta ação')
+  assertEquals(memberManagementError('viewer', 'viewer'), 'Sem permissão para esta ação')
+  assert(memberManagementError('owner', 'member', 'owner')?.includes('proprietário'))
 })

@@ -188,7 +188,8 @@ serve(async (req) => {
       .maybeSingle()
     if (!membership) return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
 
-    const canManage = ['owner', 'admin'].includes(membership.role)
+    // Chave e modelos de IA custam dinheiro: só o proprietário.
+    const canManage = membership.role === 'owner'
     if (action !== 'status' && !canManage) {
       return jsonResponse({ error: 'Só owner ou admin do workspace pode alterar a configuração de IA' }, 403)
     }

@@ -78,7 +78,7 @@
         <span class="text-xs text-gray-500 dark:text-gray-400">última {{ shortDate(rule.last_applied_at) }}</span>
       </div>
       <div class="flex items-center gap-2" @click.stop>
-        <button
+        <button v-role="'finance'"
           type="button"
           role="switch"
           :aria-checked="rule.is_active"
@@ -98,19 +98,19 @@
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
           </template>
           <template #menu>
-            <button type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('edit')">
+            <button v-role="'finance'" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('edit')">
               <ActionIcon name="edit" /> Editar
             </button>
-            <button type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('apply')">
+            <button v-role="'finance'" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('apply')">
               <ActionIcon name="sync" /> Aplicar agora
             </button>
-            <button v-if="conflictCount > 0 && rule.category_id" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('conflicts')">
+            <button v-role="'finance'" v-if="conflictCount > 0 && rule.category_id" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5" @click="$emit('conflicts')">
               <ActionIcon name="sync" /> Revisar divergentes ({{ conflictCount }})
             </button>
-            <button v-if="canRefine" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-brand-700 hover:bg-brand-500/10 dark:text-brand-400" @click="$emit('refine')">
+            <button v-role="'finance'" v-if="canRefine" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-brand-700 hover:bg-brand-500/10 dark:text-brand-400" @click="$emit('refine')">
               <ActionIcon name="ai" /> Refinar com IA
             </button>
-            <button type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/10" @click="$emit('delete')">
+            <button v-role="'finance'" type="button" class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/10" @click="$emit('delete')">
               <ActionIcon name="delete" /> Excluir
             </button>
           </template>

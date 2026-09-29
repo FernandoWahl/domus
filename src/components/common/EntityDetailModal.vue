@@ -55,8 +55,8 @@
             <slot name="footer-left" />
           </div>
           <div class="contents sm:flex sm:justify-end sm:gap-3">
-            <Button variant="outline" size="sm" icon="edit" :on-click="() => $emit('edit')">Editar</Button>
-            <Button variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete')">Excluir</Button>
+            <Button v-role="requires" variant="outline" size="sm" icon="edit" :on-click="() => $emit('edit')">Editar</Button>
+            <Button v-role="requires" variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete')">Excluir</Button>
           </div>
         </div>
         <Button variant="outline" size="sm" icon="cancel" class="w-full sm:hidden" :on-click="() => $emit('close')">Fechar</Button>
@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import type { RoleRequirement } from '@/composables/useWorkspaceRole';
 import { ref, computed, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
@@ -74,6 +75,8 @@ const props = withDefaults(
   defineProps<{
     show: boolean;
     title: string;
+    // Papel exigido pra Editar/Excluir (docs/13); vazio = sem restrição.
+    requires?: RoleRequirement | null;
     subtitle?: string;
     iconSlug?: string | null;
     avatarColor?: string | null;

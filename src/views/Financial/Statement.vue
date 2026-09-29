@@ -103,7 +103,7 @@
             </button>
 
             <!-- IA — menu único agrupando as ações de IA (categorizar/tag pendentes em lote); não é filtro, fica fora do modal de Filtros -->
-            <DropdownMenu
+            <DropdownMenu v-role="'finance'"
               v-if="hasOpenRouterKey !== false"
               root-class="relative shrink-0"
               :buttonClass="AI_TRIGGER_CLASS"

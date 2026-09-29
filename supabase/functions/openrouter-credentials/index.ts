@@ -69,8 +69,8 @@ serve(async (req) => {
     // compartilhada por todo o workspace) — restrito a owner/admin, mesma
     // checagem usada em manage-members/index.ts.
     if (action === 'save' || action === 'delete') {
-      if (!['owner', 'admin'].includes(membership.role)) {
-        return jsonResponse({ error: 'Só owner ou admin do workspace pode alterar a chave de IA' }, 403)
+      if (membership.role !== 'owner') {
+        return jsonResponse({ error: 'Só o proprietário do espaço pode alterar a chave de IA' }, 403)
       }
     }
 

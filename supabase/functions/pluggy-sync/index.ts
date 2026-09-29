@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { PluggyError, fetchItem, pluggyApiKey, syncItemToFeed } from '../_shared/pluggy.ts'
+import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-roles.ts'
 
 // "Buscar agora" / primeira conexão de um banco (Open Finance v2).
 //
@@ -58,12 +59,15 @@ serve(async (req) => {
 
     const { data: membership } = await supabase
       .from('workspace_members')
-      .select('user_id')
+      .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', user.id)
       .maybeSingle()
     if (!membership) {
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
+    }
+    if (!canWriteFinance(membership.role)) {
+      return jsonResponse({ error: VIEWER_DENIED }, 403)
     }
 
     // A conexão é lida com as chaves de quem conectou (cada pessoa tem a sua

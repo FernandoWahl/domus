@@ -66,8 +66,8 @@
                   </div>
                 </div>
                 <div v-if="institution.created_by === user?.id" class="flex items-center gap-1" @click.stop>
-                  <IconButton icon="edit" title="Editar instituição" @click="router.push(`/settings/institutions/${institution.id}/edit`)" />
-                  <IconButton icon="delete" variant="danger" title="Excluir instituição" @click="confirmDelete(institution)" />
+                  <IconButton v-role="'finance'" icon="edit" title="Editar instituição" @click="router.push(`/settings/institutions/${institution.id}/edit`)" />
+                  <IconButton v-role="'finance'" icon="delete" variant="danger" title="Excluir instituição" @click="confirmDelete(institution)" />
                 </div>
               </div>
             </ListCard>

@@ -210,7 +210,7 @@
           </span>
 
           <span class="col-span-3 flex justify-end gap-1 lg:col-span-1" @click.stop>
-            <button
+            <button v-role="'finance'"
               v-if="!card.archived && !isBenefitCard(card) && invoiceStatusOf(card) !== 'paid' && (card.invoices?.[0]?.total_amount || 0) > 0"
               type="button"
               class="inline-flex items-center gap-2 h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors justify-center"
@@ -250,7 +250,7 @@
                     </svg>
                     Extrato
                   </button>
-                  <button
+                  <button v-role="'finance'"
                     @click.stop="addExpense(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -259,7 +259,7 @@
                     </svg>
                     Adicionar Despesa
                   </button>
-                  <button
+                  <button v-role="'finance'"
                     @click.stop="addRefund(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -270,7 +270,7 @@
                   </button>
                   <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
                   <template v-if="!card.archived">
-                  <button
+                  <button v-role="'finance'"
                     v-if="!isBenefitCard(card)"
                     @click.stop="openRegisterPayment(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -280,7 +280,7 @@
                     </svg>
                     Registrar Pagamento
                   </button>
-                  <button
+                  <button v-role="'finance'"
                     v-if="!isBenefitCard(card)"
                     @click.stop="adjustInvoice(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -290,7 +290,7 @@
                     </svg>
                     Reajustar Fatura
                   </button>
-                  <button
+                  <button v-role="'finance'"
                     v-if="isBenefitCard(card)"
                     @click.stop="adjustBenefitBalance(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -300,7 +300,7 @@
                     </svg>
                     Reajustar Saldo
                   </button>
-                  <button
+                  <button v-role="'finance'"
                     v-if="!isBenefitCard(card)"
                     @click.stop="installInvoice(card.id)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -331,7 +331,7 @@
                   </button>
                   -->
                   <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                  <button
+                  <button v-role="'finance'"
                     @click.stop="openEditModal(card)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -340,14 +340,14 @@
                     </svg>
                     Editar
                   </button>
-                  <button
+                  <button v-role="'finance'"
                     @click.stop="confirmArchive(card)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
                     <ArchiveIcon class="w-4 h-4" />
                     Arquivar
                   </button>
-                  <button
+                  <button v-role="'finance'"
                     @click.stop="confirmDelete(card)"
                     class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                   >
@@ -357,7 +357,7 @@
                     Excluir
                   </button>
                   </template>
-                  <button
+                  <button v-role="'finance'"
                     v-else
                     @click.stop="unarchiveCard(card)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -427,8 +427,8 @@
             </span>
 
             <span class="col-span-3 flex justify-end gap-1.5 lg:col-span-1" @click.stop>
-              <button type="button" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800" @click="addExpense(card.id)">+ Gasto</button>
-              <button type="button" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800" @click="addRefund(card.id)">+ Crédito</button>
+              <button v-role="'finance'" type="button" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800" @click="addExpense(card.id)">+ Gasto</button>
+              <button v-role="'finance'" type="button" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800" @click="addRefund(card.id)">+ Crédito</button>
               <DropdownMenu
                 button-class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
                 menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
@@ -441,11 +441,11 @@
                 <template #menu>
                   <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="openViewModal(card)">Ver Detalhes</button>
                   <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="goToBenefitStatement(card)">Extrato</button>
-                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="adjustBenefitBalance(card.id)">Reajustar Saldo</button>
+                  <button v-role="'finance'" class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="adjustBenefitBalance(card.id)">Reajustar Saldo</button>
                   <div class="my-1 border-t border-gray-200 dark:border-gray-700"></div>
-                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="openEditModal(card)">Editar</button>
-                  <button class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="confirmArchive(card)">Arquivar</button>
-                  <button class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="confirmDelete(card)">Excluir</button>
+                  <button v-role="'finance'" class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="openEditModal(card)">Editar</button>
+                  <button v-role="'finance'" class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="confirmArchive(card)">Arquivar</button>
+                  <button v-role="'finance'" class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700" @click.stop="confirmDelete(card)">Excluir</button>
                 </template>
               </DropdownMenu>
             </span>

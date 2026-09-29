@@ -240,21 +240,21 @@
                       <VIcon name="fa-file-alt" class="w-4 h-4" />
                       Extrato
                     </button>
-                    <button
+                    <button v-role="'finance'"
                       @click.stop="goToAccountTransactions(account, '/transactions/income')"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
                       <VIcon name="fa-plus-circle" class="w-4 h-4" />
                       Receita
                     </button>
-                    <button
+                    <button v-role="'finance'"
                       @click.stop="goToAccountTransactions(account, '/transactions/expense')"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
                       <VIcon name="fa-minus-circle" class="w-4 h-4" />
                       Despesa
                     </button>
-                    <button
+                    <button v-role="'finance'"
                       @click.stop="goToAccountTransactions(account, '/transactions/transfer')"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
@@ -262,7 +262,7 @@
                       Transferência
                     </button>
                     <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                    <button
+                    <button v-role="'finance'"
                       @click.stop="openAdjustBalanceModal(account)"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
@@ -270,7 +270,7 @@
                       Reajustar Saldo
                     </button>
                     <div class="border-t border-gray-200 dark:border-gray-700 my-1"></div>
-                    <button
+                    <button v-role="'finance'"
                       @click.stop="openEditModal(account)"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
@@ -279,14 +279,14 @@
                       </svg>
                       Editar
                     </button>
-                    <button
+                    <button v-role="'finance'"
                       @click.stop="confirmArchive(account)"
                       class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
                       <ArchiveIcon class="w-4 h-4" />
                       Arquivar
                     </button>
-                    <button
+                    <button v-role="'finance'"
                       @click.stop="confirmDelete(account)"
                       class="w-full px-4 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
                     >
@@ -296,7 +296,7 @@
                       Excluir
                     </button>
                   </template>
-                  <button
+                  <button v-role="'finance'"
                     v-else
                     @click.stop="unarchiveAccount(account)"
                     class="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2"
@@ -593,12 +593,12 @@
           <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
             <div class="grid grid-cols-2 sm:flex gap-3">
               <Button variant="outline" size="sm" icon="cancel" :on-click="closeViewModal">Fechar</Button>
-              <Button variant="danger" size="sm" icon="delete" :on-click="deleteFromViewModal">Excluir</Button>
+              <Button v-role="'finance'" variant="danger" size="sm" icon="delete" :on-click="deleteFromViewModal">Excluir</Button>
             </div>
 
             <div class="grid grid-cols-2 sm:flex gap-3">
               <Button variant="outline" size="sm" icon="view" :on-click="() => openStatementModal(viewModal.account)">Ver Extrato</Button>
-              <Button variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Conta</Button>
+              <Button v-role="'finance'" variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Conta</Button>
             </div>
           </div>
         </template>

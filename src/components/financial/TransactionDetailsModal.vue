@@ -61,7 +61,7 @@
               {{ formatBRL(Math.abs(Number(transaction.amount))) }} + {{ formatBRL(Math.abs(Number(transaction.fees))) }} de juros/multa
             </p>
           </div>
-          <button
+          <button v-role="'finance'"
             type="button"
             :disabled="togglingDone"
             class="shrink-0 h-9 px-3.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-opacity disabled:opacity-50 disabled:cursor-wait"
@@ -324,11 +324,11 @@
         <Button v-if="transactionPath" variant="primary" size="sm" :on-click="goToTransaction" icon="external">Abrir no extrato →</Button>
       </div>
       <div v-else class="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete', transaction)">Excluir</Button>
+        <Button v-role="'finance'" variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete', transaction)">Excluir</Button>
         <div class="flex gap-3">
-          <Button v-if="showDuplicate" variant="outline" size="sm" :on-click="() => $emit('duplicate', transaction)" icon="plus">Duplicar</Button>
-          <Button v-if="transaction && !transaction.done" variant="outline" size="sm" :disabled="togglingDone" :on-click="toggleDone" icon="save">Efetivar</Button>
-          <Button variant="primary" size="sm" icon="edit" :on-click="() => $emit('edit', transaction)">Editar</Button>
+          <Button v-role="'finance'" v-if="showDuplicate" variant="outline" size="sm" :on-click="() => $emit('duplicate', transaction)" icon="plus">Duplicar</Button>
+          <Button v-role="'finance'" v-if="transaction && !transaction.done" variant="outline" size="sm" :disabled="togglingDone" :on-click="toggleDone" icon="save">Efetivar</Button>
+          <Button v-role="'finance'" variant="primary" size="sm" icon="edit" :on-click="() => $emit('edit', transaction)">Editar</Button>
         </div>
       </div>
     </template>

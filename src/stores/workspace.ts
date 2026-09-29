@@ -16,6 +16,39 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   // gateado (Chat, DashboardInsights, Import) e pra futuras features de IA.
   const hasOpenRouterKey = ref<boolean | null>(null)
 
+  // Papel da pessoa no espaço atual (owner/admin/member/viewer) — sempre lido
+  // do banco (o activeWorkspace do localStorage pode estar desatualizado).
+  // Regras: docs/13-papeis-e-permissoes.md.
+  const currentRole = ref<string | null>(null)
+  let roleRequest: Promise<void> | null = null
+
+  function refreshRole(): Promise<void> {
+    const id = currentWorkspace.value?.id
+    if (!id) {
+      currentRole.value = null
+      return Promise.resolve()
+    }
+    roleRequest = (async () => {
+      const { data: auth } = await supabase.auth.getUser()
+      if (!auth.user) return
+      const { data } = await supabase
+        .from('workspace_members')
+        .select('role')
+        .eq('workspace_id', id)
+        .eq('user_id', auth.user.id)
+        .maybeSingle()
+      if (currentWorkspace.value?.id === id) currentRole.value = data?.role ?? null
+    })().finally(() => { roleRequest = null })
+    return roleRequest
+  }
+
+  // Garante o papel carregado (guarda de rota).
+  async function ensureRole(): Promise<string | null> {
+    if (currentRole.value || !currentWorkspace.value?.id) return currentRole.value
+    await (roleRequest ?? refreshRole())
+    return currentRole.value
+  }
+
   async function refreshOpenRouterKeyStatus() {
     if (!currentWorkspace.value?.id) {
       hasOpenRouterKey.value = false
@@ -52,7 +85,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     // Salva no LocalStorage para persistir após refresh (F5)
     localStorage.setItem('activeWorkspace', JSON.stringify(workspace))
     hasOpenRouterKey.value = null
+    currentRole.value = null
     refreshOpenRouterKeyStatus()
+    void refreshRole()
   }
 
   // Ação: Abre modal de seleção
@@ -63,6 +98,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   // Ação: Limpa (útil para logout)
   function clearWorkspace() {
     currentWorkspace.value = null
+    currentRole.value = null
     localStorage.removeItem('activeWorkspace')
   }
 
@@ -94,5 +130,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
-  return { currentWorkspace, showModal, hasOpenRouterKey, setWorkspace, openModal, clearWorkspace, validateCurrentWorkspace, refreshOpenRouterKeyStatus }
+  return { currentWorkspace, currentRole, showModal, hasOpenRouterKey, setWorkspace, openModal, clearWorkspace, validateCurrentWorkspace, refreshOpenRouterKeyStatus, refreshRole, ensureRole }
 })

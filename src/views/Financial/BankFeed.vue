@@ -41,10 +41,10 @@
         <strong class="text-gray-800 dark:text-white/90">{{ selected.size }} selecionado{{ selected.size > 1 ? 's' : '' }}</strong>
         <span class="text-gray-500 dark:text-gray-400">· {{ formatCurrency(selectedTotal) }}</span>
         <span class="flex-1"></span>
-        <button v-if="filter === 'ignored'" type="button" class="h-9 rounded-lg border border-gray-300 px-3 font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="bulkBusy" @click="restoreSelected">Voltar pra a conferir</button>
+        <button v-role="'finance'" v-if="filter === 'ignored'" type="button" class="h-9 rounded-lg border border-gray-300 px-3 font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="bulkBusy" @click="restoreSelected">Voltar pra a conferir</button>
         <template v-else>
-          <button type="button" class="h-9 rounded-lg border border-gray-300 px-3 font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="bulkBusy" @click="runBulk('ignore')">Ignorar</button>
-          <button type="button" class="h-9 rounded-lg bg-brand-500 px-3 font-semibold text-gray-950 disabled:opacity-50" :disabled="bulkBusy" @click="runBulk('import_suggested')">
+          <button v-role="'finance'" type="button" class="h-9 rounded-lg border border-gray-300 px-3 font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="bulkBusy" @click="runBulk('ignore')">Ignorar</button>
+          <button v-role="'finance'" type="button" class="h-9 rounded-lg bg-brand-500 px-3 font-semibold text-gray-950 disabled:opacity-50" :disabled="bulkBusy" @click="runBulk('import_suggested')">
             Importar com as sugestões
           </button>
         </template>
@@ -149,15 +149,15 @@
 
               <div class="flex shrink-0 justify-end gap-1.5 xl:w-44">
                 <template v-if="filter === 'changed'">
-                  <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'dismiss_change')">Manter</button>
-                  <button v-if="e.bank_change === 'updated'" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="act(e, 'apply_change')">Atualizar</button>
+                  <button v-role="'finance'" type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'dismiss_change')">Manter</button>
+                  <button v-role="'finance'" v-if="e.bank_change === 'updated'" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="act(e, 'apply_change')">Atualizar</button>
                 </template>
                 <template v-else-if="e.status === 'pending'">
                   <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="open(e)">Abrir</button>
-                  <button v-if="!e.suggested_match_id && canQuickImport(e)" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="quickImport(e)">Importar</button>
+                  <button v-role="'finance'" v-if="!e.suggested_match_id && canQuickImport(e)" type="button" class="h-8 rounded-lg bg-brand-500 px-3 text-xs font-semibold text-gray-950" @click="quickImport(e)">Importar</button>
                 </template>
                 <template v-else-if="e.status === 'ignored'">
-                  <button type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'restore')">Voltar</button>
+                  <button v-role="'finance'" type="button" class="h-8 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="act(e, 'restore')">Voltar</button>
                 </template>
               </div>
             </div>

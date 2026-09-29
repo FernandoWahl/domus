@@ -53,6 +53,26 @@ export const supabaseUrl = resolveSupabaseUrl(supabaseUrlRaw)
 // mobile/README.md) — o supabase-js aqui só lê a sessão que o nativo
 // reinjeta no localStorage, nunca tenta renovar sozinho. Fora do WebView
 // (site normal), comportamento padrão de sempre.
+// Papel sem permissão (docs/13): a RLS devolve "new row violates row-level
+// security policy…" (42501) e as RPCs, "Access denied". Troca pela mensagem
+// que a pessoa entende, sem mexer em cada tela.
+export const ROLE_DENIED_MESSAGE = 'Seu papel neste espaço não permite essa alteração. Peça pra um membro ou administrador.'
+
+async function roleAwareFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, init)
+  if (res.ok || ![400, 401, 403].includes(res.status)) return res
+  let body: Record<string, unknown>
+  try {
+    body = await res.clone().json()
+  } catch {
+    return res
+  }
+  const message = String(body?.message ?? '')
+  if (body?.code !== '42501' && !/row-level security/i.test(message) && message !== 'Access denied') return res
+  return new Response(JSON.stringify({ ...body, message: ROLE_DENIED_MESSAGE }), { status: res.status, statusText: res.statusText, headers: res.headers })
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: { autoRefreshToken: !embedded },
+  global: { fetch: roleAwareFetch },
 })

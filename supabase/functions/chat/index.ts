@@ -5,6 +5,7 @@ import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import {
   buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI,
 } from "../_shared/cato-core.ts"
+import { commitHandlersForRole, executorsForRole, toolsForRole } from '../_shared/cato-roles.ts';
 import { resolvePendingAction } from "../_shared/pending-action.ts"
 import { loadConversationHistory } from "../_shared/cato-history.ts"
 
@@ -58,6 +59,7 @@ serve(async (req) => {
 
     // 5. Autorização: usuário precisa ser membro do workspaceId informado
     //    (checagem única, cobre tanto get_history quanto o fluxo principal)
+    let memberRole: string | null = null;
     if (workspaceId) {
       const { data: membership, error: memberError } = await supabase
         .from('workspace_members')
@@ -72,6 +74,7 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         })
       }
+      memberRole = membership.role;
     }
 
     // 6. AÇÃO: BUSCAR HISTÓRICO
@@ -127,7 +130,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: resolved.error }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      const commitHandlers = buildCommitHandlers(supabase, workspaceId, user.id);
+      const commitHandlers = commitHandlersForRole(buildCommitHandlers(supabase, workspaceId, user.id), memberRole);
       const handler = commitHandlers[resolved.action!];
       if (!handler) {
         return new Response(JSON.stringify({ error: `Ação "${resolved.action}" desconhecida.` }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -212,7 +215,7 @@ serve(async (req) => {
       ? await loadConversationHistory(supabase, { conversationId, workspaceId })
       : "";
 
-    const systemPrompt = buildSystemPrompt(catoMode, workspaceName, contextText, conversationHistory);
+    const systemPrompt = buildSystemPrompt(catoMode, workspaceName, contextText, conversationHistory, memberRole);
 
     // 7. GERENCIAMENTO DE HISTÓRICO (PostgreSQL)
     let conversationRecord;
@@ -304,8 +307,9 @@ serve(async (req) => {
     }
 
     // 8. GERAÇÃO DA RESPOSTA (LLM via OpenRouter, com tool calling)
-    const tools = buildToolDefinitions();
-    const toolExecutors = buildToolExecutors(supabase, workspaceId, ai, { userId: user.id });
+    // Papel do espaço: Visualizador só consulta finanças (_shared/cato-roles.ts).
+    const tools = toolsForRole(buildToolDefinitions(), memberRole);
+    const toolExecutors = executorsForRole(buildToolExecutors(supabase, workspaceId, ai, { userId: user.id }), memberRole);
     const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai);
 
     // Carrega o anexo (se imagem) até a etapa de confirmação — mesmo padrão

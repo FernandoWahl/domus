@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI } from "../_shared/cato-core.ts"
+import { commitHandlersForRole, executorsForRole, memberRole, toolsForRole } from "../_shared/cato-roles.ts"
 import { loadConversationHistory, telegramHistorySince } from "../_shared/cato-history.ts"
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
@@ -172,7 +173,8 @@ const clearPending = (supabase: any, linkId: string) =>
 // Compartilhado entre o fluxo de texto e o callback do botão.
 const resolvePendingConfirm = async (supabase: any, link: ChannelLink, userText: string): Promise<string> => {
   const pending = link.pending_action as { action: string; payload: any; telegramPhotoFileId?: string }
-  const commitHandlers = buildCommitHandlers(supabase, link.workspace_id, link.user_id)
+  const role = await memberRole(supabase, link.workspace_id, link.user_id)
+  const commitHandlers = commitHandlersForRole(buildCommitHandlers(supabase, link.workspace_id, link.user_id), role ?? 'viewer')
   const handler = commitHandlers[pending.action] as ((payload: any) => Promise<string>) | undefined
   let resultText: string
   let cardText: string
@@ -277,6 +279,13 @@ const attachReceiptToTransaction = async (supabase: any, workspaceId: string, tr
 const runCatoFlow = async (supabase: any, chatId: number | string, link: ChannelLink, userContent: any, savedText: string, photoFileId?: string) => {
   const stopTyping = startTyping(chatId)
   try {
+    // Papel no espaço (Visualizador só consulta finanças). Quem saiu do espaço
+    // não usa mais o Cato por aqui.
+    const role = await memberRole(supabase, link.workspace_id, link.user_id)
+    if (!role) {
+      await sendTelegramMessage(chatId, 'Você não faz mais parte desse espaço no Domus. Peça um novo convite a quem administra.')
+      return
+    }
     const ai = await getWorkspaceAi(link.workspace_id)
     if (!ai.configured('chat')) {
       await sendTelegramMessage(chatId, '🤖 <b>IA não configurada</b>\n\nPeça pra quem administra configurar em Configurações → IA no app.')
@@ -301,9 +310,9 @@ const runCatoFlow = async (supabase: any, chatId: number | string, link: Channel
         })
       : ''
 
-    const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory)
-    const tools = buildToolDefinitions()
-    const toolExecutors = buildToolExecutors(supabase, link.workspace_id, ai, { userId: link.user_id, channel: 'telegram' })
+    const systemPrompt = buildSystemPrompt(workspace?.cato_mode || 'standard', workspace?.name || 'Sua casa', contextText, conversationHistory, role)
+    const tools = toolsForRole(buildToolDefinitions(), role)
+    const toolExecutors = executorsForRole(buildToolExecutors(supabase, link.workspace_id, ai, { userId: link.user_id, channel: 'telegram' }), role)
 
     const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai)
     const choicesBlock = uiBlocks?.find((b: any) => b?.type === 'choices' && Array.isArray(b.options) && b.options.length)

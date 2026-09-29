@@ -118,8 +118,8 @@
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0" @click.stop>
-              <IconButton icon="edit" title="Editar" @click="router.push(`/subscriptions/${subscription.id}/edit`)" />
-              <IconButton icon="delete" variant="danger" title="Excluir" @click="confirmDelete(subscription)" />
+              <IconButton v-role="'finance'" icon="edit" title="Editar" @click="router.push(`/subscriptions/${subscription.id}/edit`)" />
+              <IconButton v-role="'finance'" icon="delete" variant="danger" title="Excluir" @click="confirmDelete(subscription)" />
             </div>
           </div>
 
@@ -156,6 +156,7 @@
 
     <!-- Modal de Detalhes (Detalhes / Transações) -->
     <EntityDetailModal
+      requires="finance"
       :show="transactionsModal.show"
       size="lg"
       :title="transactionsModal.subscription?.name || ''"

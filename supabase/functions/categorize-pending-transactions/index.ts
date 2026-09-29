@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { buildCategoryHints, loadCategoryExamples, resolveCategory, suggestCategoriesForRows, type Category } from '../_shared/ai-categorize.ts'
+import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-roles.ts'
 
 // Categoriza por IA, em lote, TODAS as transações pendentes (category_id
 // null) do workspace — não só as recém-importadas. Mesma lógica/prompt do
@@ -56,13 +57,19 @@ serve(async (req) => {
 
     const { data: membership } = await supabaseClient
       .from('workspace_members')
-      .select('user_id')
+      .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', user.id)
       .maybeSingle()
 
     if (!membership) {
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
+    }
+
+    if (!canWriteFinance(membership.role)) {
+
+      return jsonResponse({ error: VIEWER_DENIED }, 403)
+
     }
 
     const { data: categories } = await supabaseClient

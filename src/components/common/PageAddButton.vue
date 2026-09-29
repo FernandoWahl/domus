@@ -4,7 +4,7 @@
        - Sem `items`: botão direto, emite `click`.
        - Com `items`: menu suspenso no desktop, ActionSheet no celular.
        No celular vira só o ícone "+" (44px); o rótulo fica no aria-label. -->
-  <div ref="rootRef" class="relative">
+  <div v-if="visible" ref="rootRef" class="relative">
     <button
       type="button"
       class="flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-500 text-sm font-semibold text-gray-900 transition-colors hover:bg-brand-600 max-sm:h-11 max-sm:w-11 sm:px-3.5"
@@ -73,7 +73,10 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import ActionSheet from '@/components/common/ActionSheet.vue'
+import { useWorkspaceRole } from '@/composables/useWorkspaceRole'
+import { isFinanceRoute } from '@/navigation/sections'
 
 export type PageAddTone = 'income' | 'expense' | 'transfer' | 'neutral'
 
@@ -88,6 +91,11 @@ const props = defineProps<{
   items?: PageAddItem[]
   sheetTitle?: string
 }>()
+
+// Visualizador não cria nada nas telas de finanças (docs/13).
+const route = useRoute()
+const { isViewer } = useWorkspaceRole()
+const visible = computed(() => !(isViewer.value && isFinanceRoute(route.path)))
 
 const emit = defineEmits<{
   click: []

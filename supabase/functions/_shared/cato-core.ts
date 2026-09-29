@@ -6,6 +6,7 @@ import { MATCH_TYPE_LABELS, ruleDraftFromText } from './categorization-rules.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
 import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors, CALENDAR_PROMPT, CALENDAR_TOOL_DEFINITIONS } from './cato-calendar.ts'
 import { buildMemoryContext, buildMemoryExecutors, MEMORY_PROMPT, MEMORY_TOOL_DEFINITIONS, type MemorySource } from './cato-memory.ts'
+import { canWriteFinance, VIEWER_PROMPT } from './cato-roles.ts'
 import { buildShoppingCommitHandlers, buildShoppingContext, buildShoppingExecutors, SHOPPING_PROMPT, SHOPPING_TOOL_DEFINITIONS, type ShoppingSource } from './cato-shopping.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
@@ -214,7 +215,7 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
 // SYSTEM PROMPT
 // ============================================================================
 
-export function buildSystemPrompt(mode: string, workspaceName: string, staticContext: string, conversationHistory: string = ""): string {
+export function buildSystemPrompt(mode: string, workspaceName: string, staticContext: string, conversationHistory: string = "", role: string | null = null): string {
 
   let personalityInstruction = "";
 
@@ -252,7 +253,7 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     Você é Cato, a IA financeira do sistema "Domus". Você está auditando a casa "${workspaceName}".
 
     ${personalityInstruction}
-
+    ${role && !canWriteFinance(role) ? VIEWER_PROMPT : ''}
     === CONTEXTO GERAL (sempre atual, mas não cobre tudo) ===
     ${staticContext || "Nenhum dado geral disponível."}
     ================================================

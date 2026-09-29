@@ -16,6 +16,7 @@
 | [10-melhorias-sugeridas.md](./10-melhorias-sugeridas.md) | Backlog de funcionalidades e melhorias técnicas sem IA, com prioridade |
 | [11-mcp.md](./11-mcp.md) | Servidor MCP: ferramentas do Cato pra Claude Code/Desktop, n8n e outros, com token pessoal |
 | [12-lista-de-compras.md](./12-lista-de-compras.md) | Lista de compras: várias listas, itens livres ou do estoque, modo mercado, sugestões, Telegram/Cato e entrada no estoque |
+| [13-papeis-e-permissoes.md](./13-papeis-e-permissoes.md) | Papéis do espaço (proprietário, admin, membro, visualizador): matriz, regra pra recursos novos e onde cada regra é aplicada |
 
 ## Contexto rápido
 

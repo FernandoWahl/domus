@@ -9,6 +9,7 @@
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <router-link
             v-for="item in group.items"
+            v-role="item.requires ?? null"
             :key="item.path"
             :to="item.path"
             class="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 transition-colors hover:border-brand-500/60 dark:border-gray-800 dark:bg-white/[0.03] dark:hover:border-brand-500/60"
@@ -30,12 +31,13 @@
 <script setup lang="ts">
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import type { RoleRequirement } from "@/composables/useWorkspaceRole";
 
 const currentPageTitle = "Configurações";
 
 // Hub das configurações (antes era um submenu da sidebar). Instituições
 // saiu do menu principal e mora aqui, em "Espaço".
-const groups = [
+const groups: { title: string; items: { name: string; description: string; path: string; icon: string; requires?: RoleRequirement }[] }[] = [
   {
     title: "Conta",
     items: [
@@ -58,7 +60,7 @@ const groups = [
       { name: "Memória do Cato", description: "O que o Cato lembra sobre a família", path: "/settings/memory", icon: "md-book" },
       { name: "Telegram", description: "Falar com o Cato pelo Telegram", path: "/settings/telegram", icon: "md-send" },
       { name: "Integrações (MCP)", description: "Tokens pra Claude e outros clientes", path: "/settings/mcp", icon: "md-router" },
-      { name: "Open Finance", description: "Conexão com bancos pelo Pluggy", path: "/settings/pluggy", icon: "md-accountbalance" },
+      { name: "Open Finance", description: "Conexão com bancos pelo Pluggy", path: "/settings/pluggy", icon: "md-accountbalance", requires: "owner" },
     ],
   },
 ];

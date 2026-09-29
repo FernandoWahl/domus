@@ -8,7 +8,7 @@
           @click="router.push('/settings/members/invite')"
         />
         <button
-          v-if="currentUserRole === 'member' || currentUserRole === 'viewer'"
+          v-if="currentUserRole === 'admin' || currentUserRole === 'member' || currentUserRole === 'viewer'"
           type="button"
           class="flex h-10 items-center rounded-lg border border-red-500/40 px-3.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400 max-sm:h-11"
           @click="confirmLeaveWorkspace"
@@ -90,13 +90,13 @@
 
             <div class="flex items-center gap-1 sm:min-w-[120px] justify-end" @click.stop>
               <IconButton
-                v-if="member.role !== 'owner' && currentUserRole === 'owner'"
+                v-if="canManage(member)"
                 icon="edit"
                 title="Alterar função"
                 @click="router.push(`/settings/members/${member.id}/role`)"
               />
               <IconButton
-                v-if="member.role !== 'owner' && member.user_id !== user?.id && (currentUserRole === 'owner' || currentUserRole === 'admin')"
+                v-if="canManage(member)"
                 icon="delete"
                 variant="danger"
                 title="Remover membro"
@@ -150,7 +150,7 @@
       <template #footer>
         <div class="flex justify-end gap-3">
           <Button
-            v-if="detailModal.member?.role !== 'owner' && detailModal.member?.user_id !== user?.id && (currentUserRole === 'owner' || currentUserRole === 'admin')"
+            v-if="canManage(detailModal.member)"
             variant="danger"
             size="sm"
             icon="delete"
@@ -159,7 +159,15 @@
             Remover
           </Button>
           <Button
-            v-if="detailModal.member?.role !== 'owner' && currentUserRole === 'owner'"
+            v-if="currentUserRole === 'owner' && detailModal.member?.role === 'admin'"
+            variant="outline"
+            size="sm"
+            :on-click="() => { transferTarget = detailModal.member; closeDetailModal(); }"
+          >
+            Transferir propriedade
+          </Button>
+          <Button
+            v-if="canManage(detailModal.member)"
             variant="primary"
             size="sm"
             icon="edit"
@@ -325,6 +333,17 @@
       @cancel="closeLeaveModal"
       @confirm="leaveWorkspace"
     />
+
+    <ConfirmModal
+      :show="!!transferTarget"
+      title="Transferir propriedade?"
+      :message="transferTarget ? `${transferTarget.auth_data?.email ?? 'Esse administrador'} passa a ser o proprietário do espaço “${currentWorkspace?.name}” (Open Finance, chave de IA, excluir o espaço). Você vira administrador. Só o novo proprietário pode desfazer.` : ''"
+      confirm-label="Transferir"
+      confirming-label="Transferindo..."
+      :loading="transferLoading"
+      @cancel="transferTarget = null"
+      @confirm="transferOwnership"
+    />
   </AdminLayout>
 
 </template>
@@ -480,11 +499,39 @@ const translateRole = (role: string) => {
 
 const getRoleDescription = (role: string) => {
   const descriptions: Record<string, string> = {
-    'viewer': 'Pode apenas visualizar dados',
-    'member': 'Pode visualizar e editar dados',
-    'admin': 'Pode gerenciar membros e configurações'
+    'viewer': 'Vê as finanças e mexe só na casa (compras, estoque, agenda)',
+    'member': 'Vê e edita finanças e casa; não mexe em integrações nem membros',
+    'admin': 'Tudo do membro + membros (exceto admins) e configurações do espaço'
   };
   return descriptions[role] || '';
+};
+
+// Quem gerencia quem (docs/13): dono gerencia todos; admin só membros e
+// visualizadores; ninguém mexe no dono nem em si mesmo por aqui.
+const canManage = (member: any) =>
+  !!member && member.role !== 'owner' && member.user_id !== user.value?.id &&
+  (currentUserRole.value === 'owner' || (currentUserRole.value === 'admin' && member.role !== 'admin'));
+
+const transferTarget = ref<any>(null);
+const transferLoading = ref(false);
+const transferOwnership = async () => {
+  if (!transferTarget.value || !currentWorkspace.value) return;
+  transferLoading.value = true;
+  try {
+    const { error: err } = await supabase.rpc('transfer_workspace_ownership', {
+      p_workspace_id: currentWorkspace.value.id,
+      p_new_owner: transferTarget.value.user_id,
+    });
+    if (err) throw err;
+    success('Propriedade transferida. Agora você é administrador deste espaço.');
+    transferTarget.value = null;
+    await workspaceStore.refreshRole();
+    await fetchMembers();
+  } catch (err: any) {
+    error(err?.message || 'Não foi possível transferir a propriedade.');
+  } finally {
+    transferLoading.value = false;
+  }
 };
 
 const isBanned = (member: any) => {

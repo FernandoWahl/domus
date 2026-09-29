@@ -89,7 +89,7 @@
       </div>
 
       <!-- Ações — mobile: menu único (bottom sheet) -->
-      <button
+      <button v-role="category.type === 'estoque' ? null : 'finance'"
         class="shrink-0 p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 sm:hidden"
         title="Mais ações"
         @click.stop="showSheet = true"
@@ -100,7 +100,7 @@
       </button>
 
       <!-- Ações — desktop: botões visíveis na linha -->
-      <div class="hidden shrink-0 items-center justify-end gap-1 sm:flex sm:w-20" @click.stop>
+      <div v-role="category.type === 'estoque' ? null : 'finance'" class="hidden shrink-0 items-center justify-end gap-1 sm:flex sm:w-20" @click.stop>
         <button
           v-if="level === 0 && !hiddenMode"
           @click="$emit('create-child', category)"

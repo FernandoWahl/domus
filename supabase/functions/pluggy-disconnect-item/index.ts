@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-roles.ts'
 
 // Desconecta um banco (Item Pluggy): apaga o Item na Pluggy de verdade
 // (DELETE /items) e desvincula localmente. NÃO apaga accounts/credit_cards/
@@ -56,13 +57,19 @@ serve(async (req) => {
 
     const { data: membership } = await supabaseClient
       .from('workspace_members')
-      .select('user_id')
+      .select('role')
       .eq('workspace_id', pluggyItem.workspace_id)
       .eq('user_id', user.id)
       .maybeSingle()
 
     if (!membership) {
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
+    }
+
+    if (!isOwnerRole(membership.role)) {
+
+      return jsonResponse({ error: 'Só o proprietário do espaço mexe na conexão com o banco.' }, 403)
+
     }
 
     const { data: credentials } = await supabaseClient
@@ -110,6 +117,6 @@ serve(async (req) => {
     return jsonResponse({ success: true })
 
   } catch (error) {
-    return jsonResponse({ error: error.message }, 500)
+    return jsonResponse({ error: error instanceof Error ? error.message : String(error) }, 500)
   }
 })

@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { resolveOrCreateTags, suggestTagsForRows, type NewTagBudget } from '../_shared/ai-tags.ts'
+import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-roles.ts'
 
 // Sugere tags por IA, em lote, pra TODAS as transações do workspace que
 // ainda não têm nenhuma tag (transaction_tags) — só adiciona, nunca
@@ -63,13 +64,19 @@ serve(async (req) => {
 
     const { data: membership } = await supabaseClient
       .from('workspace_members')
-      .select('user_id')
+      .select('role')
       .eq('workspace_id', workspaceId)
       .eq('user_id', user.id)
       .maybeSingle()
 
     if (!membership) {
       return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
+    }
+
+    if (!canWriteFinance(membership.role)) {
+
+      return jsonResponse({ error: VIEWER_DENIED }, 403)
+
     }
 
     const { data: tags } = await supabaseClient

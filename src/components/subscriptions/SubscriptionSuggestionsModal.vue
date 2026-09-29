@@ -60,13 +60,13 @@
           </div>
 
           <div class="flex justify-end gap-2">
-            <button
+            <button v-role="'finance'"
               type="button"
               class="h-10 rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-white/5"
               :disabled="busyKey !== null"
               @click="dismiss(row)"
             >{{ busyKey === row.c.merchant_key && busyAction === 'dismiss' ? 'Ignorando...' : 'Não é assinatura' }}</button>
-            <button
+            <button v-role="'finance'"
               type="button"
               class="h-10 rounded-lg bg-brand-500 px-3 text-sm font-semibold text-gray-900 hover:bg-brand-600 disabled:opacity-50"
               :disabled="busyKey !== null || !row.draft.name.trim() || !(row.draft.amount > 0) || !row.draft.next_due_date"

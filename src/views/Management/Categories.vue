@@ -44,7 +44,7 @@
             </div>
 
             <!-- IA — ações em lote na aba atual (mesmo padrão de Tags/Cadastros) -->
-            <DropdownMenu
+            <DropdownMenu v-role="'finance'"
               v-if="hasOpenRouterKey !== false && typeFilter !== 'hidden' && visibleOfType.length > 0"
               root-class="relative shrink-0"
               :buttonClass="AI_TRIGGER_CLASS"
@@ -305,6 +305,7 @@
 
   <!-- Modal de Detalhes (Detalhes / Transações) -->
   <EntityDetailModal
+      requires="finance"
     :show="transactionsModal.show"
     size="lg"
     :title="transactionsModal.category?.name || ''"

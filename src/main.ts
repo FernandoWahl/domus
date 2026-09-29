@@ -7,6 +7,7 @@ import 'jsvectormap/dist/jsvectormap.css'
 import 'flatpickr/dist/flatpickr.css'
 
 import { createApp } from 'vue'
+import { vRole } from '@/directives/vRole'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
@@ -112,6 +113,7 @@ const pinia = createPinia()
 
 app.use(pinia)
 app.use(router)
+app.directive('role', vRole)
 app.use(VueApexCharts)
 app.component('VIcon', OhVueIcon)
 
