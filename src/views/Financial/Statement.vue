@@ -499,7 +499,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 defineOptions({
   name: 'FinancialStatement'
 });
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router';
 import { closingDate, dayMonth } from '@/utils/invoicePicker';
 import { currentInvoicePeriod, invoicePeriodLabel, type InvoicePeriod } from '@/utils/cardInvoicePeriod';
 import InvoiceNav from '@/components/financial/InvoiceNav.vue';
@@ -834,14 +834,36 @@ const tags = computed(() => {
     return Array.from(uniqueTags.values()).sort((a: any, b: any) => a.name.localeCompare(b.name));
 });
 
+// Categorias usadas nas transações carregadas + os pais delas (vindos de
+// `filterCategories`): sem o pai, a filha aparecia solta no filtro e não dava
+// pra filtrar o grupo inteiro.
 const categoriesInView = computed(() => {
+    const byId = new Map(filterCategories.value.map(c => [c.id, c]));
     const uniqueCategories = new Map();
     transactions.value.forEach(tx => {
-        if (tx.categories && !uniqueCategories.has(tx.categories.id)) {
-            uniqueCategories.set(tx.categories.id, tx.categories);
+        let category = tx.categories;
+        while (category && !uniqueCategories.has(category.id)) {
+            uniqueCategories.set(category.id, category);
+            category = category.parent_id ? byId.get(category.parent_id) : null;
         }
     });
     return Array.from(uniqueCategories.values()).sort((a: any, b: any) => a.name.localeCompare(b.name));
+});
+
+// Selecionar um pai filtra ele e todas as filhas.
+const selectedCategoryScope = computed(() => {
+    const scope = new Set(selectedCategories.value);
+    let added = true;
+    while (added) {
+        added = false;
+        categoriesInView.value.forEach(c => {
+            if (c.parent_id && scope.has(c.parent_id) && !scope.has(c.id)) {
+                scope.add(c.id);
+                added = true;
+            }
+        });
+    }
+    return scope;
 });
 
 // Filtering Logic
@@ -871,7 +893,7 @@ const filteredTransactions = computed(() => {
 
   // Category filter (OR logic)
   if (selectedCategories.value.length > 0) {
-      filtered = filtered.filter(tx => tx.categories && selectedCategories.value.includes(tx.categories.id));
+      filtered = filtered.filter(tx => tx.categories && selectedCategoryScope.value.has(tx.categories.id));
   }
 
   return filtered;
@@ -1781,6 +1803,24 @@ const fetchFilterAccounts = async () => {
 };
 watch(currentWorkspace, fetchFilterAccounts, { immediate: true });
 
+// Todas as categorias do workspace, só pra achar o pai das categorias usadas
+// (`categoriesInView`); o filtro continua mostrando apenas o que aparece no
+// extrato.
+const filterCategories = ref<{ id: string; name: string; color: string | null; icon_slug: string | null; parent_id: string | null }[]>([]);
+const fetchFilterCategories = async () => {
+  if (!currentWorkspace.value) return;
+  const { data, error } = await supabase
+    .from('categories_resolved')
+    .select('id, name, color, icon_slug, parent_id')
+    .eq('workspace_id', currentWorkspace.value.id);
+  if (error) {
+    console.error('Error fetching filter categories:', error);
+    return;
+  }
+  filterCategories.value = data || [];
+};
+watch(currentWorkspace, fetchFilterCategories, { immediate: true });
+
 // Watches
 watch(
   [currentWorkspace, selectedMonth, effectiveAccountId, effectiveCreditCardId, accountCardFilter, () => route.query.invoice, () => route.query.month, () => route.query.year],
@@ -1877,6 +1917,27 @@ watch([() => route.query.tag, tags], ([newTagQuery, currentTags]) => {
         lastProcessedTag.value = null;
     }
 }, { immediate: true });
+
+// Filtro de categoria na URL (?category=<id>&category=<id>): sobrevive ao
+// recarregar e acompanha a troca de fatura (goToInvoiceOffset repassa
+// route.query). Embutido não tem rota própria — não mexe na URL.
+const categoryIdsFromQuery = (value: unknown): string[] =>
+    (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === 'string' && id.length > 0);
+const sameIds = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+
+watch(() => route.query.category, (value) => {
+    if (props.embedded) return;
+    const ids = categoryIdsFromQuery(value);
+    if (!sameIds(ids, selectedCategories.value)) selectedCategories.value = ids;
+}, { immediate: true });
+
+watch(selectedCategories, (ids) => {
+    if (props.embedded || sameIds(ids, categoryIdsFromQuery(route.query.category))) return;
+    const query: LocationQueryRaw = { ...route.query };
+    if (ids.length > 0) query.category = ids;
+    else delete query.category;
+    router.replace({ path: route.path, query });
+});
 
 onMounted(() => {
     // Initial fetch handled by watch immediate
