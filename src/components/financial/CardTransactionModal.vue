@@ -1062,11 +1062,12 @@ const createRecurrence = async (workspaceId: string) => {
 const handleSubmit = async () => {
     if (!currentWorkspace.value || !user.value) return;
 
-    // Vencimento hoje ou no passado = efetiva na hora (não espera o cron
-    // de 3h05 pra marcar transação lançada retroativa). Data Efetivação
-    // acompanha o Vencimento nesse caso — mesma regra do cron.
+    // Vencimento já passado (antes de hoje) = efetiva na hora (não espera o
+    // cron das 00:05 pra marcar transação lançada retroativa). Vencimento
+    // hoje continua pendente até a virada do dia. Data Efetivação acompanha
+    // o Vencimento nesse caso — mesma regra do cron.
     const todayStr = new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
-    if (form.value.due_date && form.value.due_date <= todayStr) {
+    if (form.value.due_date && form.value.due_date < todayStr) {
         form.value.done = true;
         form.value.date = form.value.due_date;
     }
