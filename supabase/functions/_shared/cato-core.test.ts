@@ -330,3 +330,62 @@ Deno.test('create_transaction grava a hora da compra em created_at', async () =>
   await handlers.create_transaction({ type: 'expense', amount: 5, date: '2026-09-27', merchant_name: 'Sem hora', account_id: 'acc-a' })
   assertEquals('created_at' in rows.find((t) => t.merchant_name === 'Sem hora')!, false)
 })
+
+// ---- create_installment_purchase (mesma checagem de posse do create_transaction) ----
+
+Deno.test('create_installment_purchase rejeita account_id de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.create_installment_purchase({
+    type: 'expense', amount: 100, total_count: 3, start_number: 1, first_date: '2026-10-01',
+    merchant_name: 'Loja', account_id: 'acc-b',
+  }))
+})
+
+Deno.test('create_installment_purchase rejeita credit_card_id de outro workspace', async () => {
+  const db = seedDb()
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.create_installment_purchase({
+    type: 'expense', amount: 100, total_count: 3, start_number: 1, first_date: '2026-10-01',
+    merchant_name: 'Loja', credit_card_id: 'card-b',
+  }))
+})
+
+Deno.test('create_installment_purchase rejeita category_id de outro workspace', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A })
+  ;(db as any).categories_resolved = [{ id: 'cat-b', workspace_id: WORKSPACE_B }]
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await assertRejects(() => handlers.create_installment_purchase({
+    type: 'expense', amount: 100, total_count: 3, start_number: 1, first_date: '2026-10-01',
+    merchant_name: 'Loja', credit_card_id: 'card-a', category_id: 'cat-b',
+  }))
+})
+
+Deno.test('create_installment_purchase chama create_recurrence com o payload certo (kind installment)', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A, 'user-a', 'mcp')
+
+  const msg = await handlers.create_installment_purchase({
+    type: 'expense', amount: 108.49, value_mode: 'parcel', total_count: 3, start_number: 1,
+    first_date: '2026-09-30', merchant_name: 'PET LOVE*Or101373', notes: null,
+    credit_card_id: 'card-a', category_id: null, tag_ids: [], done: true,
+  })
+
+  const call = fake.rpcCalls.find((c) => c.name === 'create_recurrence')
+  assertEquals(call?.args.p, {
+    workspace_id: WORKSPACE_A, kind: 'installment', origin: 'mcp', type: 'expense',
+    account_id: undefined, credit_card_id: 'card-a', category_id: null,
+    merchant_name: 'PET LOVE*Or101373', notes: null, tag_ids: [],
+    amount: 108.49, value_mode: 'parcel', first_date: '2026-09-30', start_number: 1, total_count: 3, done: true,
+  })
+  assertEquals(msg.includes('3 parcelas'), true, msg)
+})

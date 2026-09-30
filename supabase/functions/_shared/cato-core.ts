@@ -308,7 +308,13 @@ ${SHOPPING_PROMPT}
     assuma que é um comprovante/nota e que ele quer registrar essa transação —
     leia o valor total, o estabelecimento e a data+hora (use a data/hora de
     hoje só se o documento não mostrar nenhuma), e chame propose_create_transaction
-    com esses dados. O nome do ESTABELECIMENTO é quem vendeu (lojista/CNPJ/CPF
+    com esses dados. Se o documento mostrar "Parcela X de N" (fatura de
+    cartão, extrato do banco), é compra parcelada: chame
+    propose_create_installment_purchase em vez de propose_create_transaction,
+    com amount = valor da parcela mostrada, total_count = N e first_date =
+    vencimento dessa parcela; se X > 1 (as parcelas anteriores já foram pagas
+    fora do Domus, ex: comprovante mostra "Parcela 3 de 12"), preencha
+    start_number = X pra não recriar as parcelas já pagas. O nome do ESTABELECIMENTO é quem vendeu (lojista/CNPJ/CPF
     impresso perto de "VIA LOJISTA" ou similar) — NUNCA a marca da maquininha/
     adquirente (Stone, Cielo, Rede, GetNet, PagSeguro, SumUp etc. só processam
     o pagamento, não são o estabelecimento). Se o comprovante mostrar hora
@@ -502,7 +508,7 @@ export function buildToolDefinitions() {
       type: 'function',
       function: {
         name: 'propose_create_transaction',
-        description: 'Propõe criar uma despesa ou receita simples (não parcela, não transfere entre contas). Retorna um resumo pro usuário confirmar antes de gravar.',
+        description: 'Propõe criar uma despesa ou receita simples, à vista (não transfere entre contas). Para compra parcelada (comprovante mostra "Parcela 1 de N"), use propose_create_installment_purchase em vez desta. Retorna um resumo pro usuário confirmar antes de gravar.',
         parameters: {
           type: 'object',
           properties: {
@@ -518,6 +524,33 @@ export function buildToolDefinitions() {
             notes: { type: 'string' }
           },
           required: ['type', 'amount', 'merchant_name']
+        }
+      }
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'propose_create_installment_purchase',
+        description: 'Propõe criar uma compra parcelada (2 a 120x) numa conta ou cartão — gera TODAS as parcelas de uma vez, com vencimento mensal a partir da 1ª data. Use quando o comprovante/nota mostrar "Parcela X de N" ou o usuário disser "em Nx"/"parcelado". Retorna um resumo pro usuário confirmar antes de gravar.',
+        parameters: {
+          type: 'object',
+          properties: {
+            type: { type: 'string', enum: ['expense', 'income'] },
+            amount: { type: 'number', description: 'Valor de CADA parcela (o que aparece na fatura/comprovante, ex: "R$ 108,49 — Parcela 1 de 3" → 108.49), a menos que value_mode seja "total".' },
+            value_mode: { type: 'string', enum: ['parcel', 'total'], description: '"parcel" (padrão): amount é o valor de cada parcela. "total": amount é o valor total da compra, dividido em total_count parcelas iguais (resto de centavos na 1ª).' },
+            total_count: { type: 'integer', description: 'Quantidade de parcelas, entre 2 e 120.' },
+            start_number: { type: 'integer', description: 'Número da 1ª parcela a lançar, se a compra não começa na 1ª (ex: comprovante mostra "Parcela 3 de 12" porque as 2 primeiras já foram pagas fora do Domus). Padrão 1.' },
+            first_date: { type: 'string', description: 'Data (YYYY-MM-DD) da parcela informada em start_number (ou da 1ª, se start_number for 1/omitido) — as seguintes vencem no mesmo dia dos meses seguintes.' },
+            merchant_name: { type: 'string', description: 'Nome do ESTABELECIMENTO/vendedor de verdade — NUNCA o nome da maquininha/adquirente (Stone, Cielo, Rede, GetNet, PagSeguro, SumUp etc.).' },
+            category_name: { type: 'string', description: 'Categoria da despesa/receita — SEMPRE tente preencher (use list_categories se precisar ver as opções existentes).' },
+            account_name: { type: 'string', description: 'Conta bancária — use isso OU credit_card_name, nunca os dois. Use EXATAMENTE o nome mencionado; se não existir, a tool retorna erro, é isso que deve acontecer.' },
+            credit_card_name: { type: 'string', description: 'Nome do cartão de crédito — use EXATAMENTE o nome mencionado (ou lido no comprovante), mesmo que pareça não cadastrado. NUNCA substitua por outro cartão/conta já existente.' },
+            card_last_4_digits: { type: 'string', description: 'Últimos 4 dígitos do cartão, se legíveis no comprovante (ex: "VISA •••• 5782" → "5782"). Preencha sempre que aparecer, mesmo já tendo credit_card_name.' },
+            done: { type: 'boolean', description: 'Marca a parcela de start_number como já efetivada (ex: comprovante de compra feita hoje). Padrão false.' },
+            tag_names: { type: 'array', items: { type: 'string' } },
+            notes: { type: 'string' }
+          },
+          required: ['type', 'amount', 'total_count', 'first_date', 'merchant_name']
         }
       }
     },
@@ -1044,6 +1077,77 @@ export function canMergeIntoLote(lotePrice: unknown, unitPrice: number | null): 
 // de categoria de item novo de estoque depende dela.
 // memory: quem grava memórias e itens da lista de compras — usuário, origem
 // (cato/mcp) e canal (telegram, só pra origem dos itens da lista).
+// Conta OU cartão a partir do que o modelo leu (nome, ou bandeira + últimos 4
+// dígitos do comprovante). Compartilhado entre propose_create_transaction e
+// propose_create_installment_purchase — mesma resolução, mesmas mensagens de
+// erro quando não acha ou acha mais de um.
+async function resolveAccountOrCard(supabase: any, workspaceId: string, args: any): Promise<
+  { error: string; candidate_cards?: string[] } | { account_id: string; credit_card_id: null; sourceLabel: string } | { account_id: null; credit_card_id: string; sourceLabel: string }
+> {
+  if (args.account_name) {
+    const { data: accs } = await supabase.from('accounts').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).ilike('name', `%${args.account_name}%`);
+    if (!accs?.length) return { error: `Nenhuma conta parecida com "${args.account_name}".` };
+    if (accs.length > 1) return { error: `Mais de uma conta bate com "${args.account_name}": ${accs.map((a: any) => a.name).join(', ')}. Seja mais específico.` };
+    return { account_id: accs[0].id, credit_card_id: null, sourceLabel: accs[0].name };
+  }
+
+  // Comprovante/nota mostra bandeira + últimos 4 dígitos (ex: "VISA •••• 5782"),
+  // quase nunca o apelido que o usuário deu ao cartão no app — por isso tenta
+  // achar por nome primeiro, e se não achar (ou nem tinha nome legível), tenta
+  // pelos últimos 4 dígitos.
+  let cards: any[] = [];
+  if (args.credit_card_name) {
+    const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).ilike('name', `%${args.credit_card_name}%`);
+    cards = data || [];
+  }
+  if (!cards.length && args.card_last_4_digits) {
+    const digits = String(args.card_last_4_digits).replace(/\D/g, '');
+    const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).contains('last_4_digits', [digits]);
+    cards = data || [];
+  }
+  // Mensagem já carrega o link de cadastro — nunca reinterprete como
+  // transação de conta nesse caso, só reporte e pare (ver instrução em
+  // buildSystemPrompt). Quando o dígito não bate mas o espaço já tem
+  // cartão(ões) cadastrado(s), devolve candidate_cards pra deixar o usuário
+  // escolher via render_choices em vez de travar mandando cadastrar um
+  // cartão que talvez já exista com outro número (cartão adicional, virtual, etc).
+  if (!cards.length) {
+    const parts = [
+      args.credit_card_name ? `chamado "${args.credit_card_name}"` : null,
+      args.card_last_4_digits ? `terminado em ${args.card_last_4_digits}` : null,
+    ].filter(Boolean);
+    const { data: existingCards } = await supabase.from('credit_cards').select('name').eq('workspace_id', workspaceId).eq('archived', false);
+    const candidate_cards = (existingCards || []).map((c: any) => c.name).slice(0, 4);
+    return {
+      error: `Nenhum cartão ${parts.length ? parts.join(' nem ') : 'encontrado'} cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.`,
+      ...(candidate_cards.length ? { candidate_cards } : {}),
+    };
+  }
+  if (cards.length > 1) return { error: `Mais de um cartão bate: ${cards.map((c: any) => c.name).join(', ')}. Seja mais específico.`, candidate_cards: cards.map((c: any) => c.name) };
+  return { account_id: null, credit_card_id: cards[0].id, sourceLabel: cards[0].name };
+}
+
+// Categoria (pelo tipo) e tags a partir dos nomes que o modelo leu — nome que
+// não bate fica de fora em silêncio (o Cato já foi instruído a escolher pelo
+// que existe via list_categories; não travar a transação por causa de tag).
+async function resolveCategoryAndTags(supabase: any, workspaceId: string, args: any): Promise<{ category_id: string | null; categoryLabel: string; tag_ids: string[]; tagLabels: string[] }> {
+  let category_id = null, categoryLabel = '';
+  if (args.category_name) {
+    const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', args.type).ilike('name', `%${args.category_name}%`);
+    if (cats?.length) { category_id = cats[0].id; categoryLabel = cats[0].name; }
+  }
+
+  const tag_ids: string[] = [], tagLabels: string[] = [];
+  if (args.tag_names?.length) {
+    const { data: tags } = await supabase.from('tags').select('id, name').eq('workspace_id', workspaceId);
+    for (const wanted of args.tag_names) {
+      const match = (tags || []).find((t: any) => t.name.toLowerCase() === String(wanted).toLowerCase());
+      if (match) { tag_ids.push(match.id); tagLabels.push(match.name); }
+    }
+  }
+  return { category_id, categoryLabel, tag_ids, tagLabels };
+}
+
 export function buildToolExecutors(
   supabase: any,
   workspaceId: string,
@@ -1256,64 +1360,11 @@ export function buildToolExecutors(
       if (!args.account_name && !args.credit_card_name && !args.card_last_4_digits) return { error: 'Preciso saber a conta ou o cartão.' };
       if (args.account_name && args.credit_card_name) return { error: 'Só pode ser conta OU cartão, não os dois.' };
 
-      let account_id = null, credit_card_id = null, sourceLabel = '';
-      if (args.account_name) {
-        const { data: accs } = await supabase.from('accounts').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).ilike('name', `%${args.account_name}%`);
-        if (!accs?.length) return { error: `Nenhuma conta parecida com "${args.account_name}".` };
-        if (accs.length > 1) return { error: `Mais de uma conta bate com "${args.account_name}": ${accs.map((a: any) => a.name).join(', ')}. Seja mais específico.` };
-        account_id = accs[0].id; sourceLabel = accs[0].name;
-      } else {
-        // Comprovante/nota mostra bandeira + últimos 4 dígitos (ex: "VISA
-        // •••• 5782"), quase nunca o apelido que o usuário deu ao cartão no
-        // app — por isso tenta achar por nome primeiro, e se não achar (ou
-        // nem tinha nome legível), tenta pelos últimos 4 dígitos.
-        let cards: any[] = [];
-        if (args.credit_card_name) {
-          const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).ilike('name', `%${args.credit_card_name}%`);
-          cards = data || [];
-        }
-        if (!cards.length && args.card_last_4_digits) {
-          const digits = String(args.card_last_4_digits).replace(/\D/g, '');
-          const { data } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false).contains('last_4_digits', [digits]);
-          cards = data || [];
-        }
-        // Mensagem já carrega o link de cadastro — nunca reinterprete como
-        // transação de conta nesse caso, só reporte e pare (ver instrução
-        // em buildSystemPrompt). Quando o dígito não bate mas o espaço já
-        // tem cartão(ões) cadastrado(s), devolve candidate_cards pra
-        // deixar o usuário escolher via render_choices em vez de travar
-        // mandando cadastrar um cartão que talvez já exista com outro
-        // número (cartão adicional, virtual, etc).
-        if (!cards.length) {
-          const parts = [
-            args.credit_card_name ? `chamado "${args.credit_card_name}"` : null,
-            args.card_last_4_digits ? `terminado em ${args.card_last_4_digits}` : null,
-          ].filter(Boolean);
-          const { data: existingCards } = await supabase.from('credit_cards').select('name').eq('workspace_id', workspaceId).eq('archived', false);
-          const candidate_cards = (existingCards || []).map((c: any) => c.name).slice(0, 4);
-          return {
-            error: `Nenhum cartão ${parts.length ? parts.join(' nem ') : 'encontrado'} cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.`,
-            ...(candidate_cards.length ? { candidate_cards } : {}),
-          };
-        }
-        if (cards.length > 1) return { error: `Mais de um cartão bate: ${cards.map((c: any) => c.name).join(', ')}. Seja mais específico.`, candidate_cards: cards.map((c: any) => c.name) };
-        credit_card_id = cards[0].id; sourceLabel = cards[0].name;
-      }
+      const target = await resolveAccountOrCard(supabase, workspaceId, args);
+      if ('error' in target) return target;
+      const { account_id, credit_card_id, sourceLabel } = target;
 
-      let category_id = null, categoryLabel = '';
-      if (args.category_name) {
-        const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', args.type).ilike('name', `%${args.category_name}%`);
-        if (cats?.length) { category_id = cats[0].id; categoryLabel = cats[0].name; }
-      }
-
-      const tag_ids: string[] = [], tagLabels: string[] = [];
-      if (args.tag_names?.length) {
-        const { data: tags } = await supabase.from('tags').select('id, name').eq('workspace_id', workspaceId);
-        for (const wanted of args.tag_names) {
-          const match = (tags || []).find((t: any) => t.name.toLowerCase() === String(wanted).toLowerCase());
-          if (match) { tag_ids.push(match.id); tagLabels.push(match.name); }
-        }
-      }
+      const { category_id, categoryLabel, tag_ids, tagLabels } = await resolveCategoryAndTags(supabase, workspaceId, args);
 
       const date = args.date || new Date().toISOString().split('T')[0];
       const typeLabel = args.type === 'income' ? 'receita' : 'despesa';
@@ -1330,6 +1381,56 @@ export function buildToolExecutors(
             { label: 'Descrição', value: args.merchant_name },
             { label: 'Valor', value: `R$ ${Number(args.amount).toFixed(2)}`, color: args.type === 'income' ? 'positive' : 'negative' },
             { label: 'Data', value: date },
+            ...(categoryLabel ? [{ label: 'Categoria', value: categoryLabel }] : []),
+            { label: sourceLabel === '' ? 'Conta/Cartão' : (args.account_name ? 'Conta' : 'Cartão'), value: sourceLabel },
+            ...(tagLabels.length ? [{ label: 'Tags', value: tagLabels.join(', ') }] : []),
+          ]
+        }
+      };
+    },
+
+    // Compra parcelada (2 a 120x): mesma resolução de conta/cartão/categoria/
+    // tags de propose_create_transaction, mas grava via create_recurrence
+    // (kind='installment') — gera todas as parcelas de uma vez, não só a 1ª.
+    // "amount" é o valor de CADA parcela por padrão (o que aparece na fatura/
+    // comprovante, ex: "R$ 108,49 — Parcela 1 de 3"); value_mode:'total'
+    // inverte pra "amount" ser o valor total, dividido em total_count.
+    propose_create_installment_purchase: async (args: any) => {
+      if (!args.amount || args.amount <= 0) return { error: 'Valor precisa ser maior que zero.' };
+      if (!args.total_count || args.total_count < 2 || args.total_count > 120) return { error: 'Quantidade de parcelas precisa ser entre 2 e 120.' };
+      if (!args.first_date) return { error: 'Informe a data (ou vencimento) da 1ª parcela.' };
+      if (!args.account_name && !args.credit_card_name && !args.card_last_4_digits) return { error: 'Preciso saber a conta ou o cartão.' };
+      if (args.account_name && args.credit_card_name) return { error: 'Só pode ser conta OU cartão, não os dois.' };
+
+      const target = await resolveAccountOrCard(supabase, workspaceId, args);
+      if ('error' in target) return target;
+      const { account_id, credit_card_id, sourceLabel } = target;
+
+      const { category_id, categoryLabel, tag_ids, tagLabels } = await resolveCategoryAndTags(supabase, workspaceId, args);
+
+      const value_mode = args.value_mode === 'total' ? 'total' : 'parcel';
+      const start_number = Number(args.start_number) > 0 ? Math.floor(Number(args.start_number)) : 1;
+      const perParcel = value_mode === 'total' ? args.amount / args.total_count : args.amount;
+      const typeLabel = args.type === 'income' ? 'receita' : 'despesa';
+      const summary = `Criar ${typeLabel} parcelada de "${args.merchant_name}" em ${args.total_count}x de ~R$ ${perParcel.toFixed(2)}`
+        + `${start_number > 1 ? ` (a partir da ${start_number}ª)` : ''}, 1ª em ${args.first_date}`
+        + `${categoryLabel ? `, categoria ${categoryLabel}` : ''}, na ${sourceLabel}${tagLabels.length ? `, tags: ${tagLabels.join(', ')}` : ''}.`;
+
+      return {
+        requires_confirmation: true,
+        action: 'create_installment_purchase',
+        summary,
+        payload: {
+          type: args.type, amount: args.amount, value_mode, total_count: args.total_count, start_number,
+          first_date: args.first_date, merchant_name: args.merchant_name, notes: args.notes || null,
+          account_id, credit_card_id, category_id, tag_ids, done: !!args.done,
+        },
+        card: {
+          title: `Nova ${typeLabel} parcelada`,
+          items: [
+            { label: 'Descrição', value: args.merchant_name },
+            { label: 'Parcelas', value: `${args.total_count}x de R$ ${perParcel.toFixed(2)}` },
+            { label: '1ª parcela', value: args.first_date },
             ...(categoryLabel ? [{ label: 'Categoria', value: categoryLabel }] : []),
             { label: sourceLabel === '' ? 'Conta/Cartão' : (args.account_name ? 'Conta' : 'Cartão'), value: sourceLabel },
             ...(tagLabels.length ? [{ label: 'Tags', value: tagLabels.join(', ') }] : []),
@@ -1864,6 +1965,55 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         ? `https://domus.fwahl.me/credit-cards/${payload.credit_card_id}/statement/${tx.id}?invoice=${invoice_id}`
         : `https://domus.fwahl.me/transactions/${payload.type === 'income' ? 'income' : 'expense'}/${tx.id}`;
       return `${payload.type === 'income' ? 'Receita' : 'Despesa'} de R$ ${Number(payload.amount).toFixed(2)} criada com sucesso. ${link}`;
+    },
+
+    // create_recurrence é a mesma RPC que TransactionModal/CardTransactionModal
+    // usam pra parcelamento (gera todas as parcelas numa chamada só, cada uma
+    // já com fatura/invoice_id resolvidos). Ela só confere is_workspace_member
+    // pro chamador — pulado quando quem chama é service_role, como aqui — e
+    // não confere se account_id/credit_card_id são deste workspace. Mesma
+    // proteção do create_transaction acima: checar posse antes de invocar.
+    create_installment_purchase: async (payload: any) => {
+      if (payload.account_id) {
+        const { data: acc } = await supabase.from('accounts').select('id').eq('id', payload.account_id).eq('workspace_id', workspaceId).maybeSingle();
+        if (!acc) throw new Error('Conta não encontrada.');
+      }
+      if (payload.credit_card_id) {
+        const { data: card } = await supabase.from('credit_cards').select('id').eq('id', payload.credit_card_id).eq('workspace_id', workspaceId).maybeSingle();
+        if (!card) throw new Error('Cartão não encontrado.');
+      }
+      if (payload.category_id) {
+        const { data: cat } = await supabase.from('categories_resolved').select('id').eq('id', payload.category_id).eq('workspace_id', workspaceId).maybeSingle();
+        if (!cat) throw new Error('Categoria não encontrada.');
+      }
+
+      const { data, error } = await supabase.rpc('create_recurrence', {
+        p: {
+          workspace_id: workspaceId,
+          kind: 'installment',
+          origin,
+          type: payload.type,
+          account_id: payload.account_id,
+          credit_card_id: payload.credit_card_id,
+          category_id: payload.category_id,
+          merchant_name: payload.merchant_name,
+          notes: payload.notes || null,
+          tag_ids: payload.tag_ids || [],
+          amount: payload.amount,
+          value_mode: payload.value_mode,
+          first_date: payload.first_date,
+          start_number: payload.start_number,
+          total_count: payload.total_count,
+          done: payload.done,
+        },
+      });
+      if (error) throw new Error(error.message);
+
+      const n = payload.total_count - payload.start_number + 1;
+      const link = payload.credit_card_id
+        ? `https://domus.fwahl.me/credit-cards/${payload.credit_card_id}/statement`
+        : `https://domus.fwahl.me/transactions/series/${data.recurrence_id}`;
+      return `Compra parcelada criada: ${n} parcela${n === 1 ? '' : 's'} de "${payload.merchant_name}" lançada${n === 1 ? '' : 's'} com sucesso. ${link}`;
     },
 
     update_transaction: async (payload: any) => {
