@@ -27,15 +27,11 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
     name: 'Lançamentos',
     icon: 'md-receiptlong',
     path: '/transactions/statement',
-    badge: 'bankFeed',
     tabs: [
       { label: 'Extrato', icon: 'fa-file-alt', path: '/transactions/statement' },
       { label: 'Receitas', icon: 'fa-plus-circle', path: '/transactions/income' },
       { label: 'Despesas', icon: 'fa-minus-circle', path: '/transactions/expense' },
       { label: 'Transferências', icon: 'fa-exchange-alt', path: '/transactions/transfer' },
-      { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'bankFeed' },
-      { label: 'A receber', icon: 'md-handshake', path: '/transactions/receivables' },
-      { label: 'A pagar', icon: 'md-requestquote', path: '/transactions/payables' },
       // Importar fica fora enquanto a tela está sem manutenção; a rota
       // /transactions/import continua acessível pela URL.
     ],
@@ -55,10 +51,14 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
     name: 'Planejar',
     icon: 'md-savings',
     path: '/budgets',
+    badge: 'bankFeed',
     tabs: [
       { label: 'Orçamentos', icon: 'fa-chart-pie', path: '/budgets' },
       { label: 'Assinaturas', icon: 'fa-sync-alt', path: '/subscriptions' },
       { label: 'Objetivos', icon: 'fa-flag', path: '/goals' },
+      { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'bankFeed' },
+      { label: 'A receber', icon: 'md-handshake', path: '/transactions/receivables' },
+      { label: 'A pagar', icon: 'md-requestquote', path: '/transactions/payables' },
     ],
   },
   {
@@ -102,14 +102,32 @@ export function pathMatches(routePath: string, path: string): boolean {
   return routePath === path || (path !== '/' && routePath.startsWith(`${path}/`))
 }
 
-export function destinationMatches(dest: NavDestination, routePath: string): boolean {
+// Tamanho do caminho mais longo do destino que casa com a rota (-1 = nenhum).
+function matchLength(dest: NavDestination, routePath: string): number {
   const prefixes = [dest.path, ...(dest.tabs ?? []).map((t) => t.path), ...(EXTRA_PREFIXES[dest.path] ?? [])]
-  return prefixes.some((p) => pathMatches(routePath, p))
+  return Math.max(-1, ...prefixes.filter((p) => pathMatches(routePath, p)).map((p) => p.length))
 }
 
-/** Destino (fixo ou do "Mais") que contém a rota atual. */
+/**
+ * Destino (fixo ou do "Mais") que contém a rota atual. O caminho mais
+ * específico vence: /transactions/payables é aba do Planejar, mesmo com
+ * Lançamentos cobrindo todo /transactions.
+ */
 export function findDestination(routePath: string): NavDestination | undefined {
-  return [...PRIMARY_DESTINATIONS, ...MORE_DESTINATIONS].find((d) => destinationMatches(d, routePath))
+  let best: NavDestination | undefined
+  let bestLength = -1
+  for (const dest of [...PRIMARY_DESTINATIONS, ...MORE_DESTINATIONS]) {
+    const length = matchLength(dest, routePath)
+    if (length > bestLength) {
+      best = dest
+      bestLength = length
+    }
+  }
+  return best
+}
+
+export function destinationMatches(dest: NavDestination, routePath: string): boolean {
+  return findDestination(routePath) === dest
 }
 
 /** Aba ativa: a de caminho mais longo que casa com a rota (evita /transactions pegar tudo). */
