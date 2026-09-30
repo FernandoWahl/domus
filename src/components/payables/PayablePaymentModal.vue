@@ -15,7 +15,7 @@
       <!-- Origem -->
       <div>
         <p :class="LABEL">Como foi pago</p>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Origem do pagamento">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Origem do pagamento">
           <label v-for="s in SOURCES" :key="s.value" class="flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm"
                  :class="source === s.value ? 'border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/10' : 'border-gray-200 dark:border-gray-800'">
             <input v-model="source" type="radio" name="pay-source" :value="s.value" class="mt-0.5" @change="onSourceChange" />
@@ -110,7 +110,7 @@ import { formatDateBR } from '@/utils/recurrence';
 import { computeCharges, hasCharges, suggestedItem } from '@/utils/payables';
 import type { Option, PayableCard } from './types';
 
-type Source = 'account' | 'linked' | 'fgts';
+type Source = 'account' | 'linked' | 'fgts' | 'external';
 type BreakdownKey = 'amortization' | 'interest' | 'insurance' | 'admin_fee';
 
 const props = defineProps<{ card: PayableCard | null; workspaceId: string; accounts: Option[] }>();
@@ -124,6 +124,7 @@ const SOURCES: { value: Source; label: string; hint: string }[] = [
   { value: 'account', label: 'Criar despesa', hint: 'Lança a despesa na conta' },
   { value: 'linked', label: 'Já está lançado', hint: 'Débito automático ou extrato' },
   { value: 'fgts', label: 'FGTS', hint: 'Não sai de nenhuma conta' },
+  { value: 'external', label: 'Pago fora do Domus', hint: 'Só marca como pago' },
 ];
 const BREAKDOWN_FIELDS: { key: BreakdownKey; label: string }[] = [
   { key: 'amortization', label: 'Amortização' },
@@ -177,6 +178,7 @@ const linkedMismatch = computed(() => source.value === 'linked' && !!linkedId.va
 const sourceNote = computed(() => {
   if (source.value === 'linked') return 'Liga o pagamento ao lançamento escolhido, sem criar outro. Apagar o lançamento desfaz o pagamento.';
   if (source.value === 'fgts') return 'Abate a dívida sem mexer no saldo de nenhuma conta.';
+  if (source.value === 'external') return 'Para pagamento antigo ou feito fora das suas contas: marca como pago sem criar lançamento nem mexer em saldo.';
   return `Entra como uma despesa já efetivada${props.card?.categoryName ? ` em ${props.card.categoryName}` : ''}; multa e juros vão no campo de juros/multa do lançamento.`;
 });
 

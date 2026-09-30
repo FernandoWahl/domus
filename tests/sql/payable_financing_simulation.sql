@@ -253,14 +253,34 @@ begin
   end;
 end $$;
 
+-- ─── Pago fora do Domus (20260930110000) ─────────────────────────────────────
+do $$
+declare v_p uuid; v_item uuid; v_n integer; v_saldo numeric;
+begin
+  v_p := public.save_payable(jsonb_build_object('workspace_id', pg_temp.ctx('ws'), 'creditor', 'Prefeitura', 'kind', 'tax',
+    'items', jsonb_build_array(jsonb_build_object('description', 'Parcela 1', 'amount', 334.68, 'due_date', '2026-02-14'))));
+  select id into v_item from public.payable_items where payable_id = v_p;
+  select count(*) into v_n from public.transactions where workspace_id = pg_temp.ctx('ws');
+  perform public.register_payable_payment(v_item, null, 334.68, '2026-02-14', null, 0, 0, 'external');
+  perform pg_temp.check('externo: parcela quitada sem lançamento',
+    (select count(*) from public.transactions where workspace_id = pg_temp.ctx('ws')) = v_n
+    and exists (select 1 from public.payable_payments where payable_item_id = v_item and source = 'external' and transaction_id is null and amount = 334.68));
+
+  v_saldo := public.payable_financing_balance(pg_temp.ctx('fin'));
+  perform public.register_extra_amortization(pg_temp.ctx('fin'), '2026-11-26', 1000, 'reduce_payment', 'external');
+  perform pg_temp.check('externo: amortização extra abate saldo sem lançamento',
+    public.payable_financing_balance(pg_temp.ctx('fin')) = v_saldo - 1000
+    and (select count(*) from public.transactions where workspace_id = pg_temp.ctx('ws')) = v_n);
+end $$;
+
 -- ─── Resumo anual ────────────────────────────────────────────────────────────
 do $$
 declare s jsonb;
 begin
   s := public.get_payable_annual_summary(pg_temp.ctx('fin'), 2026);
-  -- 2 parcelas pagas (10/10 real + 11/10 vinculada com a divisão estimada) + 60 mil extras.
-  perform pg_temp.check('resumo: 2 pagamentos e 60 mil extras',
-    (s ->> 'payments')::int = 2 and (s ->> 'extra_amortization')::numeric = 60000, s::text);
+  -- 2 parcelas pagas (10/10 real + 11/10 vinculada com a divisão estimada) + 61 mil extras (50 FGTS + 10 conta + 1 externo).
+  perform pg_temp.check('resumo: 2 pagamentos e 61 mil extras',
+    (s ->> 'payments')::int = 2 and (s ->> 'extra_amortization')::numeric = 61000, s::text);
   perform pg_temp.check('resumo: juros inclui a parcela de outubro', (s ->> 'interest')::numeric > 1111.72, s::text);
   perform pg_temp.check('resumo: saldo em 31/12 = saldo atual',
     (s ->> 'balance_end')::numeric = public.payable_financing_balance(pg_temp.ctx('fin')), s::text);

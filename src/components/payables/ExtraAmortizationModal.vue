@@ -31,6 +31,7 @@
           <option value="account">Conta (cria a despesa)</option>
           <option value="fgts">FGTS (não mexe em conta)</option>
           <option value="linked">Já está lançado (vincular)</option>
+          <option value="external">Pago fora do Domus (só registra)</option>
         </select>
       </div>
       <div v-if="source === 'account'">
@@ -89,7 +90,7 @@ const saving = ref(false);
 const amount = ref(0);
 const date = ref(todayIso());
 const mode = ref<'reduce_term' | 'reduce_payment'>('reduce_term');
-const source = ref<'account' | 'fgts' | 'linked'>('account');
+const source = ref<'account' | 'fgts' | 'linked' | 'external'>('account');
 const accountId = ref('');
 const linkedId = ref('');
 const candidates = ref<{ id: string; date: string; amount: number; merchant_name: string | null }[]>([]);
