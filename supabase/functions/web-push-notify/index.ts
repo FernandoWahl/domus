@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import webpush from "npm:web-push@3.6.7"
+import { resolveRecipients } from "../_shared/notification-recipients.ts"
 
 // Database Webhook (chamado pelo trigger trigger_notify_web_push() via
 // pg_net, não por usuário logado) — encaminha notificação nova (fatura,
@@ -47,10 +48,18 @@ serve(async (req) => {
       return new Response('ok')
     }
 
+    // Só quem deixou o tipo ligado nas próprias configurações de notificação.
+    const recipients = await resolveRecipients(
+      supabase, record.workspace_id, record.type, members.map((m: any) => m.user_id),
+    )
+    if (!recipients.length) {
+      return new Response('ok')
+    }
+
     const { data: subscriptions } = await supabase
       .from('push_subscriptions')
       .select('id, endpoint, p256dh, auth')
-      .in('user_id', members.map((m: any) => m.user_id))
+      .in('user_id', recipients)
 
     if (!subscriptions?.length) {
       return new Response('ok')

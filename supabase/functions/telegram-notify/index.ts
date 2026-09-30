@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { resolveRecipients } from "../_shared/notification-recipients.ts"
 
 // Database Webhook (chamado pelo trigger trigger_notify_telegram() via
 // pg_net, não por usuário logado) — encaminha notificação nova (fatura,
@@ -34,12 +35,22 @@ serve(async (req) => {
 
     const { data: links } = await supabase
       .from('channel_links')
-      .select('external_id')
+      .select('external_id, user_id')
       .eq('workspace_id', record.workspace_id)
       .eq('channel', 'telegram')
       .eq('notify_enabled', true)
 
     if (!links?.length) {
+      return new Response('ok')
+    }
+
+    // Cada chat vinculado pertence a um usuário: só manda pra quem deixou o
+    // tipo ligado nas próprias configurações de notificação.
+    const recipients = new Set(await resolveRecipients(
+      supabase, record.workspace_id, record.type, links.map((l: any) => l.user_id),
+    ))
+    const targets = links.filter((l: any) => recipients.has(l.user_id))
+    if (!targets.length) {
       return new Response('ok')
     }
 
@@ -52,7 +63,7 @@ serve(async (req) => {
     const emoji = SEVERITY_EMOJI[record.severity] || 'ℹ️'
     const text = record.body ? `${emoji} ${record.title}\n${record.body}` : `${emoji} ${record.title}`
 
-    await Promise.all(links.map((link: any) =>
+    await Promise.all(targets.map((link: any) =>
       fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
