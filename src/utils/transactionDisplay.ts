@@ -3,6 +3,8 @@
 // e o resumo do mês. Regras de valor iguais às do saldo
 // (transaction_balance_effect): despesa = valor + taxa, receita = valor − taxa.
 
+import { restSliceLabel } from './chartTheme';
+
 // Colunas extras do select para montar a transferência numa linha só.
 export const TRANSFER_LEGS_SELECT = `
   transfer_out:transfers!transfers_origin_transaction_id_fkey (
@@ -109,7 +111,7 @@ export interface MonthSummary {
 const OTHER_COLOR = '#78716c';
 
 // Resumo do mês para Despesas/Receitas/Transferências. Fatias = categorias
-// (ou destino, na transferência): as 3 maiores + "Outras".
+// (ou destino, na transferência): as 3 maiores + "Demais (N)".
 export const summarizeMonth = (rows: Tx[], kind: 'expense' | 'income' | 'transfer', todayIso: string): MonthSummary => {
   let total = 0;
   let done = 0;
@@ -147,8 +149,9 @@ export const summarizeMonth = (rows: Tx[], kind: 'expense' | 'income' | 'transfe
     color: kind === 'transfer' ? TRANSFER_COLORS[i] : g.color,
     value: g.value,
   }));
-  const rest = sorted.slice(3).reduce((sum, [, g]) => sum + g.value, 0);
-  if (rest > 0) top.push({ key: '__other__', label: 'Outras', color: OTHER_COLOR, value: rest });
+  const restGroups = sorted.slice(3);
+  const rest = restGroups.reduce((sum, [, g]) => sum + g.value, 0);
+  if (rest > 0) top.push({ key: '__other__', label: restSliceLabel(restGroups.length), color: OTHER_COLOR, value: rest });
 
   const slices = top.map((s) => ({ ...s, pct: total > 0 ? Math.round((s.value / total) * 100) : 0 }));
   return { total, done, pending: total - done, pendingCount, nextPending, slices };

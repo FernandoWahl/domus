@@ -84,13 +84,20 @@ export interface Slice {
   name: string;
   value: number;
   color?: string;
+  /** Fatia que soma o que ficou fora das N maiores. */
+  isRest?: boolean;
 }
 
-// Mantém as N maiores e junta o resto em "Outras" (nunca mais de ~6 cores).
+// Rótulo da fatia que soma o resto. Não é "Outras": parecia a categoria
+// "Outros" em vez da soma das demais.
+export const restSliceLabel = (count: number) => `Demais (${count})`;
+
+// Mantém as N maiores e junta o resto numa fatia "Demais (N)" (nunca mais de ~6 cores).
 export const foldSlices = <T extends Slice>(items: T[], keep = 5): Slice[] => {
   const sorted = [...items].sort((a, b) => b.value - a.value);
   const top: Slice[] = sorted.slice(0, keep);
-  const rest = sorted.slice(keep).reduce((sum, i) => sum + i.value, 0);
-  if (rest > 0) top.push({ name: 'Outras', value: rest, color: OTHER_COLOR });
+  const restItems = sorted.slice(keep);
+  const rest = restItems.reduce((sum, i) => sum + i.value, 0);
+  if (rest > 0) top.push({ name: restSliceLabel(restItems.length), value: rest, color: OTHER_COLOR, isRest: true });
   return top;
 };

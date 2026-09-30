@@ -683,7 +683,7 @@ const commitmentsSeries = computed(() => {
   return [
     { name: "Parcelas", data: keys.map((k) => installments[k]) },
     { name: "Fixas e assinaturas", data: keys.map((k) => fixed[k]) },
-    { name: "Outras pendentes", data: keys.map((k) => others[k]) },
+    { name: "Avulsas pendentes", data: keys.map((k) => others[k]) },
   ];
 });
 const commitmentsTotal = computed(() => commitmentsSeries.value.reduce((sum, s) => sum + s.data.reduce((a, b) => a + b, 0), 0));
@@ -1189,7 +1189,7 @@ const categoriesCurrentMonthAll = computed(() => {
   return Object.values(totals).filter((c) => c.value > 0);
 });
 const categoriesMonthTotal = computed(() => categoriesCurrentMonthAll.value.reduce((sum, c) => sum + c.value, 0));
-// Barra horizontal (rosca com 15 fatias não se lê): 7 maiores + "Outras".
+// Barra horizontal (rosca com 15 fatias não se lê): 7 maiores + "Demais (N)".
 const categoriesCurrentMonth = computed(() => foldSlices(categoriesCurrentMonthAll.value, 7));
 const categoriesCurrentMonthSeries = computed(() => [{ name: "Gasto", data: categoriesCurrentMonth.value.map((c) => c.value) }]);
 const categoriesCurrentMonthOptions = computed(() =>

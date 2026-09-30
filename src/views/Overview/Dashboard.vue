@@ -480,7 +480,7 @@ const categorySlices = computed(() => {
   categoryTotals.value.forEach((c) => { byName[c.name] = c.id; });
   return foldSlices(categoryTotals.value, 5).map((slice) => {
     const id = byName[slice.name];
-    const limit = slice.name !== 'Outras' && id ? budgetByCategory.value[id] : 0;
+    const limit = !slice.isRest && id ? budgetByCategory.value[id] : 0;
     const overBudgetPct = limit && slice.value > limit ? Math.round(((slice.value - limit) / limit) * 100) : 0;
     return {
       name: slice.name,

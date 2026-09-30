@@ -658,6 +658,7 @@ import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import { restSliceLabel } from '@/utils/chartTheme';
 import { ArchiveIcon } from '@/icons';
 
 defineOptions({
@@ -1199,7 +1200,7 @@ const totalInflow = computed(() => sumAccounts(accountInflow));
 const totalOutflow = computed(() => sumAccounts(accountOutflow));
 const totalStart = computed(() => totalBalance.value - totalInflow.value + totalOutflow.value);
 
-// "Onde está o dinheiro": as 3 contas com mais saldo + "Outras".
+// "Onde está o dinheiro": as 3 contas com mais saldo + "Demais (N)".
 const SLICE_COLORS = ['#34d399', '#60a5fa', '#c084fc'];
 const balanceSlices = computed(() => {
   const positive = accountsInTotals.value
@@ -1209,8 +1210,9 @@ const balanceSlices = computed(() => {
   const total = positive.reduce((sum, a) => sum + a.value, 0);
   if (total <= 0) return [];
   const top = positive.slice(0, 3).map((a, i) => ({ ...a, color: SLICE_COLORS[i] }));
-  const rest = positive.slice(3).reduce((sum, a) => sum + a.value, 0);
-  if (rest > 0) top.push({ id: '__other__', name: 'Outras', value: rest, color: '#78716c' });
+  const restAccounts = positive.slice(3);
+  const rest = restAccounts.reduce((sum, a) => sum + a.value, 0);
+  if (rest > 0) top.push({ id: '__other__', name: restSliceLabel(restAccounts.length), value: rest, color: '#78716c' });
   return top.map(a => ({ ...a, pct: Math.max(1, Math.round((a.value / total) * 100)) }));
 });
 
