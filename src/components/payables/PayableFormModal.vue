@@ -88,9 +88,9 @@
             <input id="fin-rate" v-model.number="fin.annual_rate" type="number" min="0" max="100" step="0.0001" required :class="INPUT" />
           </div>
           <div>
-            <label for="fin-indexer" :class="SMALL">Correção</label>
+            <label for="fin-indexer" :class="SMALL">Correção (indexação)</label>
             <select id="fin-indexer" v-model="fin.indexer" :class="SELECT">
-              <option value="tr">TR</option>
+              <option value="tr">TR (poupança/FGTS)</option>
               <option value="ipca">IPCA</option>
               <option value="none">Sem correção</option>
             </select>
@@ -120,6 +120,13 @@
             <input id="fin-fee" v-model.number="fin.admin_fee_monthly" type="number" min="0" step="0.01" :class="INPUT" />
           </div>
         </div>
+        <p v-if="fin.indexer !== 'none'" class="text-xs text-gray-500 dark:text-gray-400">
+          <template v-if="indexInfo">
+            {{ fin.indexer.toUpperCase() }} do Banco Central: última {{ formatPct(indexInfo.last.value) }} ({{ formatDateBR(indexInfo.last.ref_date) }}),
+            média de 12 meses {{ formatPct(indexInfo.avg) }} ao mês. Atualizado todo dia; as parcelas em aberto são recalculadas quando sai índice novo.
+          </template>
+          <template v-else>Índice ainda não carregado do Banco Central; a prévia sai sem correção.</template>
+        </p>
         <div v-if="preview.length" class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800/60">
           <p class="font-medium text-gray-700 dark:text-gray-200">
             Parcela estimada {{ formatBRL(preview[0].amount) }}
@@ -127,7 +134,7 @@
           </p>
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
             1ª em {{ formatDateBR(preview[0].due_date) }} · quitação em {{ formatDateBR(lastPreviewDue) }} · juros até o fim ~{{ formatBRL(previewInterest) }}.
-            <template v-if="fin.indexer !== 'none'"> A correção ({{ fin.indexer.toUpperCase() }}) não entra na estimativa: ao pagar, informe o valor do demonstrativo.</template>
+            <template v-if="fin.indexer !== 'none' && indexInfo"> Inclui a correção pela {{ fin.indexer.toUpperCase() }} (meses futuros pela média); ao pagar, confira com o demonstrativo.</template>
           </p>
         </div>
         <p v-if="form.id" class="text-xs text-amber-700 dark:text-amber-400">Salvar recalcula todas as parcelas em aberto a partir desses dados.</p>
@@ -170,20 +177,22 @@
 
       <!-- Itens (todos os tipos menos financiamento) -->
       <template v-if="!isFinancing">
+        <!-- Campos do gerador ficam fora da validação do formulário (form="payable-generator"):
+             o bloco recolhido com Total vazio travava o Salvar sem mostrar o motivo. -->
         <details class="rounded-lg border border-gray-200 p-3 dark:border-gray-800" :open="!form.items.length">
           <summary class="cursor-pointer text-sm font-medium text-gray-700 dark:text-gray-300">Gerar parcelas iguais</summary>
           <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="col-span-2 sm:col-span-1">
               <label for="gen-total" :class="SMALL">Total</label>
-              <input id="gen-total" v-model.number="generator.total" type="number" min="0.01" step="0.01" :class="INPUT" />
+              <input id="gen-total" v-model.number="generator.total" type="number" step="0.01" form="payable-generator" :class="INPUT" />
             </div>
             <div>
               <label for="gen-count" :class="SMALL">Parcelas</label>
-              <input id="gen-count" v-model.number="generator.count" type="number" min="1" max="120" step="1" :class="INPUT" />
+              <input id="gen-count" v-model.number="generator.count" type="number" step="1" form="payable-generator" :class="INPUT" />
             </div>
             <div>
               <label for="gen-first" :class="SMALL">1º vencimento</label>
-              <input id="gen-first" v-model="generator.firstDue" type="date" :class="INPUT" />
+              <input id="gen-first" v-model="generator.firstDue" type="date" form="payable-generator" :class="INPUT" />
             </div>
             <div class="flex items-end">
               <Button variant="outline" size="sm" icon="plus" :disabled="!generatorValid" :on-click="applyGenerator">Gerar</Button>
@@ -237,8 +246,8 @@ import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
 import { formatDateBR } from '@/utils/recurrence';
 import {
-  CHARGE_TEMPLATES, NO_CHARGES, PAYABLE_KINDS, financingSchedule, kindInfo, matchTemplate, splitInstallments,
-  type ChargeRule, type PayableKind,
+  CHARGE_TEMPLATES, NO_CHARGES, PAYABLE_KINDS, financingSchedule, indexRateLookup, kindInfo, matchTemplate, splitInstallments,
+  type ChargeRule, type IndexRate, type PayableKind,
 } from '@/utils/payables';
 import type { FinancingRow, Option, PayableRow } from './types';
 
@@ -360,6 +369,32 @@ const removeItem = (idx: number) => {
 };
 
 // ─── Financiamento: prévia ──────────────────────────────────────────────────
+// Índices do Banco Central (index_rates, atualizado pelo cron) pra prévia.
+const indexRates = ref<Record<'tr' | 'ipca', IndexRate[]>>({ tr: [], ipca: [] });
+const loadIndexRates = async () => {
+  const since = new Date(Date.now() - 800 * 86_400_000).toISOString().slice(0, 10);
+  const { data, error } = await supabase.from('index_rates').select('index, ref_date, value').gte('ref_date', since).order('ref_date');
+  if (error) {
+    console.error('Erro ao carregar índices:', error.message);
+    return;
+  }
+  const next: Record<'tr' | 'ipca', IndexRate[]> = { tr: [], ipca: [] };
+  (data ?? []).forEach((r) => next[r.index as 'tr' | 'ipca']?.push({ ref_date: r.ref_date, value: Number(r.value) }));
+  indexRates.value = next;
+};
+watch(() => props.show && isFinancing.value, (need) => { if (need && !indexRates.value.tr.length) loadIndexRates(); }, { immediate: true });
+
+const currentRates = computed(() => (fin.value.indexer === 'none' ? [] : indexRates.value[fin.value.indexer]));
+const indexInfo = computed(() => {
+  const rates = currentRates.value;
+  if (!rates.length) return null;
+  const last = rates[rates.length - 1];
+  const lookup = indexRateLookup(fin.value.indexer, rates, Number(fin.value.due_day) || 1);
+  // Média = o que se usa pros meses sem índice: pega um vencimento bem no futuro.
+  return { last, avg: lookup('2999-12-10') };
+});
+const formatPct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}%`;
+
 const fullPreview = computed(() => (isFinancing.value
   ? financingSchedule({
       balance: Number(fin.value.reference_balance) || 0,
@@ -370,6 +405,7 @@ const fullPreview = computed(() => (isFinancing.value
       dueDay: Number(fin.value.due_day) || 0,
       insurance: Number(fin.value.insurance_monthly) || 0,
       adminFee: Number(fin.value.admin_fee_monthly) || 0,
+      rateFor: indexRateLookup(fin.value.indexer, currentRates.value, Number(fin.value.due_day) || 1),
     })
   : []));
 const preview = computed(() => fullPreview.value.slice(0, 3));

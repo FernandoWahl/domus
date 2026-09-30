@@ -1,7 +1,7 @@
 // Rodar: deno test tests/unit/payables.test.ts
 import { assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
 import {
-  CHARGE_TEMPLATES, NO_CHARGES, PAYABLE_KINDS, computeCharges, financingSchedule, hasCharges, itemStatus, kindInfo, matchTemplate, splitInstallments, suggestedItem, summarizePayable,
+  CHARGE_TEMPLATES, NO_CHARGES, PAYABLE_KINDS, computeCharges, financingSchedule, hasCharges, indexRateLookup, itemStatus, kindInfo, matchTemplate, splitInstallments, suggestedItem, summarizePayable,
 } from '../../src/utils/payables.ts'
 
 const rule = (value: string) => CHARGE_TEMPLATES.find((t) => t.value === value)!.rule
@@ -94,7 +94,7 @@ Deno.test('financiamento Price com o contrato real (CAIXA, 8,16% a.a., 144 meses
   const input = { balance: 163213.67, annualRate: 8.16, months: 144, system: 'price' as const, referenceDate: '2026-09-10', dueDay: 10, insurance: 113.15, adminFee: 25 }
   const all = financingSchedule(input)
   assertEquals(all.length, 144)
-  assertEquals(all[0], { number: 1, due_date: '2026-10-10', amortization: 671.21, interest: 1109.85, insurance: 113.15, admin_fee: 25, amount: 1919.21, balanceAfter: 162542.46 })
+  assertEquals(all[0], { number: 1, due_date: '2026-10-10', correction: 0, amortization: 671.21, interest: 1109.85, insurance: 113.15, admin_fee: 25, amount: 1919.21, balanceAfter: 162542.46 })
   assertEquals(all[143].due_date, '2038-09-10')
   assertEquals(all[143].balanceAfter, 0)
   assertEquals(Math.round(all.reduce((s, p) => s + p.amortization, 0) * 100) / 100, 163213.67)
@@ -131,4 +131,27 @@ Deno.test('item sem vencimento (Pessoa): nunca vence, vai pro fim, sem encargos'
   assertEquals(s.items.map((i) => i.id), ['y', 'x'])
   assertEquals(s.overdueCount, 1)
   assertEquals(computeCharges(CHARGE_TEMPLATES[1].rule, 100, null, TODAY).total, 0)
+})
+
+Deno.test('TR do Banco Central: parcela de 10/10/2026 bate com o demonstrativo CAIXA', () => {
+  // TR (série 226) dos períodos iniciados em 10/08 e 10/09; dia 1 alimenta a média.
+  const rates = [
+    { ref_date: '2026-08-10', value: 0.1709 }, { ref_date: '2026-09-10', value: 0.1707 },
+    { ref_date: '2025-10-01', value: 0.2 }, { ref_date: '2026-09-01', value: 0.1 },
+  ]
+  const rateFor = indexRateLookup('tr', rates, 10)
+  assertEquals([rateFor('2026-10-10'), rateFor('2026-11-10'), Math.round(rateFor('2026-12-10') * 1e6) / 1e6], [0.1709, 0.1707, 0.15])
+  const s = financingSchedule({ balance: 163213.67, annualRate: 8.16, months: 144, system: 'price', referenceDate: '2026-09-10', dueDay: 10, insurance: 113.15, adminFee: 25, rateFor })
+  // Demonstrativo: amortização 672,34 + juros 1.111,72 = 1.784,06
+  assertEquals([s[0].correction, s[0].amortization, s[0].interest], [278.93, 672.35, 1111.75])
+  assertEquals(s[143].balanceAfter, 0)
+})
+
+Deno.test('índice: fim de semana usa o dia publicado anterior; IPCA por mês; sem índice = 0', () => {
+  const tr = indexRateLookup('tr', [{ ref_date: '2026-08-08', value: 0.2 }], 10)
+  assertEquals(tr('2026-10-10'), 0.2)
+  const ipca = indexRateLookup('ipca', [{ ref_date: '2026-08-01', value: -0.32 }, { ref_date: '2026-07-01', value: 0.07 }], 10)
+  assertEquals(ipca('2026-10-10'), -0.32)
+  assertEquals(Math.round(ipca('2027-03-10') * 1000) / 1000, -0.125)
+  assertEquals(indexRateLookup('none', [{ ref_date: '2026-08-10', value: 1 }], 10)('2026-10-10'), 0)
 })

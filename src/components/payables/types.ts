@@ -12,6 +12,7 @@ export interface PayableItemRow {
   interest: number | null;
   insurance: number | null;
   admin_fee: number | null;
+  correction?: number | null;
   payable_payments: { amount: number }[];
 }
 

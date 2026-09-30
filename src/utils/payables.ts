@@ -192,6 +192,8 @@ export const kindInfo = (kind: string | null | undefined): PayableKindInfo =>
 // fonte da verdade: as parcelas gravadas vêm de lá.
 export type AmortizationSystem = 'price' | 'sac';
 
+export type Indexer = 'tr' | 'ipca' | 'none';
+
 export interface FinancingInput {
   balance: number;
   annualRate: number;
@@ -201,11 +203,14 @@ export interface FinancingInput {
   dueDay: number;
   insurance: number;
   adminFee: number;
+  /** % de correção do saldo aplicada na parcela que vence em `due` (0 = sem correção). */
+  rateFor?: (due: string) => number;
 }
 
 export interface FinancingInstallment {
   number: number;
   due_date: string;
+  correction: number;
   amortization: number;
   interest: number;
   insurance: number;
@@ -219,13 +224,52 @@ const monthDay = (year: number, month: number, day: number): string => {
   return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
 };
 
+// Mesmo dia do vencimento, 2 meses antes (índice que corrige a parcela).
+const twoMonthsBefore = (due: string, dueDay: number): string => {
+  const [y, m] = due.split('-').map(Number);
+  const idx = m - 1 - 2;
+  return monthDay(y + Math.floor(idx / 12), ((idx % 12) + 12) % 12 + 1, dueDay);
+};
+
+export interface IndexRate { ref_date: string; value: number }
+
+/**
+ * Espelho de index_rate_for/index_rate_average (SQL): TR do período iniciado
+ * no dia do vencimento 2 meses antes (até 4 dias antes, se o dia não tem
+ * série); IPCA do mês de 2 meses antes. Sem índice publicado: média de 12 meses.
+ */
+export const indexRateLookup = (indexer: Indexer, rates: IndexRate[], dueDay: number) => {
+  if (indexer === 'none' || !rates.length) return () => 0;
+  const sorted = [...rates].sort((a, b) => a.ref_date.localeCompare(b.ref_date));
+  const latest = sorted[sorted.length - 1].ref_date;
+  const avgOf = (list: IndexRate[]) => (list.length ? list.reduce((s, r) => s + Number(r.value), 0) / list.length : 0);
+  const avg = indexer === 'tr'
+    ? avgOf(sorted.filter((r) => r.ref_date.endsWith('-01') && daysBetweenIso(r.ref_date, latest) < 365))
+    : avgOf(sorted.slice(-12));
+  const byDate = new Map(sorted.map((r) => [r.ref_date, Number(r.value)]));
+  return (due: string): number => {
+    const target = twoMonthsBefore(due, dueDay);
+    if (indexer === 'ipca') return byDate.get(`${target.slice(0, 7)}-01`) ?? avg;
+    for (let back = 0; back < 5; back++) {
+      const d = new Date(`${target}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - back);
+      const hit = byDate.get(d.toISOString().slice(0, 10));
+      if (hit !== undefined) return hit;
+    }
+    return avg;
+  };
+};
+
+const daysBetweenIso = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+// Espelho de _regenerate_financing: a cada mês corrige o saldo pelo índice,
+// juros sobre o saldo corrigido e a parcela (Price) recalculada sobre o saldo
+// corrigido e o prazo restante; SAC amortiza saldo/prazo restante.
 export const financingSchedule = (input: FinancingInput, limit = Infinity): FinancingInstallment[] => {
   const n = Math.floor(input.months);
   let saldo = round2(input.balance);
   if (!(saldo > 0) || n < 1 || !input.referenceDate || !(input.dueDay >= 1 && input.dueDay <= 31)) return [];
   const i = (Number(input.annualRate) || 0) / 100 / 12;
-  const pmt = input.system === 'price' ? round2(i === 0 ? saldo / n : (saldo * i) / (1 - Math.pow(1 + i, -n))) : 0;
-  const sacAmort = input.system === 'sac' ? round2(saldo / n) : 0;
   const [ry, rm] = input.referenceDate.split('-').map(Number);
   const insurance = round2(Number(input.insurance) || 0);
   const adminFee = round2(Number(input.adminFee) || 0);
@@ -233,10 +277,18 @@ export const financingSchedule = (input: FinancingInput, limit = Infinity): Fina
   for (let k = 1; k <= n && out.length < limit; k++) {
     const idx = rm - 1 + k;
     const due = monthDay(ry + Math.floor(idx / 12), (idx % 12) + 1, input.dueDay);
+    const correction = round2(saldo * (input.rateFor?.(due) ?? 0) / 100);
+    saldo = round2(saldo + correction);
     const interest = round2(saldo * i);
-    const amort = k === n ? saldo : Math.min(saldo, input.system === 'price' ? round2(pmt - interest) : sacAmort);
+    const rem = n - k + 1;
+    let amort: number;
+    if (k === n) amort = saldo;
+    else if (input.system === 'price') {
+      const pmt = round2(i === 0 ? saldo / rem : (saldo * i) / (1 - Math.pow(1 + i, -rem)));
+      amort = Math.min(saldo, round2(pmt - interest));
+    } else amort = Math.min(saldo, round2(saldo / rem));
     saldo = round2(saldo - amort);
-    out.push({ number: k, due_date: due, amortization: amort, interest, insurance, admin_fee: adminFee, amount: round2(amort + interest + insurance + adminFee), balanceAfter: saldo });
+    out.push({ number: k, due_date: due, correction, amortization: amort, interest, insurance, admin_fee: adminFee, amount: round2(amort + interest + insurance + adminFee), balanceAfter: saldo });
     if (saldo <= 0.005) break;
   }
   return out;

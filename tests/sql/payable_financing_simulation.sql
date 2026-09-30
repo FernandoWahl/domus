@@ -28,6 +28,9 @@ create function pg_temp.ctx(p_k text) returns uuid language sql as $$ select v f
 create function pg_temp.check(p_caso text, p_ok boolean, p_detalhe text default null) returns void language sql as
 $$ insert into pf_result (caso, ok, detalhe) values (p_caso, coalesce(p_ok, false), p_detalhe) $$;
 
+-- Índices controlados pelo teste (sem depender do que veio do Banco Central).
+delete from public.index_rates;
+
 -- ─── Setup ───────────────────────────────────────────────────────────────────
 do $$
 declare v_ws uuid; v_user uuid; v_acc uuid; v_ws2 uuid; v_acc2 uuid;
@@ -271,6 +274,64 @@ begin
   perform pg_temp.check('externo: amortização extra abate saldo sem lançamento',
     public.payable_financing_balance(pg_temp.ctx('fin')) = v_saldo - 1000
     and (select count(*) from public.transactions where workspace_id = pg_temp.ctx('ws')) = v_n);
+end $$;
+
+-- ─── Correção pela TR (20260930120000) ──────────────────────────────────────
+-- Contrato real: saldo 163.213,67 em 10/09/2026; 10/10 usa a TR de 10/08
+-- (0,1709%) → demonstrativo: amortização 672,34 + juros 1.111,72.
+do $$
+declare v_p uuid; r record; v_saldo numeric;
+begin
+  insert into public.index_rates (index, ref_date, value) values
+    ('tr', '2026-08-10', 0.1709), ('tr', '2026-09-10', 0.1707),
+    ('tr', '2025-10-01', 0.2), ('tr', '2026-09-01', 0.1);  -- média do dia 1 = 0,15
+  v_p := public.save_payable(jsonb_build_object('workspace_id', pg_temp.ctx('ws'), 'creditor', 'CAIXA TR', 'kind', 'financing',
+    'financing', jsonb_build_object('system', 'price', 'annual_rate', 8.16, 'indexer', 'tr',
+      'reference_balance', 163213.67, 'reference_date', '2026-09-10', 'remaining_months', 144, 'due_day', 10,
+      'insurance_monthly', 113.15, 'admin_fee_monthly', 25)));
+
+  select * into r from public.payable_items where payable_id = v_p order by due_date limit 1;
+  perform pg_temp.check('TR: 10/10 bate com o demonstrativo (±5 centavos)',
+    abs(r.amortization - 672.34) <= 0.05 and abs(r.interest - 1111.72) <= 0.05 and r.correction = 278.93,
+    row_to_json(r)::text);
+
+  -- Dezembro ainda sem TR publicada (período de 10/10): média do dia 1 = 0,15%.
+  select * into r from public.payable_items where payable_id = v_p and installment_number = 3;
+  perform pg_temp.check('TR: mês sem índice usa a média (0,15%)',
+    r.correction = round((163213.67 + 278.93 - 672.35 + (select correction from public.payable_items where payable_id = v_p and installment_number = 2)
+                          - (select amortization from public.payable_items where payable_id = v_p and installment_number = 2)) * 0.0015, 2),
+    row_to_json(r)::text);
+
+  -- TR de 10/10 publicada: recalcula e dezembro passa a usar 0,5%.
+  insert into public.index_rates (index, ref_date, value) values ('tr', '2026-10-10', 0.5);
+  perform public.refresh_indexed_financings();
+  select * into r from public.payable_items where payable_id = v_p and installment_number = 3;
+  perform pg_temp.check('TR: índice novo recalcula as parcelas em aberto',
+    r.correction = round((163213.67 + 278.93 - 672.35 + (select correction from public.payable_items where payable_id = v_p and installment_number = 2)
+                          - (select amortization from public.payable_items where payable_id = v_p and installment_number = 2)) * 0.005, 2),
+    row_to_json(r)::text);
+
+  -- Pagar outubro com o valor real: saldo soma a correção e desconta a amortização real.
+  select * into r from public.payable_items where payable_id = v_p and installment_number = 1;
+  perform public.register_payable_payment(r.id, null, null, '2026-10-10', null, 0, 0, 'external', null,
+    jsonb_build_object('amortization', 672.34, 'interest', 1111.72, 'insurance', 113.15, 'admin_fee', 25));
+  v_saldo := public.payable_financing_balance(v_p);
+  perform pg_temp.check('TR: saldo = referência + correção paga − amortização paga', v_saldo = 162820.26, v_saldo::text);
+
+  -- Parcela paga antes de existir correção (caso real em produção): o
+  -- refresh preenche a correção retroativa e o saldo passa a considerá-la.
+  update public.payable_items set correction = null where payable_id = v_p and installment_number = 1;
+  perform public.refresh_indexed_financings();
+  perform pg_temp.check('TR: correção retroativa da parcela paga',
+    (select correction from public.payable_items where payable_id = v_p and installment_number = 1) = 278.93
+    and public.payable_financing_balance(v_p) = 162820.26);
+
+  -- Sem indexação: nenhuma correção.
+  v_p := public.save_payable(jsonb_build_object('workspace_id', pg_temp.ctx('ws'), 'creditor', 'Sem índice', 'kind', 'financing',
+    'financing', jsonb_build_object('system', 'price', 'annual_rate', 12, 'indexer', 'none',
+      'reference_balance', 1000, 'reference_date', '2026-09-10', 'remaining_months', 10, 'due_day', 10)));
+  perform pg_temp.check('sem índice: nenhuma correção',
+    not exists (select 1 from public.payable_items where payable_id = v_p and correction is not null));
 end $$;
 
 -- ─── Resumo anual ────────────────────────────────────────────────────────────
