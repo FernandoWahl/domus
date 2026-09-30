@@ -17,6 +17,8 @@
       </template>
     </PageBreadcrumb>
 
+    <CashflowAlert class="mb-6" />
+
     <DashboardInsights class="mb-6" />
 
     <!-- Carregando -->
@@ -227,6 +229,7 @@ import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlice
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
+import CashflowAlert from '@/components/common/CashflowAlert.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
 import { supabase } from '@/lib/supabase';

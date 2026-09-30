@@ -14,7 +14,8 @@ export type NotificationType =
   | 'account_low_balance' | 'transaction_pending_stale' | 'transaction_anomaly'
   | 'goal_achieved' | 'goal_deadline'
   | 'estoque_expiring' | 'estoque_low_stock'
-  | 'event_reminder' | 'agenda_daily';
+  | 'event_reminder' | 'agenda_daily'
+  | 'cashflow_negative';
 
 export interface AppNotification {
   id: string;
@@ -40,6 +41,7 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'budget_warning', label: 'Orçamento se aproximando', description: 'Avisa quando o gasto se aproxima ou estoura o limite do orçamento.', hasThresholdPct: true },
   { value: 'card_limit_warning', label: 'Limite do cartão', description: 'Avisa quando a fatura aberta usa muito do limite do cartão.', hasThresholdPct: true },
   { value: 'account_low_balance', label: 'Saldo baixo', description: 'Avisa quando o saldo de uma conta fica abaixo do valor definido.', hasThresholdAmount: true },
+  { value: 'cashflow_negative', label: 'Saldo das contas no vermelho', description: 'Avisa antes do dia em que o saldo somado de todas as contas fica negativo (contas pendentes, faturas e recorrências).', hasLeadDays: true },
   { value: 'transaction_pending_stale', label: 'Transação pendente há muito tempo', description: 'Lembra de confirmar lançamentos pendentes antigos.', hasStaleDays: true },
   { value: 'transaction_anomaly', label: 'Gasto atípico', description: 'Avisa quando uma despesa foge muito da média da categoria.', hasAnomalyConfig: true },
   { value: 'goal_achieved', label: 'Objetivo atingido', description: 'Comemora quando um objetivo bate o valor alvo.' },
@@ -179,6 +181,7 @@ const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   estoque_low_stock: 'fa-box',
   event_reminder: 'fa-calendar-check',
   agenda_daily: 'fa-calendar-day',
+  cashflow_negative: 'fa-university',
 };
 
 const SEVERITY_COLOR: Record<AppNotification['severity'], string> = {
@@ -225,6 +228,8 @@ const notificationLink = (n: AppNotification): string | null => {
     case 'event_reminder':
     case 'agenda_daily':
       return '/calendar';
+    case 'cashflow_negative':
+      return '/dashboard';
     default:
       return null;
   }
