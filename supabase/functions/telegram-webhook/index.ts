@@ -445,6 +445,32 @@ serve(async (req) => {
     }
     const externalId = String(chatId)
 
+    // ---- grupo: só responde se a mensagem for endereçada ao Cato (comando,
+    // @menção ou reply direto a uma mensagem do próprio bot) — em DM (chat
+    // privado) continua respondendo a tudo, como sempre. Isso só faz
+    // diferença com o Privacy Mode desligado no BotFather: com ele ligado
+    // (padrão), o Telegram já nem entrega mensagem solta (sem "/") pro
+    // webhook, então nada aqui muda; desligado, entrega tudo, e sem esse
+    // filtro o Cato passaria a comentar cada mensagem do grupo.
+    const chatType: string = message?.chat?.type || 'private'
+    const isGroupChat = chatType === 'group' || chatType === 'supergroup'
+    if (isGroupChat) {
+      const botUsername = Deno.env.get('TELEGRAM_BOT_USERNAME')
+      const botId = Number((Deno.env.get('TELEGRAM_BOT_TOKEN') || '').split(':')[0]) || null
+      const repliedToBot = !!(botId && message?.reply_to_message?.from?.id === botId)
+      const mentionsBot = (raw: string, entities: any[] | undefined): boolean =>
+        !!botUsername && (entities || []).some((e: any) => e.type === 'mention' && raw.slice(e.offset, e.offset + e.length).toLowerCase() === `@${botUsername.toLowerCase()}`)
+      const addressed = text.startsWith('/') || repliedToBot || mentionsBot(text, message?.entities) || mentionsBot(message?.caption || '', message?.caption_entities)
+      if (!addressed) {
+        return new Response('ok')
+      }
+      // Tira o "@bot" do texto antes de processar — "@domus_cato_bot oi"
+      // vira só "oi", tanto pro Cato quanto pro histórico em chat_messages.
+      if (botUsername) {
+        text = text.replace(new RegExp(`@${botUsername}\\b`, 'i'), '').trim()
+      }
+    }
+
     // ---- bloqueio explícito (nunca silencioso) de álbum/formato não suportado ----
     // Telegram não deixa "impedir" o usuário de anexar isso do lado do cliente
     // — o bloqueio só existe respondendo em vez de processar. Só foto é
