@@ -161,10 +161,10 @@
           :key="account.id"
           role="button"
           tabindex="0"
-          :aria-label="`Extrato de ${account.name}`"
+          :aria-label="`Detalhes de ${account.name}`"
           class="grid cursor-pointer grid-cols-[2.75rem_1fr_auto_auto] items-center gap-3 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] md:grid-cols-[2.75rem_1.4fr_1fr_1fr_11rem_5.5rem] md:gap-4"
-          @click="account.archived ? openViewModal(account) : goToAccountTransactions(account, '/transactions/statement')"
-          @keydown.enter="account.archived ? openViewModal(account) : goToAccountTransactions(account, '/transactions/statement')"
+          @click="openViewModal(account)"
+          @keydown.enter="openViewModal(account)"
         >
           <span class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-gray-100 text-base font-bold text-gray-600 dark:bg-white/[0.06] dark:text-gray-200">
             <InstitutionLogo v-if="account.institutions?.logo_base64" :src="account.institutions.logo_base64" class="h-full w-full" />

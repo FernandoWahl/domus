@@ -127,10 +127,10 @@
           :key="card.id"
           role="button"
           tabindex="0"
-          :aria-label="`Fatura de ${card.name}`"
+          :aria-label="`Detalhes de ${card.name}`"
           class="grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] lg:gap-4"
-          @click="card.archived ? openViewModal(card) : goToStatement(card)"
-          @keydown.enter="card.archived ? openViewModal(card) : goToStatement(card)"
+          @click="openViewModal(card)"
+          @keydown.enter="openViewModal(card)"
         >
           <!-- Mini cartão na cor do sistema (crédito neutro, benefício verde-água) -->
           <span
@@ -222,6 +222,16 @@
               Pagar
             </button>
             <span v-else-if="!card.archived && !isBenefitCard(card) && invoiceStatusOf(card) === 'paid'" class="flex h-9 items-center px-2 text-sm font-medium text-gray-500 dark:text-gray-400">Paga ✓</span>
+            <button
+              v-if="!card.archived"
+              type="button"
+              title="Fatura"
+              aria-label="Fatura"
+              class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+              @click="goToStatement(card)"
+            >
+              <VIcon name="fa-file-alt" class="w-4 h-4" />
+            </button>
               <DropdownMenu
                 button-class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
                 menu-class="absolute right-0 top-full mt-1 w-48 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-10 overflow-hidden"
