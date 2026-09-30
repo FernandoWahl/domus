@@ -608,7 +608,15 @@ const categoriesTree = computed(() => {
       const rootMatches = matches(root);
       const shownChildren = rootMatches ? children : children.filter(matches);
       if (!rootMatches && !shownChildren.length) return [];
-      return [{ ...withSpending(root), children: shownChildren.map(withSpending) }];
+      // Fechada, a linha mostra o grupo (ela + todas as subcategorias, mesmo
+      // as fora da busca); aberta, o valor próprio — ver CategoryItem.
+      const groupSpending = [root, ...children].reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
+      return [{
+        ...withSpending(root),
+        group_spending: groupSpending,
+        group_share: typeTotal.value > 0 ? (groupSpending / typeTotal.value) * 100 : 0,
+        children: shownChildren.map(withSpending),
+      }];
     });
 });
 

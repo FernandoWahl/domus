@@ -83,7 +83,7 @@
       <!-- Valor -->
       <div v-if="showSpending" class="flex shrink-0 flex-col items-end sm:w-28">
         <span class="font-semibold text-gray-900 tabular-nums dark:text-white" :class="level > 0 ? 'text-sm' : ''">
-          {{ formatCurrency(category.current_spending || 0) }}
+          {{ formatCurrency(displayedSpending) }}
         </span>
         <span v-if="subCountShort" class="text-[11px] text-gray-400 dark:text-gray-500 sm:hidden">{{ subCountShort }}</span>
       </div>
@@ -281,7 +281,12 @@ const subCountShort = computed(() => {
   return count === 1 ? '1 sub' : `${count} subs`
 })
 
-const shareLabel = computed(() => `${Math.round(props.category.share || 0)}%`)
+// Fechada com subcategorias: valor e participação do grupo inteiro (ela +
+// filhas). Aberta: só o próprio — cada filha mostra o dela logo abaixo.
+const showsGroup = computed(() => hasChildren.value && !isExpanded.value && props.category.group_spending != null)
+const displayedSpending = computed(() => (showsGroup.value ? props.category.group_spending : props.category.current_spending) || 0)
+const displayedShare = computed(() => (showsGroup.value ? props.category.group_share : props.category.share) || 0)
+const shareLabel = computed(() => `${Math.round(displayedShare.value)}%`)
 
 const getTypeColor = (type: string) => {
   const colors: Record<string, string> = {
