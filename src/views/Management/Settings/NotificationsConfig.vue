@@ -157,6 +157,7 @@ const defaultConfig = (type: NotificationType): Record<string, any> => {
     case 'transaction_pending_stale': return { stale_days: 5 };
     case 'transaction_anomaly': return { multiplier: 3, min_samples: 5 };
     case 'estoque_expiring': return { lead_days: [7, 3, 1] };
+    case 'payable_due': return { lead_days: [3, 1] };
     default: return {};
   }
 };

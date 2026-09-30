@@ -16,7 +16,8 @@ export type NotificationType =
   | 'estoque_expiring' | 'estoque_low_stock'
   | 'event_reminder' | 'agenda_daily'
   | 'cashflow_negative'
-  | 'calendar_sync_error' | 'receivable_overdue' | 'bank_feed_review';
+  | 'calendar_sync_error' | 'receivable_overdue' | 'bank_feed_review'
+  | 'payable_due';
 
 export interface AppNotification {
   id: string;
@@ -53,6 +54,7 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'agenda_daily', label: 'Resumo do dia', description: 'Às 7h: compromissos do dia e o que vence hoje.' },
   { value: 'calendar_sync_error', label: 'Google Agenda desconectada', description: 'Avisa quando uma conta do Google Agenda para de sincronizar e precisa ser conectada de novo.' },
   { value: 'receivable_overdue', label: 'A receber vencido', description: 'Avisa quando uma parcela que alguém te deve vence sem ter sido recebida.' },
+  { value: 'payable_due', label: 'A pagar vencendo', description: 'Avisa antes do vencimento de um item a pagar, e quando ele vence sem pagamento.', hasLeadDays: true },
   { value: 'bank_feed_review', label: 'Extrato para revisar', description: 'Às 8h, se chegaram lançamentos novos do banco (ou o banco alterou algum) esperando revisão.' },
 ];
 
@@ -189,6 +191,7 @@ const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   calendar_sync_error: 'fa-calendar-day',
   receivable_overdue: 'fa-hand-holding-usd',
   bank_feed_review: 'fa-clipboard-list',
+  payable_due: 'fa-receipt',
 };
 
 const SEVERITY_COLOR: Record<AppNotification['severity'], string> = {
@@ -243,6 +246,8 @@ const notificationLink = (n: AppNotification): string | null => {
       return '/transactions/receivables';
     case 'bank_feed_review':
       return '/transactions/bank-feed';
+    case 'payable_due':
+      return '/transactions/payables';
     default:
       return null;
   }

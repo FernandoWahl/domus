@@ -35,6 +35,7 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
       { label: 'Transferências', icon: 'fa-exchange-alt', path: '/transactions/transfer' },
       { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'bankFeed' },
       { label: 'A receber', icon: 'md-handshake', path: '/transactions/receivables' },
+      { label: 'A pagar', icon: 'md-requestquote', path: '/transactions/payables' },
       // Importar fica fora enquanto a tela está sem manutenção; a rota
       // /transactions/import continua acessível pela URL.
     ],

@@ -11,6 +11,7 @@ import { ref } from 'vue';
 import { supabase } from '@/lib/supabase';
 import { monthRange, effectiveDayKey, toDayKey } from '@/utils/dateRange';
 import { balanceEffect, buildBalanceSeries, dayKeysBetween, type BalanceEvent, type Projection } from '@/utils/dashboardProjection';
+import { loadCashflowPayables, type CashflowPayable } from '@/composables/usePayablesCashflow';
 
 export type TimelineLayer = 'conta' | 'cartao' | 'fatura';
 
@@ -116,6 +117,20 @@ const invoiceItem = (inv: any, overdue: boolean): TimelineItem => {
   };
 };
 
+// A pagar que entra no fluxo: aparece como saída da conta (camada 'conta').
+const payableItem = (p: CashflowPayable, accountNames: Record<string, string>, overdue: boolean): TimelineItem => ({
+  key: `pay-${p.id}`,
+  day: p.day,
+  layer: 'conta',
+  name: p.name,
+  meta: overdue ? `a pagar · venceu ${dayMonth(p.day)}` : `a pagar · ${accountNames[p.accountId] || 'conta'}`,
+  value: -p.remaining,
+  done: false,
+  overdue,
+  canMarkDone: false,
+  to: '/transactions/payables',
+});
+
 /**
  * Carrega a linha do tempo de `start` a `end` (YYYY-MM-DD). O período é
  * ampliado para meses inteiros, porque o saldo de partida vem do fechamento
@@ -136,7 +151,7 @@ export function useFinanceTimeline() {
       const isFuture = today < spanStart;
       const includesToday = !isFuture && today <= spanEnd;
 
-      const [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes] = await Promise.all([
+      const [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes, payablesAll] = await Promise.all([
         supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
         supabase.rpc('get_balances_for_month', { p_month: previousMonthParam(spanStart), p_workspace_id: workspaceId }),
         supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId)
@@ -148,6 +163,7 @@ export function useFinanceTimeline() {
         // Cartão de benefício não tem fatura a pagar (saldo pré-pago) — fica de fora.
         supabase.from('invoices').select('id, credit_card_id, due_date, total_amount, status, credit_cards!inner (name, card_type)')
           .eq('workspace_id', workspaceId).in('status', ['open', 'closed']).neq('credit_cards.card_type', 'benefit'),
+        loadCashflowPayables(workspaceId, spanEnd),
       ]);
       for (const res of [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes]) {
         if (res.error) throw res.error;
@@ -166,7 +182,10 @@ export function useFinanceTimeline() {
 
       // Saldo de partida (ver Dashboard.vue: mesma regra).
       const prevRows = (prevBalancesRes.data || []).filter((r: any) => included.has(r.account_id));
-      const invoicesBefore = unpaid.filter((inv: any) => dueOf(inv) < spanStart).reduce((s: number, inv: any) => s + Number(inv.total_amount), 0);
+      // A pagar no fluxo conta como fatura: só nas contas que entram no saldo.
+      const payables = payablesAll.filter((p) => included.has(p.accountId));
+      const invoicesBefore = unpaid.filter((inv: any) => dueOf(inv) < spanStart).reduce((s: number, inv: any) => s + Number(inv.total_amount), 0)
+        + payables.filter((p) => p.day < spanStart).reduce((s, p) => s + p.remaining, 0);
       const base = isFuture
         ? prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_previsto) || 0), 0) - invoicesBefore
         : prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_atual) || 0), 0);
@@ -174,9 +193,11 @@ export function useFinanceTimeline() {
       const allTx = txRes.data || [];
       const accountTx = allTx.filter(inIncluded);
       const spanInvoices = unpaid.filter((inv: any) => dueOf(inv) >= spanStart && dueOf(inv) <= spanEnd);
+      const spanPayables = payables.filter((p) => p.day >= spanStart && p.day <= spanEnd);
       const events: BalanceEvent[] = [
         ...accountTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), effect: balanceEffect(tx.type, tx.amount, tx.fees), done: !!tx.done })),
         ...spanInvoices.map((inv: any) => ({ day: dueOf(inv), effect: -Number(inv.total_amount), done: false })),
+        ...spanPayables.map((p) => ({ day: p.day, effect: -p.remaining, done: false })),
       ];
       const overdueTx = (overdueRes.data || []).filter(inIncluded);
       const overdueBefore = includesToday
@@ -196,10 +217,12 @@ export function useFinanceTimeline() {
         items.push(txItem(tx, accountNames, !tx.credit_card_id && !tx.done && day < today));
       });
       spanInvoices.forEach((inv: any) => items.push(invoiceItem(inv, dueOf(inv) < today)));
+      spanPayables.forEach((p) => items.push(payableItem(p, accountNames, p.day < today)));
 
       const overdue: TimelineItem[] = [
         ...overdueTx.map((tx: any) => txItem(tx, accountNames, true)),
         ...unpaid.filter((inv: any) => dueOf(inv) < today).map((inv: any) => invoiceItem(inv, true)),
+        ...payables.filter((p) => p.day < today).map((p) => payableItem(p, accountNames, true)),
       ].sort((a, b) => a.day.localeCompare(b.day));
 
       // Gasto por dia (mapa de calor): despesas de conta e cartão, com taxa,

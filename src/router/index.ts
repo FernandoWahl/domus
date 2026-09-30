@@ -123,6 +123,12 @@ const router = createRouter({
       meta: { title: 'A receber', requiresAuth: true }
     },
     {
+      path: '/transactions/payables',
+      name: 'Payables',
+      component: () => import('../views/Financial/PayablesOverview.vue'),
+      meta: { title: 'A pagar', requiresAuth: true }
+    },
+    {
       path: '/transactions/series/:id',
       name: 'RecurrenceSeries',
       component: () => import('../views/Financial/RecurrenceSeries.vue'),

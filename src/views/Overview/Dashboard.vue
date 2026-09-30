@@ -224,6 +224,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
 import { buildProjection, balanceEffect, type BalanceEvent } from '@/utils/dashboardProjection';
+import { loadCashflowPayables } from '@/composables/usePayablesCashflow';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
 import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices } from '@/utils/chartTheme';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
@@ -606,7 +607,7 @@ const fetchAll = async () => {
 
   loading.value = true;
   try {
-    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows, eventOccurrences] = await Promise.all([
+    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows, eventOccurrences, payablesAll] = await Promise.all([
       supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevDate.getFullYear(), prevDate.getMonth()), p_workspace_id: workspaceId }),
       supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).gte('date', range.start).lte('date', range.end),
@@ -626,6 +627,11 @@ const fetchAll = async () => {
       loadEventOccurrences(workspaceId, range.start, range.end).catch((err) => {
         console.error('Erro ao carregar eventos do calendário no resumo:', err);
         return [] as Awaited<ReturnType<typeof loadEventOccurrences>>;
+      }),
+      // A pagar marcado "entra no fluxo" (mesma regra de _cashflow_projection).
+      loadCashflowPayables(workspaceId, end).catch((err) => {
+        console.error('Erro ao carregar a pagar no resumo:', err);
+        return [] as Awaited<ReturnType<typeof loadCashflowPayables>>;
       }),
     ]);
     for (const res of [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes]) {
@@ -649,9 +655,12 @@ const fetchAll = async () => {
     // Saldo antes do dia 1: efetivadas até o fim do mês anterior. No mês
     // futuro já parte do previsto (pendentes) menos faturas que vencem antes.
     const prevRows = (prevBalancesRes.data || []).filter((r: any) => included.has(r.account_id));
+    // A pagar no fluxo entra como fatura: só nas contas que contam no saldo.
+    const cashflowPayables = payablesAll.filter((p) => included.has(p.accountId));
     const invoicesBeforeMonth = unpaid
       .filter((inv: any) => String(inv.due_date).slice(0, 10) < start)
-      .reduce((s: number, inv: any) => s + Number(inv.total_amount), 0);
+      .reduce((s: number, inv: any) => s + Number(inv.total_amount), 0)
+      + cashflowPayables.filter((p) => p.day < start).reduce((s, p) => s + p.remaining, 0);
     baseBalance.value = isFuture
       ? prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_previsto) || 0), 0) - invoicesBeforeMonth
       : prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_atual) || 0), 0);
@@ -665,6 +674,7 @@ const fetchAll = async () => {
     balanceEvents.value = [
       ...accountTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), effect: balanceEffect(tx.type, tx.amount, tx.fees), done: !!tx.done })),
       ...monthInvoices.map((inv: any) => ({ day: String(inv.due_date).slice(0, 10), effect: -Number(inv.total_amount), done: false })),
+      ...cashflowPayables.filter((p) => p.day >= start && p.day <= end).map((p) => ({ day: p.day, effect: -p.remaining, done: false })),
     ];
 
     // Atrasadas de meses anteriores (contas + faturas vencidas) só pesam no mês corrente.
