@@ -117,6 +117,12 @@ const router = createRouter({
       meta: { title: 'A conferir', requiresAuth: true }
     },
     {
+      path: '/transactions/receivables',
+      name: 'Receivables',
+      component: () => import('../views/Financial/ReceivablesOverview.vue'),
+      meta: { title: 'A receber', requiresAuth: true }
+    },
+    {
       path: '/transactions/series/:id',
       name: 'RecurrenceSeries',
       component: () => import('../views/Financial/RecurrenceSeries.vue'),
@@ -247,6 +253,12 @@ const router = createRouter({
       name: 'CreditCards',
       component: () => import('../views/Financial/CreditCards.vue'),
       meta: { title: 'Cartões', requiresAuth: true }
+    },
+    {
+      path: '/credit-cards/installments',
+      name: 'CreditCardInstallments',
+      component: () => import('../views/Financial/InstallmentsOverview.vue'),
+      meta: { title: 'Parcelas', requiresAuth: true }
     },
     {
       path: '/credit-cards/new',

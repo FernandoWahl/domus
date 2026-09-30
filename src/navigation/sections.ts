@@ -34,6 +34,7 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
       { label: 'Despesas', icon: 'fa-minus-circle', path: '/transactions/expense' },
       { label: 'Transferências', icon: 'fa-exchange-alt', path: '/transactions/transfer' },
       { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'bankFeed' },
+      { label: 'A receber', icon: 'md-handshake', path: '/transactions/receivables' },
       // Importar fica fora enquanto a tela está sem manutenção; a rota
       // /transactions/import continua acessível pela URL.
     ],
@@ -46,6 +47,7 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
     tabs: [
       { label: 'Contas', icon: 'md-accountbalance', path: '/accounts' },
       { label: 'Cartões', icon: 'fa-credit-card', path: '/credit-cards' },
+      { label: 'Parcelas', icon: 'md-payments', path: '/credit-cards/installments' },
     ],
   },
   {
