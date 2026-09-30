@@ -145,6 +145,68 @@
         </ChartCard>
       </div>
 
+      <!-- Dívidas (A pagar) -->
+      <div v-else-if="activeSection === 'debts'" :class="chartGridClass">
+        <ChartCard
+          title="Evolução das dívidas por tipo"
+          :subtitle="debtsLoaded ? `hoje ${formatCurrency(debtsTotal)}` : undefined"
+          :loading="debtsLoading"
+          :empty="!debtsLoading && debtsRanking.length === 0"
+          empty-message="Nenhuma dívida em aberto."
+        >
+          <DebtEvolutionChart :payables="debtsData" :today="todayKey" />
+        </ChartCard>
+        <ChartCard
+          title="A pagar por mês"
+          subtitle="próximos 12 meses"
+          :loading="debtsLoading"
+          :empty="!debtsLoading && debtsRanking.length === 0"
+          empty-message="Nada a vencer."
+        >
+          <DebtUpcomingChart :payables="debtsData" :today="todayKey" />
+        </ChartCard>
+        <ChartCard
+          v-for="f in debtsFinancings"
+          :key="f.id"
+          :title="`Juros × amortização · ${f.description ? `${f.creditor} · ${f.description}` : f.creditor}`"
+          subtitle="parcela sem seguro e taxa"
+          :loading="debtsLoading"
+        >
+          <FinancingSplitChart :payable="f" :today="todayKey" />
+        </ChartCard>
+        <ChartCard
+          title="Maiores dívidas"
+          subtitle="saldo hoje"
+          :loading="debtsLoading"
+          :empty="!debtsLoading && debtsRanking.length === 0"
+          empty-message="Nenhuma dívida em aberto."
+        >
+          <apexchart type="bar" :height="debtsRankingHeight" :options="debtsRankingOptions" :series="debtsRankingSeries" />
+        </ChartCard>
+      </div>
+
+      <!-- A receber -->
+      <div v-else-if="activeSection === 'receivables'" :class="chartGridClass">
+        <ChartCard
+          title="Falta receber por pessoa"
+          :subtitle="receivablesTotal ? formatCurrency(receivablesTotal) : undefined"
+          :loading="receivablesLoading"
+          :empty="!receivablesLoading && receivablesByPerson.length === 0"
+          empty-message="Nada a receber."
+        >
+          <apexchart type="bar" height="280" :options="receivablesByPersonOptions" :series="receivablesByPersonSeries" />
+        </ChartCard>
+        <ChartCard
+          title="Recebido por mês"
+          :subtitle="receivedMonthTotal ? `${formatCurrency(receivedMonthTotal)} em ${monthName}` : undefined"
+          :loading="receivablesLoading"
+          :empty="!receivablesLoading && receivedByMonth.every((v) => v === 0)"
+          empty-message="Nenhum recebimento nesse período."
+        >
+          <apexchart type="bar" height="280" :options="receivedByMonthOptions" :series="receivedByMonthSeries" />
+        </ChartCard>
+      </div>
+
       <!-- Cartão -->
       <div v-else-if="activeSection === 'cards'" :class="chartGridClass">
         <ChartCard
@@ -327,6 +389,11 @@ import AdminLayout from "@/components/layout/AdminLayout.vue";
 import { monthRange } from "@/utils/dateRange";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import ChartCard from "@/components/common/ChartCard.vue";
+import DebtEvolutionChart from "@/components/payables/DebtEvolutionChart.vue";
+import DebtUpcomingChart from "@/components/payables/DebtUpcomingChart.vue";
+import FinancingSplitChart from "@/components/payables/FinancingSplitChart.vue";
+import { loadChartPayables } from "@/components/payables/chartData";
+import { KIND_GROUPS, currentBalances, type ChartPayable } from "@/utils/payableCharts";
 import MonthCarousel from "@/components/common/MonthCarousel.vue";
 import PageCard from "@/components/ui/PageCard.vue";
 import ActionSheet from "@/components/common/ActionSheet.vue";
@@ -353,7 +420,7 @@ const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { error } = useNotification();
 
-type Section = "overview" | "income" | "commitments" | "cards" | "accounts" | "subscriptions" | "budgets" | "goals" | "tags" | "categories";
+type Section = "overview" | "income" | "commitments" | "cards" | "accounts" | "subscriptions" | "budgets" | "goals" | "tags" | "categories" | "debts" | "receivables";
 
 const activeSection = ref<Section>("overview");
 const showSectionSheet = ref(false);
@@ -389,6 +456,8 @@ const sectionOptions: { value: Section; label: string; icon: string }[] = [
   { value: "goals", label: "Metas", icon: "fa-flag" },
   { value: "tags", label: "Tags", icon: "fa-tag" },
   { value: "categories", label: "Categorias", icon: "fa-folder" },
+  { value: "debts", label: "Dívidas", icon: "md-requestquote" },
+  { value: "receivables", label: "A receber", icon: "md-handshake" },
 ];
 
 // Menu agrupado (lateral no computador, folha no celular).
@@ -396,7 +465,7 @@ const SECTION_GROUPS: { title: string; items: Section[] }[] = [
   { title: "Visão geral", items: ["overview", "commitments"] },
   { title: "Dinheiro do mês", items: ["income", "categories", "tags"] },
   { title: "Contas e cartões", items: ["accounts", "cards"] },
-  { title: "Planejamento", items: ["budgets", "goals", "subscriptions"] },
+  { title: "Planejamento", items: ["budgets", "goals", "subscriptions", "debts", "receivables"] },
 ];
 const optionByValue = Object.fromEntries(sectionOptions.map((o) => [o.value, o])) as Record<Section, (typeof sectionOptions)[number]>;
 const sectionGroups = SECTION_GROUPS.map((g) => ({ title: g.title, items: g.items.map((v) => optionByValue[v]) }));
@@ -1236,6 +1305,117 @@ const categoriesTrendOptions = computed(() => {
 });
 
 // ============================================================================
+// Dívidas (A pagar): evolução por tipo, a vencer por mês, juros × amortização
+// dos financiamentos e ranking. Sempre "hoje" (não depende do mês escolhido).
+// ============================================================================
+const todayKey = new Date().toLocaleDateString("sv-SE");
+const debtsData = ref<ChartPayable[]>([]);
+const debtsLoading = ref(false);
+const debtsLoaded = ref(false);
+
+const fetchDebts = async () => {
+  if (!currentWorkspace.value || debtsLoaded.value) return;
+  debtsLoading.value = true;
+  try {
+    debtsData.value = await loadChartPayables(currentWorkspace.value.id);
+    debtsLoaded.value = true;
+  } catch (err) {
+    console.error("Erro ao carregar dívidas:", err);
+    error("Erro", "Não deu pra carregar as dívidas.");
+  } finally {
+    debtsLoading.value = false;
+  }
+};
+
+const debtsRanking = computed(() => currentBalances(debtsData.value, todayKey));
+const debtsTotal = computed(() => debtsRanking.value.reduce((s, r) => s + r.value, 0));
+const debtsFinancings = computed(() => debtsData.value.filter((p) => p.kind === "financing" && p.financing));
+// Top 8 dívidas; cor pelo tipo (a cor segue o tipo, não a posição no ranking).
+const debtsRankingTop = computed(() => debtsRanking.value.slice(0, 8));
+const debtsRankingHeight = computed(() => Math.max(200, debtsRankingTop.value.length * 44 + 70));
+const groupColor = (key: string) => {
+  const idx = KIND_GROUPS.find((g) => g.key === key)?.colorIndex;
+  return idx == null ? OTHER_COLOR : SERIES_COLORS[idx];
+};
+const debtsRankingSeries = computed(() => [{ name: "Saldo", data: debtsRankingTop.value.map((r) => r.value) }]);
+const debtsRankingOptions = computed(() => {
+  const opts = rankingOptions(debtsRankingTop.value.map((r) => r.name), debtsRankingTop.value.map((r) => groupColor(r.group)));
+  return {
+    ...opts,
+    tooltip: {
+      ...opts.tooltip,
+      y: {
+        formatter: (v: number, o: any) => {
+          const r = debtsRankingTop.value[o?.dataPointIndex ?? -1];
+          const label = r ? KIND_GROUPS.find((g) => g.key === r.group)?.label : "";
+          return `${formatCurrency(v)}${label ? ` · ${label}` : ""}`;
+        },
+      },
+    },
+  };
+});
+
+// ============================================================================
+// A receber: quanto falta por pessoa e quanto entrou por mês (6 meses até o
+// mês escolhido).
+// ============================================================================
+const receivablesRows = ref<any[]>([]);
+const receivablesLoading = ref(false);
+const receivablesLoaded = ref(false);
+
+const fetchReceivables = async () => {
+  if (!currentWorkspace.value || receivablesLoaded.value) return;
+  receivablesLoading.value = true;
+  try {
+    const { data, error: err } = await supabase
+      .from("receivables")
+      .select("id, person, total_amount, closed_at, receivable_payments(amount, received_at)")
+      .eq("workspace_id", currentWorkspace.value.id);
+    if (err) throw err;
+    receivablesRows.value = data || [];
+    receivablesLoaded.value = true;
+  } catch (err) {
+    console.error("Erro ao carregar a receber:", err);
+    error("Erro", "Não deu pra carregar o a receber.");
+  } finally {
+    receivablesLoading.value = false;
+  }
+};
+
+// Pessoa pelo nome sem diferença de maiúscula/espaço; 5 maiores + "Demais".
+const receivablesByPerson = computed(() => {
+  const byPerson = new Map<string, { name: string; value: number }>();
+  receivablesRows.value.filter((r: any) => !r.closed_at).forEach((r: any) => {
+    const received = (r.receivable_payments || []).reduce((s: number, p: any) => s + Number(p.amount), 0);
+    const remaining = Math.max(0, Number(r.total_amount) - received);
+    if (remaining <= 0.005) return;
+    const key = String(r.person).trim().toLowerCase();
+    const cur = byPerson.get(key) ?? { name: String(r.person).trim(), value: 0 };
+    cur.value += remaining;
+    byPerson.set(key, cur);
+  });
+  return foldSlices([...byPerson.values()], 5);
+});
+const receivablesTotal = computed(() => receivablesByPerson.value.reduce((s, r) => s + r.value, 0));
+const receivablesByPersonSeries = computed(() => [{ name: "Falta receber", data: receivablesByPerson.value.map((r) => Math.round(r.value * 100) / 100) }]);
+const receivablesByPersonOptions = computed(() => rankingOptions(
+  receivablesByPerson.value.map((r) => r.name),
+  receivablesByPerson.value.map((r, i) => (r.isRest ? OTHER_COLOR : SERIES_COLORS[i % SERIES_COLORS.length])),
+));
+
+const receivedByMonth = computed(() => {
+  const buckets = emptyBuckets();
+  receivablesRows.value.forEach((r: any) => (r.receivable_payments || []).forEach((p: any) => {
+    const key = String(p.received_at).slice(0, 7);
+    if (key in buckets) buckets[key] += Number(p.amount);
+  }));
+  return monthBuckets.value.keys.map((k) => Math.round(buckets[k] * 100) / 100);
+});
+const receivedMonthTotal = computed(() => receivedByMonth.value[receivedByMonth.value.length - 1] ?? 0);
+const receivedByMonthSeries = computed(() => [{ name: "Recebido", data: receivedByMonth.value }]);
+const receivedByMonthOptions = computed(() => monthColumnsOptions([SERIES_COLORS[2]]));
+
+// ============================================================================
 // Carrega os dados da aba na primeira vez que ela é aberta (cada seção tem
 // seu flag "loaded" pra não refazer a mesma query ao voltar para a aba).
 // ============================================================================
@@ -1262,6 +1442,10 @@ const loadSection = (section: Section) => {
     fetchBudgetsCharts();
   } else if (section === "tags" || section === "categories") {
     fetchSixMonthTx();
+  } else if (section === "debts") {
+    fetchDebts();
+  } else if (section === "receivables") {
+    fetchReceivables();
   }
 };
 

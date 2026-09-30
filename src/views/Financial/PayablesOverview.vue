@@ -37,6 +37,16 @@
             </div>
           </div>
 
+          <ChartCard
+            title="Evolução das dívidas por tipo"
+            :subtitle="`hoje ${formatBRL(totals.remaining)}`"
+            :empty="!chartPayables.length"
+            empty-message="Sem dados para o gráfico."
+          >
+            <DebtEvolutionChart :payables="chartPayables" :today="todayIso()" />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Previsão considera os itens pagos em dia daqui para frente; os já vencidos continuam em aberto. Financiamento aparece a partir da data do saldo informado.</p>
+          </ChartCard>
+
           <!-- Filtro por tipo -->
           <div v-if="kindFilters.length > 1" class="flex flex-wrap gap-2" role="group" aria-label="Filtrar por tipo">
             <button
@@ -224,6 +234,10 @@ import PayableFormModal from '@/components/payables/PayableFormModal.vue';
 import PayablePaymentModal from '@/components/payables/PayablePaymentModal.vue';
 import ExtraAmortizationModal from '@/components/payables/ExtraAmortizationModal.vue';
 import AnnualSummaryModal from '@/components/payables/AnnualSummaryModal.vue';
+import DebtEvolutionChart from '@/components/payables/DebtEvolutionChart.vue';
+import ChartCard from '@/components/common/ChartCard.vue';
+import { loadChartPayables } from '@/components/payables/chartData';
+import type { ChartPayable } from '@/utils/payableCharts';
 import type { Option, PayableCard, PayableRow } from '@/components/payables/types';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -253,6 +267,7 @@ const loading = ref(true);
 const saving = ref(false);
 const payables = ref<PayableRow[]>([]);
 const balances = ref<Record<string, number>>({});
+const chartPayables = ref<ChartPayable[]>([]);
 const accounts = ref<Option[]>([]);
 const categories = ref<CategoryRow[]>([]);
 const expanded = ref(new Set<string>());
@@ -286,6 +301,14 @@ const load = async () => {
       else next[financed[idx].id] = Number(r.data) || 0;
     });
     balances.value = next;
+
+    // Gráfico: falha não derruba a tela.
+    try {
+      chartPayables.value = await loadChartPayables(currentWorkspace.value.id);
+    } catch (chartErr) {
+      console.error('Erro ao carregar dados do gráfico de dívidas:', chartErr);
+      chartPayables.value = [];
+    }
   } catch (err) {
     console.error('Erro ao carregar a pagar:', err);
     showError('Não foi possível carregar o a pagar.');
