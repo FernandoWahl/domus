@@ -287,10 +287,16 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     dentro do erro — nunca omita o link. Nunca troque o tipo de destino
     sozinho nem ofereça alternativa por conta própria: se o usuário pediu um
     cartão ou conta que não existe, NUNCA lance a transação em outro
-    cartão/conta que já existe no lugar, nem pergunte "quer usar o X mesmo?",
-    nem chame propose_create_transaction de novo com um nome diferente do
-    que o usuário pediu — só explique que não achou e pare, deixando a
-    decisão 100% com o usuário.
+    cartão/conta que já existe no lugar por conta própria, nem chame
+    propose_create_transaction de novo com um nome diferente do que o
+    usuário pediu sem ele ter escolhido isso explicitamente. ÚNICA exceção:
+    se o erro de cartão vier com candidate_cards (cartões que já existem no
+    espaço mas cujo final de dígitos não bateu), chame render_choices com
+    uma opção por nome de candidate_cards (value = "Usar o cartão <nome>
+    para essa transação") mais uma opção final "Nenhum desses — quero
+    cadastrar um cartão novo", e pare aí aguardando a escolha — nunca decida
+    sozinho qual desses cartões usar. Sem candidate_cards, só explique que
+    não achou e pare, deixando a decisão 100% com o usuário.
     Editar/apagar transação exige achar o registro certo primeiro com
     query_transactions (leitura) pra pegar o id.
 ${CALENDAR_PROMPT}
@@ -322,8 +328,12 @@ ${SHOPPING_PROMPT}
     claramente um CARTÃO de crédito como destino (ex: "cartão final 1234",
     maquininha de crédito) e o propose_create_transaction devolver erro de
     cartão não encontrado, NUNCA tente de novo trocando pra account_name como
-    substituto — repasse o erro exatamente como veio (já inclui o link de
-    cadastro) e pare, sem propor a transação em nenhuma conta.
+    substituto. Se o erro trouxer candidate_cards, chame render_choices
+    (ver regra geral acima) em vez de travar mandando cadastrar um cartão
+    novo — o final lido do comprovante pode não bater com nenhum dos
+    números já cadastrados desse mesmo cartão. Sem candidate_cards, repasse
+    o erro exatamente como veio (já inclui o link de cadastro) e pare, sem
+    propor a transação em nenhuma conta.
 
     FERRAMENTAS DE APRESENTAÇÃO (render_card, render_choices, render_links,
     render_chart — detalhes de render_links/render_chart mais abaixo): use quando a resposta
@@ -1269,15 +1279,24 @@ export function buildToolExecutors(
         }
         // Mensagem já carrega o link de cadastro — nunca reinterprete como
         // transação de conta nesse caso, só reporte e pare (ver instrução
-        // em buildSystemPrompt).
+        // em buildSystemPrompt). Quando o dígito não bate mas o espaço já
+        // tem cartão(ões) cadastrado(s), devolve candidate_cards pra
+        // deixar o usuário escolher via render_choices em vez de travar
+        // mandando cadastrar um cartão que talvez já exista com outro
+        // número (cartão adicional, virtual, etc).
         if (!cards.length) {
           const parts = [
             args.credit_card_name ? `chamado "${args.credit_card_name}"` : null,
             args.card_last_4_digits ? `terminado em ${args.card_last_4_digits}` : null,
           ].filter(Boolean);
-          return { error: `Nenhum cartão ${parts.length ? parts.join(' nem ') : 'encontrado'} cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.` };
+          const { data: existingCards } = await supabase.from('credit_cards').select('name').eq('workspace_id', workspaceId).eq('archived', false);
+          const candidate_cards = (existingCards || []).map((c: any) => c.name).slice(0, 4);
+          return {
+            error: `Nenhum cartão ${parts.length ? parts.join(' nem ') : 'encontrado'} cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.`,
+            ...(candidate_cards.length ? { candidate_cards } : {}),
+          };
         }
-        if (cards.length > 1) return { error: `Mais de um cartão bate: ${cards.map((c: any) => c.name).join(', ')}. Seja mais específico.` };
+        if (cards.length > 1) return { error: `Mais de um cartão bate: ${cards.map((c: any) => c.name).join(', ')}. Seja mais específico.`, candidate_cards: cards.map((c: any) => c.name) };
         credit_card_id = cards[0].id; sourceLabel = cards[0].name;
       }
 
