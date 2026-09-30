@@ -27,7 +27,11 @@ function ilikeToRegExp(pattern: string): RegExp {
   return new RegExp(`^${source}$`, 'is')
 }
 
-export function makeFakeSupabase(tables: Record<string, Row[]>) {
+// rpcResponses: função opcional por nome de RPC — recebe os args e devolve
+// { data, error }. RPC sem entrada no mapa continua devolvendo data: null
+// (comportamento de sempre); usado pra testar lógica que lê o retorno de uma
+// RPC real (compute_invoice_period_for_card, recurrence_occurrence_date...).
+export function makeFakeSupabase(tables: Record<string, Row[]>, rpcResponses: Record<string, (args?: any) => { data: any; error: any }> = {}) {
   const calls: FakeCall[] = []
 
   function rowMatches(row: Row, filters: Record<string, any>) {
@@ -154,7 +158,7 @@ export function makeFakeSupabase(tables: Record<string, Row[]>) {
     from: (table: string) => builder(table),
     rpc: async (name: string, args?: any) => {
       rpcCalls.push({ name, args })
-      return { data: null, error: null }
+      return rpcResponses[name] ? rpcResponses[name](args) : { data: null, error: null }
     },
     calls,
     rpcCalls,

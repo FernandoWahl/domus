@@ -7,7 +7,7 @@
 // Rodar: deno test supabase/functions/_shared/cato-core.test.ts
 
 import { assertEquals, assertRejects } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
-import { buildCommitHandlers, canMergeIntoLote, parseUnitPrice, purchaseTimestamps } from './cato-core.ts'
+import { buildCommitHandlers, buildToolExecutors, canMergeIntoLote, parseUnitPrice, purchaseTimestamps } from './cato-core.ts'
 import { makeFakeSupabase } from './test-utils/fake-supabase.ts'
 
 const WORKSPACE_A = 'workspace-a'
@@ -388,4 +388,106 @@ Deno.test('create_installment_purchase chama create_recurrence com o payload cer
     amount: 108.49, value_mode: 'parcel', first_date: '2026-09-30', start_number: 1, total_count: 3, done: true,
   })
   assertEquals(msg.includes('3 parcelas'), true, msg)
+})
+
+// ---- Fatura mostrada/confirmada antes de lançar (achado real: 2 parcelas
+// caindo na mesma fatura por causa de âncora perto da borda do fechamento) ----
+
+Deno.test('create_transaction com invoice_month/invoice_year chama get_or_create_invoice_for_card_period (não a por data)', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A })
+  ;(db as any).invoices = [{ id: 'inv-nov', total_amount: 0 }]
+  const fake = makeFakeSupabase(db, { get_or_create_invoice_for_card_period: () => ({ data: 'inv-nov', error: null }) })
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.create_transaction({
+    type: 'expense', amount: 10, date: '2026-09-30', merchant_name: 'X',
+    credit_card_id: 'card-a', invoice_month: 11, invoice_year: 2026,
+  })
+
+  assertEquals(fake.rpcCalls.some((c) => c.name === 'get_or_create_invoice_for_card_period' && c.args.p_month === 11 && c.args.p_year === 2026), true)
+  assertEquals(fake.rpcCalls.some((c) => c.name === 'get_or_create_invoice_for_card'), false)
+})
+
+Deno.test('create_transaction sem invoice_month/invoice_year continua calculando pela data (comportamento de antes)', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A)
+
+  await handlers.create_transaction({ type: 'expense', amount: 10, date: '2026-09-30', merchant_name: 'X', credit_card_id: 'card-a' })
+
+  assertEquals(fake.rpcCalls.some((c) => c.name === 'get_or_create_invoice_for_card'), true)
+  assertEquals(fake.rpcCalls.some((c) => c.name === 'get_or_create_invoice_for_card_period'), false)
+})
+
+// Simula compute_invoice_period_for_card devolvendo Nov/2026 pra qualquer data
+// dentro do "mês calendário 9" e Dez/2026 pro mês 10 — o suficiente pra testar
+// a prévia sem reimplementar o cálculo de fechamento aqui.
+const periodRpc = (byMonth: Record<number, { m: number; y: number }>) => (args: any) => {
+  const month = Number(String(args.p_date ?? args.p_anchor).slice(5, 7))
+  const hit = byMonth[month]
+  return { data: hit ? { out_month: hit.m, out_year: hit.y } : null, error: null }
+}
+
+Deno.test('propose_create_transaction: cartão mostra a fatura no resumo e no card', async () => {
+  const db = seedDb()
+  ;(db.credit_cards as any[]).push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão A', archived: false })
+  ;(db as any).invoices = [{ id: 'inv-nov', credit_card_id: 'card-a', month: 11, year: 2026, due_date: '2026-11-05', status: 'open' }]
+  const fake = makeFakeSupabase(db, { compute_invoice_period_for_card: periodRpc({ 9: { m: 11, y: 2026 } }) })
+  const executors = buildToolExecutors(fake, WORKSPACE_A, null)
+
+  const result = await executors.propose_create_transaction({
+    type: 'expense', amount: 50, date: '2026-09-30', merchant_name: 'Loja', credit_card_name: 'Cartão A',
+  })
+
+  assertEquals(result.payload.invoice_month, 11)
+  assertEquals(result.payload.invoice_year, 2026)
+  assertEquals(result.summary.includes('nov/2026'), true, result.summary)
+  assertEquals(result.card.items.some((i: any) => i.label === 'Fatura' && i.value.includes('nov/2026')), true)
+})
+
+Deno.test('propose_create_installment_purchase: avisa quando 2 parcelas seguidas caem na mesma fatura (caso real de hoje)', async () => {
+  const db = seedDb()
+  ;(db.credit_cards as any[]).push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão A', archived: false })
+  const fake = makeFakeSupabase(db, {
+    // 3 parcelas mensais a partir de 09-30: k=0→09-30, k=1→10-30, k=2→11-30.
+    recurrence_occurrence_date: (args: any) => {
+      const [y, m, d] = String(args.p_anchor).split('-').map(Number)
+      const idx = (m - 1) + Number(args.p_k)
+      return { data: `${y + Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, error: null }
+    },
+    // Reproduz o bug real: 09-30 e 10-30 caem as duas em novembro; 11-30 pula pra janeiro.
+    compute_invoice_period_for_card: periodRpc({ 9: { m: 11, y: 2026 }, 10: { m: 11, y: 2026 }, 11: { m: 1, y: 2027 } }),
+  })
+  const executors = buildToolExecutors(fake, WORKSPACE_A, null)
+
+  const result = await executors.propose_create_installment_purchase({
+    type: 'expense', amount: 108.49, total_count: 3, first_date: '2026-09-30', merchant_name: 'PET LOVE', credit_card_name: 'Cartão A',
+  })
+
+  assertEquals(result.summary.includes('⚠️'), true, result.summary)
+  assertEquals(result.summary.includes('mesma fatura'), true, result.summary)
+  assertEquals(result.card.items.some((i: any) => i.label === 'Atenção'), true)
+})
+
+Deno.test('propose_create_installment_purchase: sem aviso quando cada parcela cai numa fatura diferente', async () => {
+  const db = seedDb()
+  ;(db.credit_cards as any[]).push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão A', archived: false })
+  const fake = makeFakeSupabase(db, {
+    recurrence_occurrence_date: (args: any) => {
+      const [y, m, d] = String(args.p_anchor).split('-').map(Number)
+      const idx = (m - 1) + Number(args.p_k)
+      return { data: `${y + Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, error: null }
+    },
+    compute_invoice_period_for_card: periodRpc({ 9: { m: 11, y: 2026 }, 10: { m: 12, y: 2026 }, 11: { m: 1, y: 2027 } }),
+  })
+  const executors = buildToolExecutors(fake, WORKSPACE_A, null)
+
+  const result = await executors.propose_create_installment_purchase({
+    type: 'expense', amount: 108.49, total_count: 3, first_date: '2026-09-15', merchant_name: 'PET LOVE', credit_card_name: 'Cartão A',
+  })
+
+  assertEquals(result.summary.includes('⚠️'), false, result.summary)
+  assertEquals(result.card.items.some((i: any) => i.label === 'Faturas' && i.value.includes('nov/2026') && i.value.includes('dez/2026') && i.value.includes('jan/2027')), true)
 })
