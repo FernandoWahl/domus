@@ -50,6 +50,9 @@ export const HELP_TEXT = [
   '⏳ <code>/vencendo [dias]</code> — itens vencendo (padrão 7 dias)',
   '📉 <code>/faltando</code> — itens abaixo do estoque mínimo',
   '🏷️ <code>/categorias [tipo]</code> — lista categorias',
+  '📄 <code>/dividas</code> — dívidas em aberto (A Pagar)',
+  '🤝 <code>/areceber</code> — o que falta receber de volta',
+  '🧩 <code>/parcelas</code> — parcelamentos de cartão em aberto',
   '⚙️ <code>/status</code> — diagnóstico rápido dessa casa',
   '❓ <code>/ajuda</code> — essa lista',
   DIVIDER,
@@ -206,6 +209,102 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
     if (!categories.length) return '🏷️ Nenhuma categoria encontrada.'
     const typeIcon: Record<string, string> = { income: '🟢', expense: '🔴', estoque: '📦', both: '🔁' }
     return card('🏷️', 'Categorias', categories.map((c: any) => `${typeIcon[c.type] || '🏷️'} ${escapeHtml(c.name)} <i>(${c.type})</i>`))
+  },
+
+  dividas: async ({ supabase, workspaceId }) => {
+    const { data, error } = await supabase
+      .from('payable_items')
+      .select('id, description, amount, due_date, payables!inner(creditor, closed_at)')
+      .eq('workspace_id', workspaceId)
+      .is('payables.closed_at', null)
+      .order('due_date', { ascending: true, nullsFirst: false })
+    if (error) return `⚠️ Erro ao buscar dívidas: ${escapeHtml(error.message)}`
+
+    const ids = (data || []).map((i: any) => i.id)
+    const { data: payments, error: paymentsError } = ids.length
+      ? await supabase.from('payable_payments').select('payable_item_id').in('payable_item_id', ids)
+      : { data: [], error: null }
+    if (paymentsError) return `⚠️ Erro ao buscar dívidas: ${escapeHtml(paymentsError.message)}`
+    const paidIds = new Set((payments || []).map((p: any) => p.payable_item_id))
+    const open = (data || []).filter((i: any) => !paidIds.has(i.id))
+    if (!open.length) return '📄 Nenhuma dívida em aberto. 🎉'
+
+    const today = new Date().toISOString().slice(0, 10)
+    const shown = open.slice(0, 15)
+    const lines = shown.map((i: any) => {
+      const overdue = i.due_date && i.due_date < today
+      const venc = i.due_date ? `vence ${dateBR(i.due_date)}${overdue ? ' — VENCIDO' : ''}` : 'sem vencimento'
+      const desc = i.description ? ` — ${escapeHtml(i.description)}` : ''
+      return `${overdue ? '🔴' : '📄'} <b>${escapeHtml(i.payables.creditor)}</b>${desc}: ${currency(i.amount)} — ${venc}`
+    })
+    if (open.length > shown.length) lines.push(`… e mais ${open.length - shown.length} item(ns)`)
+    const total = open.reduce((s: number, i: any) => s + Number(i.amount || 0), 0)
+    return card('📄', 'Dívidas em aberto', [...lines, DIVIDER, `<b>Total: ${currency(total)}</b>`])
+  },
+
+  areceber: async ({ supabase, workspaceId }) => {
+    const { data, error } = await supabase
+      .from('receivables')
+      .select('id, person, description, total_amount, receivable_payments(amount)')
+      .eq('workspace_id', workspaceId)
+      .is('closed_at', null)
+    if (error) return `⚠️ Erro ao buscar a receber: ${escapeHtml(error.message)}`
+
+    const open = (data || [])
+      .map((r: any) => {
+        const paid = (r.receivable_payments || []).reduce((s: number, p: any) => s + Number(p.amount || 0), 0)
+        return { ...r, remaining: Number(r.total_amount) - paid }
+      })
+      .filter((r: any) => r.remaining > 0.004)
+    if (!open.length) return '🤝 Nada a receber em aberto no momento. 🎉'
+
+    const lines = open.map((r: any) => {
+      const desc = r.description ? ` — ${escapeHtml(r.description)}` : ''
+      return `🤝 <b>${escapeHtml(r.person)}</b>${desc}: falta ${currency(r.remaining)} de ${currency(r.total_amount)}`
+    })
+    const total = open.reduce((s: number, r: any) => s + r.remaining, 0)
+    return card('🤝', 'A receber', [...lines, DIVIDER, `<b>Total: ${currency(total)}</b>`])
+  },
+
+  parcelas: async ({ supabase, workspaceId }) => {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('installment_group_id, installment_number, installment_total, amount, merchant_name, invoices!inner(month, year, status), credit_cards(name)')
+      .eq('workspace_id', workspaceId)
+      .eq('type', 'expense')
+      .not('credit_card_id', 'is', null)
+      .gt('installment_total', 1)
+      .neq('invoices.status', 'paid')
+    if (error) return `⚠️ Erro ao buscar parcelas: ${escapeHtml(error.message)}`
+    if (!data?.length) return '🧩 Nenhuma parcela em aberto.'
+
+    const monthAbbr = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+    const periodIdx = (m: number, y: number) => y * 12 + m
+    type Group = { merchant: string; card: string; total: number; remainingCount: number; remainingAmount: number; nextMonth: number; nextYear: number }
+    const groups = new Map<string, Group>()
+    for (const t of data as any[]) {
+      const key = t.installment_group_id || `${t.merchant_name}:${t.installment_total}`
+      const g = groups.get(key)
+      const idx = periodIdx(t.invoices.month, t.invoices.year)
+      if (!g) {
+        groups.set(key, {
+          merchant: t.merchant_name, card: t.credit_cards?.name || '',
+          total: t.installment_total, remainingCount: 1, remainingAmount: Number(t.amount),
+          nextMonth: t.invoices.month, nextYear: t.invoices.year,
+        })
+      } else {
+        g.remainingCount++
+        g.remainingAmount += Number(t.amount)
+        if (idx < periodIdx(g.nextMonth, g.nextYear)) { g.nextMonth = t.invoices.month; g.nextYear = t.invoices.year }
+      }
+    }
+    const sorted = [...groups.values()].sort((a, b) => periodIdx(a.nextMonth, a.nextYear) - periodIdx(b.nextMonth, b.nextYear))
+    const lines = sorted.map((g) => {
+      const cardInfo = g.card ? ` [${escapeHtml(g.card)}]` : ''
+      return `🧩 <b>${escapeHtml(g.merchant)}</b>${cardInfo}: faltam ${g.remainingCount}/${g.total} — ${currency(g.remainingAmount)} restante, próxima ${monthAbbr[g.nextMonth - 1]}/${g.nextYear}`
+    })
+    const total = sorted.reduce((s, g) => s + g.remainingAmount, 0)
+    return card('🧩', 'Parcelamentos em aberto', [...lines, DIVIDER, `<b>Total restante: ${currency(total)}</b>`])
   },
 
   status: async ({ supabase, workspaceId }) => {
