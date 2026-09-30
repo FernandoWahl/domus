@@ -119,7 +119,7 @@
 
       <!-- Lista de cartões -->
       <div v-else-if="filteredCards.length > 0">
-        <div v-if="mainListCards.length" class="hidden grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
+        <div v-if="mainListCards.length" class="hidden grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_13rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
           <span></span><span>Cartão</span><span>Fatura</span><span>Limite</span><span class="text-right">Valor da fatura</span><span></span>
         </div>
         <div
@@ -128,7 +128,7 @@
           role="button"
           tabindex="0"
           :aria-label="`Detalhes de ${card.name}`"
-          class="grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_8.5rem] lg:gap-4"
+          class="grid cursor-pointer grid-cols-[3.25rem_1fr_auto] items-center gap-x-3 gap-y-2 border-b border-gray-100 px-1 py-3.5 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[3.25rem_1.4fr_1.2fr_1.1fr_9.5rem_13rem] lg:gap-4"
           @click="openViewModal(card)"
           @keydown.enter="openViewModal(card)"
         >
@@ -209,11 +209,11 @@
             </span>
           </span>
 
-          <span class="col-span-3 flex justify-end gap-1 lg:col-span-1" @click.stop>
+          <span class="col-span-3 flex items-center justify-end gap-1.5 lg:col-span-1" @click.stop>
             <button v-role="'finance'"
               v-if="!card.archived && !isBenefitCard(card) && invoiceStatusOf(card) !== 'paid' && (card.invoices?.[0]?.total_amount || 0) > 0"
               type="button"
-              class="inline-flex items-center gap-2 h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors justify-center"
+              class="inline-flex shrink-0 items-center gap-2 h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors justify-center"
               :class="invoiceStatusOf(card) === 'closed'
                 ? 'bg-brand-500 text-gray-900 hover:bg-brand-600'
                 : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800'"
@@ -227,7 +227,7 @@
               type="button"
               title="Fatura"
               aria-label="Fatura"
-              class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-500 hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
               @click="goToStatement(card)"
             >
               <VIcon name="fa-file-alt" class="w-4 h-4" />
@@ -1074,22 +1074,49 @@ const deleteFromViewModal = () => {
 
 const selectedMonth = ref(new Date());
 
-// Fatura atual (a que recebe compra feita hoje) do cartão principal — ou do
-// primeiro cartão comum. É onde a tela abre e o alvo do botão "Atual".
+// Fatura atual da tela = a mais antiga ainda não paga de algum cartão comum
+// (até a fatura que recebe compra de hoje em cada cartão). Só avança pro mês
+// seguinte quando todos os cartões fecharam e pagaram aquele mês — senão, em
+// 30/09, a fatura de outubro fechada e a pagar sumia da tela. Sem nada
+// pendente, vale a fatura de hoje do cartão principal. Alvo do botão "Atual".
 const currentPeriod = ref<InvoicePeriod | null>(null);
+const periodKey = (p: InvoicePeriod) => p.year * 12 + p.month;
 const resolveCurrentPeriod = async () => {
   if (!currentWorkspace.value) return;
-  const { data } = await supabase
+  const { data: cards } = await supabase
     .from('credit_cards')
     .select('id')
     .eq('workspace_id', currentWorkspace.value.id)
     .eq('archived', false)
     .or('card_type.is.null,card_type.neq.benefit')
     .order('is_main', { ascending: false })
-    .order('name', { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  currentPeriod.value = data ? await currentInvoicePeriod(data.id) : null;
+    .order('name', { ascending: true });
+  if (!cards?.length) {
+    currentPeriod.value = null;
+    return;
+  }
+
+  const todayPeriods = await Promise.all(cards.map((c) => currentInvoicePeriod(c.id)));
+  const todayByCard = new Map(cards.map((c, i) => [c.id, todayPeriods[i]]));
+
+  const { data: pending, error } = await supabase
+    .from('invoices')
+    .select('credit_card_id, month, year')
+    .in('credit_card_id', cards.map((c) => c.id))
+    .neq('status', 'paid')
+    .gt('total_amount', 0.005);
+  if (error) console.error('Erro ao buscar faturas pendentes:', error.message);
+
+  const oldestPending = (pending ?? [])
+    .filter((inv) => {
+      const today = todayByCard.get(inv.credit_card_id);
+      return !today || periodKey(inv) <= periodKey(today);
+    })
+    .sort((a, b) => periodKey(a) - periodKey(b))[0];
+
+  currentPeriod.value = oldestPending
+    ? { month: oldestPending.month, year: oldestPending.year }
+    : todayPeriods[0];
 };
 const samePeriod = (d: Date, p: InvoicePeriod | null) => !!p && d.getMonth() + 1 === p.month && d.getFullYear() === p.year;
 const selectedPeriodLabel = computed(() => invoicePeriodLabel({ month: selectedMonth.value.getMonth() + 1, year: selectedMonth.value.getFullYear() }));
