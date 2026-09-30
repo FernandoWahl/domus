@@ -50,6 +50,34 @@
           </Button>
         </div>
 
+        <!-- Fim de semana / feriado (só série de conta) -->
+        <div
+          v-if="!series.credit_card_id"
+          class="flex flex-col gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-gray-900 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-gray-900 dark:text-white">Se cair em fim de semana ou feriado</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400">Vale para as ocorrências pendentes e as próximas. Feriados nacionais.</p>
+          </div>
+          <div v-role="'finance'" role="radiogroup" aria-label="Se cair em fim de semana ou feriado" class="grid grid-cols-3 gap-1.5">
+            <button
+              v-for="option in BUSINESS_DAY_OPTIONS"
+              :key="option.value"
+              type="button"
+              role="radio"
+              :aria-checked="series.business_day_rule === option.value"
+              :disabled="savingRule"
+              class="h-9 rounded-lg border px-3 text-xs transition-colors disabled:opacity-50 sm:text-sm"
+              :class="series.business_day_rule === option.value
+                ? 'border-brand-500 bg-brand-500/10 font-semibold text-brand-600 dark:text-brand-400'
+                : 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'"
+              @click="changeBusinessDayRule(option.value)"
+            >
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
         <!-- Barra de seleção -->
         <div
           v-if="selectedIds.length"
@@ -177,7 +205,7 @@ import Button from '@/components/ui/Button.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
-import { formatDateBR, occurrenceLabel, periodDescription, type RecurrencePeriod } from '@/utils/recurrence';
+import { BUSINESS_DAY_OPTIONS, formatDateBR, occurrenceLabel, periodDescription, type BusinessDayRule, type RecurrencePeriod } from '@/utils/recurrence';
 
 interface Series {
   id: string;
@@ -191,6 +219,7 @@ interface Series {
   active: boolean;
   ended_at: string | null;
   credit_card_id: string | null;
+  business_day_rule: BusinessDayRule;
   accounts: { name: string } | null;
   destination: { name: string } | null;
   credit_cards: { name: string } | null;
@@ -234,7 +263,7 @@ const load = async () => {
     const [{ data: info, error: infoError }, { data: txs, error: txError }] = await Promise.all([
       supabase
         .from('recurrences')
-        .select('id, kind, type, merchant_name, period, interval_days, start_number, total_count, active, ended_at, credit_card_id, accounts!recurrences_account_id_fkey(name), destination:accounts!recurrences_destination_account_id_fkey(name), credit_cards(name), categories:category_resolved(name)')
+        .select('id, kind, type, merchant_name, period, interval_days, start_number, total_count, active, ended_at, credit_card_id, business_day_rule, accounts!recurrences_account_id_fkey(name), destination:accounts!recurrences_destination_account_id_fkey(name), credit_cards(name), categories:category_resolved(name)')
         .eq('id', id)
         .maybeSingle(),
       supabase
@@ -257,6 +286,27 @@ const load = async () => {
 };
 
 watch(() => route.params.id, load, { immediate: true });
+
+// Fim de semana/feriado: trocar a regra remarca as ocorrências pendentes
+// (set_recurrence_business_day_rule). Cartão não tem essa opção.
+const savingRule = ref(false);
+const changeBusinessDayRule = async (rule: BusinessDayRule) => {
+  const s = series.value;
+  if (!s || s.credit_card_id || rule === s.business_day_rule) return;
+  savingRule.value = true;
+  try {
+    const { data, error } = await supabase.rpc('set_recurrence_business_day_rule', { p_recurrence_id: s.id, p_rule: rule });
+    if (error) throw error;
+    const moved = Number(data) || 0;
+    success(moved ? `Regra salva · ${moved} ${moved === 1 ? 'data pendente ajustada' : 'datas pendentes ajustadas'}.` : 'Regra salva.');
+    await load();
+  } catch (err) {
+    console.error('Erro ao salvar a regra de dia útil:', err);
+    showError('Não foi possível salvar a regra de dia útil.');
+  } finally {
+    savingRule.value = false;
+  }
+};
 
 const isClosed = (row: Row) => !!row.invoices && row.invoices.status !== 'open';
 

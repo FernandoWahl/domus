@@ -6,6 +6,9 @@
 export type RecurrenceKind = 'none' | 'fixed' | 'installment';
 export type RecurrencePeriod = 'monthly' | 'daily' | 'weekly' | 'quarterly' | 'yearly' | 'custom';
 export type RecurrenceValueMode = 'total' | 'parcel';
+// Fim de semana/feriado: mantém, dia útil anterior ou próximo dia útil
+// (adjust_business_day em 20260930030000_recurrence_business_day.sql).
+export type BusinessDayRule = 'none' | 'previous' | 'next';
 
 export interface RecurrenceValue {
   kind: RecurrenceKind;
@@ -14,6 +17,7 @@ export interface RecurrenceValue {
   period: RecurrencePeriod;
   intervalDays: number;
   valueMode: RecurrenceValueMode;
+  businessDayRule: BusinessDayRule;
 }
 
 export const MAX_OCCURRENCES = 120;
@@ -25,7 +29,31 @@ export const defaultRecurrence = (): RecurrenceValue => ({
   period: 'monthly',
   intervalDays: 2,
   valueMode: 'total',
+  businessDayRule: 'none',
 });
+
+export const BUSINESS_DAY_OPTIONS: { value: BusinessDayRule; label: string }[] = [
+  { value: 'none', label: 'Manter a data' },
+  { value: 'previous', label: 'Dia útil anterior' },
+  { value: 'next', label: 'Próximo dia útil' },
+];
+
+// Mesmo critério de is_business_day no banco: sábado, domingo e feriado
+// nacional (holidays) não são dia útil.
+export const isBusinessDay = (iso: string, holidays: ReadonlySet<string>): boolean => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return dow !== 0 && dow !== 6 && !holidays.has(iso);
+};
+
+export const adjustBusinessDay = (iso: string, rule: BusinessDayRule, holidays: ReadonlySet<string>): string => {
+  if (rule === 'none') return iso;
+  let date = iso;
+  for (let guard = 0; guard < 10 && !isBusinessDay(date, holidays); guard++) {
+    date = addDays(date, rule === 'previous' ? -1 : 1);
+  }
+  return date;
+};
 
 export const PERIOD_OPTIONS: { value: RecurrencePeriod; label: string; adjective: string }[] = [
   { value: 'monthly', label: 'Mensal', adjective: 'mensal' },
@@ -88,17 +116,21 @@ export const plannedOccurrences = (
   amount: number,
   firstDate: string,
   today: string,
+  // Feriados nacionais (useHolidays) — só usados quando há regra de dia útil.
+  holidays: ReadonlySet<string> = new Set(),
 ): PlannedOccurrence[] => {
   if (!firstDate || !amount || value.kind === 'none') return [];
   const cents = Math.round(Math.abs(amount) * 100);
+  const rule = value.businessDayRule ?? 'none';
+  const shift = (date: string) => adjustBusinessDay(date, rule, holidays);
 
   if (value.kind === 'fixed') {
-    const list: PlannedOccurrence[] = [{ number: 1, total: null, date: firstDate, amount: cents / 100 }];
+    const list: PlannedOccurrence[] = [{ number: 1, total: null, date: shift(firstDate), amount: cents / 100 }];
     const limit = addMonths(today, 1);
     for (let k = 1; k < 240; k++) {
       const date = addMonths(firstDate, k);
       if (date > limit) break;
-      list.push({ number: k + 1, total: null, date, amount: cents / 100 });
+      list.push({ number: k + 1, total: null, date: shift(date), amount: cents / 100 });
     }
     return list;
   }
@@ -112,7 +144,7 @@ export const plannedOccurrences = (
     list.push({
       number: n,
       total,
-      date: occurrenceDate(firstDate, value.period, value.intervalDays, n - start),
+      date: shift(occurrenceDate(firstDate, value.period, value.intervalDays, n - start)),
       amount: (base + (n === start ? remainder : 0)) / 100,
     });
   }

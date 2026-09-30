@@ -74,6 +74,28 @@
       </p>
     </div>
 
+    <!-- Fim de semana / feriado (conta; cartão segue a data da compra) -->
+    <div v-if="!isCard && modelValue.kind !== 'none'" class="space-y-2">
+      <p class="text-xs font-medium text-gray-700 dark:text-gray-300">Se cair em fim de semana ou feriado</p>
+      <div role="radiogroup" aria-label="Se cair em fim de semana ou feriado" class="grid grid-cols-3 gap-1.5">
+        <button
+          v-for="option in BUSINESS_DAY_OPTIONS"
+          :key="option.value"
+          type="button"
+          role="radio"
+          :aria-checked="(modelValue.businessDayRule ?? 'none') === option.value"
+          class="h-9 rounded-lg border text-xs transition-colors sm:text-sm"
+          :class="(modelValue.businessDayRule ?? 'none') === option.value
+            ? 'border-brand-500 bg-brand-500/10 font-semibold text-brand-600 dark:text-brand-400'
+            : 'border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'"
+          @click="update({ businessDayRule: option.value })"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <p class="text-xs text-gray-500 dark:text-gray-400">Receita (salário): dia útil anterior. Conta a pagar: próximo dia útil. Considera feriados nacionais.</p>
+    </div>
+
     <RecurrenceConfigModal
       :show="configOpen"
       :model-value="modelValue"
@@ -92,6 +114,7 @@ import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { computed, ref } from 'vue';
 import RecurrenceConfigModal from '@/components/financial/RecurrenceConfigModal.vue';
 import {
+  BUSINESS_DAY_OPTIONS,
   formatDateBR,
   periodDescription,
   plannedOccurrences,
@@ -99,6 +122,7 @@ import {
   type RecurrenceValue,
   type RecurrenceValueMode,
 } from '@/utils/recurrence';
+import { useHolidays } from '@/composables/useHolidays';
 
 const props = defineProps<{
   modelValue: RecurrenceValue;
@@ -137,7 +161,16 @@ const pick = (kind: RecurrenceKind) => {
 
 const today = () => new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-');
 
-const planned = computed(() => plannedOccurrences(props.modelValue, props.amount, props.firstDate, today()));
+const { holidays } = useHolidays();
+
+// Cartão ignora a regra de dia útil (a data da compra decide a fatura).
+const planned = computed(() => plannedOccurrences(
+  props.isCard ? { ...props.modelValue, businessDayRule: 'none' } : props.modelValue,
+  props.amount,
+  props.firstDate,
+  today(),
+  holidays.value,
+));
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
 

@@ -886,6 +886,16 @@ const createRecurrence = async (workspaceId: string) => {
         if (launchError) throw launchError;
     }
 
+    // Dia útil (só conta): grava a regra e remarca as ocorrências já criadas.
+    const businessDayRule = recurrence.value.businessDayRule ?? 'none';
+    if (recurrenceId && businessDayRule !== 'none' && paymentMethod.value !== 'credit_card') {
+        const { error: ruleError } = await supabase.rpc('set_recurrence_business_day_rule', {
+            p_recurrence_id: recurrenceId,
+            p_rule: businessDayRule,
+        });
+        if (ruleError) throw ruleError;
+    }
+
     // Comprovante fica na 1ª ocorrência.
     const firstId = transactionIds[0];
     if (firstId && selectedReceiptFile.value && !isTransfer) {
