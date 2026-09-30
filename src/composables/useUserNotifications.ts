@@ -15,7 +15,8 @@ export type NotificationType =
   | 'goal_achieved' | 'goal_deadline'
   | 'estoque_expiring' | 'estoque_low_stock'
   | 'event_reminder' | 'agenda_daily'
-  | 'cashflow_negative';
+  | 'cashflow_negative'
+  | 'calendar_sync_error' | 'receivable_overdue' | 'bank_feed_review';
 
 export interface AppNotification {
   id: string;
@@ -40,7 +41,7 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'subscription_alert', label: 'Alertas de assinatura', description: 'Assinatura sem categoria, ou com valor diferente da última cobrança.' },
   { value: 'budget_warning', label: 'Orçamento se aproximando', description: 'Avisa quando o gasto se aproxima ou estoura o limite do orçamento.', hasThresholdPct: true },
   { value: 'card_limit_warning', label: 'Limite do cartão', description: 'Avisa quando a fatura aberta usa muito do limite do cartão.', hasThresholdPct: true },
-  { value: 'account_low_balance', label: 'Saldo baixo', description: 'Avisa quando o saldo de uma conta fica abaixo do valor definido.', hasThresholdAmount: true },
+  { value: 'account_low_balance', label: 'Saldo baixo', description: 'Avisa quando o saldo de uma conta fica abaixo do valor definido. Só funciona com um valor acima de zero — conta negativa no geral já é coberta por "Saldo das contas no vermelho".', hasThresholdAmount: true },
   { value: 'cashflow_negative', label: 'Saldo das contas no vermelho', description: 'Avisa antes do dia em que o saldo somado de todas as contas fica negativo (contas pendentes, faturas e recorrências).', hasLeadDays: true },
   { value: 'transaction_pending_stale', label: 'Transação pendente há muito tempo', description: 'Lembra de confirmar lançamentos pendentes antigos.', hasStaleDays: true },
   { value: 'transaction_anomaly', label: 'Gasto atípico', description: 'Avisa quando uma despesa foge muito da média da categoria.', hasAnomalyConfig: true },
@@ -50,6 +51,9 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'estoque_low_stock', label: 'Estoque baixo', description: 'Avisa quando um item fica abaixo da quantidade mínima configurada nele.' },
   { value: 'event_reminder', label: 'Lembrete de evento', description: 'Avisa antes de um compromisso da agenda, conforme o lembrete escolhido no evento.' },
   { value: 'agenda_daily', label: 'Resumo do dia', description: 'Às 7h: compromissos do dia e o que vence hoje.' },
+  { value: 'calendar_sync_error', label: 'Google Agenda desconectada', description: 'Avisa quando uma conta do Google Agenda para de sincronizar e precisa ser conectada de novo.' },
+  { value: 'receivable_overdue', label: 'A receber vencido', description: 'Avisa quando uma parcela que alguém te deve vence sem ter sido recebida.' },
+  { value: 'bank_feed_review', label: 'Extrato para revisar', description: 'Às 8h, se chegaram lançamentos novos do banco (ou o banco alterou algum) esperando revisão.' },
 ];
 
 const notifications = ref<AppNotification[]>([]);
@@ -182,6 +186,9 @@ const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   event_reminder: 'fa-calendar-check',
   agenda_daily: 'fa-calendar-day',
   cashflow_negative: 'fa-university',
+  calendar_sync_error: 'fa-calendar-day',
+  receivable_overdue: 'fa-hand-holding-usd',
+  bank_feed_review: 'fa-clipboard-list',
 };
 
 const SEVERITY_COLOR: Record<AppNotification['severity'], string> = {
@@ -230,6 +237,12 @@ const notificationLink = (n: AppNotification): string | null => {
       return '/calendar';
     case 'cashflow_negative':
       return '/dashboard';
+    case 'calendar_sync_error':
+      return '/calendar';
+    case 'receivable_overdue':
+      return '/transactions/receivables';
+    case 'bank_feed_review':
+      return '/transactions/bank-feed';
     default:
       return null;
   }
