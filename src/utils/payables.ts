@@ -10,7 +10,7 @@ export interface PayableItemInput {
   id: string;
   description: string | null;
   amount: number;
-  // Null só no tipo Pessoa: nunca fica vencido.
+  // Null = sem vencimento (qualquer tipo menos financiamento): nunca fica vencido.
   due_date: string | null;
   position: number;
   paid: number;

@@ -5,7 +5,7 @@
 -- 163.213,67 em 10/09/2026, 144 parcelas, seguro 113,15 + taxa 25).
 -- Cobre: geração das parcelas, pagamento com valor real (regenera futuras),
 -- vínculo de lançamento existente, FGTS, amortização extra (prazo/parcela),
--- resumo anual, item sem vencimento só em Pessoa, fluxo de caixa ligado/morto.
+-- resumo anual, item sem vencimento, fluxo de caixa ligado/morto.
 --
 -- Roda dentro de BEGIN … ROLLBACK: nada fica gravado.
 --
@@ -105,7 +105,7 @@ begin
   end;
 end $$;
 
--- ─── Item sem vencimento só em Pessoa ────────────────────────────────────────
+-- ─── Item sem vencimento ─────────────────────────────────────────────────────
 do $$
 declare v_p uuid;
 begin
@@ -113,13 +113,19 @@ begin
     'items', jsonb_build_array(jsonb_build_object('description', 'Empréstimo', 'amount', 2000))));
   perform pg_temp.check('pessoa aceita item sem vencimento',
     exists (select 1 from public.payable_items where payable_id = v_p and due_date is null));
-  begin
-    perform public.save_payable(jsonb_build_object('workspace_id', pg_temp.ctx('ws'), 'creditor', 'Loja', 'kind', 'service',
-      'items', jsonb_build_array(jsonb_build_object('amount', 100))));
-    perform pg_temp.check('outros tipos exigem vencimento', false);
-  exception when others then
-    perform pg_temp.check('outros tipos exigem vencimento', sqlerrm = 'Informe o vencimento de todos os itens', sqlerrm);
-  end;
+  -- Desde a 20260930100000 qualquer tipo aceita (dívida ativa esperando negociação).
+  v_p := public.save_payable(jsonb_build_object('workspace_id', pg_temp.ctx('ws'), 'creditor', 'Prefeitura', 'kind', 'tax',
+    'in_cashflow', true, 'payment_account_id', pg_temp.ctx('acc'),
+    'items', jsonb_build_array(jsonb_build_object('description', 'Dívida ativa', 'amount', 4733.46))));
+  perform pg_temp.check('imposto aceita item sem vencimento',
+    exists (select 1 from public.payable_items where payable_id = v_p and due_date is null));
+  perform pg_temp.check('item sem vencimento fica fora da projeção mesmo no fluxo',
+    not exists (select 1 from jsonb_array_elements(public.get_cashflow_projection(pg_temp.ctx('ws'), 45) -> 'events') e
+                where (e ->> 'amount')::numeric = -4733.46));
+  perform public.generate_review_alerts();
+  perform pg_temp.check('item sem vencimento não gera aviso',
+    not exists (select 1 from public.notifications n join public.payable_items i on i.id = n.related_entity_id
+                where i.payable_id = v_p));
 end $$;
 
 -- ─── Pagamento com valor real do demonstrativo ──────────────────────────────

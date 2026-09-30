@@ -201,7 +201,7 @@
           <div v-for="(it, idx) in form.items" :key="it.key" class="grid grid-cols-[1fr_7rem] gap-2 sm:grid-cols-[1fr_7.5rem_9.5rem_auto]">
             <input v-model="it.description" :aria-label="`Descrição do item ${idx + 1}`" placeholder="Descrição (opcional)" :class="[INPUT, 'col-span-2 sm:col-span-1']" />
             <input v-model.number="it.amount" :aria-label="`Valor do item ${idx + 1}`" type="number" min="0.01" step="0.01" required :class="INPUT" />
-            <input v-model="it.due_date" :aria-label="`Vencimento do item ${idx + 1}`" type="date" :required="form.kind !== 'personal'" :class="INPUT" />
+            <input v-model="it.due_date" :aria-label="`Vencimento do item ${idx + 1}`" type="date" :class="INPUT" />
             <button
               type="button"
               class="col-span-2 inline-flex h-11 items-center justify-center rounded-lg px-3 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 sm:col-span-1 dark:text-red-400 dark:hover:bg-red-500/10"
@@ -211,7 +211,7 @@
             >Remover</button>
             <p v-if="it.paid > 0.005" class="col-span-2 -mt-1 text-xs text-gray-500 sm:col-span-4 dark:text-gray-400">{{ formatBRL(it.paid) }} já pago neste item</p>
           </div>
-          <p v-if="form.kind === 'personal'" class="text-xs text-gray-500 dark:text-gray-400">Sem data combinada? Deixe o vencimento em branco: o item nunca fica vencido.</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Sem data (ex.: dívida esperando negociação)? Deixe o vencimento em branco: o item nunca fica vencido nem entra no fluxo de caixa.</p>
           <Button variant="outline" size="sm" icon="plus" :on-click="addItem">Adicionar item</Button>
         </div>
       </template>
