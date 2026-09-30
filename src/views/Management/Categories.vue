@@ -81,10 +81,42 @@
 
       <!-- Total do mês (o seletor de mês fica no PageBreadcrumb) — sem sentido pra categoria de estoque/objetivo (não
            tem "gasto do mês", é só um dicionário de nome/ícone/cor). -->
-      <div v-if="showSpending" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        <div class="flex items-baseline justify-between gap-3 sm:justify-end">
-          <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Total do mês</span>
-          <span class="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{{ formatCurrency(typeTotal) }}</span>
+      <div v-if="showSpending" class="mb-4 space-y-2">
+        <div class="flex items-baseline justify-between gap-3">
+          <!-- Nome da fatia sob o mouse/foco; clicar abre a categoria. -->
+          <p class="min-w-0 truncate text-sm text-gray-500 dark:text-gray-400" aria-live="polite">
+            <template v-if="hoveredSlice">
+              <span class="font-semibold text-gray-900 dark:text-white">{{ hoveredSlice.label }}</span>
+              · {{ formatCurrency(hoveredSlice.value) }} · {{ hoveredSlice.pctLabel }}
+            </template>
+            <template v-else-if="spendingSlices.length">Passe o mouse na barra para ver a categoria; clique para abrir.</template>
+          </p>
+          <span class="flex shrink-0 items-baseline gap-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Total do mês</span>
+            <span class="text-lg font-semibold text-gray-900 dark:text-white tabular-nums">{{ formatCurrency(typeTotal) }}</span>
+          </span>
+        </div>
+        <div
+          v-if="spendingSlices.length"
+          class="flex h-3 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/[0.06]"
+          role="group"
+          aria-label="Divisão do total do mês por categoria"
+          @mouseleave="hoveredSliceId = null"
+        >
+          <button
+            v-for="slice in spendingSlices"
+            :key="slice.id"
+            type="button"
+            class="h-full border-r border-white last:border-r-0 transition-opacity focus-visible:outline-none dark:border-gray-900"
+            :class="hoveredSliceId && hoveredSliceId !== slice.id ? 'opacity-40' : ''"
+            :style="{ flexGrow: slice.value, flexBasis: 0, minWidth: '4px', background: slice.color }"
+            :title="`${slice.label} · ${formatCurrency(slice.value)} · ${slice.pctLabel}`"
+            :aria-label="`${slice.label}, ${formatCurrency(slice.value)}, ${slice.pctLabel}. Abrir categoria`"
+            @mouseenter="hoveredSliceId = slice.id"
+            @focus="hoveredSliceId = slice.id"
+            @blur="hoveredSliceId = null"
+            @click="router.push(`/categories/${slice.id}`)"
+          ></button>
         </div>
       </div>
 
@@ -514,6 +546,32 @@ const typeTotal = computed(() => {
     .filter(cat => cat.type === typeFilter.value)
     .reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
 });
+
+// Barra do topo: TODA categoria (raiz e sub) do tipo com valor no mês, na
+// mesma base do typeTotal (inclui ocultas), da maior pra menor. Cada fatia
+// leva "Pai › Filha" no rótulo; clicar abre a categoria.
+const spendingSlices = computed(() => {
+  const total = typeTotal.value;
+  if (total <= 0) return [];
+  const byId = new Map(categories.value.map(cat => [cat.id, cat]));
+  return categories.value
+    .filter(cat => cat.type === typeFilter.value && (categorySpending.value[cat.id] || 0) > 0)
+    .map((cat) => {
+      const value = categorySpending.value[cat.id] || 0;
+      const parent = cat.parent_id ? byId.get(cat.parent_id) : null;
+      const pct = (value / total) * 100;
+      return {
+        id: cat.id,
+        label: parent ? `${parent.name} › ${cat.name}` : cat.name,
+        value,
+        color: cat.color || '#6b7280',
+        pctLabel: pct < 1 ? '<1%' : `${Math.round(pct)}%`,
+      };
+    })
+    .sort((a, b) => b.value - a.value);
+});
+const hoveredSliceId = ref<string | null>(null);
+const hoveredSlice = computed(() => spendingSlices.value.find(s => s.id === hoveredSliceId.value) ?? null);
 
 // Busca sem caixa nem acento ("alimentacao" acha "Alimentação").
 const normalizeSearch = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
