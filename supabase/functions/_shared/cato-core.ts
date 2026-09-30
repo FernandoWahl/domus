@@ -316,9 +316,8 @@ ${SHOPPING_PROMPT}
     fora do Domus, ex: comprovante mostra "Parcela 3 de 12"), preencha
     start_number = X pra não recriar as parcelas já pagas. As duas tools de
     cartão devolvem no resumo a fatura (ou, parcelado, uma por parcela) —
-    sempre releia essa linha antes de considerar a proposta pronta; se vier
-    um aviso "⚠️" de fatura colidindo ou pulada, avise a pessoa em vez de só
-    seguir confirmando. O nome do ESTABELECIMENTO é quem vendeu (lojista/CNPJ/CPF
+    sempre releia essa linha antes de considerar a proposta pronta. O nome do
+    ESTABELECIMENTO é quem vendeu (lojista/CNPJ/CPF
     impresso perto de "VIA LOJISTA" ou similar) — NUNCA a marca da maquininha/
     adquirente (Stone, Cielo, Rede, GetNet, PagSeguro, SumUp etc. só processam
     o pagamento, não são o estabelecimento). Se o comprovante mostrar hora
@@ -553,6 +552,8 @@ export function buildToolDefinitions() {
             credit_card_name: { type: 'string', description: 'Nome do cartão de crédito — use EXATAMENTE o nome mencionado (ou lido no comprovante), mesmo que pareça não cadastrado. NUNCA substitua por outro cartão/conta já existente.' },
             card_last_4_digits: { type: 'string', description: 'Últimos 4 dígitos do cartão, se legíveis no comprovante (ex: "VISA •••• 5782" → "5782"). Preencha sempre que aparecer, mesmo já tendo credit_card_name.' },
             done: { type: 'boolean', description: 'Marca a parcela de start_number como já efetivada (ex: comprovante de compra feita hoje). Padrão false.' },
+            invoice_month: { type: 'integer', description: 'Só pra CARTÃO, e só se precisar forçar a fatura da 1ª parcela (mês 1-12) — as seguintes andam sozinhas a partir dela. A fatura já vem calculada pela data e aparece no resumo pra confirmar — use isso só quando a pessoa disser explicitamente "bota na fatura de tal mês" ou a fatura calculada aparecer visivelmente errada. Precisa vir junto com invoice_year.' },
+            invoice_year: { type: 'integer', description: 'Ano da invoice_month, se ela for usada.' },
             tag_names: { type: 'array', items: { type: 'string' } },
             notes: { type: 'string' }
           },
@@ -1200,33 +1201,39 @@ async function invoicePreview(supabase: any, cardId: string, dateIso: string, ar
   return { period, line };
 }
 
-// Prévia de cada parcela — mesma conta que create_recurrence usa
-// (recurrence_occurrence_date, sempre period='monthly' aqui) — e um aviso se
-// duas parcelas seguidas caírem na mesma fatura, ou pularem uma, pra dar pra
-// ver o problema ANTES de confirmar (era esse o bug de hoje: 2 parcelas na
-// mesma fatura de novembro, nenhuma na de dezembro).
-async function installmentInvoicePreview(supabase: any, cardId: string, firstDate: string, totalCount: number, startNumber: number):
-  Promise<{ line: string; warning: string | null }> {
-  const rows: { number: number; period: InvoicePeriod }[] = [];
-  for (let k = 0; k < totalCount - startNumber + 1; k++) {
-    const { data: occDate, error } = await supabase.rpc('recurrence_occurrence_date', { p_anchor: firstDate, p_period: 'monthly', p_interval_days: null, p_k: k });
-    if (error || !occDate) continue;
-    const period = await computeInvoicePeriod(supabase, cardId, occDate);
-    if (period) rows.push({ number: startNumber + k, period });
+// Prévia de cada parcela. O motor (recurrence_insert_occurrence) agora anda
+// fatura-a-fatura: só a 1ª parcela é calculada pela data real (RPC), cada
+// seguinte é sempre exatamente 1 fatura depois da anterior — nunca mais
+// colide nem pula (era esse o bug de hoje: 2 parcelas na mesma fatura de
+// novembro, nenhuma na de dezembro). A prévia replica a mesma conta, sem
+// precisar de aviso: a sequência mostrada é sempre a que vai ser gravada.
+function nextPeriod(period: InvoicePeriod): InvoicePeriod {
+  const month = period.month === 12 ? 1 : period.month + 1;
+  const year = period.month === 12 ? period.year + 1 : period.year;
+  return { month, year, label: periodLabel(month, year) };
+}
+
+// firstInvoiceMonth/Year: força a fatura da 1ª parcela (âncora) em vez de
+// calcular pela data — mesmo papel do invoice_month/invoice_year de
+// propose_create_transaction, só que aqui vale só pra 1ª, já que as
+// seguintes andam sozinhas a partir dela.
+async function installmentInvoicePreview(
+  supabase: any, cardId: string, firstDate: string, totalCount: number, startNumber: number,
+  firstInvoiceMonth?: number, firstInvoiceYear?: number,
+): Promise<{ line: string; period: InvoicePeriod } | null> {
+  const first = firstInvoiceMonth && firstInvoiceYear
+    ? { month: Number(firstInvoiceMonth), year: Number(firstInvoiceYear), label: periodLabel(Number(firstInvoiceMonth), Number(firstInvoiceYear)) }
+    : await computeInvoicePeriod(supabase, cardId, firstDate);
+  if (!first) return null;
+
+  const rows: { number: number; period: InvoicePeriod }[] = [{ number: startNumber, period: first }];
+  for (let n = startNumber + 1; n <= totalCount; n++) {
+    rows.push({ number: n, period: nextPeriod(rows[rows.length - 1].period) });
   }
 
-  let warning: string | null = null;
-  for (let i = 1; i < rows.length && !warning; i++) {
-    const prev = rows[i - 1].period, cur = rows[i].period;
-    const idx = (m: number, y: number) => y * 12 + m;
-    const diff = idx(cur.month, cur.year) - idx(prev.month, prev.year);
-    if (diff === 0) warning = `⚠️ a parcela ${rows[i].number} cai na mesma fatura que a ${rows[i - 1].number} (${cur.label}) — confira antes de confirmar, ou ajuste a data da 1ª parcela.`;
-    else if (diff > 1) warning = `⚠️ pula direto de ${prev.label} pra ${cur.label} entre as parcelas ${rows[i - 1].number} e ${rows[i].number} — confira antes de confirmar.`;
-  }
-
-  const items = rows.map((r) => `${r.number}/${totalCount} → ${r.period.label}`);
+  const items = rows.map((r) => `${r.number}/${totalCount} → ${r.period.label}${r.number === startNumber && firstInvoiceMonth ? ' (escolhida)' : ''}`);
   const shown = items.length <= 4 ? items : [...items.slice(0, 2), '…', items[items.length - 1]];
-  return { line: `Parcelas: ${shown.join(' · ')}`, warning };
+  return { line: `Parcelas: ${shown.join(' · ')}`, period: first };
 }
 
 export function buildToolExecutors(
@@ -1505,17 +1512,17 @@ export function buildToolExecutors(
       const perParcel = value_mode === 'total' ? args.amount / args.total_count : args.amount;
       const typeLabel = args.type === 'income' ? 'receita' : 'despesa';
 
-      // Cartão: prévia de em qual fatura CADA parcela cai (mesma regra que
-      // create_recurrence vai usar) + aviso se 2 seguidas colidirem numa
-      // fatura só ou pularem uma — achado real de hoje, ver installmentInvoicePreview.
+      // Cartão: prévia de em qual fatura CADA parcela cai (mesma regra
+      // fatura-a-fatura que create_recurrence usa — ver installmentInvoicePreview).
+      // invoice_month/invoice_year (opcionais) forçam a fatura da 1ª parcela.
       const installmentPreview = credit_card_id
-        ? await installmentInvoicePreview(supabase, credit_card_id, args.first_date, args.total_count, start_number)
+        ? await installmentInvoicePreview(supabase, credit_card_id, args.first_date, args.total_count, start_number, args.invoice_month, args.invoice_year)
         : null;
 
       const summary = `Criar ${typeLabel} parcelada de "${args.merchant_name}" em ${args.total_count}x de ~R$ ${perParcel.toFixed(2)}`
         + `${start_number > 1 ? ` (a partir da ${start_number}ª)` : ''}, 1ª em ${args.first_date}`
         + `${categoryLabel ? `, categoria ${categoryLabel}` : ''}, na ${sourceLabel}${tagLabels.length ? `, tags: ${tagLabels.join(', ')}` : ''}.`
-        + (installmentPreview ? ` ${installmentPreview.line}.${installmentPreview.warning ? ` ${installmentPreview.warning}` : ''}` : '');
+        + (installmentPreview ? ` ${installmentPreview.line}.` : '');
 
       return {
         requires_confirmation: true,
@@ -1525,6 +1532,8 @@ export function buildToolExecutors(
           type: args.type, amount: args.amount, value_mode, total_count: args.total_count, start_number,
           first_date: args.first_date, merchant_name: args.merchant_name, notes: args.notes || null,
           account_id, credit_card_id, category_id, tag_ids, done: !!args.done,
+          first_invoice_month: installmentPreview && args.invoice_month ? Number(args.invoice_month) : null,
+          first_invoice_year: installmentPreview && args.invoice_year ? Number(args.invoice_year) : null,
         },
         card: {
           title: `Nova ${typeLabel} parcelada`,
@@ -1535,7 +1544,6 @@ export function buildToolExecutors(
             ...(categoryLabel ? [{ label: 'Categoria', value: categoryLabel }] : []),
             { label: sourceLabel === '' ? 'Conta/Cartão' : (args.account_name ? 'Conta' : 'Cartão'), value: sourceLabel },
             ...(installmentPreview ? [{ label: 'Faturas', value: installmentPreview.line }] : []),
-            ...(installmentPreview?.warning ? [{ label: 'Atenção', value: installmentPreview.warning }] : []),
             ...(tagLabels.length ? [{ label: 'Tags', value: tagLabels.join(', ') }] : []),
           ]
         }
@@ -2114,6 +2122,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
           start_number: payload.start_number,
           total_count: payload.total_count,
           done: payload.done,
+          first_invoice_month: payload.first_invoice_month || null,
+          first_invoice_year: payload.first_invoice_year || null,
         },
       });
       if (error) throw new Error(error.message);

@@ -386,8 +386,27 @@ Deno.test('create_installment_purchase chama create_recurrence com o payload cer
     account_id: undefined, credit_card_id: 'card-a', category_id: null,
     merchant_name: 'PET LOVE*Or101373', notes: null, tag_ids: [],
     amount: 108.49, value_mode: 'parcel', first_date: '2026-09-30', start_number: 1, total_count: 3, done: true,
+    first_invoice_month: null, first_invoice_year: null,
   })
   assertEquals(msg.includes('3 parcelas'), true, msg)
+})
+
+Deno.test('create_installment_purchase repassa first_invoice_month/year quando a pessoa força a fatura da 1ª parcela', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A, 'user-a', 'mcp')
+
+  await handlers.create_installment_purchase({
+    type: 'expense', amount: 108.49, value_mode: 'parcel', total_count: 3, start_number: 1,
+    first_date: '2026-09-30', merchant_name: 'PET LOVE*Or101373', notes: null,
+    credit_card_id: 'card-a', category_id: null, tag_ids: [], done: true,
+    first_invoice_month: 12, first_invoice_year: 2026,
+  })
+
+  const call = fake.rpcCalls.find((c) => c.name === 'create_recurrence')
+  assertEquals(call?.args.p.first_invoice_month, 12)
+  assertEquals(call?.args.p.first_invoice_year, 2026)
 })
 
 // ---- Fatura mostrada/confirmada antes de lançar (achado real: 2 parcelas
@@ -447,18 +466,14 @@ Deno.test('propose_create_transaction: cartão mostra a fatura no resumo e no ca
   assertEquals(result.card.items.some((i: any) => i.label === 'Fatura' && i.value.includes('nov/2026')), true)
 })
 
-Deno.test('propose_create_installment_purchase: avisa quando 2 parcelas seguidas caem na mesma fatura (caso real de hoje)', async () => {
+Deno.test('propose_create_installment_purchase: prévia anda fatura-a-fatura a partir da 1ª parcela (motor corrigido, nunca colide)', async () => {
   const db = seedDb()
   ;(db.credit_cards as any[]).push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão A', archived: false })
+  // Simula a borda do fechamento dinâmico que gerou o bug real: a 1ª parcela
+  // (09-30) calcula por data pra novembro/2026 — dali em diante a prévia
+  // nunca mais chama a RPC de data, só anda +1 mês (motor não recalcula).
   const fake = makeFakeSupabase(db, {
-    // 3 parcelas mensais a partir de 09-30: k=0→09-30, k=1→10-30, k=2→11-30.
-    recurrence_occurrence_date: (args: any) => {
-      const [y, m, d] = String(args.p_anchor).split('-').map(Number)
-      const idx = (m - 1) + Number(args.p_k)
-      return { data: `${y + Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, error: null }
-    },
-    // Reproduz o bug real: 09-30 e 10-30 caem as duas em novembro; 11-30 pula pra janeiro.
-    compute_invoice_period_for_card: periodRpc({ 9: { m: 11, y: 2026 }, 10: { m: 11, y: 2026 }, 11: { m: 1, y: 2027 } }),
+    compute_invoice_period_for_card: periodRpc({ 9: { m: 11, y: 2026 } }),
   })
   const executors = buildToolExecutors(fake, WORKSPACE_A, null)
 
@@ -466,28 +481,43 @@ Deno.test('propose_create_installment_purchase: avisa quando 2 parcelas seguidas
     type: 'expense', amount: 108.49, total_count: 3, first_date: '2026-09-30', merchant_name: 'PET LOVE', credit_card_name: 'Cartão A',
   })
 
-  assertEquals(result.summary.includes('⚠️'), true, result.summary)
-  assertEquals(result.summary.includes('mesma fatura'), true, result.summary)
-  assertEquals(result.card.items.some((i: any) => i.label === 'Atenção'), true)
+  assertEquals(result.card.items.some((i: any) => i.label === 'Faturas' && i.value.includes('nov/2026') && i.value.includes('dez/2026') && i.value.includes('jan/2027')), true, JSON.stringify(result.card.items))
+  assertEquals(fake.rpcCalls.filter((c) => c.name === 'compute_invoice_period_for_card').length, 1)
+  assertEquals(fake.rpcCalls.some((c) => c.name === 'recurrence_occurrence_date'), false)
 })
 
-Deno.test('propose_create_installment_purchase: sem aviso quando cada parcela cai numa fatura diferente', async () => {
+Deno.test('propose_create_installment_purchase: start_number > 1 mostra a prévia a partir da parcela informada', async () => {
   const db = seedDb()
   ;(db.credit_cards as any[]).push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão A', archived: false })
   const fake = makeFakeSupabase(db, {
-    recurrence_occurrence_date: (args: any) => {
-      const [y, m, d] = String(args.p_anchor).split('-').map(Number)
-      const idx = (m - 1) + Number(args.p_k)
-      return { data: `${y + Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, error: null }
-    },
-    compute_invoice_period_for_card: periodRpc({ 9: { m: 11, y: 2026 }, 10: { m: 12, y: 2026 }, 11: { m: 1, y: 2027 } }),
+    compute_invoice_period_for_card: periodRpc({ 9: { m: 11, y: 2026 } }),
   })
   const executors = buildToolExecutors(fake, WORKSPACE_A, null)
 
   const result = await executors.propose_create_installment_purchase({
-    type: 'expense', amount: 108.49, total_count: 3, first_date: '2026-09-15', merchant_name: 'PET LOVE', credit_card_name: 'Cartão A',
+    type: 'expense', amount: 108.49, total_count: 12, start_number: 3, first_date: '2026-09-30', merchant_name: 'PET LOVE', credit_card_name: 'Cartão A',
   })
 
-  assertEquals(result.summary.includes('⚠️'), false, result.summary)
-  assertEquals(result.card.items.some((i: any) => i.label === 'Faturas' && i.value.includes('nov/2026') && i.value.includes('dez/2026') && i.value.includes('jan/2027')), true)
+  const line = result.card.items.find((i: any) => i.label === 'Faturas')?.value
+  assertEquals(line?.includes('3/12 → nov/2026'), true, line)
+  assertEquals(line?.includes('4/12 → dez/2026'), true, line)
+})
+
+Deno.test('propose_create_installment_purchase: invoice_month/invoice_year força a fatura da 1ª parcela (não a data) e vai no payload', async () => {
+  const db = seedDb()
+  ;(db.credit_cards as any[]).push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão A', archived: false })
+  // Sem nenhuma resposta pra compute_invoice_period_for_card — se o código
+  // tentasse calcular pela data, o teste falharia (nenhuma fatura na prévia).
+  const fake = makeFakeSupabase(db)
+  const executors = buildToolExecutors(fake, WORKSPACE_A, null)
+
+  const result = await executors.propose_create_installment_purchase({
+    type: 'expense', amount: 108.49, total_count: 3, first_date: '2026-09-30', merchant_name: 'PET LOVE',
+    credit_card_name: 'Cartão A', invoice_month: 12, invoice_year: 2026,
+  })
+
+  const line = result.card.items.find((i: any) => i.label === 'Faturas')?.value
+  assertEquals(line, 'Parcelas: 1/3 → dez/2026 (escolhida) · 2/3 → jan/2027 · 3/3 → fev/2027', line)
+  assertEquals(result.payload.first_invoice_month, 12)
+  assertEquals(result.payload.first_invoice_year, 2026)
 })
