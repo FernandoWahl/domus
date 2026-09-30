@@ -599,11 +599,16 @@ const loadPluggyConnectScript = () => {
 const syncItem = async (pluggyItemId: string, localItemId?: string) => {
   syncingItemId.value = localItemId ?? pluggyItemId;
   try {
-    const r = await callEdgeFunction<{ inserted: number }>('pluggy-sync', { itemId: pluggyItemId, workspaceId: currentWorkspace.value?.id });
+    const r = await callEdgeFunction<{ inserted: number; refreshRequested?: boolean }>('pluggy-sync', {
+      itemId: pluggyItemId,
+      workspaceId: currentWorkspace.value?.id,
+      refresh: !!localItemId,
+    });
+    const found = r.inserted ? `${r.inserted} lançamento(s) novo(s) em A conferir.` : 'Nada novo por enquanto.';
     success(
       'Pronto',
       localItemId
-        ? (r.inserted ? `${r.inserted} lançamento(s) novo(s) em A conferir.` : 'Nada novo no banco.')
+        ? (r.refreshRequested ? `${found} Pedimos dados novos ao banco — chegam em alguns minutos.` : found)
         : 'Banco conectado. Escolha pra onde vai cada conta e ligue "Receber".',
     );
     await fetchItems();

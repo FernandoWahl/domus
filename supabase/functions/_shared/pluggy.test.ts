@@ -1,5 +1,21 @@
 import { assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts';
-import { accountKindOf, bankChanged, chunk, directionOf, mapAccountSnapshot, mapTransaction } from './pluggy.ts';
+import { accountKindOf, bankChanged, chunk, directionOf, feedEntryDiffers, mapAccountSnapshot, mapTransaction } from './pluggy.ts';
+
+Deno.test('feedEntryDiffers: igual ao que está gravado não regrava; valor, status ou updatedAt mudam', () => {
+  const tx = {
+    id: 'tx-9', date: '2026-09-15T12:30:00.000Z', amount: -250, type: 'DEBIT', description: 'Dinheiro retirado Casa',
+    category: 'Transfer - Internal', status: 'POSTED', updatedAt: '2026-09-15T12:31:00.000Z',
+    creditCardMetadata: { totalAmount: '500.00' },
+  };
+  const next = mapTransaction(tx, 'bank');
+  // Como volta do banco: numeric pode vir como texto, campos sem valor como null.
+  const stored = { ...next, amount: '250.00', installment_total_amount: '500.00', raw: { ...tx } };
+  assertEquals(feedEntryDiffers(stored, next), false);
+  assertEquals(feedEntryDiffers({ ...stored, amount: '260.00' }, next), true);
+  assertEquals(feedEntryDiffers({ ...stored, bank_status: 'PENDING' }, next), true);
+  assertEquals(feedEntryDiffers({ ...stored, raw: { ...tx, updatedAt: '2026-09-14T00:00:00.000Z' } }, next), true);
+  assertEquals(feedEntryDiffers({ ...stored, merchant_name: undefined }, next), false);
+});
 
 Deno.test('accountKindOf: CREDIT é cartão, o resto é conta', () => {
   assertEquals(accountKindOf({ type: 'CREDIT' }), 'credit');

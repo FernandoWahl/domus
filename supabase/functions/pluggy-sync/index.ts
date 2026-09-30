@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { PluggyError, fetchItem, pluggyApiKey, syncItemToFeed } from '../_shared/pluggy.ts'
+import { PluggyError, fetchItem, pluggyApiKey, requestItemUpdate, syncItemToFeed } from '../_shared/pluggy.ts'
 import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-roles.ts'
 
 // "Buscar agora" / primeira conexão de um banco (Open Finance v2).
@@ -10,6 +10,10 @@ import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-rol
 // em bank_feed_entries (Lançamentos › A conferir). Conta nova do banco entra
 // desligada, sem vínculo — a pessoa escolhe em Configurações › Open Finance.
 // Idempotente: pluggy_transaction_id é único no registro intermediário.
+//
+// `refresh: true` (botão "Buscar no banco agora") também pede à Pluggy que vá
+// ao banco (PATCH /items/{id}); o que for novo chega depois pelo pluggy-webhook.
+// Sem isso só lia o que a Pluggy já tinha guardado da última coleta dela.
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -102,12 +106,17 @@ serve(async (req) => {
       return jsonResponse({ error: 'Não foi possível salvar a conexão' }, 500)
     }
 
+    const refreshRequested = body.refresh === true && existingItem
+      ? await requestItemUpdate(pluggyItemId, apiKey)
+      : false
+
     const result = await syncItemToFeed(supabase, itemRow, apiKey)
 
     return jsonResponse({
       success: true,
       itemId: pluggyItemId,
       connectorName: item?.connector?.name ?? null,
+      refreshRequested,
       ...result,
     })
   } catch (error) {

@@ -300,12 +300,19 @@ const reload = async () => {
 const fetchFromBank = async () => {
   fetchingBank.value = true;
   let inserted = 0;
+  let refreshRequested = false;
   try {
     for (const it of items.value) {
-      const r = await callEdgeFunction<{ inserted: number }>('pluggy-sync', { itemId: it.pluggy_item_id, workspaceId: currentWorkspace.value?.id });
+      const r = await callEdgeFunction<{ inserted: number; refreshRequested?: boolean }>('pluggy-sync', {
+        itemId: it.pluggy_item_id,
+        workspaceId: currentWorkspace.value?.id,
+        refresh: true,
+      });
       inserted += r.inserted ?? 0;
+      refreshRequested = refreshRequested || !!r.refreshRequested;
     }
-    success('Pronto', inserted ? `${inserted} lançamento(s) novo(s) do banco.` : 'Nada novo no banco.');
+    const found = inserted ? `${inserted} lançamento(s) novo(s) do banco.` : 'Nada novo por enquanto.';
+    success('Pronto', refreshRequested ? `${found} Pedimos dados novos ao banco — o que chegar aparece aqui em alguns minutos.` : found);
     await reload();
   } catch (err: unknown) {
     notifyError('Erro ao buscar no banco', err instanceof Error ? err.message : 'Tente de novo.');

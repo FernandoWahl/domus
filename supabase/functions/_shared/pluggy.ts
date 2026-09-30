@@ -40,6 +40,25 @@ async function pluggyGet(path: string, apiKey: string): Promise<any> {
 export const fetchItem = (itemId: string, apiKey: string) =>
   pluggyGet(`/items/${encodeURIComponent(itemId)}`, apiKey);
 
+// Pede à Pluggy que vá ao banco agora (PATCH /items/{id}). Assíncrono: o que
+// vier de novo chega depois pelos eventos transactions/* do pluggy-webhook.
+// A Pluggy recusa quando o item já está atualizando ou foi atualizado há
+// pouco — isso não é erro pra quem clicou, só não pediu de novo.
+export async function requestItemUpdate(itemId: string, apiKey: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${PLUGGY_API}/items/${encodeURIComponent(itemId)}`, {
+      method: 'PATCH',
+      headers: { 'X-API-KEY': apiKey, 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    if (!res.ok) console.warn(`pluggy: atualização do item recusada (${res.status})`);
+    return res.ok;
+  } catch (err) {
+    console.warn('pluggy: falha ao pedir atualização do item', err);
+    return false;
+  }
+}
+
 export async function fetchAccounts(itemId: string, apiKey: string): Promise<any[]> {
   const body = await pluggyGet(`/accounts?itemId=${encodeURIComponent(itemId)}`, apiKey);
   return body.results ?? [];
@@ -128,6 +147,25 @@ export function mapTransaction(tx: any, kind: AccountKind) {
 export function bankChanged(prev: { amount: number | string; date: string }, next: { amount: number; date: string }): boolean {
   return Number(prev.amount) !== Number(next.amount)
     || new Date(prev.date).getTime() !== new Date(next.date).getTime();
+}
+
+// Entrada a conferir/ignorada: algo do banco mudou desde a última gravação?
+// Sem isso o "Buscar agora" reescrevia cada linha do histórico a cada clique.
+const FEED_FIELDS = [
+  'direction', 'description', 'merchant_name', 'bank_category', 'bank_status',
+  'installment_number', 'installment_total', 'installment_total_amount', 'purchase_date', 'pluggy_bill_id',
+] as const;
+const sameValue = (a: unknown, b: unknown) => {
+  if (a == null || b == null) return a == null && b == null;
+  if (typeof a === 'number' || typeof b === 'number') return Number(a) === Number(b);
+  return a === b;
+};
+export function feedEntryDiffers(prev: any, next: ReturnType<typeof mapTransaction>): boolean {
+  if (bankChanged(prev, next)) return true;
+  if (FEED_FIELDS.some((f) => !sameValue(prev[f], next[f]))) return true;
+  const prevUpdated = prev.raw?.updatedAt ?? null;
+  const nextUpdated = next.raw?.updatedAt ?? null;
+  return prevUpdated !== nextUpdated;
 }
 
 function numOrNull(v: unknown): number | null {
@@ -224,7 +262,11 @@ export async function ingestTransactions(supabase: any, accountRow: any, txs: an
   if (mapped.length === 0) return result;
 
   const ids = mapped.map((m) => m.pluggy_transaction_id);
-  const existing = await selectByPluggyIds(supabase, 'id, pluggy_transaction_id, status, amount, date, raw', ids);
+  const existing = await selectByPluggyIds(
+    supabase,
+    `id, pluggy_transaction_id, status, amount, date, raw, ${FEED_FIELDS.join(', ')}`,
+    ids,
+  );
   const byId = new Map(existing.map((e: any) => [e.pluggy_transaction_id, e]));
 
   const touched: string[] = [];
@@ -244,14 +286,19 @@ export async function ingestTransactions(supabase: any, accountRow: any, txs: an
     result.inserted += rows?.length ?? 0;
   }
 
+  // A conferir/ignoradas: só o que o banco mudou, gravado em lote (antes era
+  // um UPDATE por linha do histórico inteiro a cada "Buscar agora" — passava
+  // do limite de 150 s da função).
+  const now = new Date().toISOString();
+  const refreshed: any[] = [];
   for (const m of mapped) {
     const prev: any = byId.get(m.pluggy_transaction_id);
     if (!prev) continue;
 
     if (prev.status === 'pending' || prev.status === 'ignored') {
-      await supabase.from('bank_feed_entries').update({ ...m, updated_at: new Date().toISOString() }).eq('id', prev.id);
+      if (!feedEntryDiffers(prev, m)) continue;
+      refreshed.push({ workspace_id: accountRow.workspace_id, pluggy_account_row_id: accountRow.id, ...m, updated_at: now });
       if (prev.status === 'pending') touched.push(prev.id);
-      result.updated++;
     } else if (bankChanged(prev, m)) {
       await supabase.from('bank_feed_entries').update({
         ...m,
@@ -262,6 +309,13 @@ export async function ingestTransactions(supabase: any, accountRow: any, txs: an
       }).eq('id', prev.id);
       result.changed++;
     }
+  }
+  for (const part of chunk(refreshed)) {
+    const { error: updErr } = await supabase
+      .from('bank_feed_entries')
+      .upsert(part, { onConflict: 'pluggy_transaction_id' });
+    if (updErr) throw new Error(updErr.message);
+    result.updated += part.length;
   }
 
   if (touched.length) {
