@@ -1822,14 +1822,27 @@ const fetchFilterCategories = async () => {
 watch(currentWorkspace, fetchFilterCategories, { immediate: true });
 
 // Watches
+// Chave em texto em vez de `deep: true`: com deep o callback rodava a cada
+// navegação (route.query vira objeto novo), então abrir/fechar o detalhe de
+// uma transação recarregava o extrato inteiro sem nada ter mudado.
+const statementFetchKey = computed(() => JSON.stringify([
+  currentWorkspace.value?.id,
+  selectedMonth.value.getTime(),
+  effectiveAccountId.value,
+  effectiveCreditCardId.value,
+  accountCardFilter.value,
+  route.query.invoice,
+  route.query.month,
+  route.query.year,
+]));
 watch(
-  [currentWorkspace, selectedMonth, effectiveAccountId, effectiveCreditCardId, accountCardFilter, () => route.query.invoice, () => route.query.month, () => route.query.year],
+  statementFetchKey,
   () => {
     fetchCurrentCard();
     fetchPreviousBalance();
     fetchTransactions();
   },
-  { immediate: true, deep: true }
+  { immediate: true }
 );
 
 // Sincroniza os modais de detalhe/edição com a URL (:txId e :txId/edit) —
