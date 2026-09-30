@@ -24,7 +24,9 @@
         >
           <svg v-if="modelValue.includes(category.id)" class="h-3 w-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
         </span>
-        <span class="h-5 w-5 shrink-0 rounded" :style="{ backgroundColor: category.color || '#6b7280' }"></span>
+        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg" :style="{ backgroundColor: category.color || '#6b7280' }">
+          <VIcon :name="category.icon_slug || 'md-category'" class="h-3.5 w-3.5 text-white" />
+        </span>
         <span class="truncate text-sm text-gray-700 dark:text-gray-300">{{ category.name }}</span>
       </button>
       <p v-if="filteredCategories.length === 0" class="py-4 text-center text-xs text-gray-400">Nenhuma categoria encontrada</p>
@@ -52,6 +54,7 @@ interface Category {
   id: string;
   name: string;
   color?: string | null;
+  icon_slug?: string | null;
   parent_id?: string | null;
 }
 
