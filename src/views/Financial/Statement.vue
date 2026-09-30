@@ -211,7 +211,7 @@
         </div>
       </div>
 
-      <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
+      <div v-else-if="groupedTransactions.length === 0 && priorInstallmentTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
         <p class="text-base font-semibold text-gray-900 dark:text-white">{{ statementEmptyTitle }}</p>
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ statementEmptyText }}</p>
         <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="inline-flex items-center gap-2 mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800 justify-center" @click="clearAllFilters"><ActionIcon name="filter" size="sm" />
@@ -238,6 +238,32 @@
             :amount-text="statementAmount(tx)"
             :amount-tone="statementTone(tx)"
             :status-text="!isCardStatement && !tx.done ? 'pendente' : null"
+            :fees-text="tx.fees && Number(tx.fees) > 0 ? 'c/ taxas' : null"
+            :menu-items="GetTransactionActions(tx)"
+            @click="openDetails(tx)"
+          >
+            <template #icon>
+              <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5" />
+              <svg v-else-if="tx.type === 'transfer'" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
+              <span v-else class="text-[15px] font-semibold">{{ (tx.merchant_name || '?').charAt(0).toUpperCase() }}</span>
+            </template>
+          </TransactionRow>
+        </section>
+
+        <section v-if="isCardStatement && priorInstallmentTransactions.length > 0" aria-label="Parcelas de compras de meses anteriores">
+          <h3 class="flex items-baseline justify-between gap-3 border-b border-gray-200 px-1 pb-2 dark:border-white/[0.07]">
+            <span class="text-sm font-semibold text-gray-500 dark:text-gray-400">Parcelas de compras de meses anteriores</span>
+            <span class="text-xs tabular-nums text-gray-400 dark:text-gray-500">{{ priorInstallmentTransactions.length }}</span>
+          </h3>
+          <TransactionRow
+            v-for="tx in priorInstallmentTransactions"
+            :key="tx.id"
+            :icon-color="accentColor(tx)"
+            :name="tx.merchant_name || tx.description || (tx.type === 'transfer' ? 'Transferência' : 'Sem descrição')"
+            :meta="statementMeta(tx)"
+            :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
+            :amount-text="statementAmount(tx)"
+            :amount-tone="statementTone(tx)"
             :fees-text="tx.fees && Number(tx.fees) > 0 ? 'c/ taxas' : null"
             :menu-items="GetTransactionActions(tx)"
             @click="openDetails(tx)"
@@ -329,7 +355,7 @@
         </div>
       </div>
 
-      <div v-else-if="groupedTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
+      <div v-else-if="groupedTransactions.length === 0 && priorInstallmentTransactions.length === 0" class="flex flex-col items-center gap-2 px-4 py-14 text-center">
         <p class="text-base font-semibold text-gray-900 dark:text-white">{{ statementEmptyTitle }}</p>
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ statementEmptyText }}</p>
         <button v-if="activeFiltersCount > 0 || searchQuery" type="button" class="inline-flex items-center gap-2 mt-1 h-10 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-brand-600 hover:bg-gray-50 dark:border-gray-600 dark:text-brand-400 dark:hover:bg-gray-800 justify-center" @click="clearAllFilters"><ActionIcon name="filter" size="sm" />
@@ -356,6 +382,32 @@
             :amount-text="statementAmount(tx)"
             :amount-tone="statementTone(tx)"
             :status-text="!isCardStatement && !tx.done ? 'pendente' : null"
+            :fees-text="tx.fees && Number(tx.fees) > 0 ? 'c/ taxas' : null"
+            :menu-items="GetTransactionActions(tx)"
+            @click="openDetails(tx)"
+          >
+            <template #icon>
+              <VIcon v-if="tx.categories?.icon_slug" :name="tx.categories.icon_slug" class="w-5 h-5" />
+              <svg v-else-if="tx.type === 'transfer'" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4" /></svg>
+              <span v-else class="text-[15px] font-semibold">{{ (tx.merchant_name || '?').charAt(0).toUpperCase() }}</span>
+            </template>
+          </TransactionRow>
+        </section>
+
+        <section v-if="isCardStatement && priorInstallmentTransactions.length > 0" aria-label="Parcelas de compras de meses anteriores">
+          <h3 class="flex items-baseline justify-between gap-3 border-b border-gray-200 px-1 pb-2 dark:border-white/[0.07]">
+            <span class="text-sm font-semibold text-gray-500 dark:text-gray-400">Parcelas de compras de meses anteriores</span>
+            <span class="text-xs tabular-nums text-gray-400 dark:text-gray-500">{{ priorInstallmentTransactions.length }}</span>
+          </h3>
+          <TransactionRow
+            v-for="tx in priorInstallmentTransactions"
+            :key="tx.id"
+            :icon-color="accentColor(tx)"
+            :name="tx.merchant_name || tx.description || (tx.type === 'transfer' ? 'Transferência' : 'Sem descrição')"
+            :meta="statementMeta(tx)"
+            :tags="(tx.transaction_tags || []).map((tagRel: any) => ({ id: tagRel.tags.id, name: tagRel.tags.name, color: tagRel.tags.color }))"
+            :amount-text="statementAmount(tx)"
+            :amount-tone="statementTone(tx)"
             :fees-text="tx.fees && Number(tx.fees) > 0 ? 'c/ taxas' : null"
             :menu-items="GetTransactionActions(tx)"
             @click="openDetails(tx)"
@@ -956,11 +1008,26 @@ const balanceEffect = (tx: { type: string; amount: number | string; fees?: numbe
     return Math.abs(amount) - fees;
 };
 
+// Fatura de cartão: parcela contínua de compra de mês anterior (installment_number > 1)
+// vai pra seção separada no fim da página, pra não atrapalhar a visualização
+// do que é novo nesse ciclo — pedido do usuário. Extrato de conta não muda.
+const priorInstallmentTransactions = computed(() => {
+  if (!isCardStatement.value) return [];
+  return [...filteredTransactions.value]
+    .filter((tx: any) => Number(tx.installment_number) > 1)
+    .sort((a: any, b: any) => (a.merchant_name || '').localeCompare(b.merchant_name || ''));
+});
+
+const mainTransactions = computed(() => {
+  if (!isCardStatement.value) return filteredTransactions.value;
+  return filteredTransactions.value.filter((tx: any) => !(Number(tx.installment_number) > 1));
+});
+
 // Grouping Logic
 const groupedTransactions = computed(() => {
   const groups: Record<string, any[]> = {};
-  
-  filteredTransactions.value.forEach(tx => {
+
+  mainTransactions.value.forEach(tx => {
       // Efetivação é dia puro (00:00 UTC) — o dia é o próprio prefixo
       // YYYY-MM-DD. Converter para o fuso local jogava para o dia anterior.
       const dateKey = effectiveDayKey(tx.date);
