@@ -13,24 +13,22 @@ Funcionalidades e melhorias técnicas **sem IA**. Tudo que envolve IA (inclusive
 | 1 | Lista de compras automática | Estoque ↔ Finanças | Base pronta (`get_low_stock_items`) |
 | 2 | Testes no CI | Técnico | Protege saldo/regras de regressão |
 | 3 | Compra vira entrada de estoque | Estoque ↔ Finanças | Alimenta `estoque_price_history` sozinho |
-| 4 | Alerta de duplicata ao lançar manual | Extrato | Mesma lógica do import, sem LLM |
-| 5 | Alerta de preço na hora da compra | Estoque ↔ Finanças | `get_estoque_price_stats` já existe |
-| 6 | Notificações nativas no Android | App | Plano pronto em [09](./09-notificacoes-android-fcm.md) |
-| 7 | Relatório mensal PDF/CSV + backup completo | Dados | Portabilidade / LGPD |
-| 8 | Divisão de despesas entre membros | Workspace | Quem pagou, quem deve a quem |
-| 9 | Lançamentos offline no app | App | Fila local de transações e scanner |
+| 4 | Alerta de preço na hora da compra | Estoque ↔ Finanças | `get_estoque_price_stats` já existe |
+| 5 | Notificações nativas no Android | App | Plano pronto em [09](./09-notificacoes-android-fcm.md) |
+| 6 | Relatório mensal PDF/CSV + backup completo | Dados | Portabilidade / LGPD |
+| 7 | Divisão de despesas entre membros | Workspace | Quem pagou, quem deve a quem |
+| 8 | Lançamentos offline no app | App | Fila local de transações e scanner |
 
 ### Detalhes
 
 1. **Lista de compras automática** — itens abaixo do mínimo + itens vencendo. Marcar como comprado cria o lote (com preço por unidade) e, opcionalmente, a despesa. Pré-requisito da previsão de consumo (doc 08).
 2. **Testes no CI** — rodar `tests/sql/account_balance_simulation.sql` e as suítes Robot Framework (`tests/`) a cada push.
 3. **Compra vira entrada de estoque** — ao lançar despesa de mercado, escolher os itens comprados; cada um vira lote com preço por unidade.
-4. **Alerta de duplicata** — valor + data + descrição, igual ao import, no modal de lançamento manual.
-5. **Alerta de preço** — no scanner, avisar quando o preço está acima da mediana do item. Complemento: ranking dos itens que mais subiram (inflação pessoal).
-6. **Notificações nativas Android** — FCM, ver doc 09.
-7. **Relatório/backup** — relatório mensal e export completo dos dados do workspace.
-8. **Divisão de despesas** — saldo entre membros do workspace.
-9. **Offline** — PWA já tem `OfflineBanner`/`useOnlineStatus`; falta fila de escrita enviada quando a conexão volta.
+4. **Alerta de preço** — no scanner, avisar quando o preço está acima da mediana do item. Complemento: ranking dos itens que mais subiram (inflação pessoal).
+5. **Notificações nativas Android** — FCM, ver doc 09.
+6. **Relatório/backup** — relatório mensal e export completo dos dados do workspace.
+7. **Divisão de despesas** — saldo entre membros do workspace.
+8. **Offline** — PWA já tem `OfflineBanner`/`useOnlineStatus`; falta fila de escrita enviada quando a conexão volta.
 
 ## Ideias novas — organização familiar (a priorizar)
 
@@ -77,6 +75,7 @@ Foco em tornar o Domus o painel da casa inteira, não só do dinheiro. Entram na
 
 ## Feito
 
+- **Alerta de duplicata ao lançar manual** (2.32.0) — mesma regra do import (valor + data + descrição normalizada, na mesma conta/cartão) em tempo real no modal de lançamento manual (`TransactionModal.vue`) e no de transação de cartão (`CardTransactionModal.vue`). Debounce de 400ms, consulta `transactions` por workspace+conta/cartão+dia; aviso visual (badge `warning`), não bloqueia o salvar.
 - **Regras fixas de categorização** — Gestão › Regras (`20260927010000_categorization_rules.sql`). Descrição contém/começa/é igual (vários termos em "ou") + filtros de tipo, valor e conta/cartão → categoria e/ou tags. Trigger aplica em lançamento novo sem categoria; modal pré-preenche; import e "Categorizar pendentes" rodam regras antes da IA. Prévia com conflitos e sombreamento, saúde (precisão/parada), cobertura, próxima ocorrência e aviso "Criar regra?" ao corrigir categoria. Selo "Conflito" (ou menu › "Revisar divergentes") lista os lançamentos que a regra pega mas estão em outra categoria, agrupados pela atual, pra escolher quais mover (`20260927060000_rule_conflicts.sql`). Parte de IA listada no doc 08.
 - **Datas: lançamento com hora, efetivação só dia** — `created_at` com dia + hora em todos os tipos (`DateTimeInput`). `date` só dia: trigger `trg_normalize_effective_date` (`20260924200000`) grava o dia de Brasília às 00:00 UTC. Extrato, Dashboard e Gráficos filtram o mês em UTC (`src/utils/dateRange.ts`). Coluna não virou `date` porque views e filtros comparam com timestamp.
 - **Valores em centavos no banco** — trigger `round_money_columns` (`20260924180000`) arredonda pra 2 casas em `transactions`, `invoices`, `accounts`, `credit_cards`, `subscriptions`, `budgets`, `goals`, `goal_deposits`, com correção retroativa.
