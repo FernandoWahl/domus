@@ -8,7 +8,18 @@
 
       <template v-if="!invalid">
         <h1 class="mb-1 text-xl font-bold">Códigos de login</h1>
-        <p class="mb-6 text-sm text-gray-500">Atualiza em {{ countdown }}s</p>
+        <div class="mb-6 flex items-center gap-2">
+          <p class="text-sm text-gray-500">Atualiza em {{ countdown }}s</p>
+          <button
+            type="button"
+            class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:text-white/90 disabled:opacity-50"
+            aria-label="Atualizar agora"
+            :disabled="loading"
+            @click="forceRefresh"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="{ 'animate-spin': loading }"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>
+          </button>
+        </div>
 
         <LoadingSpinner v-if="loading" size="md" />
 
@@ -176,9 +187,19 @@ const load = async () => {
   }
 };
 
+const startPolling = () => {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(load, 10000);
+};
+
+const forceRefresh = () => {
+  load();
+  startPolling();
+};
+
 onMounted(() => {
   load();
-  pollTimer = setInterval(load, 10000);
+  startPolling();
   tickTimer = setInterval(() => {
     countdown.value = countdown.value > 0 ? countdown.value - 1 : 0;
     now.value = Date.now();
