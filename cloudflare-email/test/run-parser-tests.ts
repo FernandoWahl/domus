@@ -36,6 +36,21 @@ check(
   { code: "https://netflix.com/verify/abc", type: "link" },
 );
 check("extractCode: nada encontrado", extractCode("Oi", "sem nada relevante aqui"), null);
+check(
+  "extractCode: caso real — número dentro de query string de link não vira o código (confirmação Gmail)",
+  extractCode(
+    "Confirmação de encaminhamento do Gmail",
+    `fulano@gmail.com pediu para encaminhar e-mails automaticamente para seu endereço.
+
+Clique no link abaixo para confirmar o pedido:
+
+https://mail.google.com/mail/vf-%5BABC123%5D-xyz
+
+Para saber por que você recebeu este e-mail, acesse:
+http://support.google.com/mail/bin/answer.py?answer=184973.`,
+  ),
+  { code: "https://mail.google.com/mail/vf-%5BABC123%5D-xyz", type: "link" },
+);
 
 // extractForwardedSender
 check(

@@ -43,6 +43,7 @@ export function stripForwardedHeaderBlock(text: string): string {
 const HINTED_CODE_REGEX = /(?:c[oó]digo|code|pin|senha)[^0-9]{0,20}(\d{3,8})/i;
 const GENERIC_DIGIT_REGEX = /\b(\d{4,8})\b/;
 const LINK_REGEX = /https?:\/\/\S+/i;
+const LINK_REGEX_GLOBAL = /https?:\/\/\S+/gi;
 
 export function extractCode(subject: string, text: string): ExtractedCode | null {
   const haystack = `${subject}\n${text}`;
@@ -50,7 +51,13 @@ export function extractCode(subject: string, text: string): ExtractedCode | null
   const hinted = haystack.match(HINTED_CODE_REGEX);
   if (hinted) return { code: hinted[1], type: "code" };
 
-  const generic = haystack.match(GENERIC_DIGIT_REGEX);
+  // Sem isso, um número dentro de query string de link (ex:
+  // support.google.com/mail/bin/answer.py?answer=184973, do rodapé padrão
+  // de email de confirmação do Gmail) é confundido com o código — tira todo
+  // link ANTES de procurar dígito solto. O link em si continua disponível
+  // pro fallback abaixo (busca no texto original, sem o replace).
+  const withoutLinks = haystack.replace(LINK_REGEX_GLOBAL, " ");
+  const generic = withoutLinks.match(GENERIC_DIGIT_REGEX);
   if (generic) return { code: generic[1], type: "code" };
 
   const link = haystack.match(LINK_REGEX);
