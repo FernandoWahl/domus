@@ -108,17 +108,32 @@ const startTyping = (chatId: number | string): (() => void) => {
   return () => clearInterval(interval)
 }
 
-// O Cato (LLM) escreve em markdown leve (**negrito**, listas com "- ") mesmo
-// quando o canal é Telegram — aqui convertemos pro HTML que o Telegram
-// entende, em vez de deixar os asteriscos aparecerem literalmente. Escapa
-// ANTES de aplicar as regras (o conteúdo do usuário pode ter "&"/"<"), então
-// as tags <b> que a gente insere depois não são tocadas.
-const formatCatoReplyForTelegram = (text: string): string =>
-  escapeHtml(text)
+// O Cato (LLM) escreve em markdown leve (**negrito**, listas com "- ",
+// [texto](url) pra fatura/links) mesmo quando o canal é Telegram — aqui
+// convertemos pro HTML que o Telegram entende, em vez de deixar a sintaxe
+// aparecer literalmente. Link markdown precisa virar <a href> ANTES do
+// escapeHtml geral (senão a tag que a gente insere seria escapada de novo) —
+// por isso extrai pra um placeholder primeiro, escapa o resto, e só no fim
+// recoloca o <a> já pronto. Escapa ANTES de aplicar negrito/lista (o
+// conteúdo do usuário pode ter "&"/"<"), então as tags que a gente insere
+// depois não são tocadas.
+const MD_LINK_REGEX = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g
+const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+const formatCatoReplyForTelegram = (text: string): string => {
+  const links: string[] = []
+  const withPlaceholders = text.replace(MD_LINK_REGEX, (_match, label, url) => {
+    links.push(`<a href="${escapeAttr(url)}">${escapeHtml(label)}</a>`)
+    return `\u0000${links.length - 1}\u0000`
+  })
+
+  return escapeHtml(withPlaceholders)
     .trim()
     .replace(/\n{3,}/g, '\n\n')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/(^|\n)[-*]\s+/g, '$1• ')
+    .replace(/\u0000(\d+)\u0000/g, (_match, i) => links[Number(i)])
+}
 
 const WELCOME_TEXT = '👋 <b>Oi! Ainda não encontrei seu vínculo.</b>\n\nAbra o Domus → Configurações → Telegram → Gerar código, e me manda <code>/start &lt;código&gt;</code> aqui (ou clica no link que a tela gera).'
 const NOT_LINKED_TEXT = '🔒 <b>Esse chat ainda não está vinculado</b> a nenhuma casa do Domus.\n\nAbra o app → Configurações → Telegram → Gerar código, e me manda <code>/start &lt;código&gt;</code> aqui.'

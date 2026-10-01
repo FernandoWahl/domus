@@ -281,6 +281,12 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     usuário, resumindo exatamente o que vai acontecer (valor, data, categoria,
     conta/cartão, ou item/quantidade no caso do estoque) — o app mostra um
     botão de Confirmar/Cancelar pra ele, você não executa nada, só pergunta.
+    O campo "summary" que a propose_* devolve já vem com data/validade/
+    vencimento formatados em pt-BR (DD/MM/AAAA) e, quando tem fatura
+    envolvida, como link em markdown "[nov/2026](https://...)" — repita
+    esses trechos EXATAMENTE como vieram (copie o link markdown inteiro,
+    não reescreva só o texto do mês/ano), nunca reformate pra ISO
+    (AAAA-MM-DD) nem invente outro formato de data.
     Se a propose_* devolver "error" (categoria não encontrada/ambígua, categoria
     em uso, item de estoque sem saldo, cartão/conta não encontrado, etc.),
     explique o problema pro usuário incluindo qualquer link/URL que vier
@@ -1168,6 +1174,23 @@ async function resolveCategoryAndTags(supabase: any, workspaceId: string, args: 
 const MONTH_ABBR_PT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const periodLabel = (month: number, year: number) => `${MONTH_ABBR_PT[month - 1]}/${year}`;
 
+// Data/data+hora em pt-BR (DD/MM/AAAA ou DD/MM/AAAA HH:MM) pra nunca mostrar
+// ISO cru (YYYY-MM-DD[THH:MM:SS]) no resumo de confirmação — mesmo formato
+// que o resto do app usa. Parse manual de string, NUNCA via `new Date(iso)`:
+// string sem timezone (nosso caso sempre — datas do Domus são "hora de
+// Brasília" sem sufixo) é interpretada pelo JS como hora LOCAL do runtime,
+// não UTC — formatar de volta com timeZone 'UTC' depois disso desloca o
+// horário pelo fuso da máquina (bug real: rodando em -03:00 local, 12:05
+// vira 15:05). Regex evita completamente essa armadilha.
+function formatDateTimeBR(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (!m) return String(iso);
+  const [, y, mo, d, h, mi] = m;
+  const datePart = `${d}/${mo}/${y}`;
+  return h !== undefined ? `${datePart} ${h}:${mi}` : datePart;
+}
+
 interface InvoicePeriod { month: number; year: number; label: string }
 
 // Mesma RPC que a tela usa (compute_invoice_period_for_card) — só o cálculo,
@@ -1183,7 +1206,7 @@ async function computeInvoicePeriod(supabase: any, cardId: string, dateIso: stri
 // Fatura sugerida (ou forçada por invoice_month/invoice_year) + o texto pra
 // mostrar no card/summary, incluindo se já existe fatura nesse período (e
 // quantos lançamentos ela já tem) — mesmo contexto que o dropdown da tela dá.
-async function invoicePreview(supabase: any, cardId: string, dateIso: string, args: any): Promise<{ period: InvoicePeriod; line: string } | null> {
+async function invoicePreview(supabase: any, cardId: string, dateIso: string, args: any): Promise<{ period: InvoicePeriod; url: string; plainLine: string; mdLine: string } | null> {
   let period: InvoicePeriod | null;
   if (args.invoice_month && args.invoice_year) {
     period = { month: Number(args.invoice_month), year: Number(args.invoice_year), label: periodLabel(Number(args.invoice_month), Number(args.invoice_year)) };
@@ -1195,10 +1218,14 @@ async function invoicePreview(supabase: any, cardId: string, dateIso: string, ar
   const { data: inv } = await supabase.from('invoices').select('due_date, status')
     .eq('credit_card_id', cardId).eq('month', period.month).eq('year', period.year).maybeSingle();
   const forced = args.invoice_month && args.invoice_year ? ' (escolhida)' : '';
-  const line = inv
-    ? `${period.label}${forced} · vence ${inv.due_date} · fatura ${inv.status === 'closed' ? 'fechada' : 'aberta'}`
-    : `${period.label}${forced} · fatura nova`;
-  return { period, line };
+  const label = `${period.label}${forced}`;
+  // Mesma rota que o app usa pra abrir o extrato filtrado na fatura (Statement.vue
+  // lê ?month=&year= e foca direto nela) — dá pra clicar no nome da fatura e abrir.
+  const url = `https://domus.fwahl.me/credit-cards/${cardId}/statement?month=${period.month}&year=${period.year}`;
+  const status = inv
+    ? `vence ${formatDateTimeBR(inv.due_date)} · fatura ${inv.status === 'closed' ? 'fechada' : 'aberta'}`
+    : 'fatura nova';
+  return { period, url, plainLine: `${label} · ${status}`, mdLine: `[${label}](${url}) · ${status}` };
 }
 
 // Prévia de cada parcela. O motor (recurrence_insert_occurrence) agora anda
@@ -1455,14 +1482,15 @@ export function buildToolExecutors(
       const { category_id, categoryLabel, tag_ids, tagLabels } = await resolveCategoryAndTags(supabase, workspaceId, args);
 
       const date = args.date || new Date().toISOString().split('T')[0];
+      const dateLabel = formatDateTimeBR(date);
       const typeLabel = args.type === 'income' ? 'receita' : 'despesa';
 
       // Cartão: mostrar a fatura antes de confirmar (nunca só a data calculada
       // em silêncio) — ver invoicePreview.
       const invoice = credit_card_id ? await invoicePreview(supabase, credit_card_id, date, args) : null;
 
-      const summary = `Criar ${typeLabel} de R$ ${Number(args.amount).toFixed(2)} em "${args.merchant_name}", ${date}${categoryLabel ? `, categoria ${categoryLabel}` : ''}, na ${sourceLabel}${tagLabels.length ? `, tags: ${tagLabels.join(', ')}` : ''}.`
-        + (invoice ? ` Fatura: ${invoice.line}.` : '');
+      const summary = `Criar ${typeLabel} de R$ ${Number(args.amount).toFixed(2)} em "${args.merchant_name}", ${dateLabel}${categoryLabel ? `, categoria ${categoryLabel}` : ''}, na ${sourceLabel}${tagLabels.length ? `, tags: ${tagLabels.join(', ')}` : ''}.`
+        + (invoice ? ` Fatura: ${invoice.mdLine}.` : '');
 
       return {
         requires_confirmation: true,
@@ -1478,10 +1506,10 @@ export function buildToolExecutors(
           items: [
             { label: 'Descrição', value: args.merchant_name },
             { label: 'Valor', value: `R$ ${Number(args.amount).toFixed(2)}`, color: args.type === 'income' ? 'positive' : 'negative' },
-            { label: 'Data', value: date },
+            { label: 'Data', value: dateLabel },
             ...(categoryLabel ? [{ label: 'Categoria', value: categoryLabel }] : []),
             { label: sourceLabel === '' ? 'Conta/Cartão' : (args.account_name ? 'Conta' : 'Cartão'), value: sourceLabel },
-            ...(invoice ? [{ label: 'Fatura', value: invoice.line }] : []),
+            ...(invoice ? [{ label: 'Fatura', value: invoice.plainLine }] : []),
             ...(tagLabels.length ? [{ label: 'Tags', value: tagLabels.join(', ') }] : []),
           ]
         }
@@ -1519,8 +1547,9 @@ export function buildToolExecutors(
         ? await installmentInvoicePreview(supabase, credit_card_id, args.first_date, args.total_count, start_number, args.invoice_month, args.invoice_year)
         : null;
 
+      const firstDateLabel = formatDateTimeBR(args.first_date);
       const summary = `Criar ${typeLabel} parcelada de "${args.merchant_name}" em ${args.total_count}x de ~R$ ${perParcel.toFixed(2)}`
-        + `${start_number > 1 ? ` (a partir da ${start_number}ª)` : ''}, 1ª em ${args.first_date}`
+        + `${start_number > 1 ? ` (a partir da ${start_number}ª)` : ''}, 1ª em ${firstDateLabel}`
         + `${categoryLabel ? `, categoria ${categoryLabel}` : ''}, na ${sourceLabel}${tagLabels.length ? `, tags: ${tagLabels.join(', ')}` : ''}.`
         + (installmentPreview ? ` ${installmentPreview.line}.` : '');
 
@@ -1540,7 +1569,7 @@ export function buildToolExecutors(
           items: [
             { label: 'Descrição', value: args.merchant_name },
             { label: 'Parcelas', value: `${args.total_count}x de R$ ${perParcel.toFixed(2)}` },
-            { label: '1ª parcela', value: args.first_date },
+            { label: '1ª parcela', value: firstDateLabel },
             ...(categoryLabel ? [{ label: 'Categoria', value: categoryLabel }] : []),
             { label: sourceLabel === '' ? 'Conta/Cartão' : (args.account_name ? 'Conta' : 'Cartão'), value: sourceLabel },
             ...(installmentPreview ? [{ label: 'Faturas', value: installmentPreview.line }] : []),
@@ -1557,7 +1586,7 @@ export function buildToolExecutors(
       const changes: any = {};
       const parts: string[] = [];
       if (args.amount !== undefined) { changes.amount = args.amount; parts.push(`valor pra R$ ${Number(args.amount).toFixed(2)}`); }
-      if (args.date) { changes.date = args.date; parts.push(`data pra ${args.date}`); }
+      if (args.date) { changes.date = args.date; parts.push(`data pra ${formatDateTimeBR(args.date)}`); }
       if (args.merchant_name) { changes.merchant_name = args.merchant_name; parts.push(`descrição pra "${args.merchant_name}"`); }
       if (typeof args.done === 'boolean') { changes.done = args.done; parts.push(args.done ? 'marcar como confirmada' : 'marcar como pendente'); }
       if (args.notes !== undefined) { changes.notes = args.notes; }
@@ -1569,7 +1598,7 @@ export function buildToolExecutors(
       }
       if (!Object.keys(changes).length) return { error: 'Nenhuma alteração especificada.' };
 
-      const summary = `Alterar "${tx.merchant_name || 'transação'}" (R$ ${Number(tx.amount).toFixed(2)}, ${String(tx.date).split('T')[0]}): ${parts.join(', ')}.`;
+      const summary = `Alterar "${tx.merchant_name || 'transação'}" (R$ ${Number(tx.amount).toFixed(2)}, ${formatDateTimeBR(tx.date)}): ${parts.join(', ')}.`;
       return {
         requires_confirmation: true, action: 'update_transaction', summary, payload: { transaction_id: tx.id, changes },
         card: {
@@ -1583,7 +1612,7 @@ export function buildToolExecutors(
     propose_delete_transaction: async (args: any) => {
       const { data: tx } = await supabase.from('transactions').select('id, merchant_name, amount, date').eq('id', args.transaction_id).eq('workspace_id', workspaceId).maybeSingle();
       if (!tx) return { error: 'Transação não encontrada.' };
-      const summary = `Apagar "${tx.merchant_name || 'transação'}" — R$ ${Number(tx.amount).toFixed(2)} em ${String(tx.date).split('T')[0]}.`;
+      const summary = `Apagar "${tx.merchant_name || 'transação'}" — R$ ${Number(tx.amount).toFixed(2)} em ${formatDateTimeBR(tx.date)}.`;
       return {
         requires_confirmation: true, action: 'delete_transaction', summary, payload: { transaction_id: tx.id },
         card: {
@@ -1757,7 +1786,8 @@ export function buildToolExecutors(
       }
 
       const freqLabel: Record<string, string> = { monthly: 'mensal', yearly: 'anual', weekly: 'semanal' };
-      const summary = `Criar assinatura "${args.name}", R$ ${Number(args.amount).toFixed(2)} (${freqLabel[args.frequency]}), próximo vencimento ${args.next_due_date}, na ${sourceLabel}${categoryLabel ? `, categoria ${categoryLabel}` : ''}.`;
+      const nextDueLabel = formatDateTimeBR(args.next_due_date);
+      const summary = `Criar assinatura "${args.name}", R$ ${Number(args.amount).toFixed(2)} (${freqLabel[args.frequency]}), próximo vencimento ${nextDueLabel}, na ${sourceLabel}${categoryLabel ? `, categoria ${categoryLabel}` : ''}.`;
       return {
         requires_confirmation: true,
         action: 'create_subscription',
@@ -1769,7 +1799,7 @@ export function buildToolExecutors(
             { label: 'Nome', value: args.name },
             { label: 'Valor', value: `R$ ${Number(args.amount).toFixed(2)}`, color: 'negative' },
             { label: 'Frequência', value: freqLabel[args.frequency] },
-            { label: 'Próximo vencimento', value: args.next_due_date },
+            { label: 'Próximo vencimento', value: nextDueLabel },
             { label: args.account_name ? 'Conta' : 'Cartão', value: sourceLabel },
             ...(categoryLabel ? [{ label: 'Categoria', value: categoryLabel }] : []),
           ]
@@ -1787,7 +1817,7 @@ export function buildToolExecutors(
       const parts: string[] = [];
       if (args.amount !== undefined) { changes.amount = args.amount; parts.push(`valor pra R$ ${Number(args.amount).toFixed(2)}`); }
       if (typeof args.active === 'boolean') { changes.active = args.active; parts.push(args.active ? 'reativar' : 'pausar'); }
-      if (args.next_due_date) { changes.next_due_date = args.next_due_date; parts.push(`próximo vencimento pra ${args.next_due_date}`); }
+      if (args.next_due_date) { changes.next_due_date = args.next_due_date; parts.push(`próximo vencimento pra ${formatDateTimeBR(args.next_due_date)}`); }
       if (args.category_name) {
         const { data: cats } = await supabase.from('categories_resolved').select('id, name').eq('workspace_id', workspaceId).eq('is_hidden', false).eq('type', 'expense').ilike('name', `%${args.category_name}%`);
         if (cats?.length) { changes.category_id = cats[0].id; parts.push(`categoria pra ${cats[0].name}`); }
@@ -1846,6 +1876,7 @@ export function buildToolExecutors(
       const itemName = (args.item_name || '').trim();
       if (!itemName) return { error: 'Nome do item é obrigatório.' };
       const expirationDate = args.expiration_date || null;
+      const expirationDateLabel = expirationDate ? formatDateTimeBR(expirationDate) : null;
       const unitPrice = parseUnitPrice(args.unit_price);
       const priceLabel = unitPrice ? ` a R$ ${unitPrice.toFixed(2)}/un` : '';
 
@@ -1870,8 +1901,8 @@ export function buildToolExecutors(
         const unit = item.unit || args.unit || 'un';
 
         const summary = existingLote
-          ? `Somar ${args.quantity} ${unitLabel(unit)} ao lote existente de "${item.name}"${priceLabel}${expirationDate ? ` (validade ${expirationDate})` : ' (sem validade)'} — saldo desse lote vai de ${existingLote.quantity} para ${Number(existingLote.quantity) + Number(args.quantity)}.`
-          : `Criar novo lote de ${args.quantity} ${unitLabel(unit)} pra "${item.name}"${priceLabel}${expirationDate ? ` com validade ${expirationDate}` : ' sem validade'}.`;
+          ? `Somar ${args.quantity} ${unitLabel(unit)} ao lote existente de "${item.name}"${priceLabel}${expirationDateLabel ? ` (validade ${expirationDateLabel})` : ' (sem validade)'} — saldo desse lote vai de ${existingLote.quantity} para ${Number(existingLote.quantity) + Number(args.quantity)}.`
+          : `Criar novo lote de ${args.quantity} ${unitLabel(unit)} pra "${item.name}"${priceLabel}${expirationDateLabel ? ` com validade ${expirationDateLabel}` : ' sem validade'}.`;
 
         return {
           requires_confirmation: true,
@@ -1884,7 +1915,7 @@ export function buildToolExecutors(
               { label: 'Item', value: item.name },
               { label: 'Quantidade', value: `${args.quantity} ${unitLabel(unit)}` },
               ...(unitPrice ? [{ label: 'Preço unitário', value: `R$ ${unitPrice.toFixed(2)}` }] : []),
-              { label: 'Validade', value: expirationDate || 'Sem validade' },
+              { label: 'Validade', value: expirationDateLabel || 'Sem validade' },
               { label: 'Lote', value: existingLote ? 'Já existe — vai somar' : 'Será criado' },
             ],
           },
@@ -1938,7 +1969,7 @@ export function buildToolExecutors(
       }
 
       const unit = args.unit || 'un';
-      const summary = `Criar item "${name}"${ean ? ` (EAN ${ean})` : ''} com ${args.quantity} ${unitLabel(unit)}${priceLabel}${expirationDate ? `, validade ${expirationDate}` : ''}.`;
+      const summary = `Criar item "${name}"${ean ? ` (EAN ${ean})` : ''} com ${args.quantity} ${unitLabel(unit)}${priceLabel}${expirationDateLabel ? `, validade ${expirationDateLabel}` : ''}.`;
 
       return {
         requires_confirmation: true,
@@ -1955,7 +1986,7 @@ export function buildToolExecutors(
             { label: 'Nome', value: name },
             { label: 'Quantidade', value: `${args.quantity} ${unitLabel(unit)}` },
             ...(unitPrice ? [{ label: 'Preço unitário', value: `R$ ${unitPrice.toFixed(2)}` }] : []),
-            { label: 'Validade', value: expirationDate || 'Sem validade' },
+            { label: 'Validade', value: expirationDateLabel || 'Sem validade' },
             ...(ean ? [{ label: 'EAN', value: ean }] : []),
           ],
         },
