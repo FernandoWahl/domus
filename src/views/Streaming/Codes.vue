@@ -2,7 +2,22 @@
   <AdminLayout>
     <PageBreadcrumb pageTitle="Streaming" />
 
-    <PageCard title="Códigos de login">
+    <PageCard>
+      <template #header>
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-base font-medium text-gray-800 dark:text-white/90">Códigos de login</h3>
+          <button
+            v-if="share?.active && share.share_token"
+            type="button"
+            class="flex flex-shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:border-gray-600 dark:hover:bg-white/5"
+            @click="shareWithFriend"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+            {{ shareCopied ? 'Link copiado!' : 'Compartilhar' }}
+          </button>
+        </div>
+      </template>
+
       <LoadingSpinner v-if="loading" size="md" />
 
       <div v-else-if="!share" class="flex flex-col items-start gap-3">
@@ -99,6 +114,7 @@ import { supabase } from '@/lib/supabase';
 
 interface StreamingShareRow {
   active: boolean;
+  share_token: string;
 }
 
 interface CodeRow {
@@ -136,6 +152,7 @@ const share = ref<StreamingShareRow | null>(null);
 const codes = ref<CodeRow[]>([]);
 const countdown = ref(10);
 const copiedService = ref<string | null>(null);
+const shareCopied = ref(false);
 const now = ref(Date.now());
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let tickTimer: ReturnType<typeof setInterval> | null = null;
@@ -166,6 +183,26 @@ const copyCode = async (row: CodeRow) => {
   }, 1500);
 };
 
+const shareWithFriend = async () => {
+  if (!share.value?.share_token) return;
+  const url = `${window.location.origin}/streaming/${share.value.share_token}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Códigos de streaming', text: 'Código de login da Netflix/Disney+/Prime/HBO Max', url });
+    } catch {
+      // usuário cancelou o share nativo — não é erro
+    }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    shareCopied.value = true;
+    setTimeout(() => (shareCopied.value = false), 1500);
+  } catch {
+    // clipboard indisponível — sem fallback melhor aqui
+  }
+};
+
 const formatAgo = (iso: string) => {
   const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
   if (diffMin < 1) return 'agora';
@@ -177,7 +214,7 @@ const load = async () => {
   if (!currentWorkspace.value) return;
   const { data: shareRow } = await supabase
     .from('streaming_shares')
-    .select('active')
+    .select('active, share_token')
     .eq('workspace_id', currentWorkspace.value.id)
     .maybeSingle();
   share.value = shareRow;
