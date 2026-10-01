@@ -44,6 +44,15 @@ const HINTED_CODE_REGEX = /(?:c[oó]digo|code|pin|senha)[^0-9]{0,20}(\d{3,8})/i;
 const GENERIC_DIGIT_REGEX = /\b(\d{4,8})\b/;
 const LINK_REGEX = /https?:\/\/\S+/i;
 const LINK_REGEX_GLOBAL = /https?:\/\/\S+/gi;
+// Texto puro às vezes representa o <a> original como "[https://...]" (ESP
+// convertendo HTML pra texto) — \S+ é guloso e engole o "]" de fechamento
+// junto com a URL. Mesma coisa pode sobrar ")" / "." / "," de pontuação ao
+// redor do link no corpo do email. Tira do final antes de devolver.
+const TRAILING_PUNCTUATION_REGEX = /[\]\)>,.;:'"]+$/;
+
+function stripTrailingPunctuation(url: string): string {
+  return url.replace(TRAILING_PUNCTUATION_REGEX, "");
+}
 
 export function extractCode(subject: string, text: string): ExtractedCode | null {
   const haystack = `${subject}\n${text}`;
@@ -61,7 +70,7 @@ export function extractCode(subject: string, text: string): ExtractedCode | null
   if (generic) return { code: generic[1], type: "code" };
 
   const link = haystack.match(LINK_REGEX);
-  if (link) return { code: link[0], type: "link" };
+  if (link) return { code: stripTrailingPunctuation(link[0]), type: "link" };
 
   return null;
 }

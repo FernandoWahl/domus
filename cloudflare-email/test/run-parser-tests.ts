@@ -52,6 +52,18 @@ http://support.google.com/mail/bin/answer.py?answer=184973.`,
   { code: "https://mail.google.com/mail/vf-%5BABC123%5D-xyz", type: "link" },
 );
 
+check(
+  "extractCode: link entre colchetes (texto puro de ESP, ex: Netflix 'Receber código') não leva o ']' junto",
+  extractCode(
+    "Seu código de acesso temporário da Netflix",
+    `Receber código
+[https://www.netflix.com/account/travel/verify?nftoken=abc123&messageGuid=1e0c7a40-f417-409a-8d03-83fbef489092]
+
+* O link expira em 15 minutos.`,
+  ),
+  { code: "https://www.netflix.com/account/travel/verify?nftoken=abc123&messageGuid=1e0c7a40-f417-409a-8d03-83fbef489092", type: "link" },
+);
+
 // extractForwardedSender
 check(
   "extractForwardedSender: formato 'From: Nome <email>'",
