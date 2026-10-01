@@ -183,6 +183,12 @@ const router = createRouter({
       meta: { title: 'Lista de compras', requiresAuth: true }
     },
     {
+      path: '/streaming-codes',
+      name: 'StreamingCodesHome',
+      component: () => import('../views/Streaming/Codes.vue'),
+      meta: { title: 'Streaming', requiresAuth: true }
+    },
+    {
       path: '/shopping/:id/market',
       name: 'ShoppingMarket',
       component: () => import('../views/Shopping/ShoppingMarket.vue'),

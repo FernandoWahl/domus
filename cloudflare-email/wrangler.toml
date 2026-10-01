@@ -18,4 +18,4 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 # URL pública da function do Supabase — não é segredo, só configuração.
-STREAMING_INTAKE_URL = "https://REPLACE_WITH_PROJECT_REF.supabase.co/functions/v1/streaming-code-intake"
+STREAMING_INTAKE_URL = "https://fwztnnpytfenrhrgbhcl.supabase.co/functions/v1/streaming-code-intake"

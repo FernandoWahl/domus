@@ -68,6 +68,7 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
     tabs: [
       { label: 'Estoque', icon: 'md-kitchen', path: '/inventory/items' },
       { label: 'Compras', icon: 'md-shoppingcart', path: '/shopping' },
+      { label: 'Streaming', icon: 'md-movie', path: '/streaming-codes' },
     ],
   },
 ]

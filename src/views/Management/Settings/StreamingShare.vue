@@ -35,31 +35,12 @@
           </div>
         </PageCard>
 
-        <PageCard title="Endereço de encaminhamento">
-          <div class="space-y-3">
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-              Configure um filtro no Gmail da conta que recebe os emails de verificação pra encaminhar pra este
-              endereço.
-            </p>
-            <div class="flex gap-2">
-              <code class="flex-1 min-w-0 truncate rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
-                {{ inboundAddress }}
-              </code>
-              <Button variant="outline" size="sm" :on-click="() => copy(inboundAddress, 'address')">
-                {{ copiedAddress ? 'Copiado!' : 'Copiar' }}
-              </Button>
-            </div>
-            <Button variant="outline" size="sm" :disabled="regeneratingSlug" :on-click="() => (confirmSlug = true)">
-              Gerar novo endereço
-            </Button>
-          </div>
-        </PageCard>
-
         <PageCard title="Link pra compartilhar">
           <div class="space-y-3">
             <p class="text-sm text-gray-500 dark:text-gray-400">
               Manda esse link pra quem for usar a conta. Sem senha — só mostra o código mais recente de cada
-              serviço, nada mais do Domus fica visível.
+              serviço, nada mais do Domus fica visível. Quem já tem conta no Domus pode ver os mesmos códigos direto
+              pelo menu <strong>Casa → Streaming</strong>.
             </p>
             <div class="flex gap-2">
               <code class="flex-1 min-w-0 truncate rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
@@ -75,24 +56,31 @@
           </div>
         </PageCard>
 
-        <PageCard title="Últimos códigos recebidos">
-          <LoadingSpinner v-if="loadingCodes" size="md" />
-          <p v-else-if="!recentCodes.length" class="text-sm text-gray-500 dark:text-gray-400">
-            Nenhum código recebido ainda.
-          </p>
-          <div v-else class="divide-y divide-gray-100 dark:divide-gray-700">
-            <div v-for="row in recentCodes" :key="row.id" class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-              <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-gray-700 dark:bg-gray-800 dark:text-gray-300">
-                {{ SERVICE_INITIALS[row.service] || row.service.slice(0, 1).toUpperCase() }}
-              </span>
-              <div class="min-w-0 flex-1">
-                <p class="text-sm font-medium text-gray-800 dark:text-white/90">{{ SERVICE_LABELS[row.service] || row.service }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ formatAgo(row.received_at) }}</p>
-              </div>
-              <code class="rounded-md bg-gray-100 px-2.5 py-1 text-sm font-bold tracking-wide text-gray-800 dark:bg-gray-800 dark:text-white/90">
-                {{ row.code }}
+        <PageCard title="Endereço de encaminhamento">
+          <div class="space-y-4">
+            <div class="flex gap-2">
+              <code class="flex-1 min-w-0 truncate rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-800 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90">
+                {{ inboundAddress }}
               </code>
+              <Button variant="outline" size="sm" :on-click="() => copy(inboundAddress, 'address')">
+                {{ copiedAddress ? 'Copiado!' : 'Copiar' }}
+              </Button>
             </div>
+
+            <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800">
+              <p class="mb-2 text-sm font-medium text-gray-800 dark:text-white/90">Como configurar no Gmail</p>
+              <ol class="list-decimal space-y-1.5 pl-5 text-sm text-gray-600 dark:text-gray-400">
+                <li>Abre o Gmail da conta que recebe os emails da Netflix/Disney+/Prime Video/HBO Max (o email do dono da assinatura).</li>
+                <li>Vai em <strong>Configurações (⚙️) → Ver todas as configurações → aba "Encaminhamento e POP/IMAP"</strong>.</li>
+                <li>Clica em <strong>"Adicionar um endereço de encaminhamento"</strong> e cola o endereço acima.</li>
+                <li>O Gmail manda um código de confirmação pra esse endereço — ele vai aparecer no Domus como "remetente não reconhecido" e é só ignorar, é esperado.</li>
+                <li>Volta em <strong>Filtros e endereços bloqueados → Criar um novo filtro</strong>, preenche "De" com o remetente da Netflix (ou Disney+/Prime/HBO Max — um filtro por serviço), cria o filtro e marca <strong>"Encaminhar para"</strong> o endereço confirmado.</li>
+              </ol>
+            </div>
+
+            <Button variant="outline" size="sm" :disabled="regeneratingSlug" :on-click="() => (confirmSlug = true)">
+              Gerar novo endereço
+            </Button>
           </div>
         </PageCard>
       </template>
@@ -141,33 +129,11 @@ interface StreamingShareRow {
   active: boolean;
 }
 
-interface StreamingCodeRow {
-  id: string;
-  service: string;
-  code: string;
-  code_type: 'code' | 'link';
-  received_at: string;
-}
-
-const SERVICE_LABELS: Record<string, string> = {
-  netflix: 'Netflix',
-  disney: 'Disney+',
-  prime: 'Prime Video',
-  hbomax: 'HBO Max',
-};
-const SERVICE_INITIALS: Record<string, string> = {
-  netflix: 'N',
-  disney: 'D+',
-  prime: 'P',
-  hbomax: 'M',
-};
-
 const currentPageTitle = ref('Compartilhar streaming');
 const { success, error: notifyError } = useNotification();
 const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 
 const loading = ref(true);
-const loadingCodes = ref(false);
 const activating = ref(false);
 const togglingActive = ref(false);
 const regeneratingSlug = ref(false);
@@ -178,19 +144,9 @@ const copiedAddress = ref(false);
 const copiedLink = ref(false);
 
 const share = ref<StreamingShareRow | null>(null);
-const recentCodes = ref<StreamingCodeRow[]>([]);
 
 const inboundAddress = computed(() => (share.value ? `${share.value.inbound_slug}@fwahl.me` : ''));
 const shareUrl = computed(() => (share.value ? `${window.location.origin}/streaming/${share.value.share_token}` : ''));
-
-const formatAgo = (iso: string) => {
-  const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (diffMin < 1) return 'agora';
-  if (diffMin < 60) return `há ${diffMin} min`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `há ${diffHours}h`;
-  return new Date(iso).toLocaleDateString('pt-BR');
-};
 
 const copy = async (text: string, which: 'address' | 'link') => {
   try {
@@ -207,25 +163,6 @@ const copy = async (text: string, which: 'address' | 'link') => {
   }
 };
 
-const fetchCodes = async () => {
-  if (!currentWorkspace.value) return;
-  loadingCodes.value = true;
-  try {
-    const { data, error } = await supabase
-      .from('streaming_codes')
-      .select('id, service, code, code_type, received_at')
-      .eq('workspace_id', currentWorkspace.value.id)
-      .order('received_at', { ascending: false })
-      .limit(10);
-    if (error) throw error;
-    recentCodes.value = data || [];
-  } catch (err: unknown) {
-    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível carregar os códigos recentes.');
-  } finally {
-    loadingCodes.value = false;
-  }
-};
-
 const fetchShare = async () => {
   if (!currentWorkspace.value) return;
   loading.value = true;
@@ -237,7 +174,6 @@ const fetchShare = async () => {
       .maybeSingle();
     if (error) throw error;
     share.value = data;
-    if (data) await fetchCodes();
   } catch (err: unknown) {
     notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível carregar o compartilhamento.');
   } finally {
