@@ -165,6 +165,14 @@
                       </div>
                     </div>
 
+                    <div
+                      v-if="duplicateWarning"
+                      class="flex items-start gap-2 rounded-xl bg-warning-50 px-3 py-2.5 text-sm text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"
+                    >
+                      <VIcon name="md-warning" class="mt-0.5 w-4 h-4 shrink-0" />
+                      <span>Possível duplicata: já existe um lançamento com esse valor, data e descrição.</span>
+                    </div>
+
                     <!-- Recorrência (criação) / série da transação (edição) -->
                     <div v-if="!isEditing || transactionToEdit?.recurrence_id">
                         <RecurrenceField
@@ -517,6 +525,48 @@ const paymentMethod = ref(''); // 'account' | 'credit_card'
 const editingTransferIds = ref<{ transferId: string; originTransactionId: string; destinationTransactionId: string } | null>(null);
 
 const amountInput = ref<InstanceType<typeof CurrencyInput> | null>(null);
+
+// Alerta de duplicata — mesma regra do import (valor + data + descrição
+// normalizada, na mesma conta/cartão), só que em tempo real conforme digita.
+const duplicateWarning = ref(false);
+let duplicateCheckTimer: ReturnType<typeof setTimeout> | null = null;
+const normalizeText = (s: string | null | undefined) => (s ?? '').toString().trim().toLowerCase();
+
+const checkDuplicate = async () => {
+    duplicateWarning.value = false;
+    if (!currentWorkspace.value || form.value.type === 'transfer') return;
+    if (!form.value.amount || !form.value.description) return;
+
+    const targetColumn = paymentMethod.value === 'credit_card' ? 'credit_card_id' : 'account_id';
+    const targetId = paymentMethod.value === 'credit_card' ? form.value.credit_card_id : form.value.account_id;
+    if (!targetId) return;
+
+    const effectiveDate = form.value.done ? form.value.date : form.value.due_date;
+    if (!effectiveDate) return;
+
+    const { data } = await supabase
+        .from('transactions')
+        .select('id, amount, merchant_name')
+        .eq('workspace_id', currentWorkspace.value.id)
+        .eq(targetColumn, targetId)
+        .gte('date', `${effectiveDate}T00:00:00`)
+        .lt('date', `${effectiveDate}T23:59:59`);
+
+    duplicateWarning.value = (data ?? []).some(
+        (tx) =>
+            tx.id !== props.transactionToEdit?.id &&
+            Math.abs(tx.amount - Number(form.value.amount)) < 0.005 &&
+            normalizeText(tx.merchant_name) === normalizeText(form.value.description),
+    );
+};
+
+watch(
+    () => [form.value.amount, form.value.description, form.value.date, form.value.due_date, form.value.done, form.value.account_id, form.value.credit_card_id, paymentMethod.value, form.value.type],
+    () => {
+        if (duplicateCheckTimer) clearTimeout(duplicateCheckTimer);
+        duplicateCheckTimer = setTimeout(checkDuplicate, 400);
+    },
+);
 
 const isEditing = computed(() => !!props.transactionToEdit);
 
@@ -1165,6 +1215,8 @@ onMounted(() => {
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) {
+        duplicateWarning.value = false;
+        if (duplicateCheckTimer) clearTimeout(duplicateCheckTimer);
         resetRuleMatch();
         ruleCategoryApplied = null;
         recurrence.value = defaultRecurrence();
