@@ -8,7 +8,7 @@
 
       <template v-if="!invalid">
         <h1 class="mb-1 text-xl font-bold">Códigos de login</h1>
-        <p class="mb-6 text-sm text-gray-500">Atualiza sozinho a cada 10s</p>
+        <p class="mb-6 text-sm text-gray-500">Atualiza em {{ countdown }}s</p>
 
         <LoadingSpinner v-if="loading" size="md" />
 
@@ -17,7 +17,12 @@
         </div>
 
         <div v-else class="flex flex-col gap-3">
-          <div v-for="row in codes" :key="row.service" class="flex items-center gap-3.5 rounded-2xl border border-gray-800 bg-gray-900 p-4.5">
+          <div
+            v-for="row in codes"
+            :key="row.service"
+            class="flex items-center gap-3.5 rounded-2xl border border-gray-800 bg-gray-900 p-4.5"
+            :class="{ 'opacity-40': isExpired(row) }"
+          >
             <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold" :style="{ background: badgeBg(row.service), color: badgeFg(row.service) }">
               {{ SERVICE_INITIALS[row.service] || row.service.slice(0, 1).toUpperCase() }}
             </div>
@@ -30,7 +35,22 @@
               </a>
               <div v-else class="font-mono text-[26px] font-bold tracking-wide text-white/95">{{ row.code }}</div>
             </div>
-            <div class="whitespace-nowrap text-xs text-gray-500">{{ formatAgo(row.received_at) }}</div>
+            <button
+              v-if="row.code_type !== 'link'"
+              type="button"
+              class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-gray-800 text-gray-500 transition-colors hover:border-gray-700 hover:text-white/90"
+              :aria-label="`Copiar código ${row.code}`"
+              @click="copyCode(row)"
+            >
+              <svg v-if="copiedService !== row.service" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </button>
+            <div class="flex flex-col items-end whitespace-nowrap text-xs">
+              <span class="text-gray-500">{{ formatAgo(row.received_at) }}</span>
+              <span :class="isExpired(row) ? 'text-error-500 font-medium' : 'text-gray-600'">
+                {{ isExpired(row) ? 'expirado' : `expira em ${formatRemaining(row)}` }}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -90,7 +110,37 @@ const route = useRoute();
 const loading = ref(true);
 const invalid = ref(false);
 const codes = ref<CurrentCode[]>([]);
+const countdown = ref(10);
+const copiedService = ref<string | null>(null);
+const now = ref(Date.now());
 let pollTimer: ReturnType<typeof setInterval> | null = null;
+let tickTimer: ReturnType<typeof setInterval> | null = null;
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+const CODE_VALIDITY_MS = 15 * 60 * 1000;
+
+const remainingMs = (row: CurrentCode) => new Date(row.received_at).getTime() + CODE_VALIDITY_MS - now.value;
+const isExpired = (row: CurrentCode) => remainingMs(row) <= 0;
+const formatRemaining = (row: CurrentCode) => {
+  const ms = Math.max(0, remainingMs(row));
+  const totalSec = Math.floor(ms / 1000);
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${min}:${String(sec).padStart(2, '0')}`;
+};
+
+const copyCode = async (row: CurrentCode) => {
+  try {
+    await navigator.clipboard.writeText(row.code);
+  } catch {
+    return;
+  }
+  copiedService.value = row.service;
+  if (copiedTimer) clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => {
+    copiedService.value = null;
+  }, 1500);
+};
 
 const formatAgo = (iso: string) => {
   const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -122,14 +172,21 @@ const load = async () => {
     // Falha de rede momentânea — mantém o que já tinha na tela, tenta de novo no próximo poll.
   } finally {
     loading.value = false;
+    countdown.value = 10;
   }
 };
 
 onMounted(() => {
   load();
   pollTimer = setInterval(load, 10000);
+  tickTimer = setInterval(() => {
+    countdown.value = countdown.value > 0 ? countdown.value - 1 : 0;
+    now.value = Date.now();
+  }, 1000);
 });
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer);
+  if (tickTimer) clearInterval(tickTimer);
+  if (copiedTimer) clearTimeout(copiedTimer);
 });
 </script>
