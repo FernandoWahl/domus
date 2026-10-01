@@ -61,6 +61,7 @@ const groups: { title: string; items: { name: string; description: string; path:
       { name: "Telegram", description: "Falar com o Cato pelo Telegram", path: "/settings/telegram", icon: "md-send" },
       { name: "Integrações (MCP)", description: "Tokens pra Claude e outros clientes", path: "/settings/mcp", icon: "md-router" },
       { name: "Open Finance", description: "Conexão com bancos pelo Pluggy", path: "/settings/pluggy", icon: "md-accountbalance", requires: "owner" },
+      { name: "Compartilhar streaming", description: "Código de login do Netflix/Disney+/Prime/HBO Max pra quem usa a conta", path: "/settings/streaming-share", icon: "fa-film" },
     ],
   },
 ];

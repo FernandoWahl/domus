@@ -425,6 +425,17 @@ verify_jwt = false
 # x-domus-webhook-token (sha256 em pluggy_credentials.webhook_token_hash).
 verify_jwt = false
 
+[functions.streaming-code-intake]
+# Chamado pelo Worker de email do streaming_pass_share (Cloudflare), não por
+# usuário logado. Validação real: header X-Streaming-Intake-Secret contra
+# STREAMING_INTAKE_SECRET (ver index.ts).
+verify_jwt = false
+
+[functions.streaming-code-public]
+# Página pública do amigo (/streaming/:token) — sem login, sem JWT. O token
+# na querystring é a própria autenticação (ver index.ts).
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

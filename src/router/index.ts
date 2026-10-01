@@ -558,6 +558,12 @@ const router = createRouter({
       meta: { title: 'Notificações', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/streaming-share',
+      name: 'SettingsStreamingShare',
+      component: () => import('../views/Management/Settings/StreamingShare.vue'),
+      meta: { title: 'Compartilhar streaming', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/notifications',
       name: 'Notifications',
       component: () => import('../views/Management/Notifications.vue'),
@@ -606,6 +612,15 @@ const router = createRouter({
       meta: { title: 'Política de Privacidade' }
     },
     {
+      // Pública de propósito — amigo sem conta no Domus vê só o código atual
+      // de streaming (token na URL é a autenticação). Sem AdminLayout, sem
+      // sidebar, sem link pra mais nada do app (ver router.beforeEach).
+      path: '/streaming/:token',
+      name: 'StreamingCodesPublic',
+      component: () => import('../views/Public/StreamingCodes.vue'),
+      meta: { title: 'Códigos de streaming' }
+    },
+    {
       path: '/error-404',
       name: 'Error404',
       component: () => import('../views/Errors/FourZeroFour.vue'),
@@ -636,8 +651,10 @@ router.beforeEach(async (to) => {
   document.title = `${to.meta.title} | Domus - O seu lar, organizado`
 
   // Termos/Privacidade são públicos por natureza (precisam de URL acessível
-  // sem login — ex: BotFather > setprivacypolicyurl exige isso).
-  if (to.name === 'Terms' || to.name === 'Privacy') {
+  // sem login — ex: BotFather > setprivacypolicyurl exige isso). Idem pra
+  // página de código de streaming — é FEITA pra gente sem conta no Domus
+  // acessar (o token na URL é a própria autenticação).
+  if (to.name === 'Terms' || to.name === 'Privacy' || to.name === 'StreamingCodesPublic') {
     return true
   }
 
