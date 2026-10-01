@@ -25,7 +25,18 @@
       </div>
 
       <template v-else>
-        <p class="mb-4 text-sm text-gray-500 dark:text-gray-400">Atualiza sozinho a cada 10s</p>
+        <div class="mb-4 flex items-center gap-2">
+          <p class="text-sm text-gray-500 dark:text-gray-400">Atualiza em {{ countdown }}s</p>
+          <button
+            type="button"
+            class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-gray-400 transition-colors hover:text-gray-700 disabled:opacity-50 dark:text-gray-500 dark:hover:text-white/90"
+            aria-label="Atualizar agora"
+            :disabled="loading"
+            @click="forceRefresh"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" :class="{ 'animate-spin': loading }"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg>
+          </button>
+        </div>
 
         <div v-if="!codes.length" class="rounded-xl border border-gray-200 bg-gray-50 p-5 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
           Nenhum código recente. Peça pra alguém pedir um código novo no app/site do serviço.
@@ -36,6 +47,7 @@
             v-for="row in codes"
             :key="row.service"
             class="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900"
+            :class="{ 'opacity-40': isExpired(row) }"
           >
             <div
               class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-sm font-bold"
@@ -52,7 +64,22 @@
               </a>
               <div v-else class="font-mono text-2xl font-bold tracking-wide text-gray-800 dark:text-white/95">{{ row.code }}</div>
             </div>
-            <div class="whitespace-nowrap text-xs text-gray-400 dark:text-gray-500">{{ formatAgo(row.received_at) }}</div>
+            <button
+              v-if="row.code_type !== 'link'"
+              type="button"
+              class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-400 transition-colors hover:border-gray-300 hover:text-gray-700 dark:border-gray-700 dark:text-gray-500 dark:hover:border-gray-600 dark:hover:text-white/90"
+              :aria-label="`Copiar código ${row.code}`"
+              @click="copyCode(row)"
+            >
+              <svg v-if="copiedService !== row.service" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              <svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </button>
+            <div class="flex flex-col items-end whitespace-nowrap text-xs">
+              <span class="text-gray-400 dark:text-gray-500">{{ formatAgo(row.received_at) }}</span>
+              <span :class="isExpired(row) ? 'font-medium text-error-500' : 'text-gray-400 dark:text-gray-600'">
+                {{ isExpired(row) ? 'expirado' : `expira em ${formatRemaining(row)}` }}
+              </span>
+            </div>
           </div>
         </div>
       </template>
@@ -107,7 +134,37 @@ const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 const loading = ref(true);
 const share = ref<StreamingShareRow | null>(null);
 const codes = ref<CodeRow[]>([]);
+const countdown = ref(10);
+const copiedService = ref<string | null>(null);
+const now = ref(Date.now());
 let pollTimer: ReturnType<typeof setInterval> | null = null;
+let tickTimer: ReturnType<typeof setInterval> | null = null;
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+const CODE_VALIDITY_MS = 15 * 60 * 1000;
+
+const remainingMs = (row: CodeRow) => new Date(row.received_at).getTime() + CODE_VALIDITY_MS - now.value;
+const isExpired = (row: CodeRow) => remainingMs(row) <= 0;
+const formatRemaining = (row: CodeRow) => {
+  const ms = Math.max(0, remainingMs(row));
+  const totalSec = Math.floor(ms / 1000);
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return `${min}:${String(sec).padStart(2, '0')}`;
+};
+
+const copyCode = async (row: CodeRow) => {
+  try {
+    await navigator.clipboard.writeText(row.code);
+  } catch {
+    return;
+  }
+  copiedService.value = row.service;
+  if (copiedTimer) clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => {
+    copiedService.value = null;
+  }, 1500);
+};
 
 const formatAgo = (iso: string) => {
   const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
@@ -148,15 +205,34 @@ const load = async () => {
     current.push(row);
   }
   codes.value = current;
+  countdown.value = 10;
+};
+
+const startPolling = () => {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(load, 10000);
+};
+
+const forceRefresh = async () => {
+  loading.value = true;
+  await load();
+  loading.value = false;
+  startPolling();
 };
 
 onMounted(async () => {
   loading.value = true;
   await load();
   loading.value = false;
-  pollTimer = setInterval(load, 10000);
+  startPolling();
+  tickTimer = setInterval(() => {
+    countdown.value = countdown.value > 0 ? countdown.value - 1 : 0;
+    now.value = Date.now();
+  }, 1000);
 });
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer);
+  if (tickTimer) clearInterval(tickTimer);
+  if (copiedTimer) clearTimeout(copiedTimer);
 });
 </script>
