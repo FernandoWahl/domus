@@ -19,6 +19,7 @@ export interface IncomingCode {
   code: string
   codeType: 'code' | 'link'
   rawSubject: string | null
+  fromAddress: string | null
 }
 
 export interface CurrentCode {
@@ -44,6 +45,7 @@ export async function intakeCode(supabase: any, entry: IncomingCode): Promise<{ 
     code: entry.code,
     code_type: entry.codeType,
     raw_subject: entry.rawSubject,
+    from_address: entry.fromAddress,
   })
   if (insertError) return { error: insertError.message }
   return { ok: true }
@@ -64,10 +66,14 @@ export async function currentCodesForToken(
   if (shareError) return { error: 'Falha temporária', status: 503 }
   if (!share || !share.active) return { error: 'Link inválido ou expirado', status: 404 }
 
+  // service='other' é confirmação/remetente não identificado (ex: "Adicionar
+  // endereço de encaminhamento" do Gmail) — serve só pro dono resolver o
+  // setup (tela de Configurações), nunca pro amigo que só quer o código.
   const { data: rows, error: rowsError } = await supabase
     .from('streaming_codes')
     .select('service, code, code_type, received_at')
     .eq('workspace_id', share.workspace_id)
+    .neq('service', 'other')
     .order('received_at', { ascending: false })
     .limit(100)
   if (rowsError) return { error: 'Falha temporária', status: 503 }

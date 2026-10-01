@@ -1,5 +1,5 @@
 import PostalMime from "postal-mime";
-import type { Env } from "./types";
+import type { Env, Service } from "./types";
 import { identifyService, extractCode, extractForwardedSender, stripForwardedHeaderBlock } from "./parsers";
 
 function stripHtml(html: string): string {
@@ -16,7 +16,7 @@ async function handleEmail(message: ForwardableEmailMessage, env: Env): Promise<
   const bodyText = (email.text ?? stripHtml(email.html ?? "")).replace(/\r\n/g, "\n");
   const subject = email.subject ?? "";
 
-  let service = identifyService(fromAddress);
+  let service: Service | "other" | null = identifyService(fromAddress);
   if (!service) {
     // From direto não bateu — pode ser forward manual (Gmail reescreve o
     // From pro endereço de quem encaminhou). Tenta achar o remetente
@@ -24,17 +24,24 @@ async function handleEmail(message: ForwardableEmailMessage, env: Env): Promise<
     const forwardedSender = extractForwardedSender(bodyText);
     if (forwardedSender) service = identifyService(forwardedSender);
   }
-  if (!service) {
-    console.log(`[email] remetente não reconhecido: ${fromAddress} | assunto: ${subject}`);
-    return;
-  }
 
   const cleanedBody = stripForwardedHeaderBlock(bodyText);
   const extracted = extractCode(subject, cleanedBody);
   if (!extracted) {
-    console.log(`[email] código não encontrado | service=${service} | assunto: ${subject}`);
+    // Nem serviço reconhecido, nem código/link extraível — nada acionável,
+    // só log (debug).
+    console.log(`[email] nada acionável | de=${fromAddress} | assunto: ${subject}`);
     return;
   }
+
+  // Remetente não bate com nenhum serviço conhecido, mas tem código/link no
+  // corpo — casos reais: confirmação "Adicionar um endereço de
+  // encaminhamento" do próprio Gmail (forwarding-noreply@google.com), ou
+  // serviço de streaming novo ainda não mapeado em parsers.ts. Grava como
+  // "other" (com from_address) pra aparecer na tela de Configurações do
+  // Domus — o dono resolve sem precisar olhar log de Worker. Nunca aparece
+  // pro amigo nem na tela de Casa (só o dono vê "other").
+  if (!service) service = "other";
 
   // O local-part do destinatário É o inbound_slug gerado pelo Domus
   // (Configurações > Compartilhar streaming) — identifica o workspace.
@@ -56,6 +63,7 @@ async function handleEmail(message: ForwardableEmailMessage, env: Env): Promise<
       code: extracted.code,
       code_type: extracted.type,
       raw_subject: subject || null,
+      from_address: fromAddress || null,
     }),
   });
   if (!response.ok) {

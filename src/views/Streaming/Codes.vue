@@ -134,6 +134,7 @@ const load = async () => {
     .from('streaming_codes')
     .select('service, code, code_type, received_at')
     .eq('workspace_id', currentWorkspace.value.id)
+    .neq('service', 'other')
     .order('received_at', { ascending: false })
     .limit(100);
 
