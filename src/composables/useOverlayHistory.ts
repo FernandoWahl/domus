@@ -1,5 +1,5 @@
 import { nextTick, onUnmounted, watch, type Ref } from 'vue';
-import type { Router } from 'vue-router';
+import type { RouteLocationRaw, Router } from 'vue-router';
 
 // Faz um overlay (modal, sheet, scanner) se comportar como uma "tela": ao abrir
 // empilha uma entrada no histórico do navegador, então o botão/gesto de voltar
@@ -34,17 +34,29 @@ let navInFlight = 0;
 const NAV_MAX_MS = 1500;
 const isNavigating = () => navInFlight > 0 && Date.now() - navStartedAt < NAV_MAX_MS;
 
-/** Liga o rastreio de navegações. Chamar uma vez, logo após criar o router. */
+/**
+ * Liga o rastreio de navegações. Chamar uma vez, logo após criar o router.
+ *
+ * Marca a navegação no instante do router.push/replace, e não num guard
+ * (beforeEach): os guards da aplicação rodam antes e podem esperar rede, e um
+ * guard nosso só começaria depois deles — tarde demais pro adiamento do back().
+ */
 export function bindOverlayHistoryToRouter(router: Router) {
-  router.beforeEach(() => {
-    navInFlight++;
-    navStartedAt = Date.now();
-  });
-  const settle = () => {
-    navInFlight = Math.max(0, navInFlight - 1);
+  const track = (method: 'push' | 'replace') => {
+    const original = router[method].bind(router) as (to: RouteLocationRaw) => ReturnType<Router['push']>;
+    (router as unknown as Record<string, unknown>)[method] = (to: RouteLocationRaw) => {
+      navInFlight++;
+      navStartedAt = Date.now();
+      const done = () => {
+        navInFlight = Math.max(0, navInFlight - 1);
+      };
+      const result = original(to);
+      result.then(done, done);
+      return result;
+    };
   };
-  router.afterEach(settle);
-  router.onError(settle);
+  track('push');
+  track('replace');
 }
 
 function notifyNative() {
