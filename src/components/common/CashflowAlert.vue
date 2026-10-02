@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="projection && negativeFrom && !dismissedToday"
+    v-if="projection && negativeFrom && alertsReady && !dismissedToday"
     aria-label="Alerta de saldo"
     class="rounded-2xl border border-red-300 bg-red-50 p-4 dark:border-red-500/40 dark:bg-red-500/10 sm:p-5"
   >
@@ -79,6 +79,7 @@ import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { useDismissedAlerts } from '@/composables/useDismissedAlerts';
 import { formatBRL } from '@/utils/currency';
 
 interface ProjectionEvent { date: string; name: string; amount: number; kind: string; account: string | null }
@@ -103,33 +104,17 @@ const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 const projection = ref<Projection | null>(null);
 const open = ref(false);
 
-// "Dispensar": esconde o aviso pelo resto do dia e ele volta amanhã (se o
-// saldo ainda for ficar negativo). Fica no aparelho, por casa — é preferência
-// de leitura, não estado da conta.
-const todayIso = () => new Date().toLocaleDateString('sv-SE');
-const dismissKey = (workspaceId: string) => `domus_cashflow_alert_dismissed_${workspaceId}`;
-const dismissedOn = ref<string | null>(null);
-const dismissedToday = computed(() => dismissedOn.value === todayIso());
-
-const loadDismissed = () => {
-  const workspaceId = currentWorkspace.value?.id;
-  try {
-    dismissedOn.value = workspaceId ? localStorage.getItem(dismissKey(workspaceId)) : null;
-  } catch {
-    dismissedOn.value = null;
-  }
-};
+// "Dispensar": esconde o aviso pelo resto do dia, em todos os dispositivos
+// (fica em profiles.dismissed_alerts); amanhã ele volta, se o saldo ainda for
+// ficar negativo. Uma chave por casa: cada casa tem o seu alerta.
+const dismissed = useDismissedAlerts();
+const alertsReady = dismissed.ready;
+const dismissKey = computed(() => `cashflow_negative:${currentWorkspace.value?.id ?? ''}`);
+const dismissedToday = computed(() => dismissed.isDismissedToday(dismissKey.value));
 
 const dismissForToday = () => {
-  const workspaceId = currentWorkspace.value?.id;
-  dismissedOn.value = todayIso();
   open.value = false;
-  if (!workspaceId) return;
-  try {
-    localStorage.setItem(dismissKey(workspaceId), dismissedOn.value);
-  } catch {
-    // sem storage: o aviso some só até recarregar a página
-  }
+  if (currentWorkspace.value) void dismissed.dismissForToday(dismissKey.value);
 };
 
 const load = async () => {
@@ -143,7 +128,7 @@ const load = async () => {
   }
   projection.value = data as Projection;
 };
-watch(currentWorkspace, () => { loadDismissed(); void load(); }, { immediate: true });
+watch(currentWorkspace, () => { void dismissed.load(); void load(); }, { immediate: true });
 
 const negativeFrom = computed(() => projection.value?.negative_from ?? null);
 const minBalance = computed(() => Number(projection.value?.min.balance ?? 0));
