@@ -60,6 +60,8 @@ const props = withDefaults(
     accentTextClass?: string;
     accentBorderClass?: string;
     ariaLabel?: string;
+    // Saldos podem ficar negativos (cheque especial): aceita "-" no campo.
+    allowNegative?: boolean;
   }>(),
   {
     placeholder: "0,00",
@@ -68,6 +70,7 @@ const props = withDefaults(
     accentTextClass: "text-gray-900 dark:text-white",
     accentBorderClass: "border-gray-300 dark:border-gray-600",
     ariaLabel: "Valor",
+    allowNegative: false,
   }
 );
 
@@ -75,17 +78,28 @@ const emit = defineEmits<{ "update:modelValue": [value: number] }>();
 
 const showCalculator = ref(false);
 
-const formatted = computed(() =>
-  props.modelValue ? new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2 }).format(props.modelValue) : ""
-);
+// "-" digitado antes de qualquer dígito: o valor ainda é 0, mas o campo
+// precisa continuar mostrando o sinal.
+const negativePending = ref(false);
+
+const formatted = computed(() => {
+  if (props.modelValue) return new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2 }).format(props.modelValue);
+  return negativePending.value ? "-" : "";
+});
 
 const handleInput = (e: Event) => {
   const input = e.target as HTMLInputElement;
   const numbers = input.value.replace(/\D/g, "");
-  emit("update:modelValue", numbers ? parseInt(numbers, 10) / 100 : 0);
+  const negative = props.allowNegative && input.value.includes("-");
+  negativePending.value = negative && !numbers;
+  const value = numbers ? parseInt(numbers, 10) / 100 : 0;
+  emit("update:modelValue", negative ? -value : value);
+  // Sem dígitos o valor segue 0 e o :value não muda — força o campo a refletir.
+  if (input.value !== formatted.value) input.value = formatted.value;
 };
 
 const onConfirm = (value: number) => {
+  negativePending.value = false;
   emit("update:modelValue", value);
   showCalculator.value = false;
 };

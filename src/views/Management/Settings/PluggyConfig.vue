@@ -191,13 +191,13 @@
                   <option value="">Escolher {{ acc.kind === 'credit' ? 'cartão' : 'conta' }}…</option>
                   <option v-for="opt in linkOptions(acc)" :key="opt.id" :value="opt.id">{{ opt.name }}</option>
                 </select>
-                <input
-                  type="date"
-                  class="h-10 min-w-0 rounded-lg border border-gray-300 bg-transparent px-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
-                  :value="acc.import_from ?? ''"
-                  :aria-label="`Importar ${acc.name} a partir de`"
-                  @change="updateAccount(acc, { import_from: ($event.target as HTMLInputElement).value || null })"
-                />
+                <div class="w-44 shrink-0" :title="`Importar ${acc.name} a partir de`">
+                  <DateInput
+                    :model-value="acc.import_from ?? ''"
+                    placeholder="Importar desde"
+                    @update:model-value="(v: string) => updateAccount(acc, { import_from: v || null })"
+                  />
+                </div>
                 <div class="text-xs">
                   <p class="text-gray-800 dark:text-gray-200">{{ acc.balance != null ? formatCurrency(acc.balance) : '—' }}</p>
                   <p v-if="balanceDiff(acc) !== null" :class="balanceDiff(acc) === 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'">
@@ -336,6 +336,7 @@
 </template>
 
 <script setup lang="ts">
+import DateInput from '@/components/ui/DateInput.vue';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { ref, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';

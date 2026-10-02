@@ -47,32 +47,32 @@
 
       <div>
         <label for="pay-date" :class="LABEL">Data</label>
-        <input id="pay-date" v-model="date" type="date" required :class="INPUT" @change="fillCharges" />
+        <DateInput :model-value="date" @update:model-value="onDateChange" />
       </div>
 
       <!-- Financiamento: divisão real da parcela (demonstrativo) -->
       <fieldset v-if="isFinancing" class="space-y-2 rounded-lg border border-gray-200 p-3 dark:border-gray-800">
         <legend class="px-1 text-sm font-medium text-gray-700 dark:text-gray-300">Parcela (confira no demonstrativo)</legend>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div v-for="f in BREAKDOWN_FIELDS" :key="f.key">
             <label :for="`pay-${f.key}`" :class="SMALL">{{ f.label }}</label>
-            <input :id="`pay-${f.key}`" v-model.number="breakdown[f.key]" type="number" min="0" step="0.01" :class="INPUT" />
+            <CurrencyInput v-model="breakdown[f.key]" :aria-label="f.label" />
           </div>
         </div>
       </fieldset>
       <div v-else>
         <label for="pay-amount" :class="LABEL">Principal pago</label>
-        <input id="pay-amount" v-model.number="amount" type="number" min="0.01" :max="selectedItem?.remaining" step="0.01" required :class="INPUT" />
+        <CurrencyInput v-model="amount" required aria-label="Principal pago" />
       </div>
 
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label for="pay-fine" :class="LABEL">Multa por atraso</label>
-          <input id="pay-fine" v-model.number="fine" type="number" min="0" step="0.01" :class="INPUT" />
+          <CurrencyInput v-model="fine" aria-label="Multa por atraso" />
         </div>
         <div>
           <label for="pay-interest" :class="LABEL">Juros por atraso</label>
-          <input id="pay-interest" v-model.number="lateInterest" type="number" min="0" step="0.01" :class="INPUT" />
+          <CurrencyInput v-model="lateInterest" aria-label="Juros por atraso" />
         </div>
       </div>
       <p v-if="estimate && estimate.daysLate > 0" class="-mt-2 text-xs text-gray-500 dark:text-gray-400">
@@ -103,6 +103,8 @@
 import { computed, ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import DateInput from '@/components/ui/DateInput.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
@@ -181,6 +183,11 @@ const sourceNote = computed(() => {
   if (source.value === 'external') return 'Para pagamento antigo ou feito fora das suas contas: marca como pago sem criar lançamento nem mexer em saldo.';
   return `Entra como uma despesa já efetivada${props.card?.categoryName ? ` em ${props.card.categoryName}` : ''}; multa e juros vão no campo de juros/multa do lançamento.`;
 });
+
+const onDateChange = (value: string) => {
+  date.value = value;
+  fillCharges();
+};
 
 const fillCharges = () => {
   fine.value = estimate.value?.fine ?? 0;
@@ -265,6 +272,11 @@ const save = async () => {
   if (!props.card || !item || !(principal.value > 0)) return;
   if (source.value === 'account' && !accountId.value) return;
   if (source.value === 'linked' && !linkedId.value) return;
+  // O campo de valor não tem mais o max nativo do input number.
+  if (!isFinancing.value && principal.value > item.remaining + 0.005) {
+    showError('O valor não pode ser maior que o restante do item.');
+    return;
+  }
   saving.value = true;
   try {
     const { error } = await supabase.rpc('register_payable_payment', {

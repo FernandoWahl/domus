@@ -6,11 +6,11 @@
       </p>
       <div>
         <label for="am-amount" :class="LABEL">Valor</label>
-        <input id="am-amount" v-model.number="amount" type="number" min="0.01" :max="card.financing?.balance ?? undefined" step="0.01" required :class="INPUT" />
+        <CurrencyInput v-model="amount" required aria-label="Valor" />
       </div>
       <div>
         <label for="am-date" :class="LABEL">Data</label>
-        <input id="am-date" v-model="date" type="date" required :class="INPUT" />
+        <DateInput v-model="date" />
       </div>
       <div>
         <p :class="LABEL">O que reduzir</p>
@@ -66,6 +66,8 @@
 import { ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import DateInput from '@/components/ui/DateInput.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
@@ -137,6 +139,12 @@ watch([source, date], () => {
 
 const save = async () => {
   if (!props.card || !(amount.value > 0)) return;
+  // O campo de valor não tem mais o max nativo do input number.
+  const balance = props.card.financing?.balance;
+  if (balance != null && amount.value > balance) {
+    showError('O valor não pode ser maior que o saldo devedor.');
+    return;
+  }
   saving.value = true;
   try {
     const { error } = await supabase.rpc('register_extra_amortization', {

@@ -12,14 +12,8 @@
         </div>
 
         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ balanceLabel }}</label>
-        <div class="relative mb-2">
-          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 text-sm">R$</span>
-          <input
-            v-model.number="newBalance"
-            type="number"
-            step="0.01"
-            class="w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg text-lg font-semibold focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          />
+        <div class="mb-2">
+          <CurrencyInput v-model="newBalance" allow-negative :aria-label="balanceLabel" />
         </div>
 
         <div class="flex items-center justify-between px-1 py-2 mb-4 text-sm">
@@ -70,6 +64,7 @@
 import { ref, computed, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 
 export type BalanceAdjustmentOption = 'auto' | 'manual' | 'transfer' | 'initial';
 

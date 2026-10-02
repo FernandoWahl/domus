@@ -9,15 +9,8 @@
           </div>
 
           <label class="block text-sm text-gray-500 dark:text-gray-400 mb-2 text-center">Quanto você quer pagar?</label>
-          <div class="flex items-center justify-center gap-2 mb-5 pb-2 border-b-2 border-gray-200 dark:border-gray-700">
-            <span class="text-gray-400 dark:text-gray-500 text-xl">R$</span>
-            <input
-              type="text"
-              inputmode="numeric"
-              :value="formattedAmount"
-              @input="handleAmountInput"
-              class="w-40 text-center border-0 text-3xl font-bold focus:ring-0 bg-transparent dark:text-white p-0"
-            />
+          <div class="mb-5">
+            <CurrencyInput v-model="amount" variant="hero" aria-label="Valor do pagamento" />
           </div>
 
           <div class="space-y-2 mb-5 text-sm">
@@ -140,16 +133,6 @@ const showRollCheckbox = computed(() => props.invoice?.status === 'closed' && re
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
 const formatDate = (dateString: string | null | undefined) => (dateString ? new Date(dateString).toLocaleDateString('pt-BR') : '—');
-
-// Máscara de milhar/decimal (mesmo padrão de TransactionModal.vue) — sem
-// isso o input plano expõe o float cru do banco (ex.: 1558.3399999999997).
-const formattedAmount = computed(() => (amount.value ? new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 }).format(amount.value) : ''));
-const handleAmountInput = (e: Event) => {
-  const input = e.target as HTMLInputElement;
-  const numbers = input.value.replace(/\D/g, '');
-  amount.value = numbers ? parseInt(numbers, 10) / 100 : 0;
-  if (input.value !== formattedAmount.value) input.value = formattedAmount.value;
-};
 
 const fetchAccounts = async () => {
   if (!currentWorkspace.value) return;

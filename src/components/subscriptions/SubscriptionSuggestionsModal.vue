@@ -55,7 +55,7 @@
             </label>
             <label class="block text-sm">
               <span class="mb-1 block font-medium text-gray-700 dark:text-gray-300">Próxima cobrança</span>
-              <input v-model="row.draft.next_due_date" type="date" :min="today" :class="inputClass" />
+              <DateInput v-model="row.draft.next_due_date" />
             </label>
           </div>
 
@@ -94,6 +94,7 @@ import { storeToRefs } from 'pinia';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import DateInput from '@/components/ui/DateInput.vue';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useToast } from '@/composables/useToast';
@@ -122,7 +123,6 @@ const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 const { success, error: showError } = useToast();
 
 const inputClass = 'h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-brand-500 focus:ring-2 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white';
-const today = new Date().toLocaleDateString('en-CA');
 
 interface Row { c: SubscriptionCandidate; draft: CandidateDraft }
 const rows = ref<Row[]>([]);

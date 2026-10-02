@@ -97,11 +97,11 @@
           </div>
           <div>
             <label for="fin-balance" :class="SMALL">Saldo devedor</label>
-            <input id="fin-balance" v-model.number="fin.reference_balance" type="number" min="0" step="0.01" required :class="INPUT" />
+            <CurrencyInput v-model="fin.reference_balance" required aria-label="Saldo devedor" />
           </div>
           <div>
             <label for="fin-date" :class="SMALL">Saldo em</label>
-            <input id="fin-date" v-model="fin.reference_date" type="date" required :class="INPUT" />
+            <DateInput v-model="fin.reference_date" />
           </div>
           <div>
             <label for="fin-months" :class="SMALL">Parcelas restantes</label>
@@ -113,11 +113,11 @@
           </div>
           <div>
             <label for="fin-insurance" :class="SMALL">Seguro por mês</label>
-            <input id="fin-insurance" v-model.number="fin.insurance_monthly" type="number" min="0" step="0.01" :class="INPUT" />
+            <CurrencyInput v-model="fin.insurance_monthly" aria-label="Seguro por mês" />
           </div>
           <div>
             <label for="fin-fee" :class="SMALL">Taxa de administração</label>
-            <input id="fin-fee" v-model.number="fin.admin_fee_monthly" type="number" min="0" step="0.01" :class="INPUT" />
+            <CurrencyInput v-model="fin.admin_fee_monthly" aria-label="Taxa de administração" />
           </div>
         </div>
         <p v-if="fin.indexer !== 'none'" class="text-xs text-gray-500 dark:text-gray-400">
@@ -184,7 +184,7 @@
           <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div class="col-span-2 sm:col-span-1">
               <label for="gen-total" :class="SMALL">Total</label>
-              <input id="gen-total" v-model.number="generator.total" type="number" step="0.01" form="payable-generator" :class="INPUT" />
+              <CurrencyInput v-model="generator.total" aria-label="Total" />
             </div>
             <div>
               <label for="gen-count" :class="SMALL">Parcelas</label>
@@ -192,7 +192,7 @@
             </div>
             <div>
               <label for="gen-first" :class="SMALL">1º vencimento</label>
-              <input id="gen-first" v-model="generator.firstDue" type="date" form="payable-generator" :class="INPUT" />
+              <DateInput v-model="generator.firstDue" />
             </div>
             <div class="flex items-end">
               <Button variant="outline" size="sm" icon="plus" :disabled="!generatorValid" :on-click="applyGenerator">Gerar</Button>
@@ -207,10 +207,10 @@
             <p class="text-sm tabular-nums text-gray-500 dark:text-gray-400">Total {{ formatBRL(formTotal) }}</p>
           </div>
           <p v-if="!form.items.length" class="text-sm text-gray-500 dark:text-gray-400">Nenhum item ainda. Gere parcelas ou adicione um item.</p>
-          <div v-for="(it, idx) in form.items" :key="it.key" class="grid grid-cols-[1fr_7rem] gap-2 sm:grid-cols-[1fr_7.5rem_9.5rem_auto]">
+          <div v-for="(it, idx) in form.items" :key="it.key" class="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_11rem_10.5rem_auto]">
             <input v-model="it.description" :aria-label="`Descrição do item ${idx + 1}`" placeholder="Descrição (opcional)" :class="[INPUT, 'col-span-2 sm:col-span-1']" />
-            <input v-model.number="it.amount" :aria-label="`Valor do item ${idx + 1}`" type="number" min="0.01" step="0.01" required :class="INPUT" />
-            <input v-model="it.due_date" :aria-label="`Vencimento do item ${idx + 1}`" type="date" :class="INPUT" />
+            <CurrencyInput v-model="it.amount" :aria-label="`Valor do item ${idx + 1}`" required />
+            <DateInput v-model="it.due_date" />
             <button
               type="button"
               class="col-span-2 inline-flex h-11 items-center justify-center rounded-lg px-3 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 sm:col-span-1 dark:text-red-400 dark:hover:bg-red-500/10"
@@ -241,6 +241,8 @@
 import { computed, ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import DateInput from '@/components/ui/DateInput.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';

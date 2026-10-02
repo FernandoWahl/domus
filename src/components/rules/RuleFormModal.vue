@@ -102,10 +102,9 @@
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <span class="mb-1.5 block text-sm text-gray-700 dark:text-gray-300">Valor entre</span>
-            <div class="flex items-center gap-2">
-              <input v-model.number="minAmountInput" type="number" min="0" step="0.01" placeholder="mín." aria-label="Valor mínimo" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
-              <span class="text-gray-400">e</span>
-              <input v-model.number="maxAmountInput" type="number" min="0" step="0.01" placeholder="máx." aria-label="Valor máximo" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
+            <div class="flex flex-col gap-2">
+              <CurrencyInput v-model="minAmountInput" placeholder="Mínimo" aria-label="Valor mínimo" />
+              <CurrencyInput v-model="maxAmountInput" placeholder="Máximo" aria-label="Valor máximo" />
             </div>
           </div>
           <label>
@@ -228,6 +227,7 @@ import { computed, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import AiButton from '@/components/ui/AiButton.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
@@ -310,14 +310,14 @@ const normalizeType = (input: RuleInput): RuleInput => {
   return input;
 };
 
-// Valor vazio no input number vira '' — guarda null.
-const minAmountInput = computed<number | ''>({
-  get: () => form.value.min_amount ?? '',
-  set: (v) => { form.value.min_amount = v === '' || v === null || Number.isNaN(Number(v)) ? null : Number(v); },
+// CurrencyInput usa 0 pra "vazio" — no formulário vazio é null (sem limite).
+const minAmountInput = computed<number>({
+  get: () => form.value.min_amount ?? 0,
+  set: (v) => { form.value.min_amount = v > 0 ? v : null; },
 });
-const maxAmountInput = computed<number | ''>({
-  get: () => form.value.max_amount ?? '',
-  set: (v) => { form.value.max_amount = v === '' || v === null || Number.isNaN(Number(v)) ? null : Number(v); },
+const maxAmountInput = computed<number>({
+  get: () => form.value.max_amount ?? 0,
+  set: (v) => { form.value.max_amount = v > 0 ? v : null; },
 });
 
 // Conta OU cartão num select só ("acc:<id>" / "card:<id>").

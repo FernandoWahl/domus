@@ -119,7 +119,7 @@
         </div>
         <div>
           <label for="rv-total" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Total a receber</label>
-          <input id="rv-total" v-model.number="form.total" type="number" min="0.01" step="0.01" required class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-900 dark:border-gray-700 dark:text-white" />
+          <CurrencyInput v-model="form.total" required aria-label="Total a receber" />
         </div>
       </form>
       <template #footer>
@@ -136,7 +136,7 @@
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ paying.person }} · {{ paying.subtitle }}</p>
         <div>
           <label for="pay-amount" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Valor recebido</label>
-          <input id="pay-amount" v-model.number="payment.amount" type="number" min="0.01" step="0.01" required class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-900 dark:border-gray-700 dark:text-white" />
+          <CurrencyInput v-model="payment.amount" required aria-label="Valor recebido" />
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ paymentHint }}</p>
         </div>
         <div>
@@ -147,7 +147,7 @@
         </div>
         <div>
           <label for="pay-date" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Data</label>
-          <input id="pay-date" v-model="payment.date" type="date" required class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-900 dark:border-gray-700 dark:text-white" />
+          <DateInput v-model="payment.date" />
         </div>
         <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">Entra como receita em Transferência › Reembolso, já efetivada.</p>
       </form>
@@ -187,6 +187,8 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import Button from '@/components/ui/Button.vue';
+import CurrencyInput from '@/components/ui/CurrencyInput.vue';
+import DateInput from '@/components/ui/DateInput.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useToast } from '@/composables/useToast';
