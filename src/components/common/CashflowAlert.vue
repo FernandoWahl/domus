@@ -1,6 +1,6 @@
 <template>
   <section
-    v-if="projection && negativeFrom"
+    v-if="projection && negativeFrom && !dismissedToday"
     aria-label="Alerta de saldo"
     class="rounded-2xl border border-red-300 bg-red-50 p-4 dark:border-red-500/40 dark:bg-red-500/10 sm:p-5"
   >
@@ -22,6 +22,15 @@
         @click="open = !open"
       >
         {{ open ? 'Fechar' : 'Ver dia a dia' }}
+      </button>
+      <button
+        type="button"
+        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-red-700 hover:bg-white/60 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 dark:text-red-300 dark:hover:bg-white/10"
+        aria-label="Dispensar aviso até amanhã"
+        title="Dispensar até amanhã"
+        @click="dismissForToday"
+      >
+        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
       </button>
     </div>
 
@@ -94,6 +103,35 @@ const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 const projection = ref<Projection | null>(null);
 const open = ref(false);
 
+// "Dispensar": esconde o aviso pelo resto do dia e ele volta amanhã (se o
+// saldo ainda for ficar negativo). Fica no aparelho, por casa — é preferência
+// de leitura, não estado da conta.
+const todayIso = () => new Date().toLocaleDateString('sv-SE');
+const dismissKey = (workspaceId: string) => `domus_cashflow_alert_dismissed_${workspaceId}`;
+const dismissedOn = ref<string | null>(null);
+const dismissedToday = computed(() => dismissedOn.value === todayIso());
+
+const loadDismissed = () => {
+  const workspaceId = currentWorkspace.value?.id;
+  try {
+    dismissedOn.value = workspaceId ? localStorage.getItem(dismissKey(workspaceId)) : null;
+  } catch {
+    dismissedOn.value = null;
+  }
+};
+
+const dismissForToday = () => {
+  const workspaceId = currentWorkspace.value?.id;
+  dismissedOn.value = todayIso();
+  open.value = false;
+  if (!workspaceId) return;
+  try {
+    localStorage.setItem(dismissKey(workspaceId), dismissedOn.value);
+  } catch {
+    // sem storage: o aviso some só até recarregar a página
+  }
+};
+
 const load = async () => {
   if (!currentWorkspace.value) return;
   const { data, error } = await supabase.rpc('get_cashflow_projection', { p_workspace_id: currentWorkspace.value.id, p_days: 45 });
@@ -105,7 +143,7 @@ const load = async () => {
   }
   projection.value = data as Projection;
 };
-watch(currentWorkspace, load, { immediate: true });
+watch(currentWorkspace, () => { loadDismissed(); void load(); }, { immediate: true });
 
 const negativeFrom = computed(() => projection.value?.negative_from ?? null);
 const minBalance = computed(() => Number(projection.value?.min.balance ?? 0));
