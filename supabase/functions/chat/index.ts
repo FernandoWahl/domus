@@ -8,6 +8,7 @@ import {
 import { commitHandlersForRole, executorsForRole, toolsForRole } from '../_shared/cato-roles.ts';
 import { resolvePendingAction } from "../_shared/pending-action.ts"
 import { loadConversationHistory } from "../_shared/cato-history.ts"
+import { COMMAND_CATALOG, COMMAND_HANDLERS, escapeHtml, parseCommand, telegramHtmlToMarkdown } from "../_shared/telegram-commands.ts"
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // mora em _shared/cato-core.ts — reusado também pelo telegram-webhook. Esse
@@ -75,6 +76,15 @@ serve(async (req) => {
         })
       }
       memberRole = membership.role;
+    }
+
+    // 5b. AÇÃO: LISTAR COMANDOS (botão "Comandos" do web/app — mesmos comandos
+    // fixos do Telegram, sem IA)
+    if (action === 'list_commands') {
+      return new Response(
+        JSON.stringify({ commands: COMMAND_CATALOG }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     // 6. AÇÃO: BUSCAR HISTÓRICO
@@ -180,6 +190,52 @@ serve(async (req) => {
     // um dos dois (texto ou anexo).
     if ((!message && !attachmentUrl) || !workspaceId) {
       return new Response(JSON.stringify({ error: 'Message and workspaceId are required' }), { status: 400, headers: corsHeaders })
+    }
+
+    // Comandos fixos (/saldo, /fatura...) — os mesmos do Telegram. Respondem na
+    // hora, sem IA (funcionam até sem chave configurada), então vêm ANTES da
+    // checagem de IA. A conversa é gravada como qualquer outra, pra aparecer
+    // no histórico.
+    const parsedCommand = !attachmentUrl && message ? parseCommand(message) : null
+    if (parsedCommand && COMMAND_HANDLERS[parsedCommand.command]) {
+      let resultText: string
+      try {
+        resultText = await COMMAND_HANDLERS[parsedCommand.command]({ supabase, workspaceId, argsText: parsedCommand.argsText })
+      } catch (err: any) {
+        console.error('Erro ao executar comando', parsedCommand.command, err)
+        resultText = `⚠️ Erro ao executar comando: ${escapeHtml(err?.message || 'erro desconhecido')}.`
+      }
+      const response = telegramHtmlToMarkdown(resultText)
+
+      let commandConversationId: string | null = null
+      if (conversationId) {
+        const { data: existing } = await supabase
+          .from('chat_conversations')
+          .select('id')
+          .eq('id', conversationId)
+          .eq('workspace_id', workspaceId)
+          .single()
+        commandConversationId = existing?.id ?? null
+      }
+      if (!commandConversationId) {
+        const { data: created, error: createError } = await supabase
+          .from('chat_conversations')
+          .insert({ workspace_id: workspaceId, title: message.substring(0, 50) })
+          .select('id')
+          .single()
+        if (createError) throw createError
+        commandConversationId = created.id
+      }
+
+      await supabase.from('chat_messages').insert([
+        { conversation_id: commandConversationId, workspace_id: workspaceId, content: message, is_user: true },
+        { conversation_id: commandConversationId, workspace_id: workspaceId, content: response, is_user: false },
+      ])
+
+      return new Response(
+        JSON.stringify({ response, conversationId: commandConversationId, pendingAction: null, uiBlocks: null }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
     // Cato é 100% dependente de IA — sem chave configurada pro workspace,

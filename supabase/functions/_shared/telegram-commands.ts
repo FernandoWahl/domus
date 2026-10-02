@@ -59,6 +59,50 @@ export const HELP_TEXT = [
   '💬 Qualquer outra coisa que você mandar vai direto pro Cato (IA).',
 ].join('\n')
 
+// Catálogo estruturado dos comandos — fonte única pros botões de "Comandos" do
+// web e do app (action 'list_commands' da function chat). Mantenha em sincronia
+// com HELP_TEXT e COMMAND_HANDLERS; o teste garante que todo item do catálogo
+// tem handler.
+export interface CommandInfo {
+  command: string
+  emoji: string
+  description: string
+  // Placeholder dos argumentos, ex: "[cartão]" (opcional) ou "<busca>" (obrigatório).
+  usage: string | null
+  // true = o comando não faz sentido sem argumento (cliente deve pedir antes de enviar).
+  requiresArgs: boolean
+}
+
+export const COMMAND_CATALOG: CommandInfo[] = [
+  { command: 'saldo', emoji: '💰', description: 'Saldo de cada conta + total', usage: null, requiresArgs: false },
+  { command: 'fatura', emoji: '💳', description: 'Fatura atual/próxima', usage: '[cartão]', requiresArgs: false },
+  { command: 'extrato', emoji: '🧾', description: 'Últimas transações (padrão 10)', usage: '[N]', requiresArgs: false },
+  { command: 'orcamentos', emoji: '🎯', description: 'Status dos orçamentos ativos', usage: null, requiresArgs: false },
+  { command: 'assinaturas', emoji: '🔁', description: 'Assinaturas e próximo vencimento', usage: null, requiresArgs: false },
+  { command: 'estoque', emoji: '📦', description: 'Busca item de estoque', usage: '<busca>', requiresArgs: true },
+  { command: 'vencendo', emoji: '⏳', description: 'Itens vencendo (padrão 7 dias)', usage: '[dias]', requiresArgs: false },
+  { command: 'faltando', emoji: '📉', description: 'Itens abaixo do estoque mínimo', usage: null, requiresArgs: false },
+  { command: 'categorias', emoji: '🏷️', description: 'Lista categorias', usage: '[tipo]', requiresArgs: false },
+  { command: 'dividas', emoji: '📄', description: 'Dívidas em aberto (A Pagar)', usage: null, requiresArgs: false },
+  { command: 'areceber', emoji: '🤝', description: 'O que falta receber de volta', usage: null, requiresArgs: false },
+  { command: 'parcelas', emoji: '🧩', description: 'Parcelamentos de cartão em aberto', usage: null, requiresArgs: false },
+  { command: 'status', emoji: '⚙️', description: 'Diagnóstico rápido dessa casa', usage: null, requiresArgs: false },
+  { command: 'ajuda', emoji: '❓', description: 'Lista de comandos', usage: null, requiresArgs: false },
+]
+
+// Os handlers devolvem HTML do Telegram (<b>, <i>, <code>). Web e app não
+// renderizam HTML cru: converte pra markdown simples — negrito vira **x**;
+// itálico e código viram texto puro (o markdown "lite" do app não os trata e
+// os marcadores apareceriam soltos).
+export const telegramHtmlToMarkdown = (html: string): string =>
+  html
+    .replace(/<b>([\s\S]*?)<\/b>/g, '**$1**')
+    .replace(/<\/?(?:i|code)>/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+
 export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<string>> = {
   ajuda: async () => HELP_TEXT,
   help: async () => HELP_TEXT,

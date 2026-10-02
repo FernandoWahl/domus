@@ -298,6 +298,16 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
                 </svg>
               </button>
+              <button
+                type="button"
+                @click="showCommands = true"
+                :disabled="isTyping"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-gray-500 transition-colors hover:text-gray-300 disabled:opacity-40"
+                title="Comandos"
+                aria-label="Comandos"
+              >
+                /
+              </button>
               <textarea
                 ref="textareaRef"
                 v-model="newMessage"
@@ -379,6 +389,13 @@
     </div>
 
     <!-- Modal de confirmação: apagar conversa -->
+    <CatoCommandsModal
+      :show="showCommands"
+      :workspace-id="currentWorkspace?.id ?? null"
+      @close="showCommands = false"
+      @pick="onPickCommand"
+    />
+
     <div v-if="deleteModal.show" class="fixed inset-0 flex items-center justify-center z-[100000]">
       <div class="fixed inset-0 bg-black/50" @click="deleteModal.show = false"></div>
       <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[380px] max-w-[90vw] relative z-10">
@@ -450,6 +467,7 @@ import CatoChoices from "@/components/chat/CatoChoices.vue";
 import CatoLinks from "@/components/chat/CatoLinks.vue";
 import CatoChart from "@/components/chat/CatoChart.vue";
 import ConversationHistoryList from "@/components/chat/ConversationHistoryList.vue";
+import CatoCommandsModal, { type CatoCommand } from "@/components/chat/CatoCommandsModal.vue";
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { useToast } from '@/composables/useToast';
@@ -666,6 +684,23 @@ const uploadPendingAttachment = async (): Promise<{ url: string; name: string } 
   const { error } = await supabase.storage.from('chat-attachments').upload(path, file);
   if (error) throw error;
   return { url: path, name: file.name };
+};
+
+const showCommands = ref(false);
+
+// Comando sem argumento roda na hora; com argumento (opcional ou obrigatório)
+// preenche o campo pra o usuário completar e enviar.
+const onPickCommand = async (info: CatoCommand) => {
+  showCommands.value = false;
+  const text = `/${info.command}`;
+  if (info.usage) {
+    newMessage.value = `${text} `;
+    await nextTick();
+    textareaRef.value?.focus();
+    autoResizeTextarea();
+    return;
+  }
+  sendSuggestion(text);
 };
 
 const sendSuggestion = (text: string) => {
