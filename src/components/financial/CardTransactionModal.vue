@@ -29,7 +29,7 @@
               <!-- Header -->
               <div
                 class="flex items-center justify-between mb-4 shrink-0"
-                style="padding-top: env(safe-area-inset-top, 0px)"
+                style="padding-top: var(--safe-top)"
               >
                 <DialogTitle as="h3" class="text-lg font-semibold text-gray-800 dark:text-white/90">
                   {{ isEditing ? 'Editar Transação de Cartão' : 'Nova Transação de Cartão' }}
@@ -353,9 +353,10 @@
 
                 <!-- Footer Actions -->
                 <div
-                  class="mt-1 flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800 shrink-0"
-                  style="padding-bottom: env(safe-area-inset-bottom, 0px)"
+                  class="mt-1 flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800 shrink-0"
+                  style="padding-bottom: var(--safe-bottom)"
                 >
+                  <ToggleSwitch v-if="!isEditing" v-model="saveAndNew" label="Salvar e criar nova" class="w-full sm:w-auto sm:mr-auto" />
                   <button
                     type="button"
                     class="flex items-center gap-2 px-3 h-11 sm:py-1.5 sm:h-auto text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
@@ -376,7 +377,7 @@
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     <span v-else class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-                    {{ isEditing ? 'Salvar Alterações' : (isRecurringPurchase ? (recurrence.kind === 'fixed' ? 'Salvar recorrência' : `Salvar ${recurrence.totalCount - recurrence.startNumber + 1} parcelas`) : (form.type === 'expense' ? 'Criar Despesa' : 'Criar Estorno')) }}
+                    {{ isEditing ? 'Salvar Alterações' : keepOpenActive ? 'Salvar e criar nova' : (isRecurringPurchase ? (recurrence.kind === 'fixed' ? 'Salvar recorrência' : `Salvar ${recurrence.totalCount - recurrence.startNumber + 1} parcelas`) : (form.type === 'expense' ? 'Criar Despesa' : 'Criar Estorno')) }}
                   </button>
                 </div>
               </form>
@@ -404,6 +405,8 @@ import { useRulePrefill } from '@/composables/useRulePrefill';
 import { offerRuleFromCorrection } from '@/composables/useRulePrompt';
 import { ref, computed, watch, onMounted, toRef } from 'vue';
 import { useOverlayHistory } from '@/composables/useOverlayHistory';
+import { useSaveAndNew } from '@/composables/useSaveAndNew';
+import ToggleSwitch from '@/components/ui/ToggleSwitch.vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'
 import { supabase } from '@/lib/supabase';
@@ -886,7 +889,21 @@ const getBrandIcon = (brand: string) => {
 };
 
 
+// "Salvar e criar nova": só em criação. Salva, limpa o formulário e segue aberto.
+const { saveAndNew } = useSaveAndNew();
+const keepOpenActive = computed(() => saveAndNew.value && !isEditing.value);
+// Quantas transações foram salvas sem fechar. O `save` (que faz a tela de trás
+// recarregar e fechar o modal) só sai quando o modal fecha de fato.
+const pendingSaves = ref(0);
+
+const flushPendingSaves = () => {
+  if (pendingSaves.value === 0) return;
+  pendingSaves.value = 0;
+  emit('save');
+};
+
 const closeModal = () => {
+  flushPendingSaves();
   emit('close');
 };
 
@@ -1271,6 +1288,12 @@ const handleSubmit = async () => {
             if (ruleMatch.value?.category_id) maybeOfferRule(ruleMatch.value.category_id);
         }
 
+        if (keepOpenActive.value) {
+            pendingSaves.value++;
+            startNextEntry();
+            return;
+        }
+
         emit('save');
         closeModal();
 
@@ -1311,10 +1334,72 @@ watch(isBenefitCard, (benefit) => {
     }
 });
 
+// Formulário de criação limpo. Na abertura usa o que a tela passou (tipo,
+// valor, descrição, cartão); em "Salvar e criar nova" (blank) mantém tipo e
+// cartão que o usuário já estava usando e zera o resto.
+const resetCreateForm = (opts: { type?: typeof props.initialType; cardId?: string | null; blank?: boolean } = {}) => {
+    const type = opts.type ?? props.initialType;
+    const blank = opts.blank ?? false;
+    const cardId = opts.cardId !== undefined ? opts.cardId : (props.presetCreditCardId || null);
+    form.value = {
+        type,
+        amount: blank ? 0 : (props.initialAmount ?? 0),
+        description: blank ? '' : (props.initialDescription ?? ''),
+        date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
+        category_id: '',
+        done: true,
+        tags: [],
+        notes: '',
+        due_date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
+        fees: 0,
+        credit_card_id: cardId,
+        created_at: new Date().toISOString(),
+        receipt_url: null
+    };
+    selectedReceiptFile.value = null;
+    removeExistingReceipt.value = false;
+
+    loadInvoiceOptions(form.value.credit_card_id);
+    applyDefaultCard();
+
+    // Prefill vindo do "Reajustar Fatura" (Cartões): tenta achar uma
+    // categoria de ajuste já existente pro tipo — se não achar,
+    // segue sem categoria (usuário escolhe na hora).
+    if (!blank && props.initialDescription) {
+        const match = categories.value.find(c =>
+            c.type === type && c.name.toLowerCase().includes('ajuste')
+        );
+        if (match) {
+            form.value.category_id = match.id;
+        }
+    }
+
+};
+
+// Depois de salvar com a chave ligada: mesmo estado de uma abertura nova, sem
+// fechar o modal.
+const startNextEntry = () => {
+    duplicateWarning.value = false;
+    if (duplicateCheckTimer) clearTimeout(duplicateCheckTimer);
+    resetRuleMatch();
+    ruleCategoryApplied = null;
+    balanceError.value = '';
+    recurrence.value = defaultRecurrence();
+    editScope.value = null;
+    editScopeOpen.value = false;
+    pendingConfirmClosedInvoice.value = false;
+    confirmedClosedInvoice.value = false;
+    resetCreateForm({ type: form.value.type, cardId: form.value.credit_card_id, blank: true });
+    setTimeout(() => amountInput.value?.focus(), 100);
+};
+
 // Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
 useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
 
 watch(() => props.isOpen, (newVal) => {
+    // Fechou sem passar por closeModal (a tela de trás escondeu o modal):
+    // entrega o `save` pendente pra ela recarregar.
+    if (!newVal) flushPendingSaves();
     if (newVal) {
         duplicateWarning.value = false;
         if (duplicateCheckTimer) clearTimeout(duplicateCheckTimer);
@@ -1361,38 +1446,7 @@ watch(() => props.isOpen, (newVal) => {
                 }
             })();
         } else {
-            form.value = {
-                type: props.initialType,
-                amount: props.initialAmount ?? 0,
-                description: props.initialDescription ?? '',
-                date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
-                category_id: '',
-                done: true,
-                tags: [],
-                notes: '',
-                due_date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
-                fees: 0,
-                credit_card_id: props.presetCreditCardId || null,
-                created_at: new Date().toISOString(),
-                receipt_url: null
-            };
-            selectedReceiptFile.value = null;
-            removeExistingReceipt.value = false;
-
-            loadInvoiceOptions(form.value.credit_card_id);
-            applyDefaultCard();
-
-            // Prefill vindo do "Reajustar Fatura" (Cartões): tenta achar uma
-            // categoria de ajuste já existente pro tipo — se não achar,
-            // segue sem categoria (usuário escolhe na hora).
-            if (props.initialDescription) {
-                const match = categories.value.find(c =>
-                    c.type === props.initialType && c.name.toLowerCase().includes('ajuste')
-                );
-                if (match) {
-                    form.value.category_id = match.id;
-                }
-            }
+            resetCreateForm();
         }
 
         setTimeout(() => amountInput.value?.focus(), 100);

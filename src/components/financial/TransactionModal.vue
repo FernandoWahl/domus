@@ -58,8 +58,13 @@
                       :disabled="loading"
                       class="inline-flex items-center gap-2 h-9 shrink-0 rounded-full bg-brand-500 px-4 text-sm font-semibold text-gray-900 disabled:opacity-50 sm:hidden justify-center"
                     ><ActionIcon name="save" size="sm" />
-                      Salvar
+                      {{ keepOpenActive ? 'Salvar e nova' : 'Salvar' }}
                     </button>
+                  </div>
+
+                  <!-- Chave "Salvar e criar nova" (celular; no desktop fica no rodapé) -->
+                  <div v-if="!isEditing" class="px-2 pt-3 sm:hidden">
+                    <ToggleSwitch v-model="saveAndNew" label="Salvar e criar nova" />
                   </div>
 
                   <div class="mt-3 grid grid-cols-1 gap-3 px-2 sm:mt-4 sm:grid-cols-[280px_1fr] sm:gap-6 sm:px-0">
@@ -318,7 +323,8 @@
                 </div>
 
                 <!-- Rodapé (desktop; no celular o Salvar fica no topo) -->
-                <div class="hidden shrink-0 justify-end gap-2 border-t border-gray-100 px-5 py-3 dark:border-gray-800 sm:flex">
+                <div class="hidden shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-3 dark:border-gray-800 sm:flex">
+                  <ToggleSwitch v-if="!isEditing" v-model="saveAndNew" label="Salvar e criar nova" class="mr-auto" />
                   <button
                     type="button"
                     class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
@@ -373,6 +379,8 @@ import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { storeToRefs } from 'pinia';
 import { useToast } from '@/composables/useToast';
+import { useSaveAndNew } from '@/composables/useSaveAndNew';
+import ToggleSwitch from '@/components/ui/ToggleSwitch.vue';
 import { useAuth } from '@/composables/useAuth';
 import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
 import AccountPicker from '@/components/financial/AccountPicker.vue';
@@ -714,7 +722,14 @@ const handlePaymentMethodChange = () => {
     applyCreateDefaults();
 };
 
+const flushPendingSaves = () => {
+  if (pendingSaves.value === 0) return;
+  pendingSaves.value = 0;
+  emit('save');
+};
+
 const closeModal = () => {
+  flushPendingSaves();
   emit('close');
 };
 
@@ -856,8 +871,16 @@ const recurrenceFirstDate = computed(() =>
     form.value.type === 'transfer' ? form.value.date : (form.value.due_date || form.value.date)
 );
 
+// "Salvar e criar nova": só em criação. Salva, limpa o formulário e segue aberto.
+const { saveAndNew } = useSaveAndNew();
+const keepOpenActive = computed(() => saveAndNew.value && !isEditing.value);
+// Quantas transações foram salvas sem fechar. O `save` (que faz a tela de trás
+// recarregar e fechar o modal) só sai quando o modal fecha de fato.
+const pendingSaves = ref(0);
+
 const submitLabel = computed(() => {
     if (isEditing.value) return 'Salvar Alterações';
+    if (keepOpenActive.value) return 'Salvar e criar nova';
     if (recurrence.value.kind === 'installment') {
         const count = recurrence.value.totalCount - recurrence.value.startNumber + 1;
         return `Salvar ${count} ${count === 1 ? 'lançamento' : 'lançamentos'}`;
@@ -1197,6 +1220,13 @@ const handleSubmit = async () => {
             if (scope === 'forward' && transactionId) await applyForwardChanges(transactionId, false);
         }
 
+        if (keepOpenActive.value) {
+            pendingSaves.value++;
+            success('Transação salva. Lance a próxima.');
+            startNextEntry();
+            return;
+        }
+
         emit('save');
         closeModal();
 
@@ -1214,10 +1244,82 @@ onMounted(() => {
     fetchDependencies();
 });
 
+// Formulário de criação limpo. Na abertura usa o que a tela passou (tipo,
+// valor, descrição, conta iniciais); em "Salvar e criar nova" (blank) mantém o
+// tipo que o usuário já estava lançando e zera o resto.
+const resetCreateForm = (opts: { type?: typeof props.initialType; blank?: boolean } = {}) => {
+    const type = opts.type ?? props.initialType;
+    const blank = opts.blank ?? false;
+    editingTransferIds.value = null;
+    form.value = {
+        type,
+        amount: blank ? 0 : (props.initialAmount ?? 0),
+        description: blank ? '' : (props.initialDescription ?? ''),
+        date: props.initialDate || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
+        category_id: '',
+        done: true,
+        tags: [],
+        notes: '',
+        due_date: props.initialDate || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
+        fees: 0,
+        account_id: props.initialAccountId || null,
+        destination_account_id: null,
+        credit_card_id: null,
+        created_at: new Date().toISOString(),
+        receipt_url: null
+    };
+    selectedReceiptFile.value = null;
+    removeExistingReceipt.value = false;
+
+    // Prefill vindo do "Reajustar Saldo" (Contas): tenta achar uma
+    // categoria de ajuste já existente pro tipo — se não achar,
+    // segue sem categoria (usuário escolhe na hora).
+    if (!blank && props.initialDescription) {
+        const match = categories.value.find(c =>
+            c.type === type && c.name.toLowerCase().includes('ajuste')
+        );
+        if (match) {
+            form.value.category_id = match.id;
+        }
+    }
+
+    // Set initial payment method based on restrictions or initialAccountId
+    // (account_id do form já vem certo lá em cima — AccountPicker
+    // sincroniza o texto sozinho, não precisa mexer aqui.)
+    if (type !== 'transfer') {
+        if (props.allowedMethods.length === 1) {
+            paymentMethod.value = props.allowedMethods[0];
+        } else if (props.initialAccountId) {
+            paymentMethod.value = 'account';
+        } else {
+            paymentMethod.value = '';
+        }
+    }
+    applyCreateDefaults();
+};
+
+// Depois de salvar com a chave ligada: mesmo estado de uma abertura nova, sem
+// fechar o modal.
+const startNextEntry = () => {
+    duplicateWarning.value = false;
+    if (duplicateCheckTimer) clearTimeout(duplicateCheckTimer);
+    resetRuleMatch();
+    ruleCategoryApplied = null;
+    recurrence.value = defaultRecurrence();
+    editScope.value = null;
+    editScopeOpen.value = false;
+    showMoreDetails.value = false;
+    resetCreateForm({ type: form.value.type, blank: true });
+    setTimeout(() => amountInput.value?.focus(), 100);
+};
+
 // Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
 useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
 
 watch(() => props.isOpen, (newVal) => {
+    // Fechou sem passar por closeModal (a tela de trás escondeu o modal):
+    // entrega o `save` pendente pra ela recarregar.
+    if (!newVal) flushPendingSaves();
     if (newVal) {
         duplicateWarning.value = false;
         if (duplicateCheckTimer) clearTimeout(duplicateCheckTimer);
@@ -1312,53 +1414,7 @@ watch(() => props.isOpen, (newVal) => {
                 }
             })();
         } else {
-            // Reset
-            editingTransferIds.value = null;
-            form.value = {
-                type: props.initialType,
-                amount: props.initialAmount ?? 0,
-                description: props.initialDescription ?? '',
-                date: props.initialDate || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
-                category_id: '',
-                done: true,
-                tags: [],
-                notes: '',
-                due_date: props.initialDate || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
-                fees: 0,
-                account_id: props.initialAccountId || null,
-                destination_account_id: null,
-                credit_card_id: null,
-                created_at: new Date().toISOString(),
-                receipt_url: null
-            };
-            selectedReceiptFile.value = null;
-            removeExistingReceipt.value = false;
-
-            // Prefill vindo do "Reajustar Saldo" (Contas): tenta achar uma
-            // categoria de ajuste já existente pro tipo — se não achar,
-            // segue sem categoria (usuário escolhe na hora).
-            if (props.initialDescription) {
-                const match = categories.value.find(c =>
-                    c.type === props.initialType && c.name.toLowerCase().includes('ajuste')
-                );
-                if (match) {
-                    form.value.category_id = match.id;
-                }
-            }
-
-            // Set initial payment method based on restrictions or initialAccountId
-            // (account_id do form já vem certo lá em cima — AccountPicker
-            // sincroniza o texto sozinho, não precisa mexer aqui.)
-            if (props.initialType !== 'transfer') {
-                if (props.allowedMethods.length === 1) {
-                    paymentMethod.value = props.allowedMethods[0];
-                } else if (props.initialAccountId) {
-                    paymentMethod.value = 'account';
-                } else {
-                    paymentMethod.value = '';
-                }
-            }
-            applyCreateDefaults();
+            resetCreateForm();
         }
 
         setTimeout(() => amountInput.value?.focus(), 100);
