@@ -551,6 +551,8 @@ const flatpickrConfig = {
   allowInput: true,
   locale: Portuguese,
   minDate: 'today',
+  // Sem isso o flatpickr usa o <input type="date"> nativo no celular.
+  disableMobile: true,
 };
 
 const applyDateMask = (event: Event) => {
