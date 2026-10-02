@@ -23,6 +23,10 @@ const STATE_KEY = '__domusOverlay';
 
 function notifyNative() {
   const open = stack.length > 0;
+  // Estado real exposto pra o shell nativo conferir quando o WebView dispara
+  // onPageFinished (no Android isso também acontece em history.pushState, e
+  // zerar o aviso às cegas escondia o modal da lógica do shell).
+  (window as unknown as { __domusOverlayOpen?: boolean }).__domusOverlayOpen = open;
   if (open === lastNotified) return;
   lastNotified = open;
   try {
@@ -69,6 +73,10 @@ export function useOverlayHistory(isOpen: Ref<boolean>, close: () => void) {
       },
     };
     entry = mine;
+    // Empilha e atualiza o estado ANTES do pushState: o onPageFinished que o
+    // Android dispara por causa dele já encontra __domusOverlayOpen = true.
+    stack.push(mine);
+    notifyNative();
     try {
       // Preserva o state do vue-router (position/back/current) pra ele não
       // estranhar a entrada extra.
@@ -76,8 +84,6 @@ export function useOverlayHistory(isOpen: Ref<boolean>, close: () => void) {
     } catch {
       // history indisponível — overlay segue funcionando, só sem "voltar"
     }
-    stack.push(mine);
-    notifyNative();
   };
 
   const detach = () => {
