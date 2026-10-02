@@ -93,6 +93,7 @@ import ActionIcon from '@/components/ui/ActionIcon.vue';
 // carrossel (v-model = Date no dia 1 do mês); fullWidth estica no celular.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import MonthGrid from '@/components/common/MonthGrid.vue';
+import { useOverlayHistory } from '@/composables/useOverlayHistory';
 
 const props = withDefaults(defineProps<{
   modelValue: Date;
@@ -108,6 +109,9 @@ const emit = defineEmits<{ (e: 'update:modelValue', value: Date): void }>();
 
 const rootRef = ref<HTMLElement | null>(null);
 const open = ref(false);
+// Folha do celular: voltar fecha. No desktop é popover e não vira histórico.
+const sheetOpen = computed(() => open.value && window.matchMedia('(max-width: 639px)').matches);
+useOverlayHistory(sheetOpen, () => { open.value = false; });
 
 const monthIndex = (date: Date) => date.getFullYear() * 12 + date.getMonth();
 const fromIndex = (index: number) => new Date(Math.floor(index / 12), index % 12, 1);

@@ -81,6 +81,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useOverlayHistory } from '@/composables/useOverlayHistory'
 import iconCategoriesData from '@/assets/fontawesome_categories.json'
 
 const props = defineProps<{
@@ -92,6 +93,7 @@ const emit = defineEmits<{
 }>()
 
 const showModal = ref(false)
+useOverlayHistory(showModal, () => { showModal.value = false })
 const searchQuery = ref('')
 
 const selectedIcon = computed({

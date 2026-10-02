@@ -402,7 +402,8 @@ import AiButton from '@/components/ui/AiButton.vue';
 import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
 import { useRulePrefill } from '@/composables/useRulePrefill';
 import { offerRuleFromCorrection } from '@/composables/useRulePrompt';
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, toRef } from 'vue';
+import { useOverlayHistory } from '@/composables/useOverlayHistory';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'
 import { supabase } from '@/lib/supabase';
@@ -1309,6 +1310,9 @@ watch(isBenefitCard, (benefit) => {
         recurrence.value = { ...recurrence.value, kind: 'none' };
     }
 });
+
+// Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
+useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) {

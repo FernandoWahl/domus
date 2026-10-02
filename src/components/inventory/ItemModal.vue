@@ -1,5 +1,5 @@
 <template>
-  <BaseModal :show="show" size="lg" :title="itemToEdit ? 'Editar Item' : 'Novo Item'" @close="$emit('close')" :footer-close="false" :mobile-top-inset="!initialEan">
+  <BaseModal :show="show" size="lg" :title="itemToEdit ? 'Editar Item' : 'Novo Item'" @close="$emit('close')" :footer-close="false">
     <div ref="formTopRef" class="space-y-5">
       <!-- EAN -->
       <div>

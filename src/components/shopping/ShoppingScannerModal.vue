@@ -72,7 +72,8 @@
 // Leitor da lista de compras: produto na lista → marcar; fora da lista →
 // adicionar e marcar (nome do estoque pelo código, ou do catálogo Open Food
 // Facts). Mesmo leitor (ZXing) do estoque.
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue';
+import { useOverlayHistory } from '@/composables/useOverlayHistory';
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import Button from '@/components/ui/Button.vue';
@@ -161,6 +162,9 @@ const close = () => {
   stopCamera();
   emit('close');
 };
+
+// Voltar (botão/gesto do sistema) fecha o leitor.
+useOverlayHistory(toRef(props, 'show'), close);
 
 watch(() => props.show, (show) => {
   if (show) {

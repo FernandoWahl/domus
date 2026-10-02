@@ -63,7 +63,8 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useOverlayHistory } from '@/composables/useOverlayHistory'
 import { TERMS_SECTIONS, PRIVACY_SECTIONS, LEGAL_LAST_UPDATED } from '@/data/legalContent'
 
 interface Props {
@@ -74,9 +75,12 @@ const props = withDefaults(defineProps<Props>(), {
   type: 'terms'
 })
 
-defineEmits<{
+const emit = defineEmits<{
   close: []
 }>()
+
+// Montado via v-if do pai: aberto enquanto existir.
+useOverlayHistory(ref(true), () => emit('close'))
 
 const title = computed(() => {
   return props.type === 'terms' ? 'Termos de Uso' : 'Política de Privacidade'

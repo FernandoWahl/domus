@@ -229,7 +229,8 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
-import { ref, computed, watch, onBeforeUnmount, nextTick } from 'vue';
+import { ref, computed, watch, onBeforeUnmount, nextTick, toRef } from 'vue';
+import { useOverlayHistory } from '@/composables/useOverlayHistory';
 import { storeToRefs } from 'pinia';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { DecodeHintType, BarcodeFormat } from '@zxing/library';
@@ -419,6 +420,9 @@ const handleClose = () => {
   stopCamera();
   emit('close');
 };
+
+// Voltar (botão/gesto do sistema) fecha o leitor.
+useOverlayHistory(toRef(props, 'show'), handleClose);
 
 watch(() => props.show, (isShown) => {
   if (isShown) {

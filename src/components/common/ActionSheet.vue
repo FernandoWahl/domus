@@ -36,12 +36,19 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue'
+import { useOverlayHistory } from '@/composables/useOverlayHistory'
+
+const props = defineProps<{
   show: boolean
   title?: string
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
   close: []
 }>()
+
+// Só aparece no celular (sm:hidden) — no desktop não vira entrada de histórico.
+const mobileOpen = computed(() => props.show && window.matchMedia('(max-width: 639px)').matches)
+useOverlayHistory(mobileOpen, () => emit('close'))
 </script>

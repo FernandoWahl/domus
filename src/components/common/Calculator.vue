@@ -172,7 +172,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, toRef, watch } from 'vue';
+import { useOverlayHistory } from '@/composables/useOverlayHistory';
 
 interface Props {
   show: boolean;
@@ -189,6 +190,8 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<Emits>();
+
+useOverlayHistory(toRef(props, 'show'), () => emit('close'));
 
 const displayValue = ref('0');
 const currentValue = ref(0);

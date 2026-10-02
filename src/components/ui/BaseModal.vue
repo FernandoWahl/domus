@@ -4,49 +4,52 @@
       v-if="show"
       :class="[
         'fixed inset-0 flex justify-center sm:overflow-y-auto modal',
-        fullScreenOnMobile ? 'items-start sm:items-center' : 'items-center',
+        fullScreenOnMobile ? 'items-stretch sm:items-center' : 'items-center',
         zIndexClass,
       ]"
-      :style="effectiveMobileTopInset ? '--mobile-modal-top: calc(env(safe-area-inset-top, 0px) + 70px)' : '--mobile-modal-top: env(safe-area-inset-top, 0px)'"
     >
-      <!-- Backdrop — no mobile fullScreenOnMobile começa abaixo do appbar
-           (que já é opaco e sticky), pra não escurecer/cobrir ele. -->
+      <!-- Backdrop — no mobile com fullScreenOnMobile o painel cobre a tela
+           toda (inclusive appbar e bottom nav), então o backdrop só aparece
+           a partir de sm. -->
       <div
-        :class="[
-          'fixed inset-x-0 bottom-0 bg-black/70 backdrop-blur-sm',
-          fullScreenOnMobile ? 'top-[var(--mobile-modal-top)] sm:top-0' : 'top-0',
-        ]"
-        aria-hidden="true"
-        @click="onBackdropClick"
-      ></div>
-      <!-- Faixa do appbar — fica visível (sem escurecer), mas precisa
-           bloquear clique: sem isso, o appbar por trás continua interativo
-           (ex. abre o menu lateral) enquanto o modal está aberto. -->
-      <div
-        v-if="fullScreenOnMobile && effectiveMobileTopInset"
-        class="fixed inset-x-0 top-0 h-[var(--mobile-modal-top)] sm:hidden"
+        :class="['fixed inset-0 bg-black/70 backdrop-blur-sm', fullScreenOnMobile ? 'hidden sm:block' : '']"
         aria-hidden="true"
         @click="onBackdropClick"
       ></div>
       <div
         :class="[
-          // Mobile (<sm): ocupa a tela inteira abaixo do appbar, sem
-          // cantos/borda — mais fácil de tocar e ler que um cartão flutuante
-          // pequeno em formulários de edição. Diálogos curtos de confirmação
-          // (fullScreenOnMobile=false, ex. ConfirmModal) ficam de fora e
-          // continuam como cartão compacto em qualquer largura. Desktop
-          // (sm+): sempre cartão centralizado.
+          // Mobile (<sm): tela cheia de verdade — topo com seta de voltar,
+          // corpo rolável, rodapé fixo. Diálogos curtos de confirmação
+          // (fullScreenOnMobile=false, ex. ConfirmModal) continuam como
+          // cartão compacto em qualquer largura. Desktop (sm+): sempre
+          // cartão centralizado.
           'bg-white dark:bg-gray-900 relative z-10 flex flex-col',
           fullScreenOnMobile
-            ? 'w-full rounded-none border-0 mt-[var(--mobile-modal-top)] h-[calc(100dvh-var(--mobile-modal-top))] sm:mt-0 sm:h-auto sm:max-h-[85vh] sm:rounded-2xl sm:border sm:border-gray-200 sm:dark:border-gray-800'
+            ? 'w-full rounded-none border-0 h-dvh sm:h-auto sm:max-h-[85vh] sm:rounded-2xl sm:border sm:border-gray-200 sm:dark:border-gray-800'
             : 'max-h-[85vh] rounded-2xl border border-gray-200 dark:border-gray-800',
           sizeClasses,
         ]"
+        :style="fullScreenOnMobile ? 'padding-top: env(safe-area-inset-top, 0px)' : ''"
       >
-        <div class="flex items-center justify-between px-4 pt-4 pb-4 shrink-0 sm:px-6 sm:pt-6">
-          <slot name="header">
-            <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90">{{ title }}</h3>
-          </slot>
+        <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-4 shrink-0 sm:px-6 sm:pt-6">
+          <div class="flex min-w-0 flex-1 items-center gap-2">
+            <button
+              v-if="fullScreenOnMobile"
+              type="button"
+              aria-label="Voltar"
+              class="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800 sm:hidden"
+              @click="emit('close')"
+            >
+              <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+              </svg>
+            </button>
+            <div class="min-w-0 flex-1">
+              <slot name="header">
+                <h3 class="truncate text-lg font-semibold text-gray-800 dark:text-white/90">{{ title }}</h3>
+              </slot>
+            </div>
+          </div>
           <div class="flex items-center gap-1 shrink-0">
             <slot name="headerActions"></slot>
           </div>
@@ -57,13 +60,14 @@
         <div
           ref="bodyRef"
           class="px-4 pb-4 overflow-y-auto flex-1 min-h-0 sm:px-6 sm:pb-6"
-          :style="!footerClose && !$slots.footer ? 'padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)' : ''"
+          :style="!$slots.footer && !(footerClose && !fullScreenOnMobile) ? 'padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)' : ''"
         >
           <slot></slot>
         </div>
         <!-- Rodapé — fica sempre visível, sem precisar rolar. Slot #footer
-             pra botões próprios do consumidor (Salvar/Cancelar/etc); sem ele,
-             o "Fechar" padrão substitui o X do header. -->
+             pra botões próprios do consumidor (Salvar/Cancelar/etc). Sem ele,
+             o "Fechar" padrão só aparece onde não há seta de voltar (cartões:
+             desktop e diálogos compactos). -->
         <div
           v-if="$slots.footer"
           class="px-4 pt-3 pb-4 shrink-0 border-t border-gray-100 dark:border-gray-800 sm:px-6 sm:pb-6"
@@ -73,7 +77,10 @@
         </div>
         <div
           v-else-if="footerClose"
-          class="px-4 pt-3 pb-4 shrink-0 border-t border-gray-100 dark:border-gray-800 sm:px-6 sm:pb-6"
+          :class="[
+            'px-4 pt-3 pb-4 shrink-0 border-t border-gray-100 dark:border-gray-800 sm:px-6 sm:pb-6',
+            fullScreenOnMobile ? 'hidden sm:block' : '',
+          ]"
           style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
         >
           <Button variant="outline" icon="cancel" class="w-full" @click="emit('close')">Fechar</Button>
@@ -87,7 +94,7 @@
 import { computed, toRef } from "vue";
 import Button from "./Button.vue";
 import { useScrollLock } from "@/composables/useScrollLock";
-import { useEmbedded } from "@/composables/useEmbedded";
+import { useOverlayHistory } from "@/composables/useOverlayHistory";
 
 const props = withDefaults(
   defineProps<{
@@ -103,11 +110,6 @@ const props = withDefaults(
     // false pra modais que já têm seus próprios botões de rodapé
     // (Salvar/Cancelar) — evita duplicar um "Fechar" ali.
     footerClose?: boolean;
-    // false quando o modal abre por cima de outra tela full-screen própria
-    // (sem o appbar normal do app atrás, ex: ItemModal dentro do scanner de
-    // código de barras) — sem isso sobrava uma faixa vazia no topo do
-    // mobile reservada pro appbar que não existe nesse contexto.
-    mobileTopInset?: boolean;
   }>(),
   {
     size: "md",
@@ -115,17 +117,10 @@ const props = withDefaults(
     zIndexClass: "z-99999",
     fullScreenOnMobile: true,
     footerClose: true,
-    mobileTopInset: true,
   }
 );
 
 const emit = defineEmits<{ close: [] }>();
-
-// Dentro do WebView do app nativo (embed=1) o AppHeader web some (ver
-// AdminLayout.vue) — sem ele, reservar os 70px pro "appbar" vira só uma
-// faixa vazia gigante no topo do modal. Ignora mobileTopInset nesse caso.
-const { isEmbedded } = useEmbedded();
-const effectiveMobileTopInset = computed(() => props.mobileTopInset && !isEmbedded.value);
 
 // Com fullScreenOnMobile (padrão): sm:-prefixado — no mobile o painel já é
 // w-full h-full (classes base no template); a largura por size só vale a
@@ -155,4 +150,6 @@ const onBackdropClick = () => {
 };
 
 useScrollLock(toRef(props, "show"));
+// Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
+useOverlayHistory(toRef(props, "show"), () => emit("close"));
 </script>
