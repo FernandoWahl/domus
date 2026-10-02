@@ -2,13 +2,20 @@
   <AdminLayout>
     <PageBreadcrumb pageTitle="Estoque">
       <template #actions>
-        <PageAddButton
-          label="Novo"
-          :items="[
-            { label: 'Novo item', action: () => router.push('/inventory/items/new') },
-            { label: 'Escanear código', action: () => openScanFromFab() },
-          ]"
-        />
+        <!-- Scanner separado do "+": é o caminho mais usado (repor estoque),
+             não devia ficar escondido atrás de um menu. No embed (app
+             Android) abre a tela nativa; no browser/PWA abre o scanner web
+             (openScanFromFab já resolve isso sozinho). -->
+        <button
+          type="button"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 hover:text-gray-900 dark:bg-white/[0.05] dark:text-gray-400 dark:hover:bg-white/[0.08] dark:hover:text-white max-sm:h-11 max-sm:w-11"
+          title="Escanear código"
+          aria-label="Escanear código"
+          @click="openScanFromFab"
+        >
+          <VIcon name="md-qrcodescanner" class="size-4 max-sm:size-5" />
+        </button>
+        <PageAddButton label="Novo Item" @click="router.push('/inventory/items/new')" />
       </template>
     </PageBreadcrumb>
     <PageCard bare>
@@ -120,14 +127,15 @@
 
       <LoadingSpinner v-if="loading" />
 
+      <!-- Sem botão de ação aqui — "+"/scanner já ficam no cabeçalho, logo
+           acima; duplicar no meio da tela era redundante (e o "esconder só
+           no mobile" via action-class nunca funcionou de verdade, o botão
+           aparecia de qualquer jeito). -->
       <EmptyState
         v-else-if="filteredItems.length === 0"
         icon="fa-box"
         title="Nenhum item encontrado"
         description="Ajuste os filtros ou adicione um novo item do estoque da casa."
-        action-label="Novo Item"
-        action-class="hidden sm:inline-flex"
-        :on-action="() => router.push('/inventory/items/new')"
       />
 
       <CardGrid :cols="{ sm: 2, lg: 4 }" gap="sm" v-else>
