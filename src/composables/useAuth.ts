@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useBalanceVisibility } from './useBalanceVisibility'
+import { useAppLock } from './useAppLock'
 import { clearPrivateCaches } from '@/lib/pwa'
 import { dropBrowserSubscription, releaseDevicePush, syncPushSubscription } from '@/lib/pushDevice'
 import type { User, Session } from '@supabase/supabase-js'
@@ -87,6 +88,8 @@ export const useAuth = () => {
         throw err
       }
     }
+    // O PIN é desta sessão: sair apaga (é assim que se recupera um PIN esquecido).
+    useAppLock().wipeCurrentUser()
     // Sempre limpar estado local (isAuthenticated é computed, deriva sozinho de user)
     user.value = null
     pushSyncedFor = null
@@ -115,6 +118,7 @@ export const useAuth = () => {
         syncDevicePush(user.value.id)
       }
       if (event === 'SIGNED_OUT') {
+        useAppLock().wipeCurrentUser()
         pushSyncedFor = null
         void dropBrowserSubscription()
         void clearPrivateCaches()

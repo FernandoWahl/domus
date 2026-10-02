@@ -7,6 +7,7 @@
     >
       <profile-card />
       <personal-info-card />
+      <pin-lock-card />
     </div>
   </admin-layout>
 </template>
@@ -17,5 +18,6 @@ import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue'
 import { ref } from 'vue'
 import ProfileCard from '../../../components/profile/ProfileCard.vue'
 import PersonalInfoCard from '../../../components/profile/PersonalInfoCard.vue'
+import PinLockCard from '../../../components/profile/PinLockCard.vue'
 const currentPageTitle = ref('Perfil do Usuário')
 </script>
