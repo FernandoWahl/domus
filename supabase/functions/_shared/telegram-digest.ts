@@ -81,12 +81,15 @@ export const buildDigestPrompt = (workspaceName: string, items: DigestNotificati
     '- Comece pelos críticos e depois pelos de atenção; agrupe por assunto (contas, cartões e faturas, orçamentos, assinaturas, estoque, metas etc.), com um título curto por grupo.',
     '- Texto simples: sem markdown, sem asteriscos, sem crases. Pode usar emoji com moderação e "•" para itens.',
     '- NUNCA invente nem altere números, valores, datas ou nomes: copie do que foi dado.',
-    '- Tom direto e amigável, sem enrolação. Abra com uma frase curta do panorama (ex.: quantos pedem atenção).',
+    '- Preserve os valores em R$ e as datas de cada item. Ao juntar itens parecidos numa linha, liste os valores e datas de todos.',
+    '- Tom direto e amigável, sem enrolação. Abra com UMA frase curta usando exatamente as contagens informadas em "Resumo numérico" (não calcule outras).',
     '- Não escreva o total no fim; ele é acrescentado depois.',
   ].join('\n')
   const lines = sortForDigest(items).map((n, i) =>
     `${i + 1}. [${n.severity}] (${n.type}) ${n.title}${n.body ? ` — ${n.body}` : ''}`)
-  return { system, user: `Casa: ${workspaceName}\nNotificações (${items.length}):\n${lines.join('\n')}` }
+  const count = (severity: string) => items.filter((n) => n.severity === severity).length
+  const numbers = `${plural(items.length, 'aviso', 'avisos')}: ${count('critical')} crítico(s), ${count('warning')} de atenção, ${count('info')} informativo(s), ${count('success')} concluído(s)`
+  return { system, user: `Casa: ${workspaceName}\nResumo numérico: ${numbers}.\nNotificações (${items.length}):\n${lines.join('\n')}` }
 }
 
 /** Limpa a resposta da IA: tira cercas de código e espaços; null se vazia. */
@@ -94,6 +97,24 @@ export const cleanAiText = (raw: string | null | undefined): string | null => {
   if (!raw) return null
   const text = raw.replace(/^```[a-z]*\n?/i, '').replace(/```\s*$/i, '').trim()
   return text.length >= 20 ? text : null
+}
+
+const DATE_TOKEN = /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g
+const MONEY_TOKEN = /R\$\s*[\d.,]*\d/g
+const digitsOnly = (text: string) => text.replace(/\D/g, '')
+
+/**
+ * Trava contra invenção: toda data e todo valor em R$ do texto da IA tem que
+ * existir nas notificações de origem (valores comparados só pelos dígitos, para
+ * aceitar "13117,20" × "13.117,20"). Modelos pequenos às vezes inventam ou
+ * "completam" datas; nesse caso o resumo cai para a versão sem IA.
+ */
+export const isFaithful = (aiText: string, items: DigestNotification[]): boolean => {
+  const source = items.map((n) => `${n.title} ${n.body ?? ''}`).join('\n')
+  const sourceMoney = new Set((source.match(MONEY_TOKEN) ?? []).map(digitsOnly))
+  const datesOk = (aiText.match(DATE_TOKEN) ?? []).every((date) => source.includes(date))
+  const moneyOk = (aiText.match(MONEY_TOKEN) ?? []).every((value) => sourceMoney.has(digitsOnly(value)))
+  return datesOk && moneyOk
 }
 
 /** Quebra o texto em mensagens do Telegram, sempre entre linhas. */

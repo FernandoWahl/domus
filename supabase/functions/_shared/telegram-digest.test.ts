@@ -1,6 +1,6 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
 import {
-  buildDigestPrompt, cleanAiText, fallbackDigest, filterByPreferences, finalizeDigest, sortForDigest, splitForTelegram,
+  buildDigestPrompt, cleanAiText, fallbackDigest, filterByPreferences, finalizeDigest, isFaithful, sortForDigest, splitForTelegram,
   totalLine, type DigestNotification,
 } from './telegram-digest.ts'
 
@@ -50,7 +50,8 @@ Deno.test('fallbackDigest: gravidade desconhecida não some', () => {
 Deno.test('buildDigestPrompt numera tudo e manda não inventar números', () => {
   const { system, user } = buildDigestPrompt('Casa', [n({ title: 'A', body: 'detalhe' }), n({ title: 'B', severity: 'critical' })])
   assert(system.includes('TODAS') && system.includes('NUNCA invente'))
-  assert(user.startsWith('Casa: Casa\nNotificações (2):'))
+  assert(user.startsWith('Casa: Casa\nResumo numérico: 2 avisos: 1 crítico(s), 0 de atenção, 1 informativo(s), 0 concluído(s).\nNotificações (2):'))
+  assert(system.includes('Preserve os valores'))
   assert(user.indexOf('B') < user.indexOf('1. [critical]') + 100) // crítico entra primeiro
   assert(user.includes('1. [critical]') && user.includes('2. [info]'))
 })
@@ -79,4 +80,19 @@ Deno.test('splitForTelegram corta linha gigante sem estourar', () => {
 
 Deno.test('finalizeDigest acrescenta o total real', () => {
   assertEquals(finalizeDigest('Casa', 'Resumo', 2, 2), '📋 Resumo de Casa\n\nResumo\n\nTotal: 2 avisos.')
+})
+
+Deno.test('isFaithful: aceita datas e valores que existem nas notificações', () => {
+  const items = [
+    n({ title: 'Prefeitura · Parcela 5/10 — venceu', body: 'R$ 334,68 em aberto · venceu em 14/06/2026' }),
+    n({ title: 'Cartão vence', body: 'R$ 13117,20 · vencimento 05/10/2026' }),
+  ]
+  assert(isFaithful('Parcela 5/10 venceu em 14/06/2026: R$ 334,68. Cartão: R$ 13.117,20 até 05/10/2026.', items))
+})
+
+Deno.test('isFaithful: recusa data ou valor inventado', () => {
+  const items = [n({ title: 'Parcela 2/10 — venceu', body: 'R$ 334,68 em aberto · venceu em 14/03/2026' })]
+  assert(!isFaithful('Parcela venceu em 14/04/2026.', items)) // data que não existe
+  assert(!isFaithful('Faltam R$ 400,00.', items)) // valor que não existe
+  assert(isFaithful('Nenhum número aqui, só 3 avisos.', items)) // contagem não conta
 })
