@@ -182,6 +182,17 @@ layer(base);
     --app-bottom-nav: 0px;
   }
 }
+/* Safe areas dos overlays. No app Android (html.embedded) o Flutter já
+   envolve a WebView em SafeArea, mas a WebView ainda reporta o inset da barra
+   de status/navegação em env() — usar env() ali duplicaria o espaço. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.embedded {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+}
 html.embedded {
   /* Não é zero: a pílula nativa do app Android agora flutua POR CIMA da
      WebView (Stack, não uma linha própria abaixo) — sem esse espaço, o

@@ -29,7 +29,7 @@
             : 'max-h-[85vh] rounded-2xl border border-gray-200 dark:border-gray-800',
           sizeClasses,
         ]"
-        :style="fullScreenOnMobile ? 'padding-top: env(safe-area-inset-top, 0px)' : ''"
+        :style="fullScreenOnMobile ? 'padding-top: var(--safe-top)' : ''"
       >
         <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-4 shrink-0 sm:px-6 sm:pt-6">
           <div class="flex min-w-0 flex-1 items-center gap-2">
@@ -60,7 +60,7 @@
         <div
           ref="bodyRef"
           class="px-4 pb-4 overflow-y-auto flex-1 min-h-0 sm:px-6 sm:pb-6"
-          :style="!$slots.footer && !(footerClose && !fullScreenOnMobile) ? 'padding-bottom: max(env(safe-area-inset-bottom, 0px), 1.5rem)' : ''"
+          :style="!$slots.footer && !(footerClose && !fullScreenOnMobile) ? 'padding-bottom: max(var(--safe-bottom), 1.5rem)' : ''"
         >
           <slot></slot>
         </div>
@@ -71,7 +71,7 @@
         <div
           v-if="$slots.footer"
           class="px-4 pt-3 pb-4 shrink-0 border-t border-gray-100 dark:border-gray-800 sm:px-6 sm:pb-6"
-          style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
+          style="padding-bottom: max(var(--safe-bottom), 1rem)"
         >
           <slot name="footer"></slot>
         </div>
@@ -81,7 +81,7 @@
             'px-4 pt-3 pb-4 shrink-0 border-t border-gray-100 dark:border-gray-800 sm:px-6 sm:pb-6',
             fullScreenOnMobile ? 'hidden sm:block' : '',
           ]"
-          style="padding-bottom: max(env(safe-area-inset-bottom, 0px), 1rem)"
+          style="padding-bottom: max(var(--safe-bottom), 1rem)"
         >
           <Button variant="outline" icon="cancel" class="w-full" @click="emit('close')">Fechar</Button>
         </div>
