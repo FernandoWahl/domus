@@ -793,7 +793,7 @@
             <span class="text-sm text-gray-500 dark:text-gray-400">Conta de Pagamento</span>
             <button
               v-if="getAccountName(viewModal.card.default_payment_account_id)"
-              @click="() => { const accountId = viewModal.card.default_payment_account_id; closeViewModal(); goToAccount(accountId); }"
+              @click="() => { const accountId = viewModal.card.default_payment_account_id; resetViewModal(); goToAccount(accountId); }"
               class="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"
             >
               {{ getAccountName(viewModal.card.default_payment_account_id) }}
@@ -840,7 +840,7 @@
           </div>
 
           <div class="grid grid-cols-2 sm:flex gap-3">
-            <Button variant="outline" size="sm" icon="view" :on-click="() => { const card = viewModal.card; closeViewModal(); goToStatement(card); }">Ver Extrato</Button>
+            <Button variant="outline" size="sm" icon="view" :on-click="() => { const card = viewModal.card; resetViewModal(); goToStatement(card); }">Ver Extrato</Button>
             <Button variant="primary" size="sm" icon="edit" :on-click="editFromViewModal">Editar Cartão</Button>
           </div>
         </div>
@@ -1050,19 +1050,40 @@ const viewModal = ref<{ show: boolean; card: any }>({
   card: null
 });
 
+// Detalhes do cartão seguem a URL (/credit-cards/:id/view), como a tela de
+// Contas: abrir = navegar, e o watch de rota abre o modal (syncViewModalWithRoute).
 const openViewModal = (card: any) => {
-  viewModal.value = { show: true, card };
   activeActionsDropdown.value = null;
+  router.push(`/credit-cards/${card.id}/view`);
 };
 
-const closeViewModal = () => {
+// Só zera o estado — usar quando o próximo passo já navega pra outro lugar
+// (extrato, conta, edição), pra não empilhar um push pra lista no meio.
+const resetViewModal = () => {
   viewModal.value.show = false;
   viewModal.value.card = null;
 };
 
+// Fechar pela UI: volta a URL pra lista.
+const closeViewModal = () => {
+  resetViewModal();
+  if (/^\/credit-cards\/[^/]+\/view$/.test(route.path)) router.push('/credit-cards');
+};
+
+const syncViewModalWithRoute = () => {
+  const match = route.path.match(/^\/credit-cards\/([^/]+)\/view$/);
+  if (!match) {
+    if (viewModal.value.show) resetViewModal();
+    return;
+  }
+  // Cartões ainda carregando: o watch(cards) chama de novo quando chegarem.
+  const card = cards.value.find(c => c.id === match[1]);
+  if (card) viewModal.value = { show: true, card };
+};
+
 const editFromViewModal = () => {
   const card = viewModal.value.card;
-  closeViewModal();
+  resetViewModal();
   if (card) openEditModal(card);
 };
 
@@ -2420,6 +2441,7 @@ watch(statusFilter, () => {
 
 // Watcher para controlar modal via rotas
 watch(() => route.path, (newPath) => {
+  syncViewModalWithRoute();
   if (newPath === '/credit-cards/new') {
     brandSearch.value = '';
     newDigits.value = '';
@@ -2484,6 +2506,7 @@ watch(() => route.path, (newPath) => {
 
 // Watcher para processar rota de edição quando cartões são carregados
 watch(cards, async () => {
+  syncViewModalWithRoute();
   if (route.path.startsWith('/credit-cards/edit/')) {
     const cardId = route.path.split('/').pop();
     if (cardId && cards.value.length > 0) {

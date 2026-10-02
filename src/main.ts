@@ -11,6 +11,7 @@ import { vRole } from '@/directives/vRole'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
+import { bindOverlayHistoryToRouter } from './composables/useOverlayHistory'
 import VueApexCharts from 'vue3-apexcharts'
 import { useAuth } from './composables/useAuth'
 import { isChunkLoadError, shouldReloadForChunkError } from './lib/pwa'
@@ -113,6 +114,8 @@ const app = createApp(App)
 const pinia = createPinia()
 
 app.use(pinia)
+// Modais com histórico próprio precisam saber quando o router está navegando.
+bindOverlayHistoryToRouter(router)
 app.use(router)
 app.directive('role', vRole)
 app.use(VueApexCharts)

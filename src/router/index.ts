@@ -285,6 +285,12 @@ const router = createRouter({
       meta: { requires: 'finance', title: 'Editar Cartão', requiresAuth: true }
     },
     {
+      path: '/credit-cards/:id/view',
+      name: 'CreditCardView',
+      component: () => import('../views/Financial/CreditCards.vue'),
+      meta: { title: 'Detalhes do Cartão', requiresAuth: true, parent: 'Cartões' }
+    },
+    {
       path: '/credit-cards/:id/invoices',
       name: 'CreditCardInvoices',
       component: () => import('../views/Financial/Invoices.vue'),

@@ -1,4 +1,5 @@
 import { nextTick, onUnmounted, watch, type Ref } from 'vue';
+import type { Router } from 'vue-router';
 
 // Faz um overlay (modal, sheet, scanner) se comportar como uma "tela": ao abrir
 // empilha uma entrada no histórico do navegador, então o botão/gesto de voltar
@@ -20,6 +21,31 @@ let listening = false;
 let lastNotified = false;
 
 const STATE_KEY = '__domusOverlay';
+
+// Navegação do vue-router em andamento. Várias telas controlam o modal pela
+// rota (/credit-cards/new, /subscriptions/:id/edit...): fechar = router.push
+// pra lista. Se desfazermos nossa entrada de histórico (history.back()) no
+// meio disso, o back cai de volta na rota do modal e o watcher da tela o
+// reabre. Por isso o back() espera a navegação terminar.
+let navStartedAt = 0;
+let navInFlight = 0;
+// Teto de segurança: redirecionamentos não disparam afterEach e deixariam o
+// contador preso pra sempre.
+const NAV_MAX_MS = 1500;
+const isNavigating = () => navInFlight > 0 && Date.now() - navStartedAt < NAV_MAX_MS;
+
+/** Liga o rastreio de navegações. Chamar uma vez, logo após criar o router. */
+export function bindOverlayHistoryToRouter(router: Router) {
+  router.beforeEach(() => {
+    navInFlight++;
+    navStartedAt = Date.now();
+  });
+  const settle = () => {
+    navInFlight = Math.max(0, navInFlight - 1);
+  };
+  router.afterEach(settle);
+  router.onError(settle);
+}
 
 function notifyNative() {
   const open = stack.length > 0;
@@ -53,6 +79,25 @@ function ensureListener() {
   window.addEventListener('popstate', onPopState);
   listening = true;
 }
+
+// Desfaz a entrada de histórico do overlay — mas só se ela ainda é a atual. Se
+// o overlay fechou por causa de uma navegação (router.push), a entrada atual
+// já é outra e voltar desfaria a navegação. Adiado um tick de macrotarefa para
+// o router.push disparado junto com o fechamento já ter começado, e espera ele
+// terminar antes de decidir.
+const undoEntry = (id: number) => {
+  const run = () => {
+    if (isNavigating()) {
+      setTimeout(run, 40);
+      return;
+    }
+    if (history.state?.[STATE_KEY] === id) {
+      ignorePops++;
+      history.back();
+    }
+  };
+  setTimeout(run, 0);
+};
 
 export function useOverlayHistory(isOpen: Ref<boolean>, close: () => void) {
   let entry: Entry | null = null;
@@ -94,12 +139,7 @@ export function useOverlayHistory(isOpen: Ref<boolean>, close: () => void) {
     if (idx === -1) return;
     const wasTop = idx === stack.length - 1;
     stack.splice(idx, 1);
-    // Só desfaz a entrada se ela ainda é a atual — se o overlay fechou por
-    // causa de uma navegação (router.push), voltar desfaria a navegação.
-    if (wasTop && history.state?.[STATE_KEY] === mine.id) {
-      ignorePops++;
-      history.back();
-    }
+    if (wasTop) undoEntry(mine.id);
     notifyNative();
   };
 
