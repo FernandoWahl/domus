@@ -183,7 +183,11 @@ layer(base);
   }
 }
 html.embedded {
-  --app-bottom-nav: 0px;
+  /* Não é zero: a pílula nativa do app Android agora flutua POR CIMA da
+     WebView (Stack, não uma linha própria abaixo) — sem esse espaço, o
+     último item de qualquer lista fica escondido atrás dela. 86px = altura
+     da pílula (64px) + margem que o Flutter usa ao redor dela (8+14px). */
+  --app-bottom-nav: 86px;
 }
 
 /* Abaixo de sm (640px): força 16px em campos de formulário. iOS Safari
