@@ -2,7 +2,12 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import webpush from "npm:web-push@3.6.7"
 import { resolveRecipients } from "../_shared/notification-recipients.ts"
+import { pushLink } from "../_shared/notification-link.ts"
+import { parseServiceAccount, sendFcm } from "../_shared/fcm.ts"
 
+// Também entrega o push nativo do Android (FCM): as linhas de push_subscriptions
+// com kind='fcm' guardam o token do aparelho em `endpoint`.
+//
 // Database Webhook (chamado pelo trigger trigger_notify_web_push() via
 // pg_net, não por usuário logado) — encaminha notificação nova (fatura,
 // orçamento, assinatura, estoque etc — a mesma tabela que alimenta o sino do
@@ -20,13 +25,15 @@ serve(async (req) => {
       return new Response('Unauthorized', { status: 401 })
     }
 
+    // Cada canal depende da própria config: faltar uma não bloqueia a outra.
     const vapidPublicKey = Deno.env.get('VAPID_PUBLIC_KEY')
     const vapidPrivateKey = Deno.env.get('VAPID_PRIVATE_KEY')
-    if (!vapidPublicKey || !vapidPrivateKey) {
-      console.error('VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY não configurados — não consigo notificar.')
-      return new Response('ok')
-    }
-    webpush.setVapidDetails('mailto:suporte@domus.app', vapidPublicKey, vapidPrivateKey)
+    const webEnabled = !!(vapidPublicKey && vapidPrivateKey)
+    if (webEnabled) webpush.setVapidDetails('mailto:suporte@domus.app', vapidPublicKey!, vapidPrivateKey!)
+    else console.error('VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY não configurados — web push desligado.')
+    const fcmAccount = parseServiceAccount(Deno.env.get('FCM_SERVICE_ACCOUNT_JSON'))
+
+    if (!webEnabled && !fcmAccount) return new Response('ok')
 
     const payload = await req.json().catch(() => ({}))
     const record = payload.record
@@ -58,36 +65,40 @@ serve(async (req) => {
 
     const { data: subscriptions } = await supabase
       .from('push_subscriptions')
-      .select('id, endpoint, p256dh, auth')
+      .select('id, kind, endpoint, p256dh, auth')
       .in('user_id', recipients)
 
     if (!subscriptions?.length) {
       return new Response('ok')
     }
 
-    const notificationPayload = JSON.stringify({
-      title: record.title,
-      body: record.body ?? '',
-      url: '/notifications',
-      // Mesmo assunto (ex.: a mesma fatura) substitui o aviso anterior na
-      // barra do celular em vez de empilhar (src/sw.ts).
-      tag: record.related_entity_id ? `${record.type}:${record.related_entity_id}` : undefined,
-    })
+    const url = pushLink(record)
+    // Mesmo assunto (ex.: a mesma fatura) substitui o aviso anterior na
+    // barra do celular em vez de empilhar (src/sw.ts).
+    const tag = record.related_entity_id ? `${record.type}:${record.related_entity_id}` : undefined
+    const notificationPayload = JSON.stringify({ title: record.title, body: record.body ?? '', url, tag })
 
     await Promise.all(subscriptions.map(async (sub: any) => {
+      // 404/410 (web) e UNREGISTERED (FCM) = inscrição expirada/revogada — limpa
+      // pra não ficar tentando de novo a cada notificação nova.
+      const drop = () => supabase.from('push_subscriptions').delete().eq('id', sub.id)
+
+      if (sub.kind === 'fcm') {
+        if (!fcmAccount) return
+        const result = await sendFcm(fcmAccount, sub.endpoint, { title: record.title, body: record.body ?? '', url, tag })
+        if (result === 'invalid_token') await drop()
+        return
+      }
+
+      if (!webEnabled) return
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           notificationPayload,
         )
       } catch (err: any) {
-        // 404/410 = subscription expirada/revogada pelo browser — limpa pra
-        // não ficar tentando de novo a cada notificação nova.
-        if (err?.statusCode === 404 || err?.statusCode === 410) {
-          await supabase.from('push_subscriptions').delete().eq('id', sub.id)
-        } else {
-          console.error('Erro ao enviar web push:', err)
-        }
+        if (err?.statusCode === 404 || err?.statusCode === 410) await drop()
+        else console.error('Erro ao enviar web push:', err)
       }
     }))
 
