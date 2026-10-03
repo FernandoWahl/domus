@@ -1053,6 +1053,7 @@ const openNewTransaction = (type: 'income' | 'expense' | 'transfer') => {
 };
 
 const handleCloseTransactionModal = () => {
+  modalOpenedByRoute = false;
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
@@ -1061,6 +1062,7 @@ const handleCloseTransactionModal = () => {
 };
 
 const handleTransactionSaved = () => {
+  modalOpenedByRoute = false;
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
@@ -1078,11 +1080,21 @@ watch([currentWorkspace, selectedMonth, transactionType, accountCardFilter], () 
 // botão voltar do navegador fechar o modal em vez de sair da página. Só abre
 // se a transação já estiver na lista carregada (mês atual); um link direto
 // pra uma transação de outro mês não abre sozinho (limitação conhecida).
+// O modal de transação foi aberto pela ROTA (/edit) e não por um botão ("Novo",
+// "Despesa de cartão", etc.)? Só nesse caso a sincronização com a rota pode
+// fechá-lo. Antes ela fechava qualquer modal sempre que a lista recarregava
+// (watch(transactions)) e a rota não tinha id, a menos que fabTransactionType
+// estivesse preenchido: modais abertos por botão que não o preenchem (despesa de
+// cartão no extrato) fechavam sozinhos meio segundo depois de fechar um modal de
+// dentro, porque o voltar dele faz a tela refazer a busca.
+let modalOpenedByRoute = false;
+
 const syncModalsWithRoute = () => {
   const id = route.params.id as string | undefined;
   if (!id) {
     isDetailsModalOpen.value = false;
-    if (!fabTransactionType.value) {
+    if (modalOpenedByRoute) {
+      modalOpenedByRoute = false;
       showTransactionModal.value = false;
       editingTransaction.value = null;
     }
@@ -1094,10 +1106,12 @@ const syncModalsWithRoute = () => {
     isDetailsModalOpen.value = false;
     selectedTransaction.value = null;
     editingTransaction.value = tx;
+    modalOpenedByRoute = true;
     showTransactionModal.value = true;
   } else {
     selectedTransaction.value = tx;
     isDetailsModalOpen.value = true;
+    modalOpenedByRoute = false;
     showTransactionModal.value = false;
   }
 };
