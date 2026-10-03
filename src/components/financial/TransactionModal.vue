@@ -390,6 +390,7 @@ import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import DescriptionAutocomplete from '@/components/financial/DescriptionAutocomplete.vue';
+import { withLocalDay } from '@/utils/withLocalDay';
 import type { DescriptionSuggestion } from '@/lib/transactionSuggestions';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
 import RecurrenceField from '@/components/financial/RecurrenceField.vue';
@@ -834,12 +835,15 @@ const onDoneToggle = () => {
     }
 };
 
-// Lançamento novo: trocar o Vencimento leva a Data Efetivação junto (senão
-// ficava "hoje" até salvar, e a fatura/mês sugeridos saíam da data errada).
-// Na edição não mexe — a efetivação real de um lançamento já feito fica.
+// Lançamento novo: trocar o Vencimento leva a Data Efetivação e a Data de
+// Lançamento junto (senão ficavam "hoje" até salvar, e a fatura/mês sugeridos
+// saíam da data errada). A Data de Lançamento troca só o dia e mantém a hora.
+// Na edição não mexe — as datas reais de um lançamento já feito ficam.
 watch(() => form.value.due_date, (due, previous) => {
     if (isEditing.value || !due || due === previous) return;
     form.value.date = due;
+    const launchedAt = withLocalDay(form.value.created_at, due);
+    if (launchedAt) form.value.created_at = launchedAt;
 });
 
 const toggleDone = () => {
