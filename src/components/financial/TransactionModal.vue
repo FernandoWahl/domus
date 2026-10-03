@@ -1,6 +1,6 @@
 <template>
   <TransitionRoot appear :show="isOpen" as="template">
-    <Dialog as="div" @close="onDialogClose" class="relative z-[99999]">
+    <Dialog as="div" @close="ignoreDialogClose" class="relative z-[99999]">
       <TransitionChild
         as="template"
         enter="duration-300 ease-out"
@@ -372,7 +372,7 @@ import AiButton from '@/components/ui/AiButton.vue';
 import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
 import { useRulePrefill } from '@/composables/useRulePrefill';
 import { offerRuleFromCorrection } from '@/composables/useRulePrompt';
-import { ref, computed, watch, onMounted, toRef } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount, toRef } from 'vue';
 import { useOverlayHistory } from '@/composables/useOverlayHistory';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
 import 'flatpickr/dist/flatpickr.css'
@@ -1334,14 +1334,22 @@ const startNextEntry = () => {
 // Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
 const overlay = useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
 
-// O Dialog do Headless UI fecha em qualquer clique fora do painel dele. Os
-// modais de dentro ("Parcelar ou repetir", "só esta ou as próximas"...) são
-// teleportados pro body, ou seja, fora do painel: clicar em Concluir/Cancelar
-// neles fechava a transação inteira. Com um modal aberto por cima, ignora.
-const onDialogClose = () => {
-    if (overlay.hasOverlayAbove()) return;
+// Clicar FORA do modal não fecha a transação: um clique perdido apagava o que
+// estava sendo digitado (e, com um modal de dentro aberto como "Parcelar ou
+// repetir", Concluir/Cancelar também caíam como "clique fora"). O Dialog do
+// Headless UI exige um @close, então ele recebe este que não faz nada; a
+// transação fecha só por ação explícita: X, Cancelar, voltar do sistema ou Esc.
+const ignoreDialogClose = () => {};
+
+// Esc fecha a transação, menos com um modal de dentro aberto por cima (Esc não
+// o fecha; é pelo Concluir/Cancelar dele) e quando outro campo já tratou o Esc
+// (a lista de sugestões da descrição, por exemplo, só fecha a lista).
+const onEscape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !props.isOpen || event.defaultPrevented || overlay.hasOverlayAbove()) return;
     closeModal();
 };
+onMounted(() => window.addEventListener('keydown', onEscape));
+onBeforeUnmount(() => window.removeEventListener('keydown', onEscape));
 
 watch(() => props.isOpen, (newVal) => {
     // Fechou sem passar por closeModal (a tela de trás escondeu o modal):
