@@ -177,6 +177,8 @@ type ChannelLink = {
   pending_action_expires_at: string | null
   pending_choices: { options: { label: string; value: string }[] } | null
   pending_choices_expires_at: string | null
+  chat_type?: string | null
+  chat_title?: string | null
 }
 
 const clearPending = (supabase: any, linkId: string) =>
@@ -571,6 +573,8 @@ serve(async (req) => {
         external_id: externalId,
         conversation_id: conversation.id,
         display_name: displayName,
+        chat_type: chatType,
+        chat_title: message?.chat?.title ?? null,
       }, { onConflict: 'channel,external_id' })
       if (linkErr) throw linkErr
 
@@ -583,7 +587,7 @@ serve(async (req) => {
     // ---- resolve vínculo ----
     const { data: linkRow } = await supabase
       .from('channel_links')
-      .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
+      .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at, chat_type, chat_title')
       .eq('channel', 'telegram')
       .eq('external_id', externalId)
       .maybeSingle()
@@ -593,6 +597,16 @@ serve(async (req) => {
       return new Response('ok')
     }
     const link = await ensureConversation<ChannelLink>(supabase, linkRow)
+
+    // Mantém tipo/título do chat em dia (vínculos antigos nascem sem isso; grupo pode ser renomeado).
+    const chatTitle: string | null = message?.chat?.title ?? null
+    if (link.chat_type !== chatType || (link.chat_title ?? null) !== chatTitle) {
+      const { error: infoError } = await supabase
+        .from('channel_links')
+        .update({ chat_type: chatType, chat_title: chatTitle })
+        .eq('id', link.id)
+      if (infoError) console.error('telegram-webhook: não consegui atualizar dados do chat:', infoError.message)
+    }
 
     // Grupo: marca quem está sendo atendido agora. Renova a janela de continuidade
     // a cada atendimento (mensagem dirigida ao Cato ou continuação).

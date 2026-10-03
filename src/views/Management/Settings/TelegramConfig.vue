@@ -11,7 +11,11 @@
             <div>
               <p class="text-sm font-medium text-gray-800 dark:text-white/90">
                 <span class="mr-2 inline-block h-2 w-2 rounded-full bg-success-500 align-middle"></span>
-                {{ link.display_name || 'Telegram vinculado' }}
+                {{ linkTitle(link) }}
+                <span
+                  class="ml-2 rounded-full px-2 py-0.5 align-middle text-xs font-medium"
+                  :class="isGroup(link) ? 'bg-brand-500/15 text-brand-600 dark:text-brand-400' : 'bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300'"
+                >{{ isGroup(link) ? 'Grupo' : 'Conversa pessoal' }}</span>
               </p>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Desde {{ formatDate(link.linked_at) }}</p>
             </div>
@@ -109,6 +113,8 @@ interface ChannelLink {
   external_id: string;
   linked_at: string;
   display_name: string | null;
+  chat_type: string | null;
+  chat_title: string | null;
   notify_enabled: boolean;
 }
 
@@ -122,6 +128,13 @@ const generating = ref(false);
 const pairing = ref<{ code: string; expires_at: string; deep_link: string | null } | null>(null);
 const unlinkTarget = ref<ChannelLink | null>(null);
 const unlinking = ref(false);
+
+// Vínculos antigos ainda não têm chat_type (preenchido na próxima mensagem); ids de grupo são negativos.
+const isGroup = (link: ChannelLink) =>
+  link.chat_type ? link.chat_type === 'group' || link.chat_type === 'supergroup' : link.external_id.startsWith('-');
+
+const linkTitle = (link: ChannelLink) =>
+  isGroup(link) ? link.chat_title || 'Grupo do Telegram' : link.display_name || 'Telegram vinculado';
 
 const formatDate = (value: string) => new Date(value).toLocaleDateString('pt-BR');
 
