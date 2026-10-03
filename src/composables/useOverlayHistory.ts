@@ -22,6 +22,12 @@ let lastNotified = false;
 
 const STATE_KEY = '__domusOverlay';
 
+// Último overlay a fechar e em que posição da pilha estava. Serve pra
+// hasOverlayAbove(): o clique em "Cancelar" de um modal interno pode chegar ao
+// Dialog de fora DEPOIS de o interno já ter saído da pilha.
+const RECENT_CLOSE_MS = 350;
+let recentlyClosed: { depth: number; at: number } | null = null;
+
 // Navegação do vue-router em andamento. Várias telas controlam o modal pela
 // rota (/credit-cards/new, /subscriptions/:id/edit...): fechar = router.push
 // pra lista. Se desfazermos nossa entrada de histórico (history.back()) no
@@ -151,10 +157,26 @@ export function useOverlayHistory(isOpen: Ref<boolean>, close: () => void) {
     if (idx === -1) return;
     const wasTop = idx === stack.length - 1;
     stack.splice(idx, 1);
+    recentlyClosed = { depth: idx, at: Date.now() };
     if (wasTop) undoEntry(mine.id);
     notifyNative();
   };
 
   watch(isOpen, (open) => (open ? attach() : detach()), { immediate: true });
   onUnmounted(detach);
+
+  // Há outro overlay aberto POR CIMA deste (ex.: "Parcelar ou repetir" dentro do
+  // modal de transação)? Quem fecha por "clique fora" (Dialog do Headless UI)
+  // deve ignorar o pedido: o clique foi no overlay de cima, não fora de tudo.
+  const hasOverlayAbove = () => {
+    if (!entry) return false;
+    const index = stack.indexOf(entry);
+    if (index === -1) return false;
+    if (index < stack.length - 1) return true;
+    // Acabou de fechar um overlay que estava acima deste (o clique que o fechou
+    // ainda está sendo tratado por quem escuta "clique fora").
+    return !!recentlyClosed && recentlyClosed.depth > index && Date.now() - recentlyClosed.at < RECENT_CLOSE_MS;
+  };
+
+  return { hasOverlayAbove };
 }

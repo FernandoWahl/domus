@@ -1,6 +1,6 @@
 <template>
   <TransitionRoot appear :show="isOpen" as="template">
-    <Dialog as="div" @close="closeModal" class="relative z-[99999]">
+    <Dialog as="div" @close="onDialogClose" class="relative z-[99999]">
       <TransitionChild
         as="template"
         enter="duration-300 ease-out"
@@ -1314,7 +1314,16 @@ const startNextEntry = () => {
 };
 
 // Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
-useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
+const overlay = useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
+
+// O Dialog do Headless UI fecha em qualquer clique fora do painel dele. Os
+// modais de dentro ("Parcelar ou repetir", "só esta ou as próximas"...) são
+// teleportados pro body, ou seja, fora do painel: clicar em Concluir/Cancelar
+// neles fechava a transação inteira. Com um modal aberto por cima, ignora.
+const onDialogClose = () => {
+    if (overlay.hasOverlayAbove()) return;
+    closeModal();
+};
 
 watch(() => props.isOpen, (newVal) => {
     // Fechou sem passar por closeModal (a tela de trás escondeu o modal):
