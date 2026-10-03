@@ -15,7 +15,24 @@
       </template>
     </PageBreadcrumb>
 
-    <PageCard bare>
+    <div class="mb-4 flex gap-2" role="tablist" aria-label="Origem dos lançamentos a conferir">
+      <button
+        v-for="tab in sourceTabs"
+        :key="tab.value"
+        type="button"
+        role="tab"
+        :aria-selected="source === tab.value"
+        :class="['inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors', source === tab.value ? 'bg-brand-500 text-gray-950' : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5']"
+        @click="source = tab.value"
+      >
+        {{ tab.label }}
+        <span v-if="tab.count" :class="['rounded-full px-1.5 text-xs font-semibold', source === tab.value ? 'bg-gray-950/15' : 'bg-brand-500/15 text-brand-600 dark:text-brand-400']">{{ tab.count }}</span>
+      </button>
+    </div>
+
+    <PhoneNotificationsFeed v-if="source === 'phone'" @changed="refreshPhoneCount(currentWorkspace?.id)" />
+
+    <PageCard v-else bare>
       <!-- Filtros e seletor de conta só dividem a linha em tela larga (xl):
            abaixo disso o seletor desce, senão era empurrado pra fora. -->
       <div class="mb-4 flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
@@ -195,6 +212,8 @@ import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
 import BankFeedDecisionModal from '@/components/financial/BankFeedDecisionModal.vue';
+import PhoneNotificationsFeed from '@/components/financial/PhoneNotificationsFeed.vue';
+import { usePendingBankNotificationCount } from '@/composables/useBankNotifications';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useNotification } from '@/composables/useNotification';
@@ -212,6 +231,14 @@ const { success, error: notifyError } = useNotification();
 const { counts, refresh: refreshCounts } = useBankFeedCounts();
 
 const STATUS_LABEL: Record<string, string> = { imported: 'Importado', linked: 'Vinculado', ignored: 'Ignorado', pending: 'A conferir' };
+
+// Duas origens na mesma tela: o banco (Open Finance) e as notificações do celular (Android).
+const source = ref<'bank' | 'phone'>('bank');
+const { pending: phonePending, refresh: refreshPhoneCount } = usePendingBankNotificationCount();
+const sourceTabs = computed(() => [
+  { value: 'bank' as const, label: 'Banco', count: counts.value.pending },
+  { value: 'phone' as const, label: 'Notificações do celular', count: phonePending.value },
+]);
 
 const filter = ref<BankFeedFilter>('pending');
 const accountFilter = ref<string | null>(null);
@@ -455,5 +482,8 @@ watch(currentWorkspace, async () => {
 onMounted(async () => {
   await loadLists();
   await reload();
+  await refreshPhoneCount(currentWorkspace.value?.id);
+  // Sem banco conectado, a tela útil é a das notificações do celular.
+  if (!items.value.length && phonePending.value > 0) source.value = 'phone';
 });
 </script>

@@ -408,6 +408,11 @@ verify_jwt = false
 # próprio bearer WEB_PUSH_NOTIFY_WEBHOOK_SECRET checado dentro da function.
 verify_jwt = false
 
+[functions.bank-notification-intake]
+# Chamado pelo app Android (serviço de notificações), sem JWT de usuário: o
+# Bearer é o token do aparelho (ingest_devices), checado dentro da function.
+verify_jwt = false
+
 [functions.telegram-notify]
 # Database Webhook (chamado pelo trigger via pg_net, não por usuário logado)
 # — não tem JWT de usuário pra verificar. Segurança real é o próprio bearer

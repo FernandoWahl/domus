@@ -455,11 +455,25 @@ const props = defineProps({
     type: String,
     default: null
   },
+  // Cartão sugerido: já vem selecionado, mas o seletor continua livre (diferente de presetCreditCardId, que trava).
+  suggestedCreditCardId: {
+    type: String,
+    default: null
+  },
   initialAmount: {
     type: Number,
     default: null
   },
   initialDescription: {
+    type: String,
+    default: null
+  },
+  // Dia da compra (YYYY-MM-DD) e hora do lançamento (ISO), ex.: da notificação do banco.
+  initialDate: {
+    type: String,
+    default: null
+  },
+  initialCreatedAt: {
     type: String,
     default: null
   },
@@ -1196,6 +1210,8 @@ const handleSubmit = async () => {
     editScope.value = null;
 
     loading.value = true;
+    // Id da compra criada (só criação simples): quem abriu o modal pode precisar dele.
+    let savedTransactionId: string | null = null;
     try {
         if (isRecurringPurchase.value) {
             await createRecurrence(currentWorkspace.value.id);
@@ -1286,6 +1302,7 @@ const handleSubmit = async () => {
             const { data, error } = await supabase.from('transactions').insert(payload).select('id').single();
             if (error) throw error;
             const transactionId = data.id;
+            savedTransactionId = data.id;
 
             await adjustInvoiceTotal(invoiceId, signedAmount(form.value.type, form.value.amount));
 
@@ -1312,7 +1329,7 @@ const handleSubmit = async () => {
             return;
         }
 
-        emit('save');
+        emit('save', savedTransactionId);
         closeModal();
 
     } catch (err: unknown) {
@@ -1358,20 +1375,20 @@ watch(isBenefitCard, (benefit) => {
 const resetCreateForm = (opts: { type?: typeof props.initialType; cardId?: string | null; blank?: boolean } = {}) => {
     const type = opts.type ?? props.initialType;
     const blank = opts.blank ?? false;
-    const cardId = opts.cardId !== undefined ? opts.cardId : (props.presetCreditCardId || null);
+    const cardId = opts.cardId !== undefined ? opts.cardId : (props.presetCreditCardId || props.suggestedCreditCardId || null);
     form.value = {
         type,
         amount: blank ? 0 : (props.initialAmount ?? 0),
         description: blank ? '' : (props.initialDescription ?? ''),
-        date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
+        date: (!blank && props.initialDate) || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
         category_id: '',
         done: true,
         tags: [],
         notes: '',
-        due_date: new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
+        due_date: (!blank && props.initialDate) || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'),
         fees: 0,
         credit_card_id: cardId,
-        created_at: new Date().toISOString(),
+        created_at: (!blank && props.initialCreatedAt) || new Date().toISOString(),
         receipt_url: null
     };
     selectedReceiptFile.value = null;

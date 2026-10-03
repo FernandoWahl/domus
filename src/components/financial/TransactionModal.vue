@@ -425,6 +425,16 @@ const props = defineProps({
       type: String,
       default: null
   },
+  // Hora em que algo aconteceu (ISO), ex.: a notificação do banco: vira a Data de Lançamento.
+  initialCreatedAt: {
+      type: String,
+      default: null
+  },
+  // Conta sugerida: já vem selecionada, mas o seletor continua visível (diferente de initialAccountId).
+  suggestedAccountId: {
+      type: String,
+      default: null
+  },
   transactionToEdit: {
       type: Object,
       default: null
@@ -1078,6 +1088,8 @@ const handleSubmit = async () => {
     editScope.value = null;
 
     loading.value = true;
+    // Id do lançamento criado (só criação simples): quem abriu o modal pode precisar dele.
+    let savedTransactionId: string | null = null;
     try {
         if (!isEditing.value && recurrence.value.kind !== 'none') {
             await createRecurrence(currentWorkspace.value.id);
@@ -1201,6 +1213,7 @@ const handleSubmit = async () => {
                     .single();
                 if (error) throw error;
                 transactionId = data.id;
+                savedTransactionId = data.id;
                 success('Transação criada com sucesso!');
                 // Troca da categoria que a regra sugeriu também é correção.
                 if (ruleMatch.value?.category_id) maybeOfferRule(ruleMatch.value.category_id);
@@ -1245,7 +1258,7 @@ const handleSubmit = async () => {
             return;
         }
 
-        emit('save');
+        emit('save', savedTransactionId);
         closeModal();
 
     } catch (err: unknown) {
@@ -1280,10 +1293,10 @@ const resetCreateForm = (opts: { type?: typeof props.initialType; blank?: boolea
         notes: '',
         due_date: props.initialDate || new Date().toLocaleDateString('pt-BR').split('/').reverse().join('-'), // YYYY-MM-DD in local time
         fees: 0,
-        account_id: props.initialAccountId || null,
+        account_id: props.initialAccountId || props.suggestedAccountId || null,
         destination_account_id: null,
         credit_card_id: null,
-        created_at: new Date().toISOString(),
+        created_at: (!blank && props.initialCreatedAt) || new Date().toISOString(),
         receipt_url: null
     };
     selectedReceiptFile.value = null;
@@ -1307,7 +1320,7 @@ const resetCreateForm = (opts: { type?: typeof props.initialType; blank?: boolea
     if (type !== 'transfer') {
         if (props.allowedMethods.length === 1) {
             paymentMethod.value = props.allowedMethods[0];
-        } else if (props.initialAccountId) {
+        } else if (props.initialAccountId || props.suggestedAccountId) {
             paymentMethod.value = 'account';
         } else {
             paymentMethod.value = '';
