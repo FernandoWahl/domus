@@ -182,7 +182,7 @@
     </BaseModal>
 
     <!-- Token criado -->
-    <BaseModal :show="!!created" size="lg" :title="created ? `Token criado — ${created.name}` : ''" :footer-close="false" :close-on-backdrop="false" @close="finishCreated">
+    <BaseModal :show="!!created" size="lg" :title="created ? `Token criado — ${created.name}` : ''" :footer-close="false" @close="finishCreated">
       <div v-if="created" class="space-y-5">
         <div class="space-y-2">
           <p class="rounded-lg border border-brand-500/40 bg-brand-500/10 px-3 py-2.5 text-sm text-brand-700 dark:text-brand-300">

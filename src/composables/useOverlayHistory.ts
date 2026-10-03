@@ -81,15 +81,23 @@ function notifyNative() {
   }
 }
 
-function onPopState() {
+function onPopState(event: PopStateEvent) {
   if (ignorePops > 0) {
     ignorePops--;
     return;
   }
-  const top = stack.pop();
-  if (!top) return;
-  top.close();
-  notifyNative();
+  // Em qual entrada de overlay o navegador caiu (undefined = antes de qualquer
+  // overlay). Só fecha o que ficou ACIMA dela. Fechar "o de cima" a cada
+  // popstate fechava também o modal de baixo quando vinha um popstate a mais
+  // ou fora de ordem (ex.: depois de fechar um modal de dentro): ele cai na
+  // entrada do modal de baixo, que continua válida e deve ficar aberto.
+  const landedOn: number | undefined = event.state?.[STATE_KEY];
+  let closed = false;
+  while (stack.length > 0 && (landedOn === undefined || stack[stack.length - 1].id > landedOn)) {
+    stack.pop()?.close();
+    closed = true;
+  }
+  if (closed) notifyNative();
 }
 
 function ensureListener() {

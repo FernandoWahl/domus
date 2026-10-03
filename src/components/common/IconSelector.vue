@@ -21,7 +21,6 @@
     >
       <div
         class="fixed inset-0 h-full w-full bg-black/70 backdrop-blur-sm"
-        @click="showModal = false"
       ></div>
       <div
         class="bg-white dark:bg-gray-900 border-0 sm:border sm:border-gray-200 sm:dark:border-gray-800 p-4 sm:p-6 w-full h-dvh rounded-none sm:rounded-2xl sm:w-[460px] sm:max-w-[90vw] relative z-10 sm:h-auto sm:max-h-[96vh] overflow-y-auto sm:overflow-hidden flex flex-col"

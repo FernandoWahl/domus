@@ -397,7 +397,7 @@
     />
 
     <div v-if="deleteModal.show" class="fixed inset-0 flex items-center justify-center z-[100000]">
-      <div class="fixed inset-0 bg-black/50" @click="deleteModal.show = false"></div>
+      <div class="fixed inset-0 bg-black/50"></div>
       <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[380px] max-w-[90vw] relative z-10">
         <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-2">Apagar conversa?</h3>
         <p class="text-sm text-gray-500 dark:text-gray-400 mb-5">
@@ -426,7 +426,7 @@
 
     <!-- Modal de confirmação: limpar todas as conversas -->
     <div v-if="clearAllModal.show" class="fixed inset-0 flex items-center justify-center z-[100000]">
-      <div class="fixed inset-0 bg-black/50" @click="clearAllModal.show = false"></div>
+      <div class="fixed inset-0 bg-black/50"></div>
       <div class="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-6 w-[380px] max-w-[90vw] relative z-10">
         <h3 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-2">Apagar todas as conversas?</h3>
         <p class="text-sm text-gray-500 dark:text-gray-400 mb-5">

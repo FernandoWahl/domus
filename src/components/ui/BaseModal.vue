@@ -14,7 +14,6 @@
       <div
         :class="['fixed inset-0 bg-black/70 backdrop-blur-sm', fullScreenOnMobile ? 'hidden sm:block' : '']"
         aria-hidden="true"
-        @click="onBackdropClick"
       ></div>
       <div
         :class="[
@@ -101,7 +100,6 @@ const props = withDefaults(
     show: boolean;
     size?: "sm" | "md" | "lg" | "xl";
     title?: string;
-    closeOnBackdrop?: boolean;
     zIndexClass?: string;
     // false pra diálogos curtos de confirmação (ex. ConfirmModal) — ficam
     // como cartão compacto em qualquer largura, em vez de virar tela cheia
@@ -113,7 +111,6 @@ const props = withDefaults(
   }>(),
   {
     size: "md",
-    closeOnBackdrop: true,
     zIndexClass: "z-99999",
     fullScreenOnMobile: true,
     footerClose: true,
@@ -144,10 +141,6 @@ const sizeClassesAlways: Record<typeof props.size, string> = {
 const sizeClasses = computed(() =>
   props.fullScreenOnMobile ? sizeClassesWithMobile[props.size] : sizeClassesAlways[props.size]
 );
-
-const onBackdropClick = () => {
-  if (props.closeOnBackdrop) emit("close");
-};
 
 useScrollLock(toRef(props, "show"));
 // Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.

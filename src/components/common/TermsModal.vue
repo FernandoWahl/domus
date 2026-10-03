@@ -4,7 +4,6 @@
       <!-- Background overlay -->
       <div
         class="fixed inset-0 bg-black bg-opacity-50"
-        @click="$emit('close')"
       ></div>
 
       <!-- Modal — full page abaixo de sm, cartão centralizado a partir dali -->
