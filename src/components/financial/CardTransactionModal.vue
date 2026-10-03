@@ -71,12 +71,13 @@
                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Descrição</label>
                       <!-- Descrição + IA dentro do campo, à direita (só ícone; texto no hover) -->
                       <div class="relative">
-                        <input
+                        <DescriptionAutocomplete
                           v-model="form.description"
-                          type="text"
+                          :type="form.type"
                           required
                           placeholder="Ex: Supermercado, Estorno de compra..."
                           class="w-full pl-3 pr-12 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                          @select="onDescriptionSuggestionPicked"
                         />
                         <AiButton
                           v-if="hasOpenRouterKey !== false"
@@ -423,6 +424,8 @@ import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
+import DescriptionAutocomplete from '@/components/financial/DescriptionAutocomplete.vue';
+import type { DescriptionSuggestion } from '@/lib/transactionSuggestions';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
 import RecurrenceField from '@/components/financial/RecurrenceField.vue';
 import EditScopeModal from '@/components/financial/EditScopeModal.vue';
@@ -834,6 +837,17 @@ const { ruleMatch, reset: resetRuleMatch } = useRulePrefill(
         for (const id of match.tag_ids) if (!form.value.tags.includes(id)) form.value.tags.push(id);
     },
 );
+
+// Escolheu uma descrição do histórico: se a categoria ainda está vazia, usa a que
+// aquela descrição teve da última vez. Fica como "sugerida" (mesmo marcador da
+// regra), então uma regra de categorização que case ainda pode trocá-la.
+const onDescriptionSuggestionPicked = (suggestion: DescriptionSuggestion) => {
+    if (form.value.category_id || !suggestion.categoryId) return;
+    const category = categories.value.find(c => c.id === suggestion.categoryId && c.type === form.value.type);
+    if (!category) return;
+    form.value.category_id = category.id;
+    ruleCategoryApplied = category.id;
+};
 
 const categoryDisplayName = (id: string) => {
     const c = categories.value.find(x => x.id === id) as (Category & { parent_id?: string | null }) | undefined;

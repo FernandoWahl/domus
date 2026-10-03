@@ -83,13 +83,14 @@
                       <label for="transaction-description" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Descrição</label>
                       <!-- Descrição + IA dentro do campo, à direita (só ícone; texto no hover) -->
                       <div class="relative">
-                        <input
+                        <DescriptionAutocomplete
                           id="transaction-description"
                           v-model="form.description"
-                          type="text"
+                          :type="form.type"
                           :required="form.type !== 'transfer'"
                           :placeholder="form.type === 'transfer' ? 'Opcional' : 'Ex: Supermercado, Salário...'"
                           class="h-12 w-full pr-11 border-0 border-b border-gray-300 bg-transparent px-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-hidden focus:ring-0 dark:border-gray-600 dark:text-white sm:text-lg"
+                          @select="onDescriptionSuggestionPicked"
                         />
                         <AiButton
                           v-if="form.type !== 'transfer' && hasOpenRouterKey !== false"
@@ -388,6 +389,8 @@ import CreditCardPicker from '@/components/financial/CreditCardPicker.vue';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
+import DescriptionAutocomplete from '@/components/financial/DescriptionAutocomplete.vue';
+import type { DescriptionSuggestion } from '@/lib/transactionSuggestions';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
 import RecurrenceField from '@/components/financial/RecurrenceField.vue';
 import EditScopeModal from '@/components/financial/EditScopeModal.vue';
@@ -665,6 +668,17 @@ const { ruleMatch, reset: resetRuleMatch } = useRulePrefill(
         for (const id of match.tag_ids) if (!form.value.tags.includes(id)) form.value.tags.push(id);
     },
 );
+
+// Escolheu uma descrição do histórico: se a categoria ainda está vazia, usa a que
+// aquela descrição teve da última vez. Fica como "sugerida" (mesmo marcador da
+// regra), então uma regra de categorização que case ainda pode trocá-la.
+const onDescriptionSuggestionPicked = (suggestion: DescriptionSuggestion) => {
+    if (form.value.category_id || !suggestion.categoryId) return;
+    const category = categories.value.find(c => c.id === suggestion.categoryId && c.type === form.value.type);
+    if (!category) return;
+    form.value.category_id = category.id;
+    ruleCategoryApplied = category.id;
+};
 
 const categoryDisplayName = (id: string) => {
     const c = categories.value.find(x => x.id === id) as (Category & { parent_id?: string | null }) | undefined;
