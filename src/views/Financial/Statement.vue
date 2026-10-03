@@ -543,6 +543,7 @@
 </template>
 
 <script setup lang="ts">
+import { LIMIT_BLOCKING_STATUSES, limitUsed } from '@/utils/cardLimit';
 import { cardDigitsSuffix, formatCardDigits } from '@/utils/cardDigits';
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
@@ -793,12 +794,33 @@ const invoiceStatusMeta: Record<string, { text: string; class: string; icon: str
 };
 const invoiceStatusText = computed(() => invoiceStatusMeta[cardInvoice.value?.status ?? '']?.text ?? 'Aberta');
 
-// Limite menos o total da fatura sendo exibida (não necessariamente a fatura
-// aberta agora — ao navegar pra uma fatura antiga/fechada mostra quanto dela
-// consumiu o limite).
+// Limite livre = limite menos TUDO que ainda não foi pago no cartão (faturas
+// anteriores em aberto, a atual e as futuras), não só a fatura que está na tela.
+// null = ainda carregando/falhou: cai no total da fatura exibida até chegar.
+const cardLimitUsed = ref<number | null>(null);
 const availableCardLimit = computed(() => (
-  (currentCard.value?.limit_amount || 0) - (cardInvoice.value?.total_amount || 0)
+  (currentCard.value?.limit_amount || 0) - (cardLimitUsed.value ?? (cardInvoice.value?.total_amount || 0))
 ));
+
+const fetchCardLimitUsed = async () => {
+  const cardId = effectiveCreditCardId.value;
+  if (!isCardStatement.value || !currentWorkspace.value || !cardId) {
+    cardLimitUsed.value = null;
+    return;
+  }
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('status, total_amount')
+    .eq('credit_card_id', cardId)
+    .eq('workspace_id', currentWorkspace.value.id)
+    .in('status', [...LIMIT_BLOCKING_STATUSES]);
+  if (error) {
+    console.error('Erro ao calcular o limite usado do cartão:', error);
+    cardLimitUsed.value = null;
+    return;
+  }
+  cardLimitUsed.value = limitUsed(data ?? []);
+};
 
 // State
 const loading = ref(false);
@@ -1372,6 +1394,7 @@ const handleTransactionSaved = () => {
   resetCardTransactionPrefill();
   closeToList();
   fetchTransactions();
+  void fetchCardLimitUsed();
 };
 
 // Reajustar Fatura
@@ -1711,6 +1734,7 @@ const GetTransactionActions = (tx: any) => [
 // Data Fetching
 const resolveCardInvoice = async () => {
   cardInvoice.value = null;
+  void fetchCardLimitUsed();
   if (!isCardStatement.value || !currentWorkspace.value || !effectiveCreditCardId.value) return;
 
   const invoiceId = typeof route.query.invoice === 'string' ? route.query.invoice : null;

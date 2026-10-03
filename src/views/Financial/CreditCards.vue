@@ -91,7 +91,7 @@
         <div class="flex flex-col justify-center gap-2 border-t border-gray-200 py-3 dark:border-white/[0.07] sm:border-l sm:border-t-0 sm:px-6 sm:py-4">
           <div class="flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400 sm:text-sm">
             <span>Limite usado <strong class="text-gray-900 dark:text-white">{{ totalLimitPct }}%</strong></span>
-            <span>Livre <strong class="tabular-nums text-gray-900 dark:text-white">{{ formatCurrency(totalLimit - invoicesTotal) }}</strong></span>
+            <span>Livre <strong class="tabular-nums text-gray-900 dark:text-white">{{ formatCurrency(totalLimit - limitUsedTotal) }}</strong></span>
           </div>
           <span class="flex h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-white/[0.08] sm:h-2" role="img" :aria-label="`${totalLimitPct}% do limite usado`">
             <span class="bg-gray-500 dark:bg-gray-300" :style="{ width: `${totalLimitPct}%` }"></span>
@@ -777,7 +777,7 @@
             <div class="border-r border-gray-100 dark:border-gray-800 p-3">
               <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Disponível</p>
               <p class="text-sm font-semibold text-green-500">
-                {{ formatCurrency((viewModal.card.limit_amount || 0) - (viewModal.card.invoices?.[0]?.total_amount || 0)) }}
+                {{ formatCurrency((viewModal.card.limit_amount || 0) - limitUsedOf(viewModal.card)) }}
               </p>
             </div>
             <div class="p-3">
@@ -948,6 +948,7 @@
 </template>
 
 <script setup lang="ts">
+import { LIMIT_BLOCKING_STATUSES, limitUsedByCard } from '@/utils/cardLimit';
 import { cardDigitsList, formatCardDigits } from '@/utils/cardDigits';
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
@@ -1351,6 +1352,7 @@ const fetchCards = async () => {
 
     if (error) throw error;
     cards.value = data || [];
+    fetchLimitUsage();
     fetchPreviousInvoicesTotal();
     fetchBenefitBalances();
     fetchBenefitFlows();
@@ -1656,6 +1658,39 @@ const invoiceDates = (card: CardRow) => {
 
 const selectedMonthName = computed(() => selectedMonth.value.toLocaleString('pt-BR', { month: 'long' }));
 
+// Limite usado de cada cartão = tudo que ainda não foi pago (faturas anteriores
+// em aberto, a atual e as futuras), independente do mês escolhido no seletor.
+// Cartão de benefício não tem limite (saldo pré-pago): fica de fora.
+const limitUsedByCardId = ref<Record<string, number> | null>(null);
+
+const fetchLimitUsage = async () => {
+  const ids = cards.value.filter((c: any) => !isBenefitCard(c)).map((c: any) => c.id);
+  if (!currentWorkspace.value || !ids.length) {
+    limitUsedByCardId.value = {};
+    return;
+  }
+  const { data, error } = await supabase
+    .from('invoices')
+    .select('credit_card_id, status, total_amount')
+    .eq('workspace_id', currentWorkspace.value.id)
+    .in('credit_card_id', ids)
+    .in('status', [...LIMIT_BLOCKING_STATUSES]);
+  if (error) {
+    console.error('Erro ao calcular o limite usado dos cartões:', error);
+    limitUsedByCardId.value = null;
+    return;
+  }
+  limitUsedByCardId.value = limitUsedByCard(data ?? []);
+};
+
+// Enquanto não carrega (ou se falhar) cai na fatura do mês, como era antes.
+const limitUsedOf = (card: any): number => {
+  if (isBenefitCard(card)) return 0;
+  return limitUsedByCardId.value?.[card.id] ?? (limitUsedByCardId.value ? 0 : Number(card.invoices?.[0]?.total_amount) || 0);
+};
+
+const limitUsedTotal = computed(() => activeCreditCards.value.reduce((sum: number, c) => sum + limitUsedOf(c), 0));
+
 const invoicesTotal = computed(() =>
   activeCreditCards.value.reduce((sum: number, c) => sum + (Number(c.invoices?.[0]?.total_amount) || 0), 0)
 );
@@ -1663,7 +1698,7 @@ const totalLimit = computed(() =>
   activeCreditCards.value.reduce((sum: number, c) => sum + (Number(c.limit_amount) || 0), 0)
 );
 const totalLimitPct = computed(() =>
-  totalLimit.value > 0 ? Math.max(0, Math.min(100, Math.round((invoicesTotal.value / totalLimit.value) * 100))) : 0
+  totalLimit.value > 0 ? Math.max(0, Math.min(100, Math.round((limitUsedTotal.value / totalLimit.value) * 100))) : 0
 );
 
 const upcomingDues = computed(() =>
@@ -1708,7 +1743,7 @@ const fetchPreviousInvoicesTotal = async () => {
 
 const getLimitUsagePercentage = (card: any) => {
   const limit = card.limit_amount || 0;
-  const used = card.invoices?.[0]?.total_amount || 0;
+  const used = limitUsedOf(card);
   if (limit === 0) return 0;
   return Math.round((used / limit) * 100);
 };
