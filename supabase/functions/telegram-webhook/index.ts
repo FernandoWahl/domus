@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { buildSystemPrompt, buildToolDefinitions, buildStaticContext, buildToolExecutors, buildCommitHandlers, generateCatoResponseAI } from "../_shared/cato-core.ts"
 import { commitHandlersForRole, executorsForRole, memberRole, toolsForRole } from "../_shared/cato-roles.ts"
 import { loadConversationHistory, telegramHistorySince } from "../_shared/cato-history.ts"
+import { isContinuation, labelSpeaker, withReplyContext } from "../_shared/telegram-context.ts"
+import { ensureConversation } from "../_shared/telegram-conversation.ts"
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
 import { audioFormatFromMime, MAX_VOICE_SECONDS, transcribeAudio } from "../_shared/audio-transcription.ts"
@@ -400,7 +402,7 @@ serve(async (req) => {
         return new Response('ok')
       }
 
-      const { data: link } = await supabase
+      const { data: linkRow } = await supabase
         .from('channel_links')
         .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
         .eq('channel', 'telegram')
@@ -410,10 +412,11 @@ serve(async (req) => {
       await answerCallbackQuery(callbackQuery.id)
       if (messageId) await clearInlineKeyboard(chatId, messageId)
 
-      if (!link) {
+      if (!linkRow) {
         await sendTelegramMessage(chatId, NOT_LINKED_TEXT)
         return new Response('ok')
       }
+      const link = await ensureConversation<ChannelLink>(supabase, linkRow)
 
       if (data === 'confirm' || data === 'cancel') {
         const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
@@ -477,7 +480,23 @@ serve(async (req) => {
         !!botUsername && (entities || []).some((e: any) => e.type === 'mention' && raw.slice(e.offset, e.offset + e.length).toLowerCase() === `@${botUsername.toLowerCase()}`)
       const addressed = text.startsWith('/') || repliedToBot || mentionsBot(text, message?.entities) || mentionsBot(message?.caption || '', message?.caption_entities)
       if (!addressed) {
-        return new Response('ok')
+        // Janela de continuidade: quem acabou de ser atendido continua sendo, sem
+        // repetir o @ (ver telegram-context.ts). Só consulta o banco se o remetente
+        // é uma pessoa e a mensagem não foi dirigida ao bot.
+        const sender = message?.from
+        let continued = false
+        if (sender?.id && !sender.is_bot) {
+          const { data: marker } = await supabase
+            .from('channel_links')
+            .select('last_turn_telegram_user_id, last_turn_at')
+            .eq('channel', 'telegram')
+            .eq('external_id', externalId)
+            .maybeSingle()
+          continued = isContinuation(marker, sender.id)
+        }
+        if (!continued) {
+          return new Response('ok')
+        }
       }
       // Tira o "@bot" do texto antes de processar — "@domus_cato_bot oi"
       // vira só "oi", tanto pro Cato quanto pro histórico em chat_messages.
@@ -562,16 +581,27 @@ serve(async (req) => {
     }
 
     // ---- resolve vínculo ----
-    const { data: link } = await supabase
+    const { data: linkRow } = await supabase
       .from('channel_links')
       .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
       .eq('channel', 'telegram')
       .eq('external_id', externalId)
       .maybeSingle()
 
-    if (!link) {
+    if (!linkRow) {
       await sendTelegramMessage(chatId, NOT_LINKED_TEXT)
       return new Response('ok')
+    }
+    const link = await ensureConversation<ChannelLink>(supabase, linkRow)
+
+    // Grupo: marca quem está sendo atendido agora. Renova a janela de continuidade
+    // a cada atendimento (mensagem dirigida ao Cato ou continuação).
+    if (isGroupChat && message?.from?.id && !message.from.is_bot) {
+      const { error: turnError } = await supabase
+        .from('channel_links')
+        .update({ last_turn_telegram_user_id: message.from.id, last_turn_at: new Date().toISOString() })
+        .eq('id', link.id)
+      if (turnError) console.error('telegram-webhook: não consegui marcar o último atendimento:', turnError.message)
     }
 
     // ---- áudio → texto (até MAX_VOICE_SECONDS) ----
@@ -651,8 +681,13 @@ serve(async (req) => {
     // Foto de comprovante/nota — baixa do Telegram e monta o mesmo conteúdo
     // multimodal que o chat web já manda pro modelo (vision), em vez do
     // texto puro. Nunca grava o base64 em chat_messages, só um placeholder.
-    let userContent: any = text
-    let savedText = text
+    // No grupo, prefixa quem falou (senão todo mundo vira "Usuário" no histórico) e,
+    // se a pessoa respondeu a uma mensagem, anexa o texto citado ("sim", "esse"...).
+    const botIdForContext = Number((Deno.env.get('TELEGRAM_BOT_TOKEN') || '').split(':')[0]) || null
+    const contextual = (raw: string) => withReplyContext(labelSpeaker(raw, isGroupChat, message?.from), message?.reply_to_message, botIdForContext)
+
+    let userContent: any = contextual(text)
+    let savedText = contextual(text)
     if (hasMedia) {
       const file = await downloadTelegramFile(photo.file_id, 'image/jpeg')
       if (!file) {
@@ -660,8 +695,8 @@ serve(async (req) => {
         return new Response('ok')
       }
       const caption = (message.caption || '').trim() || 'Registre essa transação a partir do comprovante/nota em anexo.'
-      userContent = [{ type: 'text', text: caption }, { type: 'image_url', image_url: { url: `data:${file.mime};base64,${file.base64}` } }]
-      savedText = '[Usuário enviou uma foto de comprovante/nota]'
+      userContent = [{ type: 'text', text: contextual(caption) }, { type: 'image_url', image_url: { url: `data:${file.mime};base64,${file.base64}` } }]
+      savedText = labelSpeaker('[Usuário enviou uma foto de comprovante/nota]', isGroupChat, message?.from)
     }
 
     await runCatoFlow(supabase, chatId, link, userContent, savedText, hasMedia ? photo.file_id : undefined)
