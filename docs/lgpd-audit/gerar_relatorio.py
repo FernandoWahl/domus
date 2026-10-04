@@ -159,6 +159,7 @@ def build_story(tmpdir):
     story.append(Paragraph("Lei nº 13.709/2018 — Lei Geral de Proteção de Dados Pessoais", styles["CoverSub"]))
     story.append(Spacer(1, 0.7 * cm))
     story.append(Paragraph(f"Data da auditoria: {D.DATA_AUDITORIA}", styles["CoverMeta"]))
+    story.append(Paragraph(f"Atualização da auditoria original de {D.DATA_AUDITORIA_ORIGINAL}", styles["CoverMeta"]))
     story.append(Spacer(1, 0.6 * cm))
 
     escopo_tbl = Table([[Paragraph("<b>Escopo auditado</b>", styles["Body"])], [Paragraph(D.ESCOPO, styles["BodySmall"])]], colWidths=[15.5 * cm])
@@ -233,6 +234,12 @@ def build_story(tmpdir):
     story.append(Paragraph(f"<font size=7.3 color='#64748B'>{legenda_cats}</font>", styles["BodySmall"]))
     story.append(PageBreak())
 
+    # -- O QUE MUDOU DESDE A AUDITORIA ORIGINAL --
+    story.append(Paragraph(f"O que mudou desde a auditoria de {D.DATA_AUDITORIA_ORIGINAL}", styles["H1"]))
+    for rotulo, texto in D.MUDANCAS:
+        story.append(Paragraph(f"<b>{rotulo}.</b> {texto}", styles["BulletItem"]))
+    story.append(Spacer(1, 0.4 * cm))
+
     # -- PONTOS FORTES / FRACOS --
     story.append(Paragraph("Pontos Fortes", styles["H1"]))
     story.append(Paragraph(
@@ -244,19 +251,8 @@ def build_story(tmpdir):
 
     story.append(Spacer(1, 0.4 * cm))
     story.append(Paragraph("Pontos Fracos — Riscos Centrais de Governança e Sanção", styles["H1"]))
-    story.append(Paragraph(
-        "Um padrão único explica a maioria dos achados críticos/altos: o produto nunca implementou um ciclo de "
-        "vida do dado pessoal (retenção com prazo, expurgo automático, exclusão sob demanda) — os dados entram, "
-        "mas não existe caminho estruturado pra eles saírem. Isso concentra o risco nas categorias Retenção "
-        "(Art. 16º) e Direitos do Titular (Art. 18º), que juntas somam 9 das 19 não conformidades. O segundo "
-        "padrão é a falta de mapeamento formal do compartilhamento com IA externa (OpenRouter) e Telegram — o "
-        "dado é tecnicamente necessário à funcionalidade, mas a governança documental sobre essa transferência "
-        "não existe.", styles["Body"]))
-    story.append(Paragraph(
-        "Do ponto de vista de exposição a sanção da ANPD, os achados 2.2 (nenhuma tabela pessoal tem campo de "
-        "expurgo), 2.4/4.1 (impossível excluir a própria conta) e 3.4 (credencial bancária em texto puro) são os "
-        "de maior risco combinado (probabilidade de fiscalização/reclamação × severidade), por afetarem direitos "
-        "fundamentais do titular (eliminação) e a segurança de dado financeiro sensível ao mesmo tempo.", styles["Body"]))
+    for paragrafo in D.PONTOS_FRACOS:
+        story.append(Paragraph(paragrafo, styles["Body"]))
     story.append(PageBreak())
 
     # -- ACHADOS DETALHADOS POR CATEGORIA --

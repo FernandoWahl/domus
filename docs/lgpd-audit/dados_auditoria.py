@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Dados da Auditoria de Conformidade LGPD — Domus (14/09/2026).
+Dados da Auditoria de Conformidade LGPD — Domus (atualizada em 04/10/2026; auditoria original de 14/09/2026).
 
 Achados verificados no código real do repositório domus-recreate por 5
 investigações paralelas (uma por categoria), cada uma lendo os arquivos
@@ -13,38 +13,36 @@ Pra regerar o relatório depois de corrigir os achados, edite este arquivo
 """
 
 PROJETO = "Domus"
-DATA_AUDITORIA = "14 de setembro de 2026"
+DATA_AUDITORIA = "4 de outubro de 2026"
+DATA_AUDITORIA_ORIGINAL = "14 de setembro de 2026"
 
 ESCOPO = (
-    "Código-fonte completo do repositório domus-recreate — frontend Vue 3 "
-    "(src/), 24 Supabase Edge Functions (Deno/TypeScript), 90+ migrations "
-    "SQL (schema + RLS + cron), fluxos de autenticação/convite, integrações "
-    "de terceiros (Pluggy, OpenRouter, Telegram Bot API, Gravatar) e "
-    "documentação de arquitetura/fluxo de dados."
+    "Atualização de 04/10/2026 da auditoria de 14/09/2026: frontend Vue 3, app Android Flutter (com serviço Kotlin de "
+    "leitura de notificações), 39 Edge Functions, 144 migrations, 2 Workers da Cloudflare, login Google e integrações "
+    "(Pluggy, OpenRouter/9Router, Telegram em chat e grupo, Firebase, Google Agenda, Gravatar), mais a configuração "
+    "real de produção (região, jobs, buckets, chaves estrangeiras). Os 19 achados originais foram reverificados; as "
+    "funcionalidades novas foram auditadas pelas mesmas 5 categorias."
 )
 
 STACK = [
-    ("Linguagem", "TypeScript (frontend Vue 3 + Vite) e TypeScript/Deno (Edge Functions)"),
-    ("Frontend", "Vue 3 + Vite + Pinia + Tailwind, hospedado na Vercel"),
-    ("Backend", "Supabase (Postgres + Row Level Security) — sem servidor Node/Express próprio"),
-    ("Edge functions", "24 Supabase Edge Functions (Deno) em supabase/functions/*"),
-    ("Auth", "Supabase Auth (JWT) — multi-tenant via tabela workspace_members (workspace = \"casa\"/família)"),
-    ("Jobs agendados", "pg_cron (Postgres) — 5 rotinas ativas de negócio financeiro, nenhuma de expurgo"),
-    ("Terceiros com dado pessoal", "Pluggy (open finance/dados bancários, BR), OpenRouter (gateway de LLM, EUA), "
-                                    "Telegram Bot API (mensageria, infra fora do BR), Gravatar (avatar por e-mail)"),
-    ("Analytics/marketing", "Nenhum — sem Google Analytics, Meta Pixel, Mixpanel ou similar no projeto"),
-    ("Pagamento", "Nenhum gateway de pagamento no projeto (app de gestão financeira pessoal, não processa cobrança)"),
+    ("Frontend", "Vue 3 + Vite + Tailwind (PWA) em Worker com assets na Cloudflare (antes: Vercel)"),
+    ("App mobile", "Flutter/Kotlin (Android): login nativo, digital, push FCM, leitura de notificações"),
+    ("Backend", "Supabase (Postgres + RLS), região us-west-2 (EUA); 39 Edge Functions (Deno)"),
+    ("Proxy e e-mail", "Workers da Cloudflare: domus-proxy (api-domus.fwahl.me) e e-mail de streaming"),
+    ("Auth", "Supabase Auth (e-mail/senha e Google), multi-tenant por workspace; PIN local no web"),
+    ("Jobs agendados", "pg_cron: 17 rotinas ativas (16 de negócio, 1 de expurgo)"),
+    ("Terceiros com dado pessoal", "Supabase, Cloudflare, Pluggy (desligado), OpenRouter/9Router, Telegram, "
+                                    "Google (login, Agenda, FCM, App Distribution), Gravatar, OpenFoodFacts"),
+    ("Analytics e pagamento", "Nenhum — sem ferramenta de analytics/marketing nem gateway de pagamento"),
 ]
 
 NOTA_METODOLOGICA = (
-    "Os 5 princípios/categorias da auditoria foram mapeados para os equivalentes concretos desta stack: "
-    "\"base legal\" (Art. 7º/11º) foi verificada nos fluxos de cadastro (Supabase Auth + Signup.vue), convite de "
-    "membro (manage-members) e pareamento de integrações (Pluggy, Telegram); \"retenção/expurgo\" (Art. 16º) foi "
-    "verificada em migrations SQL (colunas deleted_at/anonymized_at, jobs pg_cron) e nos buckets de Storage; "
-    "\"minimização\" (Art. 6º, III) foi verificada em queries das Edge Functions, logs (console.*) e no contexto "
-    "textual enviado à IA (OpenRouter); \"direitos do titular\" (Art. 18º) foi verificada nos fluxos de "
-    "retificação/exclusão/portabilidade e nas constraints ON DELETE CASCADE do schema; \"compartilhamento "
-    "internacional\" (Art. 33º) foi verificada em toda chamada fetch() para API de terceiro nas Edge Functions."
+    "As 5 categorias foram mapeadas para esta stack: base legal (Art. 7º/11º) em cadastro, convite, pareamento de "
+    "integrações, leitura de notificações e textos legais; retenção (Art. 16º) em migrations, nos 17 jobs reais do "
+    "banco e nos 3 buckets; minimização (Art. 6º, III) em queries, logs, contexto da IA e dados no aparelho; direitos "
+    "(Art. 18º) em fluxos de retificação/exclusão/portabilidade e nas chaves estrangeiras reais; compartilhamento "
+    "internacional (Art. 33º) em toda chamada a terceiro e na região do banco (agora verificável: us-west-2). Nenhum "
+    "dos 19 achados originais foi corrigido; oito tiveram o texto atualizado."
 )
 
 RISCO_COR = {
@@ -120,11 +118,13 @@ ACHADOS = [
     dict(
         id="2.3", categoria=1, risco="alto",
         arquivo="supabase/migrations/*.sql (grep cron.schedule)",
-        trecho="process-subscriptions, close-overdue-invoices, generate-notifications, close-zero-balance-invoices — todos de negócio financeiro",
+        trecho="17 jobs ativos em produção (cron.job): 16 de negócio + bank-notifications-purge (único de expurgo, só das notificações do celular já decididas)",
         descricao=(
-            "5 jobs pg_cron ativos hoje no banco, todos de lógica de negócio (fechar fatura, gerar assinatura "
-            "recorrente, notificar). Nenhum deles — nem qualquer outro job — implementa expurgo, anonimização ou "
-            "arquivamento de dado pessoal antigo."
+            "O banco tem hoje 17 jobs pg_cron (eram 5 em 14/09), 16 deles de lógica de negócio (fechar fatura, gerar "
+            "recorrência, notificar, sincronizar Google Agenda, resumo diário do Telegram etc.). O único de expurgo, "
+            "criado depois da auditoria original (bank-notifications-purge), cobre apenas a tabela nova "
+            "bank_notifications. Nenhum job expurga, anonimiza ou arquiva chat, transações, anexos, canais do "
+            "Telegram ou qualquer outro dado pessoal antigo."
         ),
         impacto="Confirma que a ausência de rotina de expurgo (Art. 16º) não é uma lacuna pontual, mas a falta total de qualquer mecanismo automático de ciclo de vida do dado pessoal no produto.",
     ),
@@ -149,7 +149,9 @@ ACHADOS = [
             "Ao desconectar uma conta bancária, o vínculo é apagado de verdade no terceiro (Pluggy) e os campos "
             "de referência local são limpos, mas todo o extrato bancário já sincronizado (linhas em transactions) "
             "permanece armazenado indefinidamente, agora sem qualquer origem/rastro de que veio de uma conexão "
-            "bancária desfeita."
+            "bancária desfeita. Atualização 04/10/2026: o Open Finance passou a poder ser desligado por workspace "
+            "(app_feature_flags, migration 20261005120000) e está desligado para todos; isso interrompe novas "
+            "importações, mas os dados já importados continuam guardados."
         ),
         impacto="Retenção de dado financeiro sensível (extrato bancário) além do término da finalidade (a sincronização automática) — exclusão real depende de ação manual adicional do usuário (apagar a conta/cartão à parte).",
     ),
@@ -166,7 +168,7 @@ ACHADOS = [
     ),
     dict(
         id="3.2", categoria=2, risco="baixo",
-        arquivo="supabase/functions/manage-members/index.ts:181,206",
+        arquivo="supabase/functions/manage-members/index.ts:209,234",
         trecho="console.error('Invite error:', inviteError) / console.error('Full error:', error)",
         descricao=(
             "Erros do GoTrue (admin.inviteUserByEmail) às vezes ecoam o e-mail do convidado na mensagem de erro "
@@ -181,7 +183,8 @@ ACHADOS = [
         trecho="\"client_secret\" text not null — comentário da própria migration: \"Projeto não tem pgsodium/Vault configurado\"",
         descricao=(
             "A credencial de acesso à API da Pluggy (que dá acesso a dados bancários de todos os workspaces) é "
-            "armazenada em texto puro no Postgres, por decisão deliberada documentada no código. Um dia depois "
+            "armazenada em texto puro no Postgres, por decisão deliberada documentada no código (reverificado em 04/10/2026: continua "
+            "igual; o Open Finance está desligado por flag, mas as credenciais já gravadas permanecem em texto puro). Um dia depois "
             "(20260909020000_add_openrouter_credentials.sql), o mesmo projeto implementou Supabase Vault "
             "corretamente para outra credencial (OpenRouter) — a proteção adequada existe no projeto, mas não foi "
             "retroaplicada ao segredo mais sensível."
@@ -190,8 +193,8 @@ ACHADOS = [
     ),
     dict(
         id="3.6", categoria=2, risco="médio",
-        arquivo="src/stores/workspace.ts:41 + src/components/common/WorkspaceSelector.vue:104 + src/views/Management/Settings/MySpaces.vue:349",
-        trecho="localStorage.setItem('activeWorkspace', JSON.stringify(workspace)) — workspace vem de .select('*') real",
+        arquivo="src/stores/workspace.ts:114,144 + src/components/common/WorkspaceSelector.vue:104-105 + src/views/Management/Settings/MySpaces.vue",
+        trecho="localStorage.setItem('activeWorkspace', JSON.stringify(workspace)) — workspace vem de .select('workspace:workspaces(*)')",
         descricao=(
             "O seletor de workspace busca a linha completa da tabela workspaces via .select('*') (client "
             "autenticado), embora a tela só use nome/id/role/cato_mode — e grava esse objeto completo, incluindo "
@@ -214,7 +217,7 @@ ACHADOS = [
     dict(
         id="4.2", categoria=3, risco="alto",
         arquivo="supabase/migrations/20260903012708_initial_schema.sql:291,293,297,300,308,311,313,320,322,332,336,341",
-        trecho="workspaces_owner_id_fkey e ~10 FKs de workspace_id (accounts/budgets/categories/credit_cards/invoices/memories/subscriptions/tags/transactions/transfers) SEM on delete cascade",
+        trecho="No banco de produção (04/10/2026): 9 tabelas com FK para workspaces sem cascade (accounts, budgets, categories, credit_cards, invoices, subscriptions, tags, transactions, transfers) e 7 FKs para profiles sem cascade (accounts, channel_links, channel_pairing_codes, estoque_items, estoque_movements, product_catalog, workspaces)",
         descricao=(
             "Mesmo que um fluxo de exclusão de conta/workspace seja implementado no futuro, o schema atual "
             "bloqueia essa exclusão: apagar um profile que é owner de um workspace falha (RESTRICT implícito), e "
@@ -238,7 +241,7 @@ ACHADOS = [
     dict(
         id="5.1", categoria=4, risco="alto",
         arquivo="supabase/functions/_shared/cato-core.ts:1691 (fetch openrouter.ai) + buildStaticContext:23-121",
-        trecho="fetch('https://openrouter.ai/api/v1/chat/completions', ...) — payload inclui saldo de conta e nome/4 últimos dígitos/limite/fatura de cartão",
+        trecho="fetch('https://openrouter.ai/api/v1/chat/completions', ...) — payload inclui saldo de conta e nome/4 últimos dígitos/limite/fatura de cartão; desde 25/09 também pode ir a um 9Router (servidor do próprio usuário)",
         descricao=(
             "O contexto financeiro do usuário (necessário pra IA Cato responder perguntas) é enviado para a API "
             "da OpenRouter, empresa americana que roteia para provedores de LLM (tipicamente infra nos EUA). "
@@ -272,8 +275,8 @@ ACHADOS = [
     ),
     dict(
         id="5.4", categoria=4, risco="médio",
-        arquivo="supabase/functions/telegram-notify/index.ts:53,56-59",
-        trecho="text monta record.title/record.body (valores de fatura, orçamento, assinatura) e manda via api.telegram.org sem masking",
+        arquivo="supabase/functions/telegram-notify/index.ts:53,56-59 + supabase/functions/telegram-digest/index.ts",
+        trecho="text monta record.title/record.body (valores de fatura, orçamento, assinatura) e manda via api.telegram.org sem masking; desde 02/10 o envio é um resumo diário (telegram-digest), com o mesmo conteúdo financeiro em texto claro",
         descricao=(
             "Notificações financeiras (valor de fatura, orçamento excedido, assinatura renovando) são mandadas em "
             "texto claro para a API do Telegram (infraestrutura fora do Brasil), sem qualquer mascaramento de "
@@ -291,6 +294,140 @@ ACHADOS = [
             "mapeamento de compartilhamento com terceiros do Signup.vue/legalContent.ts."
         ),
         impacto="Compartilhamento de e-mail com terceiro internacional não mapeado na política de privacidade do próprio produto — inconsistência entre o que é declarado ao titular e o que o código realmente faz.",
+    ),
+
+    # ----------------------------------------------------------------------
+    # NOVOS ACHADOS (revisão de 04/10/2026) — funcionalidades criadas depois da auditoria original
+    # ----------------------------------------------------------------------
+    dict(
+        id="1.6", categoria=0, risco="alto",
+        arquivo="mobile/android/app/src/main/kotlin/me/fwahl/domus/BankNotificationListener.kt + mobile/lib/screens/shell_screen.dart:863 + supabase/functions/bank-notification-intake/index.ts",
+        trecho="o serviço lê a notificação de QUALQUER app que contenha \"R$\" e envia título e texto ao servidor; o consentimento é um AlertDialog sem registro",
+        descricao=(
+            "O app Android lê as notificações do aparelho (permissão especial de acesso às notificações) e manda ao "
+            "servidor o texto de toda notificação com valor em R$, de qualquer aplicativo, não só de bancos. O aviso de "
+            "privacidade é um diálogo no momento de ligar a chave; o aceite não é gravado em lugar nenhum (nem data, nem "
+            "versão do texto). Essas mensagens podem conter dado de TERCEIROS que nunca usaram o Domus (nome de quem "
+            "enviou um Pix, trechos de conversa de outros apps) e, quando as regras não reconhecem o texto, ele vai "
+            "também à IA externa (ver 5.10)."
+        ),
+        impacto="Tratamento de dado de terceiros sem base legal própria e sem prova do consentimento do titular do aparelho (Art. 7º e Art. 8º, §2º); a escolha de ler \"qualquer app\" amplia a coleta além do necessário para a finalidade (Art. 6º, III).",
+    ),
+    dict(
+        id="1.7", categoria=0, risco="médio",
+        arquivo="src/data/legalContent.ts:8,45-48,105-109",
+        trecho="LEGAL_LAST_UPDATED = '11 de setembro de 2026' — lista OpenRouter, Pluggy, Telegram (só o chat), Supabase; não cita Google, Firebase, Cloudflare nem a leitura de notificações",
+        descricao=(
+            "Termos de Uso e Política de Privacidade foram escritos em 11/09 e não acompanharam o que o produto passou "
+            "a fazer: login e Agenda do Google, push via Firebase (FCM) e distribuição pelo App Distribution, Cloudflare "
+            "como hospedagem/proxy/roteador de e-mail, leitura de notificações do aparelho, Telegram em grupo (nome dos "
+            "participantes vai à IA), resumo diário com IA e 9Router como provedor de IA alternativo."
+        ),
+        impacto="Falta de transparência sobre operadores e finalidades (Art. 6º, VI e Art. 9º): o titular aceita um texto que não descreve parte do tratamento real.",
+    ),
+    dict(
+        id="2.7", categoria=1, risco="médio",
+        arquivo="supabase/migrations/20261004120000_bank_notifications.sql:137-141",
+        trecho="delete from bank_notifications where status <> 'pending' and decided_at < now() - interval '90 days'",
+        descricao=(
+            "O primeiro job de expurgo do produto cobre só notificações já decididas. As pendentes nunca expiram (texto "
+            "cru, título, valor e estabelecimento ficam indefinidamente), e os aparelhos de leitura revogados "
+            "(ingest_devices.revoked_at) também não são apagados. No aparelho, a fila de envio guarda até 200 avisos "
+            "com o texto original."
+        ),
+        impacto="Retenção de texto de notificação (potencialmente com dado de terceiro) sem prazo para o que não foi decidido (Art. 16º).",
+    ),
+    dict(
+        id="2.8", categoria=1, risco="médio",
+        arquivo="supabase/migrations/20261003130000_channel_links_last_turn.sql + 20261003140000_channel_links_chat_info.sql + supabase/functions/telegram-webhook/index.ts:701,713",
+        trecho="channel_links guarda external_id, chat_title, display_name e last_turn_telegram_user_id; mensagens de grupo são salvas com o nome do falante",
+        descricao=(
+            "Para atender grupos do Telegram, o Domus passou a guardar o id do usuário do Telegram de quem falou por último, "
+            "o nome do grupo e, nas mensagens do chat, o nome de exibição de cada participante (labelSpeaker). Os "
+            "participantes do grupo não são usuários do Domus, e nada disso é expurgado (soma-se ao achado 2.1)."
+        ),
+        impacto="Retenção indefinida de identificadores e nomes de terceiros (Art. 16º) sem base legal própria (Art. 7º).",
+    ),
+    dict(
+        id="3.8", categoria=2, risco="médio",
+        arquivo="cloudflare-email/src/index.ts:33",
+        trecho="console.log(`[email] nada acionável | de=${fromAddress} | assunto: ${subject}`)",
+        descricao=(
+            "O Worker recebe TODO o e-mail do catch-all do domínio e, quando não há código de streaming para extrair, "
+            "grava no log da Cloudflare o remetente e o assunto da mensagem. Remetente e assunto de e-mails pessoais ficam "
+            "em log operacional sem necessidade."
+        ),
+        impacto="Coleta e retenção de dado pessoal além do necessário (Art. 6º, III): o log não serve à finalidade (extrair código), só à depuração.",
+    ),
+    dict(
+        id="3.9", categoria=2, risco="baixo",
+        arquivo="mobile/android/app/src/main/kotlin/me/fwahl/domus/NotificationStore.kt:42,83 + mobile/android/app/src/main/AndroidManifest.xml",
+        trecho="SharedPreferences (token do aparelho + fila de notificações em texto) sem android:allowBackup=\"false\" nem regras de exclusão",
+        descricao=(
+            "O token do aparelho de leitura e a fila de notificações pendentes ficam em SharedPreferences, sem "
+            "criptografia. O manifesto não desliga o Backup Automático do Android nem exclui esse arquivo, então ele pode "
+            "ser incluído em backups do aparelho. O arquivo é privado ao app (sandbox), mas o texto de notificação "
+            "(inclusive de terceiros) não precisaria sair do aparelho em backup."
+        ),
+        impacto="Risco residual de exposição do texto de notificação e do token por backup (Art. 46º).",
+    ),
+    dict(
+        id="5.9", categoria=4, risco="médio",
+        arquivo="supabase/functions/_shared/telegram-context.ts:23-49 + supabase/functions/telegram-webhook/index.ts:701",
+        trecho="labelSpeaker(...) prefixa o texto com o nome do participante (@usuário ou nome e sobrenome) antes de mandar à IA",
+        descricao=(
+            "No grupo do Telegram, cada mensagem enviada à IA externa vai identificada pelo nome de exibição de quem "
+            "falou, e respostas citadas incluem o texto da mensagem original. São nomes de pessoas que não são usuárias do "
+            "Domus e não consentiram."
+        ),
+        impacto="Compartilhamento internacional de dado pessoal de terceiros identificáveis (Art. 33º) sem base legal nem minimização (um pseudônimo bastaria para a IA distinguir os falantes).",
+    ),
+    dict(
+        id="5.10", categoria=4, risco="médio",
+        arquivo="supabase/functions/telegram-digest/index.ts:41-57 + supabase/functions/bank-notification-intake/index.ts:39",
+        trecho="aiChat(ai, 'short_text', ...) recebe títulos, valores e datas das notificações do dia / o texto de notificações do celular não reconhecidas",
+        descricao=(
+            "Duas funcionalidades novas enviam texto à IA externa: o resumo diário do Telegram manda os avisos financeiros do "
+            "dia (valores, datas, nomes de contas e cartões) para reescrita, e a leitura de notificações usa a IA quando "
+            "as regras não reconhecem o texto (que pode citar terceiros). O resumo final ainda vai em texto claro ao "
+            "Telegram."
+        ),
+        impacto="Mais um fluxo de dado financeiro e de terceiros para operador no exterior (Art. 33º) sem salvaguarda mapeada, com conteúdo que não precisaria ir completo (Art. 6º, III).",
+    ),
+    dict(
+        id="5.11", categoria=4, risco="médio",
+        arquivo="supabase/functions/_shared/fcm.ts:45 + supabase/functions/web-push-notify/index.ts:79,88 + mobile/lib/services/push_service.dart",
+        trecho="buildFcmBody: notification { title, body } em claro; token do aparelho gravado em push_subscriptions (kind='fcm')",
+        descricao=(
+            "As notificações push do Android passam pela infraestrutura do Google (Firebase Cloud Messaging) com título e "
+            "corpo em texto claro — que trazem valores e nomes de contas, cartões e estabelecimentos — e o token do "
+            "aparelho fica guardado no banco. O Firebase App Distribution também recebe o e-mail dos testadores. Nada "
+            "disso está mapeado na política de privacidade."
+        ),
+        impacto="Compartilhamento internacional de conteúdo financeiro com operador não mapeado (Art. 33º), sem mascaramento (Art. 6º, III).",
+    ),
+    dict(
+        id="5.12", categoria=4, risco="alto",
+        arquivo="Projeto Supabase de produção (região us-west-2, EUA) — verificado via API do Supabase em 04/10/2026",
+        trecho="region: us-west-2 (AWS, Oregon) — banco, autenticação e storage fora do Brasil",
+        descricao=(
+            "A auditoria anterior registrou a região como não verificável pelo repositório. Agora está verificada: todo o "
+            "dado pessoal do Domus (contas, transações, conversas, anexos, tokens) reside na região AWS us-west-2 (EUA). "
+            "Não há no repositório nem na documentação registro do mecanismo de transferência (cláusulas-padrão, DPA com o "
+            "fornecedor) nem avaliação de região alternativa (sa-east-1)."
+        ),
+        impacto="Transferência internacional do conjunto inteiro dos dados pessoais (Art. 33º) sem mecanismo documentado — é a base sobre a qual os demais achados de compartilhamento se somam.",
+    ),
+    dict(
+        id="5.13", categoria=4, risco="médio",
+        arquivo="cloudflare-proxy/src/index.ts + wrangler.jsonc + cloudflare-email/",
+        trecho="domus-proxy repassa Authorization, apikey e corpo de todas as chamadas; o domínio fwahl.me usa Email Routing (catch-all) e hospeda o front",
+        descricao=(
+            "A Cloudflare virou operador de fato em três pontos: hospeda o front, termina o TLS e repassa todo o tráfego da "
+            "API (o Worker de proxy vê tokens e dados em trânsito, embora não registre o corpo) e recebe todo o e-mail do "
+            "catch-all. Isso não consta no mapeamento de terceiros nem na política."
+        ),
+        impacto="Operador com acesso a dado em trânsito não mapeado (Art. 6º, VI e Art. 9º; Art. 33º se processado fora do Brasil).",
     ),
 ]
 
@@ -321,6 +458,21 @@ PONTOS_FORTES = [
          descricao="Desconexão Pluggy é transparente sobre o que apaga (item no terceiro + campos locais) e documenta no próprio comentário o que não apaga e por quê."),
     dict(id="5.5", categoria=4, arquivo="supabase/functions/pluggy-connect-token/index.ts:61-100 + PluggyConfig.vue:140-177",
          descricao="Integração Pluggy não é compartilhamento oculto: só sai o UUID interno do usuário e credenciais próprias que ele mesmo cadastrou; a UI nomeia explicitamente o terceiro envolvido."),
+    # --- revisão 04/10/2026 ---
+    dict(id="1.8", categoria=0, arquivo="mobile/lib/screens/shell_screen.dart:863 + mobile/lib/services/bank_notification_service.dart",
+         descricao="Leitura de notificações é opt-in explícito: desligada por padrão, com aviso de privacidade antes de ativar, exige liberar o acesso nas configurações do Android, é desligável a qualquer momento (revoga o token e apaga a fila) e cada app pode ser ignorado."),
+    dict(id="2.9", categoria=1, arquivo="supabase/migrations/20261004120000_bank_notifications.sql:137-141",
+         descricao="Primeiro job de expurgo automático do produto (bank-notifications-purge): apaga diariamente as notificações já decididas há mais de 90 dias."),
+    dict(id="3.10", categoria=2, arquivo="supabase/functions/bank-notification-intake/index.ts + supabase/migrations/20261004120000_bank_notifications.sql",
+         descricao="A leitura de notificações guarda só o hash (SHA-256) do token do aparelho, aplica RLS por workspace, limita corpo (4 KB) e frequência (60/min), deduplica, descarta propaganda e texto sem valor, e nunca registra o texto da notificação em log."),
+    dict(id="3.11", categoria=2, arquivo="supabase/migrations/20260928010000_mcp_tokens.sql + 20260925050000_google_calendar.sql",
+         descricao="Tokens do MCP são guardados só como hash e o refresh token do Google Agenda fica no Supabase Vault (só o id do segredo no schema)."),
+    dict(id="3.12", categoria=2, arquivo="src/lib/pinLock.ts:5,37-40 + mobile/lib/services/app_lock_service.dart",
+         descricao="Bloqueio por PIN no web (PBKDF2 com 150 mil iterações, sal por usuário, bloqueio progressivo após erros, nunca vai ao servidor) e por digital no Android; sair da conta apaga o PIN."),
+    dict(id="4.7", categoria=3, arquivo="mobile/lib/services/push_service.dart + mobile/lib/services/bank_notification_service.dart",
+         descricao="Sair da conta no app remove o token de push do banco, invalida o token no FCM e revoga o aparelho de leitura de notificações; tokens inválidos são apagados no primeiro envio recusado."),
+    dict(id="5.14", categoria=4, arquivo="supabase/migrations/20261005120000_pluggy_workspace_flag.sql + supabase/functions/_shared/pluggy-flag.ts",
+         descricao="Open Finance pode ser desligado por workspace na raiz do banco (RLS, RPCs, cron e Edge Functions, com falha fechada) e está desligado para todos — o compartilhamento com a Pluggy está interrompido."),
 ]
 
 # ---------------------------------------------------------------------------
@@ -332,7 +484,8 @@ NAO_APLICAVEL = [
     dict(categoria=0, texto="Coleta de CPF/telefone: não encontrado nenhum formulário real capturando esses dados — só strings de tradução de erro do Supabase Auth, sem uso prático (MFA não habilitado)."),
     dict(categoria=2, texto="Analytics/marketing/pixel de terceiro: não existe nenhuma ferramenta desse tipo no projeto — categoria de over-tracking não se aplica."),
     dict(categoria=3, texto="Portabilidade de dados (Art. 18º, V): não encontrado nenhum endpoint ou tela de exportação (\"baixar meus dados\") em todo o projeto."),
-    dict(categoria=4, texto="Região de hospedagem (Supabase/Vercel): não verificável a partir do repositório — é configuração de dashboard, fora do código-fonte. Reportado como lacuna de mapeamento/documentação, não como violação confirmada."),
+    dict(categoria=4, texto="Firebase App Distribution: recebe apenas o e-mail de testadores (hoje o próprio titular do projeto) e o APK de debug — nenhum dado de usuário final do Domus. Entra só no mapeamento de terceiros (achado 5.11)."),
+    dict(categoria=4, texto="[Atualizado em 04/10/2026 — agora verificado, ver achado 5.12] Região de hospedagem (Supabase/Vercel): não verificável a partir do repositório — é configuração de dashboard, fora do código-fonte. Reportado como lacuna de mapeamento/documentação, não como violação confirmada."),
     dict(categoria=4, texto="URLs de terceiro (openrouter.ai, api.pluggy.ai, api.telegram.org) hardcoded nas Edge Functions: padrão normal de engenharia (base URL não é segredo) — não é achado de governança de dado."),
 ]
 
@@ -341,7 +494,7 @@ NAO_APLICAVEL = [
 # ---------------------------------------------------------------------------
 
 PLANO_ACAO = [
-    dict(prioridade="P1", acao="Implementar rotina de expurgo/anonimização automática (chat, transações órfãs, storage)", achados=["2.1", "2.2", "2.3", "2.6"],
+    dict(prioridade="P1", acao="Implementar rotina de expurgo/anonimização automática (chat, transações órfãs, storage)", achados=["2.1", "2.2", "2.3", "2.6", "2.7", "2.8"],
          motivo="Causa raiz de toda a categoria Retenção — sem campos deleted_at/anonymized_at e sem job de expurgo, nenhuma outra correção de retenção é sustentável.",
          correcao="Adicionar deleted_at/anonymized_at nas tabelas pessoais (migration); criar job pg_cron novo que anonimiza (não apenas apaga) chat_messages/transactions de workspaces inativos após prazo definido em política de retenção documentada; criar rotina de limpeza de arquivos órfãos nos 3 buckets de Storage (comparar referências no banco vs arquivos existentes).",
          criterios=["Existe política de retenção documentada (prazo por tipo de dado)", "Migration cria os campos de expurgo nas tabelas listadas", "Job pg_cron novo anonimiza/expurga dado após o prazo, com teste de integração cobrindo o caso", "Rotina de limpeza de Storage remove arquivo órfão e mantém arquivo referenciado"]),
@@ -377,7 +530,7 @@ PLANO_ACAO = [
          motivo="Reduz exposição de dado de pessoa que nunca teve relação com o produto.",
          correcao="Em ai-categorize.ts:69, aplicar um filtro simples (regex de nome próprio, ou truncar description pra só o nome do estabelecimento) antes de montar o prompt — a categorização não depende do nome da pessoa envolvida na transação, só do tipo de estabelecimento/valor.",
          criterios=["Prompt mandado pro OpenRouter não inclui mais nome de pessoa física reconhecível na descrição", "Qualidade da sugestão de categoria não piora (teste comparativo antes/depois)"]),
-    dict(prioridade="P3", acao="Mascarar valores financeiros nas notificações do Telegram", achados=["5.4"],
+    dict(prioridade="P3", acao="Mascarar valores financeiros nas notificações do Telegram, no resumo diário e no push (FCM)", achados=["5.4", "5.10", "5.11"],
          motivo="Reduz dado financeiro trafegando em texto claro por plataforma internacional.",
          correcao="Em telegram-notify/index.ts:53-59, oferecer preferência de notificação \"resumida\" (sem valor exato, ex: \"sua fatura fechou\" em vez de \"sua fatura de R$ 1.234,56 fechou\") como padrão, com opção de habilitar valor completo.",
          criterios=["Existe preferência de usuário pra nível de detalhe da notificação", "Padrão (opt-out) é a versão sem valor exato", "Usuário que quiser o valor completo pode habilitar explicitamente"]),
@@ -389,4 +542,69 @@ PLANO_ACAO = [
          motivo="Fecha lacunas remanescentes de governança do Art. 18º sem risco imediato de sanção.",
          correcao="Adicionar e-mail/canal de contato do controlador na tela de erro de login por banimento; implementar endpoint export-my-data (Edge Function) que devolve JSON/planilha com todos os dados pessoais do titular logado, escopado por RLS.",
          criterios=["Tela de banimento mostra canal de contato pro titular recorrer", "Endpoint de exportação existe, requer autenticação do próprio titular, e devolve dado de todas as tabelas pessoais relevantes"]),
+
+    dict(prioridade="P1", acao="Documentar o mecanismo de transferência internacional (DPA/cláusulas-padrão) e avaliar a região sa-east-1 do Supabase",
+         achados=["5.12", "5.1", "5.11", "5.13"],
+         motivo="Todo o dado pessoal está em us-west-2 (EUA) e os operadores (Supabase, Cloudflare, Google/Firebase, OpenRouter, Telegram) não têm o mecanismo de transferência registrado em lugar nenhum.",
+         correcao="Registrar em docs/ o contrato/DPA e o mecanismo (cláusulas-padrão ou equivalente) de cada operador; decidir por escrito se o banco migra para sa-east-1 (Brasil) ou se a transferência é mantida e justificada; citar a região na Política de Privacidade.",
+         criterios=["Existe documento com o mecanismo de transferência por operador", "Decisão sobre a região do banco registrada (migrar ou manter com justificativa)", "Política de Privacidade cita a região e os operadores"]),
+    dict(prioridade="P1", acao="Registrar o consentimento da leitura de notificações (data e versão do texto) e restringir por padrão a apps financeiros",
+         achados=["1.6"],
+         motivo="A leitura captura qualquer app com R$, inclusive dado de terceiros, e o aceite do aviso de privacidade não é gravado em lugar nenhum.",
+         correcao="Gravar consentimento (user_id, versão do texto, data) ao ligar a chave e revogar ao desligar; começar só com apps de bancos/carteiras e deixar \"qualquer app\" como escolha explícita; mostrar na tela quais apps estão sendo lidos.",
+         criterios=["Tabela de consentimento com versão e data, preenchida ao ligar", "Padrão restringe a apps financeiros; ampliar exige confirmação extra", "Teste cobre ligar, desligar e reaceitar quando o texto muda"]),
+    dict(prioridade="P2", acao="Atualizar Termos e Política de Privacidade (Google, Firebase, Cloudflare, leitura de notificações, grupos do Telegram, resumo com IA, 9Router)",
+         achados=["1.7", "5.8", "5.13"],
+         motivo="Os textos legais são de 11/09 e não descrevem operadores e finalidades criados depois.",
+         correcao="Revisar src/data/legalContent.ts: incluir os operadores novos e a finalidade de cada um, a região do banco, a leitura de notificações, o tratamento de participantes de grupo e o Gravatar; atualizar LEGAL_LAST_UPDATED e pedir novo aceite.",
+         criterios=["legalContent lista todos os operadores do mapeamento", "LEGAL_LAST_UPDATED atualizado e aceite reapresentado", "Termos descrevem a leitura de notificações e o grupo do Telegram"]),
+    dict(prioridade="P2", acao="Não enviar nome de participantes de grupo à IA (usar pseudônimo) e expurgar ids e nomes do Telegram",
+         achados=["5.9", "2.8"],
+         motivo="Participantes do grupo são terceiros que nunca usaram o Domus e têm nome enviado à IA e id guardado sem prazo.",
+         correcao="Trocar o nome de exibição por rótulo estável (\"Pessoa 1\", \"Pessoa 2\") no contexto da IA; guardar só o necessário do último turno e expirar last_turn_telegram_user_id; incluir o grupo no job de expurgo.",
+         criterios=["O contexto enviado à IA não contém nome nem @usuário de participante", "last_turn_telegram_user_id expira após a janela de continuidade", "Job de expurgo cobre channel_links desvinculados"]),
+    dict(prioridade="P2", acao="Expirar notificações pendentes e apagar aparelhos de leitura revogados",
+         achados=["2.7"],
+         motivo="O expurgo atual só alcança notificações já decididas; pendentes e tokens revogados ficam para sempre.",
+         correcao="Estender bank-notifications-purge: pendentes com mais de 90 dias viram ignoradas e são apagadas junto; apagar ingest_devices com revoked_at antigo.",
+         criterios=["Pendente com mais de 90 dias é removida", "Aparelho revogado é apagado após prazo definido", "Teste de migração cobre os dois casos"]),
+    dict(prioridade="P3", acao="Parar de registrar dado pessoal em logs (remetente e assunto no Worker de e-mail; e-mail de convidado no manage-members)",
+         achados=["3.8", "3.2"],
+         motivo="O log guarda dado pessoal de e-mails que nem têm código de streaming.",
+         correcao="Em cloudflare-email/src/index.ts, registrar só o motivo (\"nada acionável\") e o tamanho, sem remetente nem assunto; em manage-members, logar só o código do erro do convite, sem a mensagem que ecoa o e-mail.",
+         criterios=["Nenhum console.log do Worker contém from ou subject", "Teste de parsers continua passando"]),
+    dict(prioridade="P3", acao="Desligar o Backup Automático do Android para o arquivo do leitor de notificações",
+         achados=["3.9"],
+         motivo="Token e fila de notificações em SharedPreferences podem entrar em backup do aparelho.",
+         correcao="No AndroidManifest, definir android:allowBackup=\"false\" (ou regras de exclusão do arquivo bank_notification_listener) e, se o backup for necessário, criptografar o conteúdo.",
+         criterios=["Manifesto desliga o backup ou exclui o arquivo", "Reinstalação via backup não restaura token nem fila"]),
+]
+
+
+# ---------------------------------------------------------------------------
+# REVISÃO DE 04/10/2026 — textos do resumo
+# ---------------------------------------------------------------------------
+
+MUDANCAS = [
+    ("Situação dos 19 achados originais", "Nenhum foi corrigido. Oito tiveram a evidência atualizada: 2.3 (agora 17 jobs, 1 de expurgo), 2.5 e 3.4 (Open Finance desligável por flag), 3.2 e 3.6 (novas linhas de código), 4.2 (chaves estrangeiras reais do banco de produção), 5.1 (9Router como provedor alternativo) e 5.4 (resumo diário no lugar de uma mensagem por aviso)."),
+    ("Novas funcionalidades auditadas", "Leitura de notificações do aparelho (Android), push nativo via Firebase, resumo diário do Telegram com IA, Telegram em grupo, login e Agenda do Google, bloqueio por PIN/digital, tokens do MCP, compartilhamento de streaming por e-mail, proxy e hospedagem na Cloudflare, App Distribution e a flag do Open Finance."),
+    ("Melhorias reais", "Primeiro job de expurgo (notificações do celular decididas há mais de 90 dias), flag que desliga o Open Finance por workspace (hoje desligado para todos), bloqueio por PIN e digital, tokens só como hash, refresh token do Google no Vault, logout que revoga token de push e de leitura."),
+    ("Novos riscos", "11 achados novos (2 altos): leitura de notificações de qualquer app sem registro de consentimento (1.6) e o banco inteiro na região us-west-2, antes não verificável (5.12). Os demais ampliam o compartilhamento com operadores não mapeados (Google/Firebase, Cloudflare, IA no resumo diário e no grupo do Telegram)."),
+    ("Mudanças de infraestrutura", "O front saiu da Vercel para a Cloudflare; o app Android passou a falar com a API também por um Worker de proxy (api-domus.fwahl.me); a região do banco (us-west-2) foi confirmada."),
+]
+
+PONTOS_FRACOS = [
+    "Um padrão único continua explicando a maioria dos achados críticos/altos: o produto nunca implementou um ciclo de "
+    "vida do dado pessoal (retenção com prazo, expurgo automático, exclusão sob demanda) — os dados entram, mas não "
+    "existe caminho estruturado para eles saírem. O primeiro job de expurgo (notificações do celular) é um bom começo, "
+    "mas cobre uma tabela. Retenção (Art. 16º) e Direitos do Titular (Art. 18º) somam 11 das 30 não conformidades. O "
+    "segundo padrão é a falta de mapeamento formal dos operadores e do compartilhamento internacional: IA externa, "
+    "Telegram, Google/Firebase, Cloudflare e, agora, a própria região do banco (EUA) — os Termos e a Política de "
+    "Privacidade não acompanharam nenhuma dessas mudanças.",
+    "Do ponto de vista de exposição a sanção da ANPD, os achados 2.2 (nenhuma tabela pessoal tem campo de expurgo), "
+    "2.4/4.1 (impossível excluir a própria conta), 3.4 (credencial bancária em texto puro), 5.12 (todo o dado em "
+    "região fora do Brasil sem mecanismo documentado) e 1.6 (leitura de notificações de qualquer app, com dado de "
+    "terceiros, sem registro de consentimento) são os de maior risco combinado, por afetarem direitos fundamentais do "
+    "titular e dado financeiro sensível ao mesmo tempo. Diferente de 14/09, há agora um achado alto cuja correção é "
+    "documental e rápida (5.12 e 1.7): registrar o mecanismo de transferência e atualizar os textos legais.",
 ]
