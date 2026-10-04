@@ -158,3 +158,44 @@ export const buildProjection = (input: ProjectionInput): Projection => {
     overdueBefore: input.overdueBeforeMonth,
   });
 };
+
+// ─── Receitas e despesas acumuladas no mês ──────────────────────────────────
+// Duas linhas a mais no gráfico do saldo: quanto já entrou (receitas) e quanto já
+// saiu (despesas) até cada dia. Mesma regra dos totais do mês (cartões de
+// resumo): fora pagamento de fatura e contas fora do total.
+
+export interface FlowEvent {
+  /** Dia YYYY-MM-DD. */
+  day: string;
+  income: number;
+  expense: number;
+}
+
+export interface FlowSeries {
+  /** Receitas acumuladas até cada dia. */
+  income: number[];
+  /** Despesas acumuladas até cada dia. */
+  expense: number[];
+}
+
+/** Acumulado por dia sobre qualquer sequência de dias; eventos fora dela são ignorados. */
+export const buildFlowSeries = (days: string[], events: FlowEvent[]): FlowSeries => {
+  const indexOf = new Map(days.map((d, i) => [d, i]));
+  const income = new Array<number>(days.length).fill(0);
+  const expense = new Array<number>(days.length).fill(0);
+  events.forEach((e) => {
+    const index = indexOf.get(e.day);
+    if (index === undefined) return;
+    if (Number.isFinite(e.income)) income[index] += e.income;
+    if (Number.isFinite(e.expense)) expense[index] += e.expense;
+  });
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+  for (let i = 0; i < days.length; i++) {
+    incomeTotal = round2(incomeTotal + income[i]);
+    expenseTotal = round2(expenseTotal + expense[i]);
+    income[i] = incomeTotal;
+    expense[i] = expenseTotal;
+  }
+  return { income, expense };
+};

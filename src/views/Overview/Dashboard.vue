@@ -223,7 +223,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
-import { buildProjection, balanceEffect, type BalanceEvent } from '@/utils/dashboardProjection';
+import { buildProjection, buildFlowSeries, dayKeysBetween, balanceEffect, type BalanceEvent, type FlowEvent } from '@/utils/dashboardProjection';
 import { loadCashflowPayables } from '@/composables/usePayablesCashflow';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
 import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices } from '@/utils/chartTheme';
@@ -308,6 +308,7 @@ const hasAccounts = ref(true);
 const baseBalance = ref(0);
 const overdueBeforeMonth = ref(0);
 const balanceEvents = ref<BalanceEvent[]>([]);
+const flowEvents = ref<FlowEvent[]>([]);
 const agendaItems = ref<AgendaItem[]>([]);
 const monthIncome = ref(0);
 const monthExpense = ref(0);
@@ -368,16 +369,26 @@ const heroLabels = computed(() => {
   return { main: 'Saldo nas contas hoje', end: 'Fim do mês' };
 });
 
+const FLOW_CAPTION = ' Verde: receitas acumuladas no mês. Vermelha escura: despesas acumuladas.';
+
 const chartCaption = computed(() => {
-  if (projection.value.mode === 'past') return 'Saldo real dia a dia, só com lançamentos efetivados.';
-  if (projection.value.mode === 'future') return 'Previsto: saldo de hoje mais o que ainda vai entrar e sair, faturas incluídas.';
-  return 'Linha cheia: saldo real. Tracejada: saldo com o que ainda vai entrar e sair, faturas incluídas.';
+  if (projection.value.mode === 'past') return `Saldo real dia a dia, só com lançamentos efetivados.${FLOW_CAPTION}`;
+  if (projection.value.mode === 'future') return `Previsto: saldo de hoje mais o que ainda vai entrar e sair, faturas incluídas.${FLOW_CAPTION}`;
+  return `Linha cheia: saldo real. Tracejada: saldo com o que ainda vai entrar e sair, faturas incluídas.${FLOW_CAPTION}`;
 });
+
+const flowSeries = computed(() => buildFlowSeries(dayKeysBetween(monthInfo.value.start, monthInfo.value.end), flowEvents.value));
 
 const balanceChartSeries = computed(() => [
   { name: 'Saldo', data: projection.value.actual },
   { name: 'Previsto', data: projection.value.projected },
+  { name: 'Receitas', data: flowSeries.value.income },
+  { name: 'Despesas', data: flowSeries.value.expense },
 ]);
+
+// Receitas em verde e despesas em vermelho bem escuro (acumuladas no mês).
+const INCOME_LINE_COLOR = '#22c55e';
+const EXPENSE_LINE_COLOR = '#8c1d1d';
 
 const AXIS_DAYS = new Set(['1', '5', '10', '15', '20', '25', '30']);
 
@@ -398,8 +409,8 @@ const balanceChartOptions = computed(() => {
   return {
     ...base,
     chart: { ...base.chart, type: 'line', id: 'dashboard-balance' },
-    colors: [SERIES_COLORS[0], SERIES_COLORS[0]],
-    stroke: { curve: 'straight' as const, width: 2, dashArray: [0, 5] },
+    colors: [SERIES_COLORS[0], SERIES_COLORS[0], INCOME_LINE_COLOR, EXPENSE_LINE_COLOR],
+    stroke: { curve: 'straight' as const, width: [2, 2, 2, 2.5], dashArray: [0, 5, 0, 0] },
     markers: { size: 0, hover: { size: 4 } },
     legend: { show: false },
     xaxis: {
@@ -705,17 +716,25 @@ const fetchAll = async () => {
 
     // Resultado do mês e gastos por categoria.
     const isExcludedAccount = (tx: any) => !tx.credit_card_id && excluded.has(tx.account_id);
-    const flows = (rows: any[]) => {
-      let income = 0;
-      let expense = 0;
-      rows.forEach((tx: any) => {
-        if (isCardPaymentLeg(tx) || isExcludedAccount(tx)) return;
-        if (tx.type === 'income' && !tx.credit_card_id) income += Math.abs(Number(tx.amount) || 0) - Math.abs(Number(tx.fees) || 0);
-        else if (tx.type === 'income') expense -= Math.abs(Number(tx.amount) || 0);
-        else if (tx.type === 'expense') expense += Math.abs(Number(tx.amount) || 0) + Math.abs(Number(tx.fees) || 0);
-      });
-      return { income, expense };
+    // Receita/despesa de um lançamento, na regra dos totais do mês: fora pagamento de fatura e
+    // conta fora do total; estorno no cartão abate despesa.
+    const txFlow = (tx: any) => {
+      if (isCardPaymentLeg(tx) || isExcludedAccount(tx)) return { income: 0, expense: 0 };
+      const amount = Math.abs(Number(tx.amount) || 0);
+      const fees = Math.abs(Number(tx.fees) || 0);
+      if (tx.type === 'income' && !tx.credit_card_id) return { income: amount - fees, expense: 0 };
+      if (tx.type === 'income') return { income: 0, expense: -amount };
+      if (tx.type === 'expense') return { income: 0, expense: amount + fees };
+      return { income: 0, expense: 0 };
     };
+    const flows = (rows: any[]) => rows.reduce(
+      (sum: { income: number; expense: number }, tx: any) => {
+        const f = txFlow(tx);
+        return { income: sum.income + f.income, expense: sum.expense + f.expense };
+      },
+      { income: 0, expense: 0 },
+    );
+    flowEvents.value = monthTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), ...txFlow(tx) }));
     const current = flows(monthTx);
     monthIncome.value = current.income;
     monthExpense.value = current.expense;
