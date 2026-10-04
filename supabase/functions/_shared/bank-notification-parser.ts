@@ -121,6 +121,9 @@ export const detectMerchant = (text: string, direction: Direction | null): strin
   return null
 }
 
+// Carteiras (Google Wallet etc.): título = estabelecimento, texto = "R$ 27,10 com Cartão X".
+const WALLET_TEXT_RE = /^\s*R\$\s*[\d.,]+\s+(?:com|no|na)\s+(?:o\s+|a\s+)?cart[aã]o/i
+
 /**
  * Interpreta pelas regras. null = não é transação (sem valor em R$, só
  * saldo/limite, ou propaganda): nada é gravado.
@@ -131,12 +134,17 @@ export const parseBankNotification = (raw: Pick<RawNotification, 'title' | 'text
   const [amount] = transactionAmounts(text)
   if (amount === undefined) return null
   const folded = fold(text)
-  const direction = detectDirection(folded)
+  const isWalletText = WALLET_TEXT_RE.test(raw.text ?? '')
+  // "R$ 27,10 com Cartão X" é sempre uma compra (saída), mesmo sem verbo.
+  const direction = detectDirection(folded) ?? (isWalletText ? 'out' : null)
+  let merchant = detectMerchant(text, direction)
+  // Sem verbo no texto, quem diz onde foi é o título (que não pode ser um valor).
+  if (!merchant && isWalletText && raw.title && !/R\$/.test(raw.title)) merchant = cleanMerchant(raw.title)
   return {
     amount,
     direction,
     kind: detectKind(folded, direction),
-    merchant: detectMerchant(text, direction),
+    merchant,
     cardLast4: detectCardLast4(text),
   }
 }
@@ -237,6 +245,31 @@ export const suggestTargets = (
   const found = byInstitution(accounts)
   return found.length === 1 ? { accountId: found[0].id, creditCardId: null } : none
 }
+
+// ─── Mesma compra avisada por dois apps ──────────────────────────────────────
+
+/** Janela em que dois avisos de mesmo valor e lugar contam como a mesma compra. */
+export const SAME_PURCHASE_WINDOW_MS = 10 * 60_000
+
+export interface ExistingNotification { amount: number | string; merchant: string | null; posted_at: string }
+
+const sameMerchant = (a: string | null, b: string | null): boolean =>
+  !!a && !!b && fold(a).replace(/\s+/g, ' ').trim() === fold(b).replace(/\s+/g, ' ').trim()
+
+/**
+ * A compra pode chegar por dois apps (banco + carteira). É a mesma se o valor
+ * e o estabelecimento (os dois conhecidos) batem e a hora está na janela. Sem
+ * estabelecimento nos dois lados não dá para afirmar: mantém os dois.
+ */
+export const isSamePurchase = (
+  existing: ExistingNotification,
+  parsed: Pick<ParsedNotification, 'amount' | 'merchant'>,
+  postedAtMs: number,
+  windowMs = SAME_PURCHASE_WINDOW_MS,
+): boolean =>
+  Math.abs(Number(existing.amount) - parsed.amount) < 0.005 &&
+  Math.abs(new Date(existing.posted_at).getTime() - postedAtMs) <= windowMs &&
+  sameMerchant(existing.merchant, parsed.merchant)
 
 /** Chave de deduplicação: o mesmo aviso reenviado pela fila não duplica. */
 export const dedupeKey = async (pkg: string, postedAtMs: number, text: string): Promise<string> => {

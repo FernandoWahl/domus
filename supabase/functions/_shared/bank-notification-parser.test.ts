@@ -1,7 +1,7 @@
 import { assertEquals } from 'https://deno.land/std@0.168.0/testing/asserts.ts'
 import {
   buildAiPrompt, dedupeKey, mergeParsed, needsAi, parseAiResponse, parseBankNotification, parseBrl, safePostedAt,
-  suggestTargets, transactionAmounts, type ParsedNotification,
+  isSamePurchase, suggestTargets, transactionAmounts, type ParsedNotification,
 } from './bank-notification-parser.ts'
 
 const parse = (text: string, title = '') => parseBankNotification({ title, text })
@@ -129,4 +129,44 @@ Deno.test('safePostedAt: futuro e inválido viram agora', () => {
   assertEquals(safePostedAt(10_000 + 6 * 60_000, 10_000), 10_000)
   assertEquals(safePostedAt('x', 10_000), 10_000)
   assertEquals(safePostedAt(0, 10_000), 10_000)
+})
+
+// Capturas reais do Mercado Pago (+ carteira) do aparelho.
+Deno.test('Mercado Pago: "Você pagou R$ X a LOJA" é compra no cartão com estabelecimento', () => {
+  const p = parse('O valor vai entrar na próxima fatura do seu Cartão Mercado Pago.', 'Você pagou R$ 27,10 a PADARIA SANTA CLARA')
+  assertEquals(p, { amount: 27.1, direction: 'out', kind: 'card_purchase', merchant: 'PADARIA SANTA CLARA', cardLast4: null })
+})
+
+Deno.test('Mercado Pago: cashback e limite acabando são descartados', () => {
+  assertEquals(parse('Continue usando seu Cartão de Crédito Mercado Pago para ganhar mais.', 'Você ganhou R$ 0,14 de cashback'), null)
+  assertEquals(parse('Você pode usar o crédito emergencial do seu cartão de crédito quando precisar.', 'Seu limite está acabando'), null)
+})
+
+Deno.test('carteira: título é o estabelecimento e "R$ X com Cartão" é saída', () => {
+  const p = parse('R$ 27,10 com Cartão Mercado Pago', 'PADARIA SANTA CLARA')
+  assertEquals(p?.merchant, 'PADARIA SANTA CLARA')
+  assertEquals(p?.direction, 'out')
+  assertEquals(p?.kind, 'card_purchase')
+  assertEquals(p?.amount, 27.1)
+  assertEquals(needsAi(p!), false)
+})
+
+Deno.test('carteira: título com valor não vira estabelecimento', () => {
+  assertEquals(parse('R$ 27,10 com Cartão Mercado Pago', 'Pagamento de R$ 27,10')?.merchant, null)
+})
+
+Deno.test('isSamePurchase: mesmo valor, lugar (sem caixa) e janela de 10 min', () => {
+  const t = Date.parse('2026-10-03T20:00:00Z')
+  const existing = { amount: '27.10', merchant: 'Padaria Santa Clara', posted_at: '2026-10-03T20:03:00Z' }
+  assertEquals(isSamePurchase(existing, { amount: 27.1, merchant: 'PADARIA  SANTA CLARA' }, t), true)
+  assertEquals(isSamePurchase(existing, { amount: 27.1, merchant: 'PADARIA SANTA CLARA' }, t + 14 * 60_000), false)
+  assertEquals(isSamePurchase(existing, { amount: 27.2, merchant: 'PADARIA SANTA CLARA' }, t), false)
+  assertEquals(isSamePurchase(existing, { amount: 27.1, merchant: 'OUTRA LOJA' }, t), false)
+})
+
+Deno.test('isSamePurchase: sem estabelecimento num dos lados não afirma duplicidade', () => {
+  const t = Date.parse('2026-10-03T20:00:00Z')
+  const noMerchant = { amount: 5, merchant: null, posted_at: '2026-10-03T20:00:00Z' }
+  assertEquals(isSamePurchase(noMerchant, { amount: 5, merchant: null }, t), false)
+  assertEquals(isSamePurchase(noMerchant, { amount: 5, merchant: 'CAFE' }, t), false)
 })

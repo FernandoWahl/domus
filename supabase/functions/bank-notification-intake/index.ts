@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { aiChat, aiMessageContent, getWorkspaceAi } from "../_shared/ai-client.ts"
 import {
-  buildAiPrompt, dedupeKey, mergeParsed, needsAi, parseAiResponse, parseBankNotification, safePostedAt, suggestTargets,
+  buildAiPrompt, dedupeKey, isSamePurchase, mergeParsed, needsAi, parseAiResponse, parseBankNotification, safePostedAt,
+  SAME_PURCHASE_WINDOW_MS, suggestTargets,
   type ParsedNotification,
 } from "../_shared/bank-notification-parser.ts"
 
@@ -126,6 +127,21 @@ serve(async (req) => {
     const suggestion = suggestTargets(parsed, { appLabel, package: pkg }, flat(cards), flat(accounts))
 
     const postedAtMs = safePostedAt(body?.postedAt, Date.now())
+
+    // A mesma compra pode vir de dois apps (banco + carteira): não duplica a pendência.
+    const windowStart = new Date(postedAtMs - SAME_PURCHASE_WINDOW_MS).toISOString()
+    const windowEnd = new Date(postedAtMs + SAME_PURCHASE_WINDOW_MS).toISOString()
+    const { data: nearby } = await supabase
+      .from('bank_notifications')
+      .select('amount, merchant, posted_at')
+      .eq('user_id', device.user_id)
+      .eq('amount', parsed.amount)
+      .gte('posted_at', windowStart)
+      .lte('posted_at', windowEnd)
+      .neq('status', 'ignored')
+    if ((nearby ?? []).some((row) => isSamePurchase(row, parsed!, postedAtMs))) {
+      return json(200, { stored: false, duplicate: true, reason: 'same_purchase' })
+    }
     const { data: inserted, error } = await supabase
       .from('bank_notifications')
       .upsert({
