@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { PluggyError, fetchItem, pluggyApiKey, requestItemUpdate, syncItemToFeed } from '../_shared/pluggy.ts'
 import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-roles.ts'
+import { isPluggyEnabled, PLUGGY_DISABLED } from '../_shared/pluggy-flag.ts'
 
 // "Buscar agora" / primeira conexão de um banco (Open Finance v2).
 //
@@ -72,6 +73,10 @@ serve(async (req) => {
     }
     if (!canWriteFinance(membership.role)) {
       return jsonResponse({ error: VIEWER_DENIED }, 403)
+    }
+    // Open Finance desligado para este espaço (app_feature_flags): nada de credencial nem Pluggy.
+    if (!(await isPluggyEnabled(supabase, workspaceId))) {
+      return jsonResponse({ ...PLUGGY_DISABLED }, 403)
     }
 
     // A conexão é lida com as chaves de quem conectou (cada pessoa tem a sua

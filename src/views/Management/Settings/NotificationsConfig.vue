@@ -20,7 +20,7 @@
         </div>
       </PageCard>
 
-      <PageCard v-for="type in NOTIFICATION_TYPES" :key="type.value" :title="type.label" :desc="type.description">
+      <PageCard v-for="type in visibleTypes" :key="type.value" :title="type.label" :desc="type.description">
         <div class="flex flex-col gap-4">
           <div class="flex items-center justify-between">
             <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Ativado</span>
@@ -101,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch, nextTick } from 'vue';
+import { ref, reactive, watch, nextTick, computed } from 'vue';
 import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
@@ -115,11 +115,18 @@ import { useAuth } from '@/composables/useAuth';
 import { useNotification } from '@/composables/useNotification';
 import { NOTIFICATION_TYPES, type NotificationType } from '@/composables/useUserNotifications';
 import { usePushNotifications } from '@/composables/usePushNotifications';
+import { usePluggyEnabled } from '@/composables/usePluggyEnabled';
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { user } = useAuth();
 const { success, error } = useNotification();
+
+// 'Extrato para revisar' é do Open Finance: some com ele desligado no espaço.
+const { pluggyEnabled } = usePluggyEnabled();
+const visibleTypes = computed(() =>
+  NOTIFICATION_TYPES.filter((type) => type.value !== 'bank_feed_review' || pluggyEnabled.value),
+);
 
 const {
   supported: pushSupported,

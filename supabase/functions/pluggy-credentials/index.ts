@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { pluggyGate } from '../_shared/pluggy-flag.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 // Guarda o Client ID/Secret da Pluggy (Open Finance) de CADA usuário. Nunca
@@ -110,7 +111,13 @@ serve(async (req) => {
       return jsonResponse({ error: 'Não autorizado' }, 401)
     }
 
-    const { action, client_id, client_secret } = await req.json()
+    const { action, client_id, client_secret, workspaceId } = await req.json()
+
+    // Tudo menos 'delete' (limpeza) exige um espaço com Open Finance liberado.
+    if (action !== 'delete') {
+      const blocked = await pluggyGate(supabaseClient, user.id, workspaceId)
+      if (blocked) return jsonResponse(blocked.body, blocked.status)
+    }
 
     if (action === 'status') {
       const { data } = await supabaseClient

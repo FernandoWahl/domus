@@ -77,3 +77,34 @@ supabase functions serve
 - Transferência entre contas não é montada a partir do banco: importe cada lado como receita/despesa ou vincule ao lançamento existente.
 - Colunas antigas (`accounts.pluggy_*`, `credit_cards.pluggy_*`) ficam só por compatibilidade; a v2 usa `pluggy_accounts`.
 - `includeSandbox: true` no widget Pluggy Connect — desligar quando o app for para produção com bancos reais.
+
+## Liberação por espaço (flag `pluggy`)
+
+O Open Finance só funciona nos espaços listados em `app_feature_flags` (`key = 'pluggy'`,
+coluna `workspace_ids uuid[]`). **Lista vazia = todos os espaços**; com 1 ou mais ids = só
+esses (os demais não veem a tela e o back recusa tudo). Edita-se direto no banco (SQL editor
+ou MCP, service_role); não há tela de administração.
+
+```sql
+-- só os espaços A e B
+update app_feature_flags set workspace_ids = array['<uuid-A>','<uuid-B>']::uuid[], updated_at = now() where key = 'pluggy';
+-- todos
+update app_feature_flags set workspace_ids = '{}', updated_at = now() where key = 'pluggy';
+-- ninguém (uuid que não existe)
+update app_feature_flags set workspace_ids = array['00000000-0000-0000-0000-000000000000']::uuid[], updated_at = now() where key = 'pluggy';
+```
+
+Cuidado: um id errado na lista desliga **todos os outros** espaços.
+
+**O que a flag corta** (migration `20261005120000_pluggy_workspace_flag.sql`):
+- RLS de `pluggy_items`, `pluggy_accounts` e `bank_feed_entries` (leitura e escrita);
+- RPCs `bank_feed_import/link/set_status/bulk` e `refresh_bank_feed_suggestions` (`can_write_pluggy`);
+- alerta `bank_feed_review` em `generate_review_alerts()`;
+- edge functions `pluggy-sync`, `pluggy-credentials` (menos `delete`), `pluggy-connect-token` e
+  `pluggy-webhook` (evento ignorado com 200); falha na consulta da flag **bloqueia**;
+- web: rota `/settings/pluggy`, item "Open Finance" em Configurações, aba "Banco" de A conferir,
+  opção de notificação "Extrato para revisar".
+
+**O que a flag NÃO corta:** a fila de notificações do celular (`bank_notifications`, mesma tela
+A conferir), a limpeza (`pluggy-disconnect-item`, `delete` de credenciais e de `pluggy_items`) e os
+lançamentos já importados. Os dados do espaço continuam no banco e reaparecem se ele voltar à lista.

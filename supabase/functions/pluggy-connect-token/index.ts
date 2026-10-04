@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { pluggyGate } from '../_shared/pluggy-flag.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 // Gera o Connect Token que o frontend usa pra abrir o widget Pluggy Connect.
@@ -46,7 +47,10 @@ serve(async (req) => {
       return jsonResponse({ error: 'Não autorizado' }, 401)
     }
 
-    const { itemId } = await req.json().catch(() => ({}))
+    const { itemId, workspaceId } = await req.json().catch(() => ({}))
+
+    const blocked = await pluggyGate(supabaseClient, user.id, workspaceId)
+    if (blocked) return jsonResponse(blocked.body, blocked.status)
 
     const { data: credentials, error: credentialsError } = await supabaseClient
       .from('pluggy_credentials')

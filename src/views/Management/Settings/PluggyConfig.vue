@@ -372,7 +372,8 @@ const form = ref({
   clientSecret: ''
 });
 
-const callPluggyCredentials = (body: Record<string, unknown>) => callEdgeFunction('pluggy-credentials', body);
+const callPluggyCredentials = (body: Record<string, unknown>) =>
+  callEdgeFunction('pluggy-credentials', { ...body, workspaceId: currentWorkspace.value?.id });
 
 const fetchStatus = async () => {
   loadingStatus.value = true;
@@ -642,7 +643,7 @@ const connectBank = async (itemId?: string) => {
   connecting.value = true;
   try {
     await loadPluggyConnectScript();
-    const { accessToken } = await callEdgeFunction<{ accessToken: string }>('pluggy-connect-token', itemId ? { itemId } : {});
+    const { accessToken } = await callEdgeFunction<{ accessToken: string }>('pluggy-connect-token', { ...(itemId ? { itemId } : {}), workspaceId: currentWorkspace.value.id });
 
     const pluggyConnect = new (window as any).PluggyConnect({
       connectToken: accessToken,

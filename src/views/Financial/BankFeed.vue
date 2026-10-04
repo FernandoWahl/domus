@@ -3,7 +3,7 @@
     <PageBreadcrumb :pageTitle="currentPageTitle">
       <template #actions>
         <button
-          v-if="items.length"
+          v-if="pluggyEnabled && items.length"
           type="button"
           class="inline-flex h-11 items-center gap-2 rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/5"
           :disabled="fetchingBank"
@@ -15,7 +15,7 @@
       </template>
     </PageBreadcrumb>
 
-    <div class="mb-4 flex gap-2" role="tablist" aria-label="Origem dos lançamentos a conferir">
+    <div v-if="pluggyEnabled" class="mb-4 flex gap-2" role="tablist" aria-label="Origem dos lançamentos a conferir">
       <button
         v-for="tab in sourceTabs"
         :key="tab.value"
@@ -30,7 +30,7 @@
       </button>
     </div>
 
-    <PhoneNotificationsFeed v-if="source === 'phone'" @changed="refreshPhoneCount(currentWorkspace?.id)" />
+    <PhoneNotificationsFeed v-if="!pluggyEnabled || source === 'phone'" @changed="refreshPhoneCount(currentWorkspace?.id)" />
 
     <PageCard v-else bare>
       <!-- Filtros e seletor de conta só dividem a linha em tela larga (xl):
@@ -214,6 +214,7 @@ import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
 import BankFeedDecisionModal from '@/components/financial/BankFeedDecisionModal.vue';
 import PhoneNotificationsFeed from '@/components/financial/PhoneNotificationsFeed.vue';
 import { usePendingBankNotificationCount } from '@/composables/useBankNotifications';
+import { usePluggyEnabled } from '@/composables/usePluggyEnabled';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useNotification } from '@/composables/useNotification';
@@ -233,6 +234,8 @@ const { counts, refresh: refreshCounts } = useBankFeedCounts();
 const STATUS_LABEL: Record<string, string> = { imported: 'Importado', linked: 'Vinculado', ignored: 'Ignorado', pending: 'A conferir' };
 
 // Duas origens na mesma tela: o banco (Open Finance) e as notificações do celular (Android).
+// Com o Open Finance desligado para o espaço (app_feature_flags) só sobra a do celular.
+const { pluggyEnabled } = usePluggyEnabled();
 const source = ref<'bank' | 'phone'>('bank');
 const { pending: phonePending, refresh: refreshPhoneCount } = usePendingBankNotificationCount();
 const sourceTabs = computed(() => [

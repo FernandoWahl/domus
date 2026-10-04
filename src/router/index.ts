@@ -537,7 +537,7 @@ const router = createRouter({
       path: '/settings/pluggy',
       name: 'SettingsPluggy',
       component: () => import('../views/Management/Settings/PluggyConfig.vue'),
-      meta: { requires: 'owner', title: 'Open Finance', requiresAuth: true, parent: 'Configurações' }
+      meta: { requires: 'owner', requiresFlag: 'pluggy', title: 'Open Finance', requiresAuth: true, parent: 'Configurações' }
     },
     {
       path: '/settings/openrouter',
@@ -719,6 +719,15 @@ router.beforeEach(async (to) => {
       const back = to.path.replace(/\/(new|edit\/[^/]+|[^/]+\/edit)$/, '')
       if (back && back !== to.path) return back
       return to.path.startsWith('/settings') ? '/settings' : '/'
+    }
+  }
+
+  // Funcionalidade desligada para o espaço (app_feature_flags): a rota some.
+  if (to.meta.requiresFlag === 'pluggy' && isAuthenticated.value) {
+    const enabled = await useWorkspaceStore().ensurePluggyEnabled()
+    if (!enabled) {
+      useToast().warning('O Open Finance não está disponível para este espaço.')
+      return '/settings'
     }
   }
 })

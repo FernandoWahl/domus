@@ -2,7 +2,7 @@
   <AdminLayout>
     <PageBreadcrumb :pageTitle="currentPageTitle" />
     <div class="flex flex-col gap-6">
-      <section v-for="group in groups" :key="group.title" class="flex flex-col gap-3">
+      <section v-for="group in visibleGroups" :key="group.title" class="flex flex-col gap-3">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
           {{ group.title }}
         </h2>
@@ -31,13 +31,15 @@
 <script setup lang="ts">
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
+import { computed } from "vue";
 import type { RoleRequirement } from "@/composables/useWorkspaceRole";
+import { usePluggyEnabled } from "@/composables/usePluggyEnabled";
 
 const currentPageTitle = "Configurações";
 
 // Hub das configurações (antes era um submenu da sidebar). Instituições
 // saiu do menu principal e mora aqui, em "Espaço".
-const groups: { title: string; items: { name: string; description: string; path: string; icon: string; requires?: RoleRequirement }[] }[] = [
+const groups: { title: string; items: { name: string; description: string; path: string; icon: string; requires?: RoleRequirement; flag?: "pluggy" }[] }[] = [
   {
     title: "Conta",
     items: [
@@ -60,9 +62,17 @@ const groups: { title: string; items: { name: string; description: string; path:
       { name: "Memória do Cato", description: "O que o Cato lembra sobre a família", path: "/settings/memory", icon: "md-book" },
       { name: "Telegram", description: "Falar com o Cato pelo Telegram", path: "/settings/telegram", icon: "md-send" },
       { name: "Integrações (MCP)", description: "Tokens pra Claude e outros clientes", path: "/settings/mcp", icon: "md-router" },
-      { name: "Open Finance", description: "Conexão com bancos pelo Pluggy", path: "/settings/pluggy", icon: "md-accountbalance", requires: "owner" },
+      { name: "Open Finance", description: "Conexão com bancos pelo Pluggy", path: "/settings/pluggy", icon: "md-accountbalance", requires: "owner", flag: "pluggy" },
       { name: "Compartilhar streaming", description: "Código de login do Netflix/Disney+/Prime/HBO Max pra quem usa a conta", path: "/settings/streaming-share", icon: "md-movie" },
     ],
   },
 ];
+
+// Itens de funcionalidade desligada para o espaço (app_feature_flags) saem do menu.
+const { pluggyEnabled } = usePluggyEnabled();
+const visibleGroups = computed(() =>
+  groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.flag !== "pluggy" || pluggyEnabled.value) }))
+    .filter((group) => group.items.length > 0),
+);
 </script>

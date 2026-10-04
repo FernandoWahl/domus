@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { isPluggyEnabled } from '../_shared/pluggy-flag.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import {
   fetchItem, fetchTransactions, ingestTransactions, markDeleted, pluggyApiKey, refreshItemAccounts,
@@ -111,6 +112,13 @@ async function processEvent(supabase: any, cred: any, payload: any): Promise<voi
   // Conexão que o Domus não conhece (ex.: criada direto no Dashboard da
   // Pluggy): só fica registrada no log.
   if (!item) throw new Error('Conexão não encontrada no Domus — conecte o banco pela tela Open Finance')
+
+  // Open Finance desligado para o espaço (app_feature_flags): ignora o evento sem
+  // erro (a Pluggy já recebeu 200 e não reenvia); nada é gravado.
+  if (!(await isPluggyEnabled(supabase, item.workspace_id))) {
+    console.log('pluggy-webhook: Open Finance desligado para o espaço, evento ignorado')
+    return
+  }
 
   if (event === 'item/deleted') {
     await supabase.from('pluggy_items').update({ status: 'DELETED' }).eq('id', item.id)
