@@ -72,7 +72,14 @@ async function roleAwareFetch(input: RequestInfo | URL, init?: RequestInit): Pro
   return new Response(JSON.stringify({ ...body, message: ROLE_DENIED_MESSAGE }), { status: res.status, statusText: res.statusText, headers: res.headers })
 }
 
+// Chave onde o supabase-js guarda a sessão no localStorage. O padrão deriva do host da URL
+// (sb-<primeiro trecho>-auth-token), então trocar a URL (ex.: proxy api-domus.fwahl.me)
+// deslogaria todo mundo e quebraria o handoff do app Android. Com
+// VITE_SUPABASE_STORAGE_KEY a chave fica fixa, independente do host. Vazia = padrão.
+const supabaseStorageKey = (import.meta.env.VITE_SUPABASE_STORAGE_KEY as string | undefined)?.trim()
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: { autoRefreshToken: !embedded },
+  // Só inclui a chave se existir: `storageKey: undefined` apagaria o padrão do supabase-js.
+  auth: { autoRefreshToken: !embedded, ...(supabaseStorageKey ? { storageKey: supabaseStorageKey } : {}) },
   global: { fetch: roleAwareFetch },
 })

@@ -4,6 +4,7 @@ import { registerRoute, NavigationRoute } from 'workbox-routing'
 import { StaleWhileRevalidate, CacheFirst, NetworkFirst } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 import { CacheableResponsePlugin } from 'workbox-cacheable-response'
+import { isSupabaseHostname } from './lib/supabaseHost'
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | PrecacheEntry)[] }
 
@@ -13,7 +14,9 @@ const SHARE_CACHE = 'domus-share'
 const SHARE_FILE_KEY = '/share-target/file'
 const SHARE_TEXT_KEY = '/share-target/text'
 
-const isSupabaseHost = (url: URL) => url.hostname.endsWith('.supabase.co')
+// Direto (*.supabase.co) ou pelo proxy (host de VITE_SUPABASE_URL): as regras de Storage
+// (privado, sem cache) e de REST (rede primeiro) valem nos dois.
+const isSupabaseHost = (url: URL) => isSupabaseHostname(url.hostname, import.meta.env.VITE_SUPABASE_URL)
 
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
