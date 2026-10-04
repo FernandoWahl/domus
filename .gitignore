@@ -48,3 +48,6 @@ docs/**/.venv/
 # Supabase CLI (artefatos locais gerados)
 supabase/.temp/
 supabase/.branches/
+
+# Cloudflare Workers (cache local do wrangler)
+.wrangler

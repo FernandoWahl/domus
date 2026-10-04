@@ -1,0 +1,30 @@
+name = "domus-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-09-25"
+
+# Proxy do Supabase do Domus: o app fala com api-domus.fwahl.me e o Worker
+# repassa para o projeto Supabase (plano Free não tem domínio personalizado).
+# Não serve asset nem front (isso é o Worker principal do Domus, `wrangler.jsonc`
+# na raiz do repo, que só sobe por push na main). Este aqui sobe MANUAL e sempre
+# com o nome explícito:
+#
+#   cd cloudflare-proxy && npm run deploy
+#   (= wrangler deploy --config wrangler.toml --name domus-proxy)
+#
+# ATENÇÃO: sem `--config wrangler.toml` o wrangler 3 usa o `wrangler.jsonc` da
+# RAIZ do repo (o worker `domus`) mesmo rodando dentro desta pasta, e publica um
+# worker vazio por cima da produção (incidente de 2026-10-01). Por isso os
+# scripts do package.json sempre passam o --config. Antes de publicar, rode
+# `npm run dry-run` e confira que aparece "Vars: SUPABASE_HOST" (e não
+# "No bindings found").
+
+[vars]
+# Host do projeto Supabase — não é segredo, só configuração.
+SUPABASE_HOST = "fwztnnpytfenrhrgbhcl.supabase.co"
+
+# Domínio personalizado: o deploy cria o registro DNS e o certificado sozinho
+# (zone fwahl.me). Um nível só (api-domus.fwahl.me): o certificado gratuito da
+# Cloudflare cobre *.fwahl.me, não api.domus.fwahl.me.
+[[routes]]
+pattern = "api-domus.fwahl.me"
+custom_domain = true
