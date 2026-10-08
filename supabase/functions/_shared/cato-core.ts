@@ -2082,6 +2082,10 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         type: payload.type,
         amount: payload.amount,
         date: when.date,
+        // Igual às telas: o vencimento é o próprio dia. O trigger
+        // normalize_transaction_due_date só preenche quando done = false, e
+        // aqui o lançamento já nasce efetivado.
+        due_date: when.date.slice(0, 10),
         ...(when.createdAt ? { created_at: when.createdAt } : {}),
         merchant_name: payload.merchant_name,
         notes: payload.notes || null,
@@ -2158,6 +2162,16 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         },
       });
       if (error) throw new Error(error.message);
+
+      // A parcela já efetivada (done) nasce sem vencimento — o trigger só o
+      // preenche nas pendentes. As demais já vêm com due_date.
+      const firstTxId = payload.done ? data?.transaction_ids?.[0] : null;
+      if (firstTxId) {
+        const { error: dueError } = await supabase.from('transactions')
+          .update({ due_date: String(payload.first_date).slice(0, 10) })
+          .eq('id', firstTxId).eq('workspace_id', workspaceId).is('due_date', null);
+        if (dueError) throw new Error(dueError.message);
+      }
 
       const n = payload.total_count - payload.start_number + 1;
       const link = payload.credit_card_id

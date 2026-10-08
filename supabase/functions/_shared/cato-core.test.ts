@@ -331,6 +331,20 @@ Deno.test('create_transaction grava a hora da compra em created_at', async () =>
   assertEquals('created_at' in rows.find((t) => t.merchant_name === 'Sem hora')!, false)
 })
 
+Deno.test('create_transaction grava due_date = dia da compra (com ou sem hora)', async () => {
+  const db = seedDb()
+  db.accounts.push({ id: 'acc-a', workspace_id: WORKSPACE_A })
+  const fake = makeFakeSupabase(db)
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A, 'user-a', 'mcp')
+
+  await handlers.create_transaction({ type: 'expense', amount: 10, date: '2026-10-07T23:47:00', merchant_name: 'Com hora', account_id: 'acc-a' })
+  await handlers.create_transaction({ type: 'expense', amount: 5, date: '2026-10-07', merchant_name: 'Só dia', account_id: 'acc-a' })
+  // deno-lint-ignore no-explicit-any
+  const rows = db.transactions as any[]
+  assertEquals(rows.find((t) => t.merchant_name === 'Com hora')!.due_date, '2026-10-07')
+  assertEquals(rows.find((t) => t.merchant_name === 'Só dia')!.due_date, '2026-10-07')
+})
+
 // ---- create_installment_purchase (mesma checagem de posse do create_transaction) ----
 
 Deno.test('create_installment_purchase rejeita account_id de outro workspace', async () => {
