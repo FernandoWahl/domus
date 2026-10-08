@@ -68,3 +68,10 @@ export interface PayableCard {
 }
 
 export interface Option { id: string; label: string }
+
+/** Conta para o seletor padrão (AccountPicker): nome, logo da instituição e arquivada. */
+export interface AccountOption extends Option {
+  name: string;
+  archived?: boolean;
+  institutions?: { logo_base64?: string | null } | null;
+}

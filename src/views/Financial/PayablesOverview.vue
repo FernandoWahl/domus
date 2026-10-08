@@ -238,7 +238,7 @@ import DebtEvolutionChart from '@/components/payables/DebtEvolutionChart.vue';
 import ChartCard from '@/components/common/ChartCard.vue';
 import { loadChartPayables } from '@/components/payables/chartData';
 import type { ChartPayable } from '@/utils/payableCharts';
-import type { Option, PayableCard, PayableRow } from '@/components/payables/types';
+import type { AccountOption, Option, PayableCard, PayableRow } from '@/components/payables/types';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useToast } from '@/composables/useToast';
@@ -268,7 +268,7 @@ const saving = ref(false);
 const payables = ref<PayableRow[]>([]);
 const balances = ref<Record<string, number>>({});
 const chartPayables = ref<ChartPayable[]>([]);
-const accounts = ref<Option[]>([]);
+const accounts = ref<AccountOption[]>([]);
 const categories = ref<CategoryRow[]>([]);
 const expanded = ref(new Set<string>());
 const kindFilter = ref<string>('all');
@@ -321,13 +321,14 @@ const loadFormOptions = async () => {
   if (!currentWorkspace.value) return;
   const ws = currentWorkspace.value.id;
   const [accRes, catRes] = await Promise.all([
-    supabase.from('accounts').select('id, name, is_default').eq('workspace_id', ws).eq('archived', false)
+    supabase.from('accounts').select('id, name, is_default, institutions(logo_base64)').eq('workspace_id', ws).eq('archived', false)
       .order('is_default', { ascending: false }).order('name'),
     supabase.from('categories_resolved').select('id, name, type, parent_id').eq('workspace_id', ws).order('name'),
   ]);
   if (accRes.error) console.error('Erro ao carregar contas:', accRes.error.message);
   if (catRes.error) console.error('Erro ao carregar categorias:', catRes.error.message);
-  accounts.value = ((accRes.data ?? []) as { id: string; name: string }[]).map((a) => ({ id: a.id, label: a.name }));
+  accounts.value = ((accRes.data ?? []) as unknown as { id: string; name: string; institutions: { logo_base64?: string | null } | null }[])
+    .map((a) => ({ id: a.id, label: a.name, name: a.name, institutions: a.institutions }));
   categories.value = (catRes.data ?? []) as CategoryRow[];
 };
 

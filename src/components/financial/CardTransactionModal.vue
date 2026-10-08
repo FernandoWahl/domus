@@ -24,65 +24,78 @@
             leave-from="opacity-100 scale-100"
             leave-to="opacity-0 scale-95"
           >
-            <DialogPanel class="w-full h-dvh rounded-none border-0 sm:w-[960px] sm:max-w-[90vw] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col transform overflow-hidden bg-white dark:bg-gray-900 p-4 sm:p-6 text-left align-middle shadow-xl transition-all border-gray-200 dark:border-gray-800">
+            <DialogPanel class="w-full h-dvh rounded-none border-0 sm:w-[960px] sm:max-w-[90vw] sm:h-auto sm:max-h-[90vh] sm:rounded-2xl sm:border flex flex-col transform overflow-hidden bg-white dark:bg-gray-900 text-left align-middle shadow-xl transition-all border-gray-200 dark:border-gray-800">
+              <DialogTitle as="h3" class="sr-only">{{ modalTitle }}</DialogTitle>
 
-              <!-- Header -->
-              <div
-                class="flex items-center justify-between mb-4 shrink-0"
-                style="padding-top: var(--safe-top)"
-              >
-                <DialogTitle as="h3" class="text-lg font-semibold text-gray-800 dark:text-white/90">
-                  {{ isEditing ? 'Editar Transação de Cartão' : 'Nova Transação de Cartão' }}
-                </DialogTitle>
-                <button @click="closeModal" class="flex items-center justify-center w-11 h-11 -m-2.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
-                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <!-- Type Toggle: Despesa / Estorno -->
-              <div class="mb-6">
-                <PillTabs
-                  full-width
-                  :model-value="form.type"
-                  @update:model-value="(v) => (form.type = v as 'income' | 'expense')"
-                  :options="[
-                    { value: 'expense', label: 'Despesa', activeColor: 'text-red-500' },
-                    { value: 'income', label: 'Estorno', activeColor: 'text-green-600' },
-                  ]"
-                />
-              </div>
-
-              <!-- Form -->
-              <form @submit.prevent="handleSubmit" class="flex-1 flex flex-col min-h-0 space-y-4">
-                <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar -mr-2">
-                  <div class="space-y-4">
-                <!-- Grupo: Valor / Descrição -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <!-- Amount -->
-                    <div class="col-span-1">
-                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
-                       <CurrencyInput ref="amountInput" v-model="form.amount" required />
+              <form @submit.prevent="handleSubmit" class="flex-1 flex flex-col min-h-0">
+                <!-- Topo: tipo + valor em destaque (cor do tipo) -->
+                <div
+                  class="shrink-0 border-b border-gray-200 dark:border-gray-800 px-2 pb-4 sm:px-5 sm:pt-3 transition-colors"
+                  :class="typeTheme.tint"
+                  style="padding-top: max(env(safe-area-inset-top, 0px), 0.375rem)"
+                >
+                  <div class="flex items-center gap-1.5 sm:gap-3">
+                    <button type="button" aria-label="Fechar" @click="closeModal" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 sm:order-last">
+                      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
+                    <div role="tablist" aria-label="Tipo de transação" class="grid flex-1 grid-cols-2 gap-0.5 rounded-lg bg-white/70 p-[3px] dark:bg-gray-950/60 sm:flex sm:flex-none">
+                      <button
+                        v-for="option in typeOptions"
+                        :key="option.value"
+                        type="button"
+                        role="tab"
+                        :aria-selected="form.type === option.value"
+                        class="h-8 rounded-md px-3 text-[13px] transition-colors sm:px-4"
+                        :class="form.type === option.value ? `bg-white font-semibold shadow-sm dark:bg-gray-800 ${option.color}` : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'"
+                        @click="form.type = option.value as 'income' | 'expense'"
+                      >
+                        <span class="sm:hidden">{{ option.short }}</span><span class="hidden sm:inline">{{ option.label }}</span>
+                      </button>
                     </div>
+                    <span class="hidden flex-1 sm:block"></span>
+                    <button
+                      type="submit"
+                      :disabled="loading"
+                      class="inline-flex items-center gap-2 h-9 shrink-0 rounded-full bg-brand-500 px-4 text-sm font-semibold text-gray-900 disabled:opacity-50 sm:hidden justify-center"
+                    ><ActionIcon name="save" size="sm" />
+                      {{ keepOpenActive ? 'Salvar e nova' : 'Salvar' }}
+                    </button>
+                  </div>
 
-                    <!-- Description -->
-                    <div class="col-span-1 sm:col-span-2">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Descrição</label>
+                  <!-- Chave "Salvar e criar nova" (celular; no desktop fica no rodapé) -->
+                  <div v-if="!isEditing" class="px-2 pt-3 sm:hidden">
+                    <ToggleSwitch v-model="saveAndNew" label="Salvar e criar nova" />
+                  </div>
+
+                  <div class="mt-3 grid grid-cols-1 gap-3 px-2 sm:mt-4 sm:grid-cols-[280px_1fr] sm:gap-6 sm:px-0">
+                    <div>
+                      <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Valor</span>
+                      <CurrencyInput
+                        ref="amountInput"
+                        v-model="form.amount"
+                        variant="hero"
+                        required
+                        :accent-text-class="typeTheme.text"
+                        :accent-border-class="typeTheme.border"
+                      />
+                    </div>
+                    <div>
+                      <label for="card-transaction-description" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Descrição</label>
                       <!-- Descrição + IA dentro do campo, à direita (só ícone; texto no hover) -->
                       <div class="relative">
                         <DescriptionAutocomplete
+                          id="card-transaction-description"
                           v-model="form.description"
                           :type="form.type"
                           required
                           placeholder="Ex: Supermercado, Estorno de compra..."
-                          class="w-full pl-3 pr-12 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white h-11"
+                          class="h-12 w-full pr-11 border-0 border-b border-gray-300 bg-transparent px-0 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-hidden focus:ring-0 dark:border-gray-600 dark:text-white sm:text-lg"
                           @select="onDescriptionSuggestionPicked"
                         />
                         <AiButton
                           v-if="hasOpenRouterKey !== false"
                           size="icon"
-                          class="absolute right-1 top-1/2 -translate-y-1/2"
+                          class="absolute right-0 top-1/2 -translate-y-1/2"
                           :loading="aiFilling"
                           :disabled="!canAiFill(form.description)"
                           :title="canAiFill(form.description) ? 'Preencher categoria e tags com IA' : 'Digite a descrição pra preencher categoria e tags com IA'"
@@ -90,57 +103,16 @@
                         />
                       </div>
                     </div>
+                  </div>
                 </div>
 
-                <!-- Grupo: Vencimento / Categoria / Juros -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <!-- Due Date -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vencimento</label>
-                        <DateInput v-model="form.due_date" />
-                    </div>
-
-                    <!-- Category -->
-                    <div class="col-span-1">
-                      <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
-                      <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type" allow-create @created="(c) => categories.push(c as Category)" />
-                      <p v-if="ruleMatch && ruleMatch.category_id && form.category_id === ruleMatch.category_id" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Preenchida por uma <router-link to="/rules" class="font-medium text-brand-600 hover:underline dark:text-brand-400">regra</router-link>
-                      </p>
-                    </div>
-
-                    <!-- Fees -->
-                    <div class="col-span-1">
-                         <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Juros / Multa</label>
-                       <CurrencyInput v-model="form.fees" />
-                    </div>
-                </div>
-
-                <!-- Recorrência (só despesa na criação; edição de série pergunta o escopo ao salvar) -->
-                <div class="mt-4" v-if="form.type === 'expense' && !isEditing">
-                    <RecurrenceField
-                      v-model="recurrence"
-                      :amount="form.amount"
-                      :first-date="recurrenceFirstDate"
-                      is-card
-                      :no-installment="isBenefitCard"
-                    />
-                </div>
-                <div
-                  v-else-if="isEditing && transactionToEdit?.recurrence_id"
-                  class="mt-4 flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5"
-                >
-                    <VIcon name="fa-sync-alt" class="w-4 h-4 text-brand-500 shrink-0" />
-                    <p class="flex-1 text-sm text-gray-700 dark:text-gray-300">
-                      Faz parte de uma série
-                      <span v-if="transactionToEdit.installment_number" class="font-semibold">({{ occurrenceLabel(transactionToEdit.installment_number, transactionToEdit.installment_total) }})</span>.
-                      Ao salvar você escolhe se muda só esta ou também as próximas.
-                    </p>
-                </div>
-
-                <!-- Cartão de Crédito -->
-                <div class="mt-4">
-                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</label>
+                <!-- Corpo -->
+                <div class="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 sm:px-5">
+                  <div class="flex flex-col gap-4">
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <!-- Cartão de Crédito -->
+                      <div>
+                     <label :class="fieldLabel">Cartão de Crédito</label>
 
                      <!-- Travado (preset via botão "Adicionar Despesa/Estorno" de um cartão específico) -->
                      <div
@@ -171,21 +143,9 @@
                         <p class="text-red-700 dark:text-red-300">{{ balanceError }}</p>
                      </div>
                 </div>
-
-                <!-- Onde vai cair: sempre visível (à vista = fatura escolhida;
-                     parcelado/fixo = fatura de cada lançamento pela data). -->
-                <p
-                  v-if="invoicePreview"
-                  class="mt-4 flex items-start gap-2 rounded-lg bg-brand-500/10 px-3 py-2 text-sm text-gray-700 dark:text-gray-200"
-                  aria-live="polite"
-                >
-                  <VIcon name="md-receiptlong" class="mt-0.5 size-4 shrink-0 text-brand-500" />
-                  <span>{{ invoicePreview }}</span>
-                </p>
-
-                <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
-                <div class="mt-4" v-if="!isRecurringPurchase">
-                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Fatura</label>
+                      <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
+                <div v-if="!isRecurringPurchase">
+                     <label :class="fieldLabel">Fatura</label>
                      <InvoicePicker
                        v-model="selectedInvoiceKey"
                        :options="invoiceOptions"
@@ -195,70 +155,139 @@
                        :placeholder="form.credit_card_id ? 'Selecione a fatura' : 'Selecione o cartão primeiro'"
                      />
                 </div>
-
-                <!-- Tags -->
-                <div class="mt-4">
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags</label>
-                    <TagMultiSelect
-                        v-model="form.tags"
-                        :options="availableTags"
-                        allow-create
-                        @created="(t) => availableTags.push(t)"
-                    />
-                </div>
-
-                <!-- Data Efetivação / Data de Lançamento / Status -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-[1fr_1.35fr_1fr] gap-4">
-                    <!-- Effective Date — só editável quando Efetivada. Quem
-                         dispara a efetivação é o Vencimento (due_date), não
-                         esse campo: ao ligar o toggle na mão, o valor
-                         default é o Vencimento (onDoneToggle); no save
-                         automático e no cron (effectuate_due_transactions),
-                         quando o Vencimento chega, esse campo também é
-                         setado igual ao Vencimento. -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data Efetivação</label>
-                        <DateInput v-model="form.date" :disabled="!form.done" />
-                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
+                      <!-- Category -->
+                    <div>
+                      <label :class="fieldLabel">Categoria</label>
+                      <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type" allow-create @created="(c) => categories.push(c as Category)" />
+                      <p v-if="ruleMatch && ruleMatch.category_id && form.category_id === ruleMatch.category_id" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                        Preenchida por uma <router-link to="/rules" class="font-medium text-brand-600 hover:underline dark:text-brand-400">regra</router-link>
+                      </p>
                     </div>
-
-                     <!-- Data de Lançamento (created_at) — dia + hora -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data de Lançamento</label>
-                        <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
-                        <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
-                    </div>
-
-                    <!-- Status (Done) -->
-                    <div class="col-span-1">
-                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">&nbsp;</label>
-                        <div class="flex items-center justify-between bg-white dark:bg-gray-800 p-3 rounded-lg border border-gray-300 dark:border-gray-600 h-11">
-                            <span class="text-sm font-medium text-gray-900 dark:text-gray-300">
-                                {{ form.done ? 'Efetivada' : 'Pendente' }}
-                            </span>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" v-model="form.done" @change="onDoneToggle" class="sr-only peer">
-                                <div
-                                    class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
-                                    :class="form.done ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
-                                ></div>
-                            </label>
+                      <!-- Vencimento + Efetivada -->
+                      <div>
+                        <label :class="fieldLabel">Vencimento</label>
+                        <div class="flex gap-2">
+                          <div class="min-w-0 flex-1">
+                            <DateInput v-model="form.due_date" />
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            :aria-checked="form.done"
+                            class="h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold transition-colors"
+                            :class="form.done
+                              ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : 'border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-800'"
+                            @click="toggleDone"
+                          >
+                            {{ form.done ? '✓ Efetivada' : 'Pendente' }}
+                          </button>
                         </div>
+                      </div>
                     </div>
-                </div>
 
-                <div
+                    <!-- Onde vai cair: sempre visível (à vista = fatura escolhida;
+                     parcelado/fixo = fatura de cada lançamento pela data). -->
+                <p
+                  v-if="invoicePreview"
+                  class="flex items-start gap-2 rounded-lg bg-brand-500/10 px-3 py-2 text-sm text-gray-700 dark:text-gray-200"
+                  aria-live="polite"
+                >
+                  <VIcon name="md-receiptlong" class="mt-0.5 size-4 shrink-0 text-brand-500" />
+                  <span>{{ invoicePreview }}</span>
+                </p>
+
+                    <div
                   v-if="duplicateWarning"
-                  class="mt-4 flex items-start gap-2 rounded-xl bg-warning-50 px-3 py-2.5 text-sm text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"
+                  class="flex items-start gap-2 rounded-xl bg-warning-50 px-3 py-2.5 text-sm text-warning-700 dark:bg-warning-500/15 dark:text-warning-400"
                 >
                   <VIcon name="md-warning" class="mt-0.5 w-4 h-4 shrink-0" />
                   <span>Possível duplicata: já existe um lançamento com esse valor, data e descrição.</span>
                 </div>
 
-                <!-- Observações + Recibo -->
-                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Recorrência (só despesa na criação; edição de série pergunta o escopo ao salvar) -->
+                <div v-if="form.type === 'expense' && !isEditing">
+                    <RecurrenceField
+                      v-model="recurrence"
+                      :amount="form.amount"
+                      :first-date="recurrenceFirstDate"
+                      is-card
+                      :no-installment="isBenefitCard"
+                    />
+                </div>
+                <div
+                  v-else-if="isEditing && transactionToEdit?.recurrence_id"
+                  class="flex items-center gap-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60 px-3 py-2.5"
+                >
+                    <VIcon name="fa-sync-alt" class="w-4 h-4 text-brand-500 shrink-0" />
+                    <p class="flex-1 text-sm text-gray-700 dark:text-gray-300">
+                      Faz parte de uma série
+                      <span v-if="transactionToEdit.installment_number" class="font-semibold">({{ occurrenceLabel(transactionToEdit.installment_number, transactionToEdit.installment_total) }})</span>.
+                      Ao salvar você escolhe se muda só esta ou também as próximas.
+                    </p>
+                </div>
+
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
+                      <div>
+                        <label :class="fieldLabel">Tags</label>
+                        <TagMultiSelect
+                          v-model="form.tags"
+                          :options="availableTags"
+                          allow-create
+                          @created="(t) => availableTags.push(t)"
+                        />
+                      </div>
+                      <div>
+                        <label :class="fieldLabel">Juros / Multa</label>
+                        <CurrencyInput v-model="form.fees" />
+                      </div>
+                    </div>
+
+                    <!-- Confirmação: fatura escolhida não está aberta -->
+                <div
+                  v-if="pendingConfirmClosedInvoice"
+                  class="p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3"
+                >
+                  <span>Essa fatura já está {{ selectedInvoiceStatusLabel }}. Lançar mesmo assim?</span>
+                  <div class="flex gap-3 shrink-0">
+                    <button type="button" @click="pendingConfirmClosedInvoice = false" class="flex items-center gap-1 text-sm font-medium underline">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                      Cancelar
+                    </button>
+                    <button type="button" @click="confirmClosedInvoiceAndSubmit" class="inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700"><ActionIcon name="save" size="sm" />Sim, lançar</button>
+                  </div>
+                </div>
+
+                    <!-- Mais detalhes (recolhido; abre sozinho na edição quando há conteúdo) -->
+                    <button
+                      type="button"
+                      class="self-start text-sm font-medium text-brand-600 hover:underline dark:text-brand-400"
+                      :aria-expanded="showMoreDetails"
+                      @click="showMoreDetails = !showMoreDetails"
+                    >
+                      {{ showMoreDetails ? '− Menos detalhes' : '+ Mais detalhes (datas, comprovante, observações)' }}
+                    </button>
+
+                    <div v-if="showMoreDetails" class="flex flex-col gap-4">
+                      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <!-- Data Efetivação só editável quando Efetivada (o Vencimento é quem dispara a efetivação). -->
+                        <div>
+                          <label :class="fieldLabel">Data de efetivação</label>
+                          <DateInput v-model="form.date" :disabled="!form.done" />
+                          <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
+                        </div>
+                        <div>
+                          <label :class="fieldLabel">Data de lançamento</label>
+                          <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
+                          <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
+                        </div>
+                      </div>
+
+                      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="flex flex-col">
-                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
+                       <label :class="fieldLabel">Observações</label>
                        <textarea
                          v-model="form.notes"
                          rows="3"
@@ -268,7 +297,7 @@
                     </div>
 
                     <div class="flex flex-col">
-                       <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Recibo / Comprovante</label>
+                       <label :class="fieldLabel">Recibo / Comprovante</label>
 
                        <!-- Recibo já existente (edição) -->
                        <div
@@ -332,35 +361,16 @@
                        <p class="text-xs text-gray-500 mt-1">Imagem (JPG, PNG, WEBP) ou PDF, até 10MB.</p>
                     </div>
                 </div>
-                </div>
-                </div>
-
-                <!-- Confirmação: fatura escolhida não está aberta -->
-                <div
-                  v-if="pendingConfirmClosedInvoice"
-                  class="mt-3 p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-700 text-sm text-amber-800 dark:text-amber-300 flex items-center justify-between gap-3"
-                >
-                  <span>Essa fatura já está {{ selectedInvoiceStatusLabel }}. Lançar mesmo assim?</span>
-                  <div class="flex gap-3 shrink-0">
-                    <button type="button" @click="pendingConfirmClosedInvoice = false" class="flex items-center gap-1 text-sm font-medium underline">
-                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                      Cancelar
-                    </button>
-                    <button type="button" @click="confirmClosedInvoiceAndSubmit" class="inline-flex items-center gap-1.5 px-3 py-1 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700"><ActionIcon name="save" size="sm" />Sim, lançar</button>
+                    </div>
                   </div>
                 </div>
 
-                <!-- Footer Actions -->
-                <div
-                  class="mt-1 flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800 shrink-0"
-                  style="padding-bottom: var(--safe-bottom)"
-                >
-                  <ToggleSwitch v-if="!isEditing" v-model="saveAndNew" label="Salvar e criar nova" class="w-full sm:w-auto sm:mr-auto" />
+                <!-- Rodapé (desktop; no celular o Salvar fica no topo) -->
+                <div class="hidden shrink-0 items-center justify-end gap-2 border-t border-gray-100 px-5 py-3 dark:border-gray-800 sm:flex">
+                  <ToggleSwitch v-if="!isEditing" v-model="saveAndNew" label="Salvar e criar nova" class="mr-auto" />
                   <button
                     type="button"
-                    class="flex items-center gap-2 px-3 h-11 sm:py-1.5 sm:h-auto text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 dark:bg-gray-800 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
                     @click="closeModal"
                     :disabled="loading"
                   >
@@ -371,7 +381,7 @@
                   </button>
                   <button
                     type="submit"
-                    class="flex items-center gap-2 px-3 h-11 sm:py-1.5 sm:h-auto text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                    class="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-brand-600 border border-transparent rounded-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed"
                     :disabled="loading"
                   >
                     <svg v-if="!loading" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -421,7 +431,6 @@ import InvoicePicker from '@/components/financial/InvoicePicker.vue';
 import { closingDate, invoiceKey, monthLabel, periodLabel, type InvoicePickerOption } from '@/utils/invoicePicker';
 import { invoicePeriodForDate } from '@/utils/invoicePeriodRule';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
-import PillTabs from '@/components/ui/PillTabs.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import DescriptionAutocomplete from '@/components/financial/DescriptionAutocomplete.vue';
@@ -919,6 +928,31 @@ const getBrandIcon = (brand: string) => {
 
 
 // "Salvar e criar nova": só em criação. Salva, limpa o formulário e segue aberto.
+// ─── Layout (topo na cor do tipo; igual ao da transação de conta) ─────────────
+const typeOptions: { value: 'income' | 'expense'; label: string; short: string; color: string }[] = [
+    { value: 'expense', label: 'Despesa', short: 'Despesa', color: 'text-red-500 dark:text-red-400' },
+    { value: 'income', label: 'Estorno', short: 'Estorno', color: 'text-green-600 dark:text-green-400' },
+];
+
+const TYPE_THEMES: Record<'income' | 'expense', { tint: string; text: string; border: string }> = {
+    income: { tint: 'bg-green-500/[0.07]', text: 'text-green-600 dark:text-green-400', border: 'border-green-500' },
+    expense: { tint: 'bg-red-500/[0.07]', text: 'text-red-500 dark:text-red-400', border: 'border-red-500' },
+};
+const typeTheme = computed(() => TYPE_THEMES[form.value.type]);
+
+const modalTitle = computed(() => `${isEditing.value ? 'Editar' : 'Nova'} ${form.value.type === 'income' ? 'estorno' : 'despesa'} de cartão`);
+
+const fieldLabel = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5';
+
+// Datas, comprovante e observações ficam recolhidos; abrem sozinhos na
+// edição quando já há conteúdo neles.
+const showMoreDetails = ref(false);
+
+const toggleDone = () => {
+    form.value.done = !form.value.done;
+    onDoneToggle();
+};
+
 const { saveAndNew } = useSaveAndNew();
 const keepOpenActive = computed(() => saveAndNew.value && !isEditing.value);
 // Quantas transações foram salvas sem fechar. O `save` (que faz a tela de trás
@@ -1449,6 +1483,7 @@ onMounted(() => window.addEventListener('keydown', onEscape));
 onBeforeUnmount(() => window.removeEventListener('keydown', onEscape));
 
 watch(() => props.isOpen, (newVal) => {
+    if (newVal) showMoreDetails.value = !!(props.transactionToEdit && (props.transactionToEdit.notes || props.transactionToEdit.receipt_url));
     // Fechou sem passar por closeModal (a tela de trás escondeu o modal):
     // entrega o `save` pendente pra ela recarregar.
     if (!newVal) flushPendingSaves();

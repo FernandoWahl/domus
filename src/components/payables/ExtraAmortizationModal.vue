@@ -35,10 +35,8 @@
         </select>
       </div>
       <div v-if="source === 'account'">
-        <label for="am-account" :class="LABEL">Conta</label>
-        <select id="am-account" v-model="accountId" required :class="SELECT">
-          <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.label }}</option>
-        </select>
+        <label :class="LABEL">Conta</label>
+        <AccountPicker :model-value="accountId" :accounts="accounts" @update:model-value="accountId = $event ?? ''" />
       </div>
       <div v-if="source === 'linked'">
         <label for="am-link" :class="LABEL">Lançamento</label>
@@ -66,15 +64,16 @@
 import { ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import AccountPicker from '@/components/financial/AccountPicker.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
 import { formatDateBR } from '@/utils/recurrence';
-import type { Option, PayableCard } from './types';
+import type { AccountOption, PayableCard } from './types';
 
-const props = defineProps<{ card: PayableCard | null; workspaceId: string; accounts: Option[] }>();
+const props = defineProps<{ card: PayableCard | null; workspaceId: string; accounts: AccountOption[] }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
 
 const INPUT = 'h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-900 dark:border-gray-700 dark:text-white';
@@ -143,6 +142,10 @@ const save = async () => {
   const balance = props.card.financing?.balance;
   if (balance != null && amount.value > balance) {
     showError('O valor não pode ser maior que o saldo devedor.');
+    return;
+  }
+  if (source.value === 'account' && !accountId.value) {
+    showError('Escolha a conta de onde o valor sai.');
     return;
   }
   saving.value = true;

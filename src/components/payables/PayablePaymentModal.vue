@@ -28,10 +28,8 @@
       </div>
 
       <div v-if="source === 'account'">
-        <label for="pay-account" :class="LABEL">De qual conta</label>
-        <select id="pay-account" v-model="accountId" required :class="SELECT">
-          <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.label }}</option>
-        </select>
+        <label :class="LABEL">De qual conta</label>
+        <AccountPicker :model-value="accountId" :accounts="accounts" @update:model-value="accountId = $event ?? ''" />
       </div>
 
       <div v-if="source === 'linked'">
@@ -103,6 +101,7 @@
 import { computed, ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import AccountPicker from '@/components/financial/AccountPicker.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import { supabase } from '@/lib/supabase';
@@ -110,12 +109,12 @@ import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
 import { formatDateBR } from '@/utils/recurrence';
 import { computeCharges, hasCharges, suggestedItem } from '@/utils/payables';
-import type { Option, PayableCard } from './types';
+import type { AccountOption, PayableCard } from './types';
 
 type Source = 'account' | 'linked' | 'fgts' | 'external';
 type BreakdownKey = 'amortization' | 'interest' | 'insurance' | 'admin_fee';
 
-const props = defineProps<{ card: PayableCard | null; workspaceId: string; accounts: Option[] }>();
+const props = defineProps<{ card: PayableCard | null; workspaceId: string; accounts: AccountOption[] }>();
 const emit = defineEmits<{ close: []; saved: [] }>();
 
 const INPUT = 'h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-900 dark:border-gray-700 dark:text-white';
@@ -270,7 +269,10 @@ watch(() => props.card, (card) => {
 const save = async () => {
   const item = selectedItem.value;
   if (!props.card || !item || !(principal.value > 0)) return;
-  if (source.value === 'account' && !accountId.value) return;
+  if (source.value === 'account' && !accountId.value) {
+    showError('Escolha a conta de onde o valor sai.');
+    return;
+  }
   if (source.value === 'linked' && !linkedId.value) return;
   // O campo de valor não tem mais o max nativo do input number.
   if (!isFinancing.value && principal.value > item.remaining + 0.005) {

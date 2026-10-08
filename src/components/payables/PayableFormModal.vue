@@ -63,11 +63,8 @@
           </span>
         </label>
         <div v-if="form.inCashflow">
-          <label for="pb-account" :class="LABEL">Conta de onde sai</label>
-          <select id="pb-account" v-model="form.paymentAccountId" required :class="SELECT">
-            <option value="" disabled>Escolha a conta</option>
-            <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.label }}</option>
-          </select>
+          <label :class="LABEL">Conta de onde sai</label>
+          <AccountPicker :model-value="form.paymentAccountId" :accounts="accounts" @update:model-value="form.paymentAccountId = $event ?? ''" />
         </div>
       </div>
 
@@ -241,6 +238,7 @@
 import { computed, ref, watch } from 'vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import Button from '@/components/ui/Button.vue';
+import AccountPicker from '@/components/financial/AccountPicker.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import { supabase } from '@/lib/supabase';
@@ -251,13 +249,13 @@ import {
   CHARGE_TEMPLATES, NO_CHARGES, PAYABLE_KINDS, financingSchedule, indexRateLookup, kindInfo, matchTemplate, splitInstallments,
   type ChargeRule, type IndexRate, type PayableKind,
 } from '@/utils/payables';
-import type { FinancingRow, Option, PayableRow } from './types';
+import type { AccountOption, FinancingRow, Option, PayableRow } from './types';
 
 const props = defineProps<{
   show: boolean;
   payable: PayableRow | null;
   workspaceId: string;
-  accounts: Option[];
+  accounts: AccountOption[];
   categoryOptions: Option[];
   knownCreditors: string[];
 }>();
@@ -417,6 +415,11 @@ const previewInterest = computed(() => fullPreview.value.reduce((s, p) => s + p.
 // ─── Salvar ─────────────────────────────────────────────────────────────────
 const save = async () => {
   if (!form.value.creditor.trim()) return;
+  // O seletor de conta não tem `required` nativo.
+  if (form.value.inCashflow && !form.value.paymentAccountId) {
+    showError('Escolha a conta de onde o valor sai.');
+    return;
+  }
   if (!isFinancing.value && !form.value.items.length) return;
   saving.value = true;
   try {
