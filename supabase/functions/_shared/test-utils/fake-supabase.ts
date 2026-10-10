@@ -39,6 +39,7 @@ export function makeFakeSupabase(tables: Record<string, Row[]>, rpcResponses: Re
       if (v && typeof v === 'object' && '$in' in v) return (v.$in as any[]).includes(row[k])
       if (v && typeof v === 'object' && '$ilike' in v) return ilikeToRegExp(v.$ilike).test(String(row[k] ?? ''))
       if (v && typeof v === 'object' && '$ne' in v) return row[k] !== v.$ne
+      if (v && typeof v === 'object' && '$isnull' in v) return row[k] == null
       return row[k] === v
     })
   }
@@ -115,6 +116,10 @@ export function makeFakeSupabase(tables: Record<string, Row[]>, rpcResponses: Re
       },
       eq(col: string, val: any) {
         filters[col] = val
+        return chain
+      },
+      is(col: string, val: any) {
+        filters[col] = val === null ? { $isnull: true } : val
         return chain
       },
       neq(col: string, val: any) {

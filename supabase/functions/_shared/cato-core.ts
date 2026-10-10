@@ -424,7 +424,7 @@ export function buildToolDefinitions() {
       type: 'function',
       function: {
         name: 'query_transactions',
-        description: 'Busca transações individuais com filtros livres, retorna cada uma com categoria/conta/cartão/tags já resolvidos. Use pra "último gasto" (order_by=date_desc, limit=1), "maior gasto do mês" (start_date/end_date do mês + order_by=amount_desc, limit=1), transações pendentes (done=false), transferências (type=transfer), etc.',
+        description: 'Busca transações individuais com filtros livres, retorna cada uma com id, categoria/conta/cartão/tags já resolvidos e as três datas: date (dia da compra), due_date (vencimento) e created_at (Data de lançamento, com hora). Use pra "último gasto" (order_by=date_desc, limit=1), "maior gasto do mês" (start_date/end_date do mês + order_by=amount_desc, limit=1), transações pendentes (done=false), transferências (type=transfer), etc.',
         parameters: {
           type: 'object',
           properties: {
@@ -551,7 +551,7 @@ export function buildToolDefinitions() {
             value_mode: { type: 'string', enum: ['parcel', 'total'], description: '"parcel" (padrão): amount é o valor de cada parcela. "total": amount é o valor total da compra, dividido em total_count parcelas iguais (resto de centavos na 1ª).' },
             total_count: { type: 'integer', description: 'Quantidade de parcelas, entre 2 e 120.' },
             start_number: { type: 'integer', description: 'Número da 1ª parcela a lançar, se a compra não começa na 1ª (ex: comprovante mostra "Parcela 3 de 12" porque as 2 primeiras já foram pagas fora do Domus). Padrão 1.' },
-            first_date: { type: 'string', description: 'Data (YYYY-MM-DD) da parcela informada em start_number (ou da 1ª, se start_number for 1/omitido) — as seguintes vencem no mesmo dia dos meses seguintes.' },
+            first_date: { type: 'string', description: 'Data (YYYY-MM-DD) da parcela informada em start_number (ou da 1ª, se start_number for 1/omitido) — as seguintes vencem no mesmo dia dos meses seguintes. Se souber a hora da compra, use YYYY-MM-DDTHH:MM:SS (horário de Brasília): a hora vira a Data de lançamento (created_at) dessa 1ª parcela.' },
             merchant_name: { type: 'string', description: 'Nome do ESTABELECIMENTO/vendedor de verdade — NUNCA o nome da maquininha/adquirente (Stone, Cielo, Rede, GetNet, PagSeguro, SumUp etc.).' },
             category_name: { type: 'string', description: 'Categoria da despesa/receita — SEMPRE tente preencher (use list_categories se precisar ver as opções existentes).' },
             account_name: { type: 'string', description: 'Conta bancária — use isso OU credit_card_name, nunca os dois. Use EXATAMENTE o nome mencionado; se não existir, a tool retorna erro, é isso que deve acontecer.' },
@@ -578,6 +578,8 @@ export function buildToolDefinitions() {
             transaction_id: { type: 'string', description: 'id retornado por query_transactions' },
             amount: { type: 'number' },
             date: dateProp,
+            due_date: { type: 'string', description: 'Vencimento no formato YYYY-MM-DD' },
+            created_at: { type: 'string', description: 'Data de lançamento (a hora real da compra), YYYY-MM-DDTHH:MM:SS em horário de Brasília — é a "Data de lançamento" da tela, diferente de date (só o dia).' },
             merchant_name: { type: 'string' },
             category_name: { type: 'string' },
             done: { type: 'boolean' },
@@ -1291,7 +1293,7 @@ export function buildToolExecutors(
         .from('transactions')
         // accounts precisa da FK explícita — accounts.initial_balance_transaction_id
         // aponta de volta pra transactions, criando ambiguidade no embed default.
-        .select('id, merchant_name, amount, type, date, done, installment_number, installment_total, recurrence_id, categories:category_resolved(name), accounts!transactions_account_id_fkey(name), credit_cards(name)')
+        .select('id, merchant_name, amount, type, date, due_date, created_at, done, installment_number, installment_total, recurrence_id, categories:category_resolved(name), accounts!transactions_account_id_fkey(name), credit_cards(name)')
         .eq('workspace_id', workspaceId);
 
       const applied = await applyCommonTransactionFilters(supabase, workspaceId, args, query);
@@ -1320,7 +1322,11 @@ export function buildToolExecutors(
 
       return {
         transactions: (data || []).map((t: any) => ({
+          id: t.id,
           date: t.date,
+          due_date: t.due_date,
+          // Data de lançamento (hora real da compra) — é o created_at.
+          created_at: t.created_at,
           merchant_name: t.merchant_name,
           amount: t.amount,
           type: t.type,
@@ -1587,6 +1593,15 @@ export function buildToolExecutors(
       const parts: string[] = [];
       if (args.amount !== undefined) { changes.amount = args.amount; parts.push(`valor pra R$ ${Number(args.amount).toFixed(2)}`); }
       if (args.date) { changes.date = args.date; parts.push(`data pra ${formatDateTimeBR(args.date)}`); }
+      if (args.due_date) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(args.due_date))) return { error: 'due_date precisa estar no formato YYYY-MM-DD.' };
+        changes.due_date = args.due_date; parts.push(`vencimento pra ${formatDateTimeBR(args.due_date)}`);
+      }
+      if (args.created_at) {
+        const launched = purchaseTimestamps(args.created_at).createdAt;
+        if (!launched) return { error: 'created_at precisa ter data e hora (YYYY-MM-DDTHH:MM:SS, horário de Brasília).' };
+        changes.created_at = launched; parts.push(`data de lançamento pra ${formatDateTimeBR(String(args.created_at))}`);
+      }
       if (args.merchant_name) { changes.merchant_name = args.merchant_name; parts.push(`descrição pra "${args.merchant_name}"`); }
       if (typeof args.done === 'boolean') { changes.done = args.done; parts.push(args.done ? 'marcar como confirmada' : 'marcar como pendente'); }
       if (args.notes !== undefined) { changes.notes = args.notes; }
@@ -2153,7 +2168,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
           tag_ids: payload.tag_ids || [],
           amount: payload.amount,
           value_mode: payload.value_mode,
-          first_date: payload.first_date,
+          // A RPC só entende o dia; a hora (se veio) vai pro created_at da 1ª parcela abaixo.
+          first_date: String(payload.first_date).slice(0, 10),
           start_number: payload.start_number,
           total_count: payload.total_count,
           done: payload.done,
@@ -2165,12 +2181,21 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
 
       // A parcela já efetivada (done) nasce sem vencimento — o trigger só o
       // preenche nas pendentes. As demais já vêm com due_date.
-      const firstTxId = payload.done ? data?.transaction_ids?.[0] : null;
-      if (firstTxId) {
+      const firstTxId = data?.transaction_ids?.[0];
+      if (firstTxId && payload.done) {
         const { error: dueError } = await supabase.from('transactions')
           .update({ due_date: String(payload.first_date).slice(0, 10) })
           .eq('id', firstTxId).eq('workspace_id', workspaceId).is('due_date', null);
         if (dueError) throw new Error(dueError.message);
+      }
+      // Data de lançamento = hora real da compra, só na parcela informada
+      // (a 1ª do lote); as demais ficam com o default now().
+      const launchedAt = purchaseTimestamps(payload.first_date).createdAt;
+      if (firstTxId && launchedAt) {
+        const { error: launchError } = await supabase.from('transactions')
+          .update({ created_at: launchedAt })
+          .eq('id', firstTxId).eq('workspace_id', workspaceId);
+        if (launchError) throw new Error(launchError.message);
       }
 
       const n = payload.total_count - payload.start_number + 1;

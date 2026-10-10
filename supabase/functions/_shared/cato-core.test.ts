@@ -423,6 +423,65 @@ Deno.test('create_installment_purchase repassa first_invoice_month/year quando a
   assertEquals(call?.args.p.first_invoice_year, 2026)
 })
 
+// ---- Data de lançamento (created_at) = hora real da compra: parcelado,
+// edição e leitura. Antes, parcela nascia com created_at = hora do cadastro
+// e nenhuma tool lia nem editava o campo. ----
+
+Deno.test('create_installment_purchase: hora em first_date vira created_at só da 1ª parcela; RPC recebe só o dia', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A })
+  db.transactions.push(
+    { id: 'tx-1', workspace_id: WORKSPACE_A, amount: 84.66, type: 'expense', invoice_id: null, created_at: 'agora', due_date: null } as any,
+    { id: 'tx-2', workspace_id: WORKSPACE_A, amount: 84.65, type: 'expense', invoice_id: null, created_at: 'agora', due_date: null } as any,
+  )
+  const fake = makeFakeSupabase(db, { create_recurrence: () => ({ data: { recurrence_id: 'rec-1', transaction_ids: ['tx-1', 'tx-2'] }, error: null }) })
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A, 'user-a', 'mcp')
+
+  await handlers.create_installment_purchase({
+    type: 'expense', amount: 169.31, value_mode: 'total', total_count: 2, start_number: 1,
+    first_date: '2026-10-09T18:13:00', merchant_name: 'Tiktok Shop', credit_card_id: 'card-a', tag_ids: [], done: true,
+  })
+
+  assertEquals(fake.rpcCalls.find((c) => c.name === 'create_recurrence')?.args.p.first_date, '2026-10-09')
+  const rows = db.transactions as any[]
+  assertEquals(rows.find((t) => t.id === 'tx-1').created_at, '2026-10-09T18:13:00-03:00')
+  assertEquals(rows.find((t) => t.id === 'tx-1').due_date, '2026-10-09')
+  assertEquals(rows.find((t) => t.id === 'tx-2').created_at, 'agora') // demais parcelas intactas
+})
+
+Deno.test('create_installment_purchase: só dia em first_date não mexe no created_at', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A })
+  db.transactions.push({ id: 'tx-1', workspace_id: WORKSPACE_A, amount: 10, type: 'expense', invoice_id: null, created_at: 'agora' } as any)
+  const fake = makeFakeSupabase(db, { create_recurrence: () => ({ data: { recurrence_id: 'rec-1', transaction_ids: ['tx-1'] }, error: null }) })
+  const handlers = buildCommitHandlers(fake, WORKSPACE_A, 'user-a', 'mcp')
+
+  await handlers.create_installment_purchase({
+    type: 'expense', amount: 10, value_mode: 'parcel', total_count: 2, start_number: 1,
+    first_date: '2026-10-09', merchant_name: 'Loja', credit_card_id: 'card-a', tag_ids: [], done: false,
+  })
+
+  assertEquals((db.transactions as any[]).find((t) => t.id === 'tx-1').created_at, 'agora')
+})
+
+Deno.test('propose_update_transaction: created_at (com hora) e due_date entram nas mudanças', async () => {
+  const db = seedDb()
+  db.transactions.push({ id: 'tx-a', workspace_id: WORKSPACE_A, merchant_name: 'Lojas Renner', amount: 59.94, date: '2026-10-09T00:00:00+00:00', type: 'expense', invoice_id: null } as any)
+  const executors = buildToolExecutors(makeFakeSupabase(db), WORKSPACE_A, null)
+
+  const result = await executors.propose_update_transaction({ transaction_id: 'tx-a', created_at: '2026-10-09T19:02:00', due_date: '2026-10-09' })
+  assertEquals(result.payload.changes, { due_date: '2026-10-09', created_at: '2026-10-09T19:02:00-03:00' })
+})
+
+Deno.test('propose_update_transaction: created_at só com dia ou due_date mal formatado dão erro', async () => {
+  const db = seedDb()
+  db.transactions.push({ id: 'tx-a', workspace_id: WORKSPACE_A, merchant_name: 'X', amount: 1, date: '2026-10-09T00:00:00+00:00', type: 'expense', invoice_id: null } as any)
+  const executors = buildToolExecutors(makeFakeSupabase(db), WORKSPACE_A, null)
+
+  assertEquals(typeof (await executors.propose_update_transaction({ transaction_id: 'tx-a', created_at: '2026-10-09' })).error, 'string')
+  assertEquals(typeof (await executors.propose_update_transaction({ transaction_id: 'tx-a', due_date: '09/10/2026' })).error, 'string')
+})
+
 // ---- Fatura mostrada/confirmada antes de lançar (achado real: 2 parcelas
 // caindo na mesma fatura por causa de âncora perto da borda do fechamento) ----
 
