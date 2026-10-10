@@ -59,7 +59,7 @@
             <Button v-role="requires" variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete')">Excluir</Button>
           </div>
         </div>
-        <Button variant="outline" size="sm" icon="cancel" class="w-full sm:hidden" :on-click="() => $emit('close')">Fechar</Button>
+        <Button variant="outline" size="sm" icon="cancel" class="w-full" :on-click="() => $emit('close')">Fechar</Button>
       </div>
     </template>
   </BaseModal>
