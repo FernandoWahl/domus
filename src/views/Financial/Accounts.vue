@@ -120,11 +120,11 @@
           </div>
           <div class="sm:flex sm:justify-between">
             <dt class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Entrou</dt>
-            <dd class="text-green-600 dark:text-green-400">+ {{ formatCurrency(totalInflow) }}</dd>
+            <dd class="text-green-600 dark:text-green-400">{{ isBalanceRevealed('total') ? `+ ${formatCurrency(totalInflow)}` : '••••' }}</dd>
           </div>
           <div class="sm:flex sm:justify-between">
             <dt class="text-xs text-gray-500 dark:text-gray-400 sm:text-sm">Saiu</dt>
-            <dd class="text-red-500 dark:text-red-400">− {{ formatCurrency(totalOutflow) }}</dd>
+            <dd class="text-red-500 dark:text-red-400">{{ isBalanceRevealed('total') ? `− ${formatCurrency(totalOutflow)}` : '••••' }}</dd>
           </div>
         </dl>
 
@@ -181,8 +181,8 @@
             </p>
           </div>
 
-          <span class="hidden text-right text-sm tabular-nums text-green-600 dark:text-green-400 md:block">{{ accountInflow(account.id) ? `+ ${formatCurrency(accountInflow(account.id))}` : '—' }}</span>
-          <span class="hidden text-right text-sm tabular-nums text-red-500 dark:text-red-400 md:block">{{ accountOutflow(account.id) ? `− ${formatCurrency(accountOutflow(account.id))}` : '—' }}</span>
+          <span class="hidden text-right text-sm tabular-nums text-green-600 dark:text-green-400 md:block">{{ accountInflow(account.id) ? (isBalanceRevealed(account.id) ? `+ ${formatCurrency(accountInflow(account.id))}` : '••••') : '—' }}</span>
+          <span class="hidden text-right text-sm tabular-nums text-red-500 dark:text-red-400 md:block">{{ accountOutflow(account.id) ? (isBalanceRevealed(account.id) ? `− ${formatCurrency(accountOutflow(account.id))}` : '••••') : '—' }}</span>
 
           <span class="flex flex-col items-end">
             <span class="flex items-center gap-1">
@@ -517,7 +517,7 @@
             <div class="border-b border-gray-100 dark:border-gray-800 p-3">
               <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Saldo Inicial</p>
               <p class="text-base font-bold text-gray-900 dark:text-white">
-                 {{ formatCurrency(
+                 {{ !isBalanceRevealed(viewModal.account.id) ? '••••••' : formatCurrency(
                     getMonthlyData(viewModal.account.id).saldo_atual - (
                       getMonthlyData(viewModal.account.id).receitas +
                       getMonthlyData(viewModal.account.id).transf_creditadas -
@@ -530,13 +530,13 @@
             <div class="border-r border-gray-100 dark:border-gray-800 p-3">
               <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Receitas (Mês)</p>
               <p class="text-sm font-semibold text-green-500">
-                {{ formatCurrency(getMonthlyData(viewModal.account.id).receitas) }}
+                {{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(getMonthlyData(viewModal.account.id).receitas) : '••••••' }}
               </p>
             </div>
             <div class="p-3">
               <p class="text-xs text-gray-500 dark:text-gray-400 mb-0.5">Despesas (Mês)</p>
               <p class="text-sm font-semibold text-red-500">
-                {{ formatCurrency(getMonthlyData(viewModal.account.id).despesas) }}
+                {{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(getMonthlyData(viewModal.account.id).despesas) : '••••••' }}
               </p>
             </div>
           </div>
@@ -545,7 +545,7 @@
           <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
             <div v-if="viewModal.account.type === 'checking' && viewModal.account.id" class="flex justify-between items-center px-3 py-2.5">
               <span class="text-sm text-gray-500 dark:text-gray-400">Limite Cheque Especial</span>
-              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ formatCurrency(viewModal.account.overdraft_limit) }}</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white">{{ isBalanceRevealed(viewModal.account.id) ? formatCurrency(viewModal.account.overdraft_limit) : '••••••' }}</span>
             </div>
 
              <div class="flex justify-between items-center px-3 py-2.5">
