@@ -386,6 +386,7 @@ import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useAuth } from '@/composables/useAuth';
 import { useToast } from '@/composables/useToast';
+import { formatDateBR } from '@/utils/recurrence';
 
 const router = useRouter();
 const route = useRoute();
@@ -542,7 +543,7 @@ const filteredSubscriptions = computed(() => {
   return filtered;
 });
 
-const flatpickrConfig = {
+const flatpickrConfig = computed(() => ({
   dateFormat: 'd/m/Y',
   altInput: false,
   wrap: false,
@@ -550,10 +551,12 @@ const flatpickrConfig = {
   position: 'auto' as const,
   allowInput: true,
   locale: Portuguese,
-  minDate: 'today',
+  // Só trava datas passadas ao criar: na edição o vencimento atual pode já
+  // ter passado e o flatpickr o descartaria (campo vazio).
+  minDate: modal.value.isEdit ? undefined : 'today',
   // Sem isso o flatpickr usa o <input type="date"> nativo no celular.
   disableMobile: true,
-};
+}));
 
 const applyDateMask = (event: Event) => {
   const input = event.target as HTMLInputElement;
@@ -647,9 +650,15 @@ const formatCurrency = (value: number) => {
   }).format(value || 0);
 };
 
-const formatDate = (dateString: string) => {
-  const date = new Date(dateString);
-  return date.toLocaleDateString('pt-BR');
+// Coluna date ("2026-11-11") não tem fuso: new Date() a lê como meia-noite UTC
+// e no horário de Brasília cai no dia anterior — formatar pela string.
+const formatDate = (dateString: string) => formatDateBR(dateString);
+
+// "11/11/2026" (campo do formulário) → "2026-11-11" (banco); null se incompleta.
+const brDateToIso = (br: string): string | null => {
+  const [day, month, year] = String(br ?? '').split('/');
+  if (!day || !month || !year || year.length !== 4) return null;
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 };
 
 const getFrequencyLabel = (frequency: string) => {
@@ -690,7 +699,8 @@ const openEditModal = (subscription: any) => {
       frequency: subscription.frequency,
       day_of_month: subscription.day_of_month ?? null,
       start_date: subscription.start_date ?? '',
-      next_due_date: subscription.next_due_date,
+      // O flat-pickr trabalha em d/m/Y; o banco devolve ISO e ele não lê.
+      next_due_date: formatDateBR(subscription.next_due_date),
       account_id: subscription.account_id,
       credit_card_id: subscription.credit_card_id,
       category_id: subscription.category_id,
@@ -750,46 +760,31 @@ const saveSubscription = async () => {
 
   modal.value.loading = true;
   try {
+    const formData: any = { ...modal.value.form };
+
+    // Datas vazias saem do payload; o vencimento volta de d/m/Y pro ISO do banco.
+    if (!formData.next_due_date) {
+      delete formData.next_due_date;
+    } else {
+      const iso = brDateToIso(formData.next_due_date);
+      if (!iso) throw new Error('Informe o próximo vencimento no formato dd/mm/aaaa.');
+      formData.next_due_date = iso;
+      // Mensal: o dia do vencimento é o day_of_month.
+      formData.day_of_month = formData.frequency === 'monthly' ? Number(iso.slice(8, 10)) : null;
+    }
+    if (!formData.start_date) delete formData.start_date;
+
     if (modal.value.isEdit) {
       const { error } = await supabase
         .from('subscriptions')
-        .update(modal.value.form)
+        .update(formData)
         .eq('id', modal.value.subscriptionId);
 
       if (error) throw error;
     } else {
-      const formData: any = { ...modal.value.form };
-
-      // Remover campos de data vazios
-      if (!formData.next_due_date || formData.next_due_date === '') {
-        delete formData.next_due_date;
-      } else {
-        // Converter data do formato brasileiro para ISO
-        const [day, month, year] = formData.next_due_date.split('/');
-        if (day && month && year) {
-          formData.next_due_date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-          
-          // Se frequência for mensal, definir day_of_month baseado na data
-          if (formData.frequency === 'monthly') {
-            formData.day_of_month = parseInt(day);
-          } else {
-            formData.day_of_month = null;
-          }
-        }
-      }
-      
-      if (!formData.start_date || formData.start_date === '') {
-        delete formData.start_date;
-      }
-      
-      const dataToInsert = {
-        ...formData,
-        workspace_id: currentWorkspace.value.id
-      };
-      
       const { error } = await supabase
         .from('subscriptions')
-        .insert(dataToInsert);
+        .insert({ ...formData, workspace_id: currentWorkspace.value.id });
 
       if (error) throw error;
     }
