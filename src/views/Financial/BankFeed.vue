@@ -86,16 +86,28 @@
       />
 
       <div v-else class="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800">
-        <label v-if="selectable" class="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200">
-          <input
-            type="checkbox"
-            class="size-4 shrink-0 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800"
-            :checked="allSelected"
-            :indeterminate.prop="selected.size > 0 && !allSelected"
-            @change="toggleAll"
-          />
-          {{ allSelected ? 'Desmarcar todos' : `Selecionar todos (${entries.length})` }}
-        </label>
+        <div v-if="selectable" class="flex items-center gap-3 px-4 py-2.5">
+          <label class="flex flex-1 cursor-pointer items-center gap-3 text-sm font-medium text-gray-700 dark:text-gray-200">
+            <input
+              type="checkbox"
+              class="size-4 shrink-0 rounded border-gray-300 text-brand-500 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800"
+              :checked="allSelected"
+              :indeterminate.prop="selected.size > 0 && !allSelected"
+              @change="toggleAll"
+            />
+            {{ allSelected ? 'Desmarcar todos' : `Selecionar todos (${entries.length})` }}
+          </label>
+          <button
+            v-if="canIgnoreAll"
+            v-role="'finance'"
+            type="button"
+            class="h-9 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5"
+            :disabled="bulkBusy"
+            @click="ignoreAll"
+          >
+            Ignorar todos
+          </button>
+        </div>
         <template v-for="group in groups" :key="group.day">
           <div class="flex items-center gap-3 bg-gray-50 px-4 py-2 text-xs font-semibold text-gray-500 dark:bg-white/[0.03] dark:text-gray-400">
             <input
@@ -377,6 +389,25 @@ const runBulk = async (action: 'import_suggested' | 'ignore') => {
     const r = await bulkEntries([...selected.value], action);
     const verb = action === 'ignore' ? 'ignorado(s)' : 'importado(s)';
     success('Pronto', `${r.done} ${verb}${r.skipped ? ` · ${r.skipped} pulado(s) — abra pra decidir` : ''}.`);
+    await reload();
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível concluir.');
+  } finally {
+    bulkBusy.value = false;
+  }
+};
+
+const canIgnoreAll = computed(() => ['pending', 'duplicates'].includes(filter.value) && entries.value.length > 0);
+
+// Ignora tudo que a lista mostra (respeita filtro e conta). Reversível em "Ignorados".
+const ignoreAll = async () => {
+  const ids = entries.value.map((e) => e.id);
+  if (!ids.length) return;
+  if (!window.confirm(`Ignorar ${ids.length} lançamento(s)? Dá pra desfazer em "Ignorados".`)) return;
+  bulkBusy.value = true;
+  try {
+    const r = await bulkEntries(ids, 'ignore');
+    success('Pronto', `${r.done} ignorado(s)${r.skipped ? ` · ${r.skipped} pulado(s)` : ''}.`);
     await reload();
   } catch (err: unknown) {
     notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível concluir.');
