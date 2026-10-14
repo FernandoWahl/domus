@@ -482,6 +482,16 @@ Deno.test('propose_update_transaction: created_at só com dia ou due_date mal fo
   assertEquals(typeof (await executors.propose_update_transaction({ transaction_id: 'tx-a', due_date: '09/10/2026' })).error, 'string')
 })
 
+Deno.test('propose_create_subscription: mensal grava day_of_month do vencimento; anual/semanal não', async () => {
+  const db = seedDb()
+  db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão Mercado Pago', archived: false } as any)
+  const executors = buildToolExecutors(makeFakeSupabase(db), WORKSPACE_A, null)
+  const base = { name: 'Claude', amount: 113.85, next_due_date: '2026-11-11', credit_card_name: 'Mercado Pago' }
+
+  assertEquals((await executors.propose_create_subscription({ ...base, frequency: 'monthly' })).payload.day_of_month, 11)
+  assertEquals((await executors.propose_create_subscription({ ...base, frequency: 'yearly' })).payload.day_of_month, null)
+})
+
 // ---- Fatura mostrada/confirmada antes de lançar (achado real: 2 parcelas
 // caindo na mesma fatura por causa de âncora perto da borda do fechamento) ----
 

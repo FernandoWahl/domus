@@ -1807,7 +1807,10 @@ export function buildToolExecutors(
         requires_confirmation: true,
         action: 'create_subscription',
         summary,
-        payload: { workspace_id: workspaceId, name: args.name, amount: args.amount, frequency: args.frequency, next_due_date: args.next_due_date, start_date: args.next_due_date, account_id, credit_card_id, category_id, active: true },
+        payload: { workspace_id: workspaceId, name: args.name, amount: args.amount, frequency: args.frequency, next_due_date: args.next_due_date, start_date: args.next_due_date,
+          // Igual à tela de Assinaturas: mensal guarda o dia do vencimento.
+          day_of_month: args.frequency === 'monthly' ? Number(String(args.next_due_date).slice(8, 10)) || null : null,
+          account_id, credit_card_id, category_id, active: true },
         card: {
           title: 'Nova assinatura',
           items: [
