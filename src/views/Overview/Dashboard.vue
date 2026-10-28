@@ -75,7 +75,7 @@
           <span class="flex-1"></span>
           <router-link to="/calendar" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400">Calendário</router-link>
         </div>
-        <div v-if="agendaDays.length > 0" class="flex flex-col">
+        <div v-if="agendaDays.length > 0" class="flex max-h-[32rem] flex-col overflow-y-auto">
           <div
             v-for="group in agendaDays"
             :key="group.key"
@@ -103,9 +103,6 @@
             </div>
             <span class="hidden pt-0.5 text-right text-xs tabular-nums text-gray-400 dark:text-gray-500 sm:block">{{ group.balanceText }}</span>
           </div>
-          <p v-if="agendaHiddenCount > 0" class="pt-2 text-xs text-gray-400 dark:text-gray-500">
-            + {{ agendaHiddenCount }} {{ agendaHiddenCount === 1 ? 'lançamento' : 'lançamentos' }} até o fim do mês
-          </p>
         </div>
         <p v-else class="py-4 text-sm text-gray-500 dark:text-gray-400">{{ agendaEmptyText }}</p>
       </section>
@@ -225,6 +222,7 @@ import { storeToRefs } from 'pinia';
 import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
 import { buildProjection, buildFlowSeries, dayKeysBetween, balanceEffect, type BalanceEvent, type FlowEvent } from '@/utils/dashboardProjection';
 import { loadCashflowPayables, type CashflowPayable } from '@/composables/usePayablesCashflow';
+import { projectFixedOccurrences, type FixedRecurrenceRow, type ProjectedOccurrence } from '@/utils/fixedRecurrenceProjection';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
 import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices } from '@/utils/chartTheme';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
@@ -442,8 +440,6 @@ const balanceChartOptions = computed(() => {
 });
 
 // ─── Próximos dias ──────────────────────────────────────────────────────────
-const AGENDA_LIMIT = 12;
-
 const agendaTitle = computed(() => {
   if (projection.value.mode === 'past') return 'Não efetivadas no mês';
   if (projection.value.mode === 'future') return 'Previstos no mês';
@@ -459,12 +455,10 @@ const sortedAgenda = computed(() =>
   [...agendaItems.value].sort((a, b) => (a.overdue === b.overdue ? a.day.localeCompare(b.day) : a.overdue ? -1 : 1))
 );
 
-const agendaHiddenCount = computed(() => Math.max(0, sortedAgenda.value.length - AGENDA_LIMIT));
-
 const agendaDays = computed(() => {
   const groups: { key: string; label: string; overdue: boolean; balanceText: string; items: AgendaItem[] }[] = [];
   const p = projection.value;
-  sortedAgenda.value.slice(0, AGENDA_LIMIT).forEach((item) => {
+  sortedAgenda.value.forEach((item) => {
     const key = item.overdue ? 'overdue' : item.day;
     let group = groups.find((g) => g.key === key);
     if (!group) {
@@ -559,6 +553,17 @@ const payableAgendaItem = (p: CashflowPayable, overdue: boolean, accountNames: R
   to: '/transactions/payables',
 });
 
+// Ocorrência de recorrência fixa que o cron ainda não gerou (só previsão).
+const projectedAgendaItem = (o: ProjectedOccurrence, accountNames: Record<string, string>): AgendaItem => ({
+  key: `rec-${o.key}`,
+  day: o.day,
+  overdue: false,
+  name: o.name,
+  meta: ['fixa · prevista', accountNames[o.accountId]].filter(Boolean).join(' · '),
+  effect: o.type === 'income' ? o.amount : -o.amount,
+  to: `/transactions/series/${o.recurrenceId}`,
+});
+
 const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color)';
 
 const loadGoals = async (workspaceId: string) => {
@@ -629,7 +634,7 @@ const fetchAll = async () => {
 
   loading.value = true;
   try {
-    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows, eventOccurrences, payablesAll] = await Promise.all([
+    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows, eventOccurrences, payablesAll, recurrencesRes] = await Promise.all([
       supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevDate.getFullYear(), prevDate.getMonth()), p_workspace_id: workspaceId }),
       supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).gte('date', range.start).lte('date', range.end),
@@ -655,8 +660,12 @@ const fetchAll = async () => {
         console.error('Erro ao carregar a pagar no resumo:', err);
         return [] as Awaited<ReturnType<typeof loadCashflowPayables>>;
       }),
+      // Recorrências fixas: o cron só gera a próxima ocorrência a ≤ 1 mês de hoje,
+      // então meses mais à frente não têm o salário/conta fixa como transação ainda.
+      supabase.from('recurrences').select('id, type, merchant_name, amount, anchor_date, next_number, account_id, category_id')
+        .eq('workspace_id', workspaceId).eq('kind', 'fixed').eq('active', true).is('ended_at', null).not('account_id', 'is', null),
     ]);
-    for (const res of [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes]) {
+    for (const res of [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, recurrencesRes]) {
       if (res.error) throw res.error;
     }
 
@@ -679,12 +688,18 @@ const fetchAll = async () => {
     const prevRows = (prevBalancesRes.data || []).filter((r: any) => included.has(r.account_id));
     // A pagar no fluxo entra como fatura: só nas contas que contam no saldo.
     const cashflowPayables = payablesAll.filter((p) => included.has(p.accountId));
+    // Ocorrências fixas ainda não geradas: as de antes do mês pesam no saldo
+    // inicial (só no mês futuro), as do mês entram na curva, na agenda e nos totais.
+    const virtualAll = projectFixedOccurrences((recurrencesRes.data || []) as FixedRecurrenceRow[], end).filter((o) => included.has(o.accountId));
+    const virtualEffect = (o: ProjectedOccurrence) => (o.type === 'income' ? o.amount : -o.amount);
+    const virtualBeforeMonth = virtualAll.filter((o) => o.day < start).reduce((s, o) => s + virtualEffect(o), 0);
+    const virtualInMonth = virtualAll.filter((o) => o.day >= start);
     const invoicesBeforeMonth = unpaid
       .filter((inv: any) => String(inv.due_date).slice(0, 10) < start)
       .reduce((s: number, inv: any) => s + Number(inv.total_amount), 0)
       + cashflowPayables.filter((p) => p.day < start).reduce((s, p) => s + p.remaining, 0);
     baseBalance.value = isFuture
-      ? prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_previsto) || 0), 0) - invoicesBeforeMonth
+      ? prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_previsto) || 0), 0) - invoicesBeforeMonth + virtualBeforeMonth
       : prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_atual) || 0), 0);
 
     const monthTx = monthTxRes.data || [];
@@ -697,6 +712,7 @@ const fetchAll = async () => {
       ...accountTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), effect: balanceEffect(tx.type, tx.amount, tx.fees), done: !!tx.done })),
       ...monthInvoices.map((inv: any) => ({ day: String(inv.due_date).slice(0, 10), effect: -Number(inv.total_amount), done: false })),
       ...cashflowPayables.filter((p) => p.day >= start && p.day <= end).map((p) => ({ day: p.day, effect: -p.remaining, done: false })),
+      ...virtualInMonth.map((o) => ({ day: o.day, effect: virtualEffect(o), done: false })),
     ];
 
     // Atrasadas de meses anteriores (contas + faturas vencidas) só pesam no mês corrente.
@@ -716,11 +732,13 @@ const fetchAll = async () => {
       monthInvoices.filter((inv: any) => String(inv.due_date).slice(0, 10) >= today).forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
       cashflowPayables.filter((p) => p.day < today).forEach((p) => agenda.push(payableAgendaItem(p, true, accountNames)));
       cashflowPayables.filter((p) => p.day >= today).forEach((p) => agenda.push(payableAgendaItem(p, false, accountNames)));
+      virtualInMonth.filter((o) => o.day >= today).forEach((o) => agenda.push(projectedAgendaItem(o, accountNames)));
       eventOccurrences.filter((o) => !o.transaction_id && o.occurrence_day >= today).forEach((o) => agenda.push(eventAgendaItem(o)));
     } else if (isFuture) {
       accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, false, accountNames)));
       monthInvoices.forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
       cashflowPayables.filter((p) => p.day >= start).forEach((p) => agenda.push(payableAgendaItem(p, false, accountNames)));
+      virtualInMonth.forEach((o) => agenda.push(projectedAgendaItem(o, accountNames)));
       eventOccurrences.filter((o) => !o.transaction_id).forEach((o) => agenda.push(eventAgendaItem(o)));
     } else {
       accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, true, accountNames)));
@@ -749,10 +767,16 @@ const fetchAll = async () => {
       },
       { income: 0, expense: 0 },
     );
-    flowEvents.value = monthTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), ...txFlow(tx) }));
+    // Ocorrências fixas ainda não geradas também contam no mês (receita/despesa prevista).
+    const virtualFlows: FlowEvent[] = virtualInMonth.map((o) => ({
+      day: o.day,
+      income: o.type === 'income' ? o.amount : 0,
+      expense: o.type === 'expense' ? o.amount : 0,
+    }));
+    flowEvents.value = [...monthTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), ...txFlow(tx) })), ...virtualFlows];
     const current = flows(monthTx);
-    monthIncome.value = current.income;
-    monthExpense.value = current.expense;
+    monthIncome.value = current.income + virtualFlows.reduce((s, f) => s + f.income, 0);
+    monthExpense.value = current.expense + virtualFlows.reduce((s, f) => s + f.expense, 0);
     const previous = flows(prevTxRes.data || []);
     previousResult.value = previous.income - previous.expense;
 
@@ -762,6 +786,18 @@ const fetchAll = async () => {
       const id = tx.category_id || 'sem-categoria';
       if (!totals[id]) totals[id] = { id, name: tx.categories?.name || 'Sem categoria', color: tx.categories?.color || OTHER_COLOR, value: 0 };
       totals[id].value += Math.abs(Number(tx.amount) || 0) + Math.abs(Number(tx.fees) || 0);
+    });
+    const virtualCategoryIds = [...new Set(virtualInMonth.filter((o) => o.type === 'expense' && o.categoryId).map((o) => o.categoryId as string))];
+    const virtualCategories: Record<string, { name: string; color: string | null }> = {};
+    if (virtualCategoryIds.length) {
+      const { data: catRows } = await supabase.from('categories_resolved').select('id, name, color').in('id', virtualCategoryIds);
+      (catRows || []).forEach((c: any) => { virtualCategories[c.id] = { name: c.name, color: c.color }; });
+    }
+    virtualInMonth.filter((o) => o.type === 'expense').forEach((o) => {
+      const id = o.categoryId || 'sem-categoria';
+      const cat = o.categoryId ? virtualCategories[o.categoryId] : undefined;
+      if (!totals[id]) totals[id] = { id, name: cat?.name || 'Sem categoria', color: cat?.color || OTHER_COLOR, value: 0 };
+      totals[id].value += o.amount;
     });
     categoryTotals.value = Object.values(totals).filter((c) => c.value > 0);
 
