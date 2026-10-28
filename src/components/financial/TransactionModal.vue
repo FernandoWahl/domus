@@ -660,6 +660,7 @@ const handleAiFill = async () => {
 // Regras de categorização: na criação, a descrição digitada pré-preenche
 // categoria (se vazia ou vinda de regra) e soma as tags da regra.
 let ruleCategoryApplied: string | null = null;
+let keepCategoryOnTypeChange = false;
 const { ruleMatch, reset: resetRuleMatch } = useRulePrefill(
     () => (props.isOpen && !isEditing.value && currentWorkspace.value && (form.value.type === 'income' || form.value.type === 'expense'))
         ? {
@@ -1380,6 +1381,11 @@ watch(() => props.isOpen, (newVal) => {
         if (props.transactionToEdit) {
             const tx = props.transactionToEdit;
 
+            // Carregar a transação pode trocar o tipo do form (ex.: último
+            // modal foi despesa, esta é receita) — o watch de type não pode
+            // zerar a categoria que acabou de ser carregada.
+            if (tx.type !== form.value.type) keepCategoryOnTypeChange = true;
+
             form.value = {
                 type: tx.type,
                 amount: Math.abs(tx.amount),
@@ -1470,7 +1476,8 @@ watch(() => props.isOpen, (newVal) => {
 });
 
 watch(() => form.value.type, (newType) => {
-    form.value.category_id = '';
+    if (keepCategoryOnTypeChange) keepCategoryOnTypeChange = false;
+    else form.value.category_id = '';
 
     // Switch Payment Method if invalid
     if (newType === 'income' && paymentMethod.value === 'credit_card') {

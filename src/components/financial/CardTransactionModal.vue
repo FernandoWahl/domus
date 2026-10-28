@@ -842,6 +842,7 @@ const applyDefaultCard = () => {
 // Regras de categorização: na criação, a descrição pré-preenche categoria
 // (se vazia ou vinda de regra) e soma as tags da regra.
 let ruleCategoryApplied: string | null = null;
+let keepCategoryOnTypeChange = false;
 const { ruleMatch, reset: resetRuleMatch } = useRulePrefill(
     () => (props.isOpen && !isEditing.value && currentWorkspace.value)
         ? {
@@ -1503,6 +1504,10 @@ watch(() => props.isOpen, (newVal) => {
         if (props.transactionToEdit) {
             const tx = props.transactionToEdit;
 
+            // Carregar a transação pode trocar o tipo do form — o watch de
+            // type não pode sobrescrever a categoria que acabou de ser carregada.
+            if (tx.type !== form.value.type) keepCategoryOnTypeChange = true;
+
             form.value = {
                 type: tx.type,
                 amount: Math.abs(tx.amount),
@@ -1541,6 +1546,10 @@ watch(() => props.isOpen, (newVal) => {
 });
 
 watch(() => form.value.type, () => {
+    if (keepCategoryOnTypeChange) {
+        keepCategoryOnTypeChange = false;
+        return;
+    }
     // Estorno tem categoria global dedicada ("Estorno", income) — pré-seleciona
     // como default (usuário ainda pode trocar), evita ter que caçar na lista.
     const estornoCategory = form.value.type !== 'expense'
