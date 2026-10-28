@@ -224,7 +224,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
 import { buildProjection, buildFlowSeries, dayKeysBetween, balanceEffect, type BalanceEvent, type FlowEvent } from '@/utils/dashboardProjection';
-import { loadCashflowPayables } from '@/composables/usePayablesCashflow';
+import { loadCashflowPayables, type CashflowPayable } from '@/composables/usePayablesCashflow';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
 import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices } from '@/utils/chartTheme';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
@@ -548,6 +548,17 @@ const invoiceAgendaItem = (inv: any, overdue: boolean): AgendaItem => {
   };
 };
 
+// Parcela de dívida (A pagar) que entra no fluxo: mesma lista da curva de saldo.
+const payableAgendaItem = (p: CashflowPayable, overdue: boolean, accountNames: Record<string, string>): AgendaItem => ({
+  key: `pay-${p.id}`,
+  day: p.day,
+  overdue,
+  name: p.name,
+  meta: [overdue ? `venceu ${dayMonth(p.day)}` : 'a pagar', accountNames[p.accountId]].filter(Boolean).join(' · '),
+  effect: -p.remaining,
+  to: '/transactions/payables',
+});
+
 const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color)';
 
 const loadGoals = async (workspaceId: string) => {
@@ -703,14 +714,18 @@ const fetchAll = async () => {
         .filter((tx: any) => !tx.done && tx.type !== 'transfer' && effectiveDayKey(tx.date) >= today)
         .forEach((tx: any) => agenda.push(txAgendaItem(tx, false, accountNames)));
       monthInvoices.filter((inv: any) => String(inv.due_date).slice(0, 10) >= today).forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
+      cashflowPayables.filter((p) => p.day < today).forEach((p) => agenda.push(payableAgendaItem(p, true, accountNames)));
+      cashflowPayables.filter((p) => p.day >= today).forEach((p) => agenda.push(payableAgendaItem(p, false, accountNames)));
       eventOccurrences.filter((o) => !o.transaction_id && o.occurrence_day >= today).forEach((o) => agenda.push(eventAgendaItem(o)));
     } else if (isFuture) {
       accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, false, accountNames)));
       monthInvoices.forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, false)));
+      cashflowPayables.filter((p) => p.day >= start).forEach((p) => agenda.push(payableAgendaItem(p, false, accountNames)));
       eventOccurrences.filter((o) => !o.transaction_id).forEach((o) => agenda.push(eventAgendaItem(o)));
     } else {
       accountTx.filter((tx: any) => !tx.done && tx.type !== 'transfer').forEach((tx: any) => agenda.push(txAgendaItem(tx, true, accountNames)));
       monthInvoices.forEach((inv: any) => agenda.push(invoiceAgendaItem(inv, true)));
+      cashflowPayables.filter((p) => p.day >= start).forEach((p) => agenda.push(payableAgendaItem(p, true, accountNames)));
     }
     agendaItems.value = agenda;
 
