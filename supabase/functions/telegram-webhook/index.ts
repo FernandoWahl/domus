@@ -7,6 +7,7 @@ import { isContinuation, labelSpeaker, withReplyContext } from "../_shared/teleg
 import { ensureConversation } from "../_shared/telegram-conversation.ts"
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
+import { splitForTelegram } from "../_shared/telegram-digest.ts"
 import { audioFormatFromMime, MAX_VOICE_SECONDS, transcribeAudio } from "../_shared/audio-transcription.ts"
 import decodeJpeg from "https://esm.sh/@jsquash/jpeg@1.4.0/decode"
 import encodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/encode"
@@ -671,7 +672,8 @@ serve(async (req) => {
             { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
           ])
         }
-        await sendTelegramMessage(chatId, resultText)
+        // O Telegram recusa mensagem > 4096 caracteres (o /resumo da agenda do mês passa fácil).
+        for (const chunk of splitForTelegram(resultText)) await sendTelegramMessage(chatId, chunk)
         return new Response('ok')
       }
     }

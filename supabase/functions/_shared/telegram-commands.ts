@@ -1,5 +1,6 @@
 import { buildToolExecutors } from './cato-core.ts'
 import { unitLabel } from './units.ts'
+import { formatMonthSummary, loadMonthSummary, parseMonthArg, todayInBrasilia } from './telegram-month-summary.ts'
 
 // Comandos fixos do Telegram — respondem na hora, sem passar pelo Cato/IA
 // (nenhuma chamada à OpenRouter, funciona mesmo sem chave configurada).
@@ -41,6 +42,7 @@ export const HELP_TEXT = [
   '📋 <b>Comandos disponíveis</b>',
   '<i>Não usam IA — respondem na hora</i>',
   DIVIDER,
+  '📊 <code>/resumo [mês]</code> — saldo, previsão e agenda do mês (como na Home)',
   '💰 <code>/saldo</code> — saldo de cada conta + total',
   '💳 <code>/fatura [cartão]</code> — fatura atual/próxima',
   '🧾 <code>/extrato [N]</code> — últimas N transações (padrão 10)',
@@ -74,6 +76,7 @@ export interface CommandInfo {
 }
 
 export const COMMAND_CATALOG: CommandInfo[] = [
+  { command: 'resumo', emoji: '📊', description: 'Saldo, previsão e agenda do mês (como na Home)', usage: '[mês]', requiresArgs: false },
   { command: 'saldo', emoji: '💰', description: 'Saldo de cada conta + total', usage: null, requiresArgs: false },
   { command: 'fatura', emoji: '💳', description: 'Fatura atual/próxima', usage: '[cartão]', requiresArgs: false },
   { command: 'extrato', emoji: '🧾', description: 'Últimas transações (padrão 10)', usage: '[N]', requiresArgs: false },
@@ -106,6 +109,15 @@ export const telegramHtmlToMarkdown = (html: string): string =>
 export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<string>> = {
   ajuda: async () => HELP_TEXT,
   help: async () => HELP_TEXT,
+
+  resumo: async ({ supabase, workspaceId, argsText }) => {
+    const today = todayInBrasilia()
+    const month = parseMonthArg(argsText, today)
+    if (!month) {
+      return '📊 Uso: <code>/resumo [mês]</code>. Ex: <code>/resumo</code>, <code>/resumo proximo</code>, <code>/resumo novembro</code>, <code>/resumo 11/2026</code>'
+    }
+    return formatMonthSummary(await loadMonthSummary(supabase, workspaceId, month.year, month.monthIndex, today))
+  },
 
   saldo: async ({ supabase, workspaceId }) => {
     const executors = buildToolExecutors(supabase, workspaceId, null)
