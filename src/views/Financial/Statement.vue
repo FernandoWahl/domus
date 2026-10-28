@@ -441,6 +441,7 @@
       :initial-type="editingTransaction?.type || fabTransactionType || 'expense'"
       :transaction-to-edit="editingTransaction"
       :allowed-methods="['account']"
+      :suggested-account-id="presetAccountId"
       @close="handleCloseTransactionModal"
       @save="handleTransactionSaved"
     />
@@ -708,6 +709,13 @@ const displayLabel = (tx: any) => {
   return 'Transferência';
 };
 const effectiveAccountId = computed(() => (isCardStatement.value ? undefined : props.accountId || route.params.id as string));
+// Conta do extrato (rota, ?account= ou filtro de conta): nova receita/despesa/transferência já vem com ela selecionada.
+const presetAccountId = computed(() => {
+  if (isCardStatement.value) return undefined;
+  if (effectiveAccountId.value) return effectiveAccountId.value;
+  const filter = accountCardFilter.value;
+  return filter.scope === 'account' && filter.id ? filter.id : undefined;
+});
 const effectiveCreditCardId = computed(() => props.creditCardId || (isCardStatement.value ? route.params.id as string : undefined));
 
 // Id da transação pro modal de detalhe/edição via URL — nome de param
