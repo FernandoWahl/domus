@@ -262,6 +262,19 @@
                 <span class="text-xl font-semibold text-gray-900 dark:text-white">{{ dayMonthLong(selected) }}</span>
                 <span class="text-xs tabular-nums text-gray-500 dark:text-gray-400">{{ selectedSubtitle }}</span>
               </div>
+              <!-- Somatório do dia selecionado: fica fora da rolagem, sempre visível. -->
+              <div v-if="selectedTotals.count > 0" class="grid grid-cols-2 gap-2 text-sm">
+                <div class="flex flex-col rounded-lg border border-gray-200 px-3 py-2 dark:border-white/[0.07]">
+                  <span class="text-xs text-gray-500 dark:text-gray-400">Receitas do dia</span>
+                  <span class="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{{ mask(selectedTotals.income) }}</span>
+                </div>
+                <div class="flex flex-col rounded-lg border border-gray-200 px-3 py-2 dark:border-white/[0.07]">
+                  <span class="text-xs text-gray-500 dark:text-gray-400">Despesas do dia</span>
+                  <span class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ mask(selectedTotals.expense) }}</span>
+                </div>
+              </div>
+              <!-- Muita coisa no dia: a lista rola dentro do painel em vez de esticar a página. -->
+              <div class="flex max-h-[28rem] flex-col gap-3 overflow-y-auto pr-1">
               <div v-if="(eventsByDay[selected] || []).length" class="flex flex-col">
                 <CalendarEventItem
                   v-for="o in eventsByDay[selected]"
@@ -280,6 +293,7 @@
                 <CalendarItemRow v-for="item in itemsByDay[selected] || []" :key="item.key" :item="item" :color="layerColors[item.layer]" :visible="visible" :busy="busyId === item.txId" @mark-done="markDone" />
               </div>
               <p v-if="!(itemsByDay[selected] || []).length && !(eventsByDay[selected] || []).length" class="text-sm text-gray-500 dark:text-gray-400">Nada neste dia.</p>
+              </div>
               <div class="grid grid-cols-3 gap-2">
                 <button type="button" :class="PANEL_BUTTON" @click="openNewEvent(selected)"><ActionIcon name="plus" size="sm" />Evento</button>
                 <button type="button" :class="PANEL_BUTTON" @click="openNew('expense')"><ActionIcon name="plus" size="sm" />Despesa</button>
@@ -600,6 +614,14 @@ const spendByDay = computed(() => {
 });
 
 // ─── Mapa de calor ──────────────────────────────────────────────────────────
+// O mapa mostra o gasto total do dia (conta + cartão): as camadas do Financeiro
+// filtram só as listas do calendário, não a intensidade do mapa.
+const totalSpendByDay = computed(() => {
+  const map: Record<string, number> = {};
+  Object.entries(timeline.data.value?.spend || {}).forEach(([day, s]) => { map[day] = s.conta + s.cartao; });
+  return map;
+});
+
 const historyMax = ref(0);
 const loadHistoryMax = async () => {
   if (!currentWorkspace.value) return;
@@ -614,7 +636,7 @@ const loadHistoryMax = async () => {
 watch(() => currentWorkspace.value?.id, loadHistoryMax, { immediate: true });
 
 const heatValues = computed(() => {
-  if (heatMetric.value === 'gasto') return spendByDay.value;
+  if (heatMetric.value === 'gasto') return totalSpendByDay.value;
   const map: Record<string, number> = {};
   Object.entries(eventsByDay.value).forEach(([day, list]) => { map[day] = list.length; });
   return map;
@@ -643,7 +665,9 @@ const stats = computed(() => {
     const v = balances.value[d] as number;
     if (v < min.value) min = { value: v, day: d };
   });
-  const spend = days.reduce((sum, d) => sum + (spendByDay.value[d] || 0), 0);
+  // No Calor o gasto do período é o mesmo do mapa (sem filtro de camada).
+  const spendSource = view.value === 'heat' ? totalSpendByDay.value : spendByDay.value;
+  const spend = days.reduce((sum, d) => sum + (spendSource[d] || 0), 0);
   const events = days.reduce((sum, d) => sum + (eventsByDay.value[d] || []).length, 0);
   const redIf = (v: number) => (v < 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white');
   return [
@@ -658,6 +682,21 @@ const statCellClass = (i: number) => [
   i >= 2 ? 'border-t border-gray-200 dark:border-white/[0.07] sm:border-t-0' : '',
   i === 2 ? 'sm:border-l sm:pl-4' : '',
 ];
+
+// Receitas e despesas dos lançamentos listados no dia selecionado (respeita as
+// camadas). Fatura não entra: a compra no cartão já conta no dia em que foi feita.
+const selectedTotals = computed(() => {
+  let income = 0;
+  let expense = 0;
+  let count = 0;
+  (itemsByDay.value[selected.value] || []).forEach((item) => {
+    if (item.layer === 'fatura') return;
+    count += 1;
+    if (item.value > 0) income += item.value;
+    else expense += Math.abs(item.value);
+  });
+  return { income: Math.round(income * 100) / 100, expense: Math.round(expense * 100) / 100, count };
+});
 
 const selectedSubtitle = computed(() => {
   const parts: string[] = [];
