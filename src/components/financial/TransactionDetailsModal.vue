@@ -674,10 +674,13 @@ const toggleDone = async () => {
     const newDone = !tx.done;
     const payload: Record<string, any> = { done: newDone };
     if (newDone) payload.date = new Date().toISOString();
+    // Pendente não tem data de efetivação: volta pro dia do vencimento (mesma
+    // regra do cron effectuate_due_transactions), senão ficaria o dia do clique.
+    else if (tx.due_date) payload.date = effectiveDayKey(tx.due_date);
     const { error } = await supabase.from('transactions').update(payload).eq('id', tx.id);
     if (error) throw error;
     tx.done = newDone;
-    if (newDone) tx.date = payload.date;
+    if (payload.date) tx.date = payload.date;
     toastSuccess(newDone ? 'Transação efetivada hoje.' : 'Transação voltou a ficar pendente.');
     emit('toggle-done', tx);
   } catch (err: any) {
