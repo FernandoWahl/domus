@@ -199,3 +199,45 @@ export const buildFlowSeries = (days: string[], events: FlowEvent[]): FlowSeries
   }
   return { income, expense };
 };
+
+// ─── Resultado do mês pelo vencimento da fatura ─────────────────────────────
+// Compra no cartão de crédito conta no mês em que a fatura vence (é quando o
+// dinheiro sai de verdade), não no mês da compra. Lançamento em conta, cartão
+// benefício (pré-pago, sem fatura a pagar) e cartão sem fatura ficam pela data.
+
+export interface CashBasisTx {
+  date: string;
+  credit_card_id?: string | null;
+  invoice_id?: string | null;
+  invoices?: { due_date?: string | null } | null;
+}
+
+/** Conta pela data do lançamento (não pela fatura)? */
+export const countsByDate = (tx: CashBasisTx, billedCardIds: Set<string>): boolean =>
+  !tx.credit_card_id || !tx.invoice_id || !billedCardIds.has(tx.credit_card_id);
+
+/** Dia em que o lançamento pesa no resultado: vencimento da fatura ou a própria data. */
+export const cashBasisDay = (tx: CashBasisTx, billedCardIds: Set<string>): string => {
+  const due = tx.invoices?.due_date ? String(tx.invoices.due_date).slice(0, 10) : '';
+  return !countsByDate(tx, billedCardIds) && due ? due : tx.date.slice(0, 10);
+};
+
+/**
+ * Lançamentos que entram no resultado do mês [start, end] (YYYY-MM-DD):
+ * os datados no mês que contam pela data + os de cartão cuja fatura vence no mês
+ * (`invoiceTxs` precisa trazer `invoices.due_date`).
+ */
+export const cashBasisTransactions = <T extends CashBasisTx>(
+  datedInMonth: T[],
+  invoiceTxs: T[],
+  billedCardIds: Set<string>,
+  start: string,
+  end: string,
+): T[] => [
+  ...datedInMonth.filter((tx) => countsByDate(tx, billedCardIds)),
+  ...invoiceTxs.filter((tx) => {
+    if (countsByDate(tx, billedCardIds)) return false;
+    const day = cashBasisDay(tx, billedCardIds);
+    return day >= start && day <= end;
+  }),
+];

@@ -111,6 +111,7 @@
       <aside class="flex min-w-0 flex-col gap-7">
         <section aria-label="Resultado do mês" class="flex flex-col gap-2 rounded-2xl bg-gray-50 p-4 dark:bg-white/[0.03]">
           <span class="text-sm text-gray-500 dark:text-gray-400">Resultado do mês</span>
+          <span class="-mt-1.5 text-xs text-gray-400 dark:text-gray-500">Cartão pelo vencimento da fatura</span>
           <span class="text-2xl font-semibold tabular-nums" :class="monthResult >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
             {{ visible ? formatSigned(monthResult) : '••••••' }}
           </span>
@@ -220,7 +221,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { monthRange, toDayKey, effectiveDayKey } from '@/utils/dateRange';
-import { buildProjection, buildFlowSeries, dayKeysBetween, balanceEffect, type BalanceEvent, type FlowEvent } from '@/utils/dashboardProjection';
+import { buildProjection, buildFlowSeries, dayKeysBetween, balanceEffect, cashBasisDay, cashBasisTransactions, type BalanceEvent, type FlowEvent } from '@/utils/dashboardProjection';
 import { loadCashflowPayables, type CashflowPayable } from '@/composables/usePayablesCashflow';
 import { projectFixedOccurrences, type FixedRecurrenceRow, type ProjectedOccurrence } from '@/utils/fixedRecurrenceProjection';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
@@ -564,7 +565,7 @@ const projectedAgendaItem = (o: ProjectedOccurrence, accountNames: Record<string
   to: `/transactions/series/${o.recurrenceId}`,
 });
 
-const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color)';
+const TX_FIELDS = 'id, amount, fees, type, date, done, account_id, credit_card_id, invoice_id, merchant_name, category_id, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color)';
 
 const loadGoals = async (workspaceId: string) => {
   const { data: goalRows, error: goalsErr } = await supabase
@@ -629,16 +630,18 @@ const fetchAll = async () => {
   const range = monthRange(year, monthIndex);
   const prevDate = new Date(year, monthIndex - 1, 1);
   const prevRange = monthRange(prevDate.getFullYear(), prevDate.getMonth());
+  const prevMonthStart = toDayKey(prevDate);
+  const prevMonthEnd = toDayKey(new Date(year, monthIndex, 0));
   const isFuture = today < start;
   const isCurrent = !isFuture && today <= end;
 
   loading.value = true;
   try {
-    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows, eventOccurrences, payablesAll, recurrencesRes] = await Promise.all([
+    const [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, goalRows, eventOccurrences, payablesAll, recurrencesRes, billedCardsRes, invoiceTxRes] = await Promise.all([
       supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
       supabase.rpc('get_balances_for_month', { p_month: toMonthParam(prevDate.getFullYear(), prevDate.getMonth()), p_workspace_id: workspaceId }),
       supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).gte('date', range.start).lte('date', range.end),
-      supabase.from('transactions').select('amount, fees, type, account_id, credit_card_id, categories:category_resolved(name)').eq('workspace_id', workspaceId).in('type', ['income', 'expense']).gte('date', prevRange.start).lte('date', prevRange.end),
+      supabase.from('transactions').select('amount, fees, type, date, account_id, credit_card_id, invoice_id, categories:category_resolved(name)').eq('workspace_id', workspaceId).in('type', ['income', 'expense']).gte('date', prevRange.start).lte('date', prevRange.end),
       // Pendentes de conta com data antes de hoje (qualquer mês): atrasadas.
       supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId).eq('done', false).is('credit_card_id', null).not('account_id', 'is', null)
         .in('type', ['income', 'expense']).lt('date', `${today}T00:00:00.000Z`).order('date', { ascending: true }).limit(100),
@@ -664,8 +667,15 @@ const fetchAll = async () => {
       // então meses mais à frente não têm o salário/conta fixa como transação ainda.
       supabase.from('recurrences').select('id, type, merchant_name, amount, anchor_date, next_number, account_id, category_id')
         .eq('workspace_id', workspaceId).eq('kind', 'fixed').eq('active', true).is('ended_at', null).not('account_id', 'is', null),
+      // Resultado do mês: compra no cartão conta no mês do vencimento da fatura.
+      // Cartões com fatura a pagar (inclui arquivados, que ainda têm compras antigas).
+      supabase.from('credit_cards').select('id').eq('workspace_id', workspaceId).neq('card_type', 'benefit'),
+      // Compras de cartão cujas faturas vencem no mês anterior ou no mês selecionado.
+      supabase.from('transactions').select(`${TX_FIELDS}, invoices!inner(due_date)`).eq('workspace_id', workspaceId)
+        .not('credit_card_id', 'is', null).in('type', ['income', 'expense'])
+        .gte('invoices.due_date', prevMonthStart).lte('invoices.due_date', end).limit(5000),
     ]);
-    for (const res of [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, recurrencesRes]) {
+    for (const res of [accountsRes, prevBalancesRes, monthTxRes, prevTxRes, overdueRes, unpaidInvRes, monthInvRes, cardsRes, budgetsRes, recurrencesRes, billedCardsRes, invoiceTxRes]) {
       if (res.error) throw res.error;
     }
 
@@ -773,11 +783,17 @@ const fetchAll = async () => {
       income: o.type === 'income' ? o.amount : 0,
       expense: o.type === 'expense' ? o.amount : 0,
     }));
-    flowEvents.value = [...monthTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), ...txFlow(tx) })), ...virtualFlows];
-    const current = flows(monthTx);
+    // Resultado: compra no cartão de crédito pesa no mês em que a fatura vence
+    // (o que sai do bolso de verdade). Gastos por categoria seguem pela data da compra.
+    const billedCardIds = new Set<string>((billedCardsRes.data || []).map((c: any) => c.id));
+    const invoiceTx = invoiceTxRes.data || [];
+    const resultTx = cashBasisTransactions(monthTx, invoiceTx, billedCardIds, start, end);
+    const prevResultTx = cashBasisTransactions(prevTxRes.data || [], invoiceTx, billedCardIds, prevMonthStart, prevMonthEnd);
+    flowEvents.value = [...resultTx.map((tx: any) => ({ day: cashBasisDay(tx, billedCardIds), ...txFlow(tx) })), ...virtualFlows];
+    const current = flows(resultTx);
     monthIncome.value = current.income + virtualFlows.reduce((s, f) => s + f.income, 0);
     monthExpense.value = current.expense + virtualFlows.reduce((s, f) => s + f.expense, 0);
-    const previous = flows(prevTxRes.data || []);
+    const previous = flows(prevResultTx);
     previousResult.value = previous.income - previous.expense;
 
     const totals: Record<string, { id: string; name: string; color: string; value: number }> = {};
