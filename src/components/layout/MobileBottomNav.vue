@@ -90,11 +90,11 @@ const route = useRoute()
 const showMore = ref(false)
 const { counts: bankFeedCounts } = useBankFeedCounts()
 
-// Na barra cabem 4 destinos + "Mais": Casa vai pro "Mais" no celular.
+// Na barra cabem 4 destinos + "Mais": Planejar e Casa vão pro "Mais" no celular.
 const barDestinations = PRIMARY_DESTINATIONS.slice(0, 4)
 const overflow = PRIMARY_DESTINATIONS.slice(4)
 
-// Atalhos em blocos (Casa, Cato, Calendário, Gráficos); cadastros e
+// Atalhos em blocos (Planejar, Casa, Cato, Calendário, Gráficos); cadastros e
 // configurações em linhas.
 const SHEET_TILE_PATHS = ['/chat', '/calendar', '/graphs']
 const sheetTiles = [...overflow, ...MORE_DESTINATIONS.filter((d) => SHEET_TILE_PATHS.includes(d.path))]

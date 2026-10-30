@@ -53,7 +53,7 @@ import {
   MdStairs, MdStar, MdStorage, MdStore, MdSubscriptions, MdSwaphoriz,
   MdTablet, MdTag, MdTheaters, MdTrain, MdTrendingdown, MdTrendingup,
   MdTune, MdTv, MdVaccines, MdVideocamoffRound, MdVisibility, MdVolunteeractivism, MdWarning,
-  MdWatch, MdWindow, MdWinebar, MdWork, MdYard,
+  MdWatch, MdWindow, MdWinebar, MdWork, MdYard, MdTimeline,
   MdAutostories, MdBabychangingstation, MdBadge, MdBalance, MdBedroombaby, MdBlender, MdBolt, MdCelebration, MdChildcare, MdChildfriendly, MdChurch, MdCoffeemaker, MdCreditscore, MdCrib, MdDirectionsrun, MdEgg, MdElderly, MdElectricalservices, MdElectriccar, MdEmojifoodbeverage, MdEscalatorwarning, MdEvstation, MdFaceretouchingnatural, MdFitnesscenter, MdGasmeter, MdGroups, MdHiking, MdHotel, MdIron, MdLiquor, MdLivetv, MdLocalbar, MdLocalgrocerystore, MdLocalshipping, MdLoyalty, MdLuggage, MdMasks, MdMicrowave, MdPhotocamera, MdPolicy, MdPool, MdPregnantwoman, MdPropane, MdRamendining, MdSanitizer, MdSetmeal, MdShoppingbasket, MdSportsesports, MdSportsgymnastics, MdStorefront, MdTakeoutdining, MdTapas, MdTheatercomedy, MdToys, MdTwowheeler, MdWallet, MdWater, MdWaterdrop, MdWeekend, MdWifi,
 } from 'oh-vue-icons/icons/md'
 import {
@@ -97,7 +97,7 @@ addIcons(
   MdStairs, MdStar, MdStorage, MdStore, MdSubscriptions, MdSwaphoriz,
   MdTablet, MdTag, MdTheaters, MdTrain, MdTrendingdown, MdTrendingup,
   MdTune, MdTv, MdVaccines, MdVideocamoffRound, MdVisibility, MdVolunteeractivism, MdWarning,
-  MdWatch, MdWindow, MdWinebar, MdWork, MdYard,
+  MdWatch, MdWindow, MdWinebar, MdWork, MdYard, MdTimeline,
   MdAutostories, MdBabychangingstation, MdBadge, MdBalance, MdBedroombaby, MdBlender, MdBolt, MdCelebration, MdChildcare, MdChildfriendly, MdChurch, MdCoffeemaker, MdCreditscore, MdCrib, MdDirectionsrun, MdEgg, MdElderly, MdElectricalservices, MdElectriccar, MdEmojifoodbeverage, MdEscalatorwarning, MdEvstation, MdFaceretouchingnatural, MdFitnesscenter, MdGasmeter, MdGroups, MdHiking, MdHotel, MdIron, MdLiquor, MdLivetv, MdLocalbar, MdLocalgrocerystore, MdLocalshipping, MdLoyalty, MdLuggage, MdMasks, MdMicrowave, MdPhotocamera, MdPolicy, MdPool, MdPregnantwoman, MdPropane, MdRamendining, MdSanitizer, MdSetmeal, MdShoppingbasket, MdSportsesports, MdSportsgymnastics, MdStorefront, MdTakeoutdining, MdTapas, MdTheatercomedy, MdToys, MdTwowheeler, MdWallet, MdWater, MdWaterdrop, MdWeekend, MdWifi,
   FaAppleAlt, FaBalanceScale, FaBan, FaBell, FaBolt, FaBox, FaBoxOpen,
   FaCalculator, FaCalendarCheck, FaCalendarDay, FaCcAmex, FaCcMastercard, FaCcVisa, FaChartLine, FaChartPie, FaCheckCircle,

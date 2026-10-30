@@ -20,6 +20,12 @@ const router = createRouter({
       meta: { title: 'Resumo', requiresAuth: true }
     },
     {
+      path: '/timeline',
+      name: 'Timeline',
+      component: () => import('../views/Overview/Timeline.vue'),
+      meta: { title: 'Timeline', requiresAuth: true }
+    },
+    {
       path: '/chat',
       name: 'Chat',
       component: () => import('../views/Overview/Chat.vue'),

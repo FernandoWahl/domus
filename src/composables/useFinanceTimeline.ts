@@ -12,6 +12,7 @@ import { supabase } from '@/lib/supabase';
 import { monthRange, effectiveDayKey, toDayKey } from '@/utils/dateRange';
 import { balanceEffect, buildBalanceSeries, dayKeysBetween, type BalanceEvent, type Projection } from '@/utils/dashboardProjection';
 import { loadCashflowPayables, type CashflowPayable } from '@/composables/usePayablesCashflow';
+import { projectFixedOccurrences, type FixedRecurrenceRow, type ProjectedOccurrence } from '@/utils/fixedRecurrenceProjection';
 
 export type TimelineLayer = 'conta' | 'cartao' | 'fatura';
 
@@ -37,6 +38,15 @@ export interface TimelineItem {
   txId?: string;
   color?: string;
   to: string;
+  /** Perna de pagamento de fatura ("Pagamento Cartão"/"Pagamento Antecipado"). */
+  cardPayment?: boolean;
+  /** Compra em cartão benefício (pré-pago, sem fatura a pagar). */
+  benefitCard?: boolean;
+}
+
+export interface TimelineLoadOptions {
+  /** Inclui as ocorrências de recorrência fixa que o cron ainda não gerou (igual ao Início). */
+  fixedRecurrences?: boolean;
 }
 
 export interface TimelineData {
@@ -53,7 +63,7 @@ const CARD_PAYMENT_CATEGORIES = new Set(['Pagamento Cartão', 'Pagamento Antecip
 const isCardPaymentLeg = (tx: any) => CARD_PAYMENT_CATEGORIES.has(tx.categories?.name);
 
 const TX_FIELDS =
-  'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color), credit_cards (name)';
+  'id, amount, fees, type, date, done, account_id, credit_card_id, merchant_name, installment_number, installment_total, recurrence_id, subscription_id, categories:category_resolved(name, color), credit_cards (name, card_type)';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const monthParam = (key: string) => `${key.slice(0, 7)}-01`;
@@ -98,6 +108,8 @@ const txItem = (tx: any, accountNames: Record<string, string>, overdue: boolean)
     txId: tx.id,
     color: tx.categories?.color || undefined,
     to: txRoute(tx),
+    cardPayment: isCardPaymentLeg(tx),
+    benefitCard: onCard && tx.credit_cards?.card_type === 'benefit',
   };
 };
 
@@ -131,6 +143,20 @@ const payableItem = (p: CashflowPayable, accountNames: Record<string, string>, o
   to: '/transactions/payables',
 });
 
+// Recorrência fixa ainda não gerada (mesma regra do Início): prevista, na conta.
+const fixedItem = (o: ProjectedOccurrence, accountNames: Record<string, string>): TimelineItem => ({
+  key: `rec-${o.key}`,
+  day: o.day,
+  layer: 'conta',
+  name: o.name,
+  meta: ['fixa · prevista', accountNames[o.accountId]].filter(Boolean).join(' · '),
+  value: o.type === 'income' ? o.amount : -o.amount,
+  done: false,
+  overdue: false,
+  canMarkDone: false,
+  to: `/transactions/series/${o.recurrenceId}`,
+});
+
 /**
  * Carrega a linha do tempo de `start` a `end` (YYYY-MM-DD). O período é
  * ampliado para meses inteiros, porque o saldo de partida vem do fechamento
@@ -141,7 +167,7 @@ export function useFinanceTimeline() {
   const error = ref<string | null>(null);
   const data = ref<TimelineData | null>(null);
 
-  const load = async (workspaceId: string, start: string, end: string, today: string) => {
+  const load = async (workspaceId: string, start: string, end: string, today: string, options: TimelineLoadOptions = {}) => {
     loading.value = true;
     error.value = null;
     try {
@@ -151,7 +177,7 @@ export function useFinanceTimeline() {
       const isFuture = today < spanStart;
       const includesToday = !isFuture && today <= spanEnd;
 
-      const [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes, payablesAll] = await Promise.all([
+      const [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes, payablesAll, recurrencesRes] = await Promise.all([
         supabase.from('accounts').select('id, name, exclude_from_totals').eq('workspace_id', workspaceId).eq('archived', false),
         supabase.rpc('get_balances_for_month', { p_month: previousMonthParam(spanStart), p_workspace_id: workspaceId }),
         supabase.from('transactions').select(TX_FIELDS).eq('workspace_id', workspaceId)
@@ -164,8 +190,12 @@ export function useFinanceTimeline() {
         supabase.from('invoices').select('id, credit_card_id, due_date, total_amount, status, credit_cards!inner (name, card_type)')
           .eq('workspace_id', workspaceId).in('status', ['open', 'closed']).neq('credit_cards.card_type', 'benefit'),
         loadCashflowPayables(workspaceId, spanEnd),
+        options.fixedRecurrences
+          ? supabase.from('recurrences').select('id, type, merchant_name, amount, anchor_date, next_number, account_id, category_id')
+            .eq('workspace_id', workspaceId).eq('kind', 'fixed').eq('active', true).is('ended_at', null).not('account_id', 'is', null)
+          : Promise.resolve({ data: [], error: null }),
       ]);
-      for (const res of [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes]) {
+      for (const res of [accountsRes, prevBalancesRes, txRes, overdueRes, unpaidRes, recurrencesRes]) {
         if (res.error) throw res.error;
       }
 
@@ -186,8 +216,14 @@ export function useFinanceTimeline() {
       const payables = payablesAll.filter((p) => included.has(p.accountId));
       const invoicesBefore = unpaid.filter((inv: any) => dueOf(inv) < spanStart).reduce((s: number, inv: any) => s + Number(inv.total_amount), 0)
         + payables.filter((p) => p.day < spanStart).reduce((s, p) => s + p.remaining, 0);
+      // Fixas ainda não geradas: as de antes do período pesam no saldo de
+      // partida (só no período futuro), as do período entram na curva.
+      const fixed = projectFixedOccurrences((recurrencesRes.data || []) as FixedRecurrenceRow[], spanEnd).filter((o) => included.has(o.accountId));
+      const fixedEffect = (o: ProjectedOccurrence) => (o.type === 'income' ? o.amount : -o.amount);
+      const fixedBefore = fixed.filter((o) => o.day < spanStart).reduce((s, o) => s + fixedEffect(o), 0);
+      const spanFixed = fixed.filter((o) => o.day >= spanStart);
       const base = isFuture
-        ? prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_previsto) || 0), 0) - invoicesBefore
+        ? prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_previsto) || 0), 0) - invoicesBefore + fixedBefore
         : prevRows.reduce((s: number, r: any) => s + (Number(r.saldo_atual) || 0), 0);
 
       const allTx = txRes.data || [];
@@ -198,6 +234,7 @@ export function useFinanceTimeline() {
         ...accountTx.map((tx: any) => ({ day: effectiveDayKey(tx.date), effect: balanceEffect(tx.type, tx.amount, tx.fees), done: !!tx.done })),
         ...spanInvoices.map((inv: any) => ({ day: dueOf(inv), effect: -Number(inv.total_amount), done: false })),
         ...spanPayables.map((p) => ({ day: p.day, effect: -p.remaining, done: false })),
+        ...spanFixed.map((o) => ({ day: o.day, effect: fixedEffect(o), done: false })),
       ];
       const overdueTx = (overdueRes.data || []).filter(inIncluded);
       const overdueBefore = includesToday
@@ -218,6 +255,7 @@ export function useFinanceTimeline() {
       });
       spanInvoices.forEach((inv: any) => items.push(invoiceItem(inv, dueOf(inv) < today)));
       spanPayables.forEach((p) => items.push(payableItem(p, accountNames, p.day < today)));
+      spanFixed.forEach((o) => items.push(fixedItem(o, accountNames)));
 
       const overdue: TimelineItem[] = [
         ...overdueTx.map((tx: any) => txItem(tx, accountNames, true)),

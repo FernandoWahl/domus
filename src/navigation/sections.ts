@@ -1,4 +1,4 @@
-// Estrutura do menu (opção 3 do replanejamento): 5 destinos fixos + "Mais".
+// Estrutura do menu (opção 3 do replanejamento): destinos fixos + "Mais".
 // Usada pela sidebar (desktop), pela barra inferior (PWA no celular) e pelas
 // abas de seção que aparecem no topo das telas agrupadas.
 
@@ -23,6 +23,7 @@ export interface NavDestination {
 
 export const PRIMARY_DESTINATIONS: NavDestination[] = [
   { name: 'Início', icon: 'md-home', path: '/dashboard' },
+  { name: 'Timeline', icon: 'md-timeline', path: '/timeline' },
   {
     name: 'Lançamentos',
     icon: 'md-receiptlong',
