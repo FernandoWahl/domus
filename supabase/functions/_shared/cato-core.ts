@@ -582,6 +582,7 @@ export function buildToolDefinitions() {
             created_at: { type: 'string', description: 'Data de lançamento (a hora real da compra), YYYY-MM-DDTHH:MM:SS em horário de Brasília — é a "Data de lançamento" da tela, diferente de date (só o dia).' },
             merchant_name: { type: 'string' },
             category_name: { type: 'string' },
+            tag_names: { type: 'array', items: { type: 'string' }, description: 'Lista COMPLETA de tags que a transação deve ficar (substitui as atuais; [] remove todas). Nomes exatos de list_tags.' },
             done: { type: 'boolean' },
             notes: { type: 'string' }
           },
@@ -1611,11 +1612,25 @@ export function buildToolExecutors(
         changes.category_id = cats[0].id;
         parts.push(`categoria pra ${cats[0].name}`);
       }
-      if (!Object.keys(changes).length) return { error: 'Nenhuma alteração especificada.' };
+      // Tags substituem o conjunto inteiro; nome que não bate dá erro (numa
+      // edição, sumir com a tag em silêncio apagaria a que a pessoa quis manter).
+      let tag_ids: string[] | undefined;
+      if (Array.isArray(args.tag_names)) {
+        const { data: tags } = await supabase.from('tags').select('id, name').eq('workspace_id', workspaceId);
+        tag_ids = [];
+        const labels: string[] = [];
+        for (const wanted of args.tag_names) {
+          const match = (tags || []).find((t: any) => t.name.toLowerCase() === String(wanted).toLowerCase());
+          if (!match) return { error: `Tag "${wanted}" não existe — confira os nomes com list_tags.` };
+          if (!tag_ids.includes(match.id)) { tag_ids.push(match.id); labels.push(match.name); }
+        }
+        parts.push(labels.length ? `tags pra ${labels.join(', ')}` : 'remover todas as tags');
+      }
+      if (!Object.keys(changes).length && !tag_ids) return { error: 'Nenhuma alteração especificada.' };
 
       const summary = `Alterar "${tx.merchant_name || 'transação'}" (R$ ${Number(tx.amount).toFixed(2)}, ${formatDateTimeBR(tx.date)}): ${parts.join(', ')}.`;
       return {
-        requires_confirmation: true, action: 'update_transaction', summary, payload: { transaction_id: tx.id, changes },
+        requires_confirmation: true, action: 'update_transaction', summary, payload: { transaction_id: tx.id, changes, ...(tag_ids ? { tag_ids } : {}) },
         card: {
           title: 'Alterar transação',
           subtitle: `${tx.merchant_name || 'Transação'} · R$ ${Number(tx.amount).toFixed(2)} · ${String(tx.date).split('T')[0]}`,
@@ -2212,10 +2227,22 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       const { data: before } = await supabase.from('transactions').select('amount, type, invoice_id').eq('id', payload.transaction_id).eq('workspace_id', workspaceId).maybeSingle();
       if (!before) throw new Error('Transação não encontrada.');
 
-      const { error } = await supabase.from('transactions').update(payload.changes).eq('id', payload.transaction_id).eq('workspace_id', workspaceId);
-      if (error) throw new Error(error.message);
+      const changes = payload.changes || {};
+      if (Object.keys(changes).length) {
+        const { error } = await supabase.from('transactions').update(changes).eq('id', payload.transaction_id).eq('workspace_id', workspaceId);
+        if (error) throw new Error(error.message);
+      }
 
-      if (payload.changes.amount !== undefined && before.invoice_id) {
+      if (Array.isArray(payload.tag_ids)) {
+        const { error: delErr } = await supabase.from('transaction_tags').delete().eq('transaction_id', payload.transaction_id);
+        if (delErr) throw new Error(delErr.message);
+        if (payload.tag_ids.length) {
+          const { error: insErr } = await supabase.from('transaction_tags').insert(payload.tag_ids.map((tag_id: string) => ({ transaction_id: payload.transaction_id, tag_id })));
+          if (insErr) throw new Error(insErr.message);
+        }
+      }
+
+      if (changes.amount !== undefined && before.invoice_id) {
         const diff = Number(payload.changes.amount) - Number(before.amount);
         const signedDiff = before.type === 'expense' ? diff : -diff;
         const { data: inv } = await supabase.from('invoices').select('total_amount').eq('id', before.invoice_id).single();

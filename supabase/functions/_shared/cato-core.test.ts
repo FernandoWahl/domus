@@ -482,6 +482,34 @@ Deno.test('propose_update_transaction: created_at só com dia ou due_date mal fo
   assertEquals(typeof (await executors.propose_update_transaction({ transaction_id: 'tx-a', due_date: '09/10/2026' })).error, 'string')
 })
 
+Deno.test('propose_update_transaction: tag_names substitui as tags; nome inexistente dá erro', async () => {
+  const db = seedDb() as any
+  db.tags.push({ id: 'tag-a1', workspace_id: WORKSPACE_A, name: 'Pet' }, { id: 'tag-a2', workspace_id: WORKSPACE_A, name: 'eletrônicos' })
+  db.transactions.push({ id: 'tx-a', workspace_id: WORKSPACE_A, merchant_name: 'SONDA', amount: 49.9, date: '2026-09-28T00:00:00+00:00', type: 'expense', invoice_id: null })
+  const executors = buildToolExecutors(makeFakeSupabase(db), WORKSPACE_A, null)
+
+  const ok = await executors.propose_update_transaction({ transaction_id: 'tx-a', tag_names: ['pet'] })
+  assertEquals(ok.payload, { transaction_id: 'tx-a', changes: {}, tag_ids: ['tag-a1'] })
+  const clear = await executors.propose_update_transaction({ transaction_id: 'tx-a', tag_names: [] })
+  assertEquals(clear.payload.tag_ids, [])
+  // tag de outro workspace não resolve
+  assertEquals(typeof (await executors.propose_update_transaction({ transaction_id: 'tx-a', tag_names: ['Casa'] })).error, 'string')
+})
+
+Deno.test('update_transaction: tag_ids troca o conjunto em transaction_tags sem mexer na transação', async () => {
+  const db = seedDb() as any
+  db.transactions.push({ id: 'tx-a', workspace_id: WORKSPACE_A, amount: 49.9, type: 'expense', invoice_id: null })
+  db.transaction_tags = [{ transaction_id: 'tx-a', tag_id: 'tag-a2' }, { transaction_id: 'tx-x', tag_id: 'tag-a2' }]
+  const handlers = buildCommitHandlers(makeFakeSupabase(db), WORKSPACE_A)
+
+  await handlers.update_transaction({ transaction_id: 'tx-a', changes: {}, tag_ids: ['tag-a1'] })
+  assertEquals(db.transaction_tags.map((r: any) => `${r.transaction_id}:${r.tag_id}`).sort(), ['tx-a:tag-a1', 'tx-x:tag-a2'])
+
+  await handlers.update_transaction({ transaction_id: 'tx-a', changes: {}, tag_ids: [] })
+  assertEquals(db.transaction_tags.filter((r: any) => r.transaction_id === 'tx-a').length, 0)
+  assertEquals(db.transactions.find((t: any) => t.id === 'tx-a').amount, 49.9)
+})
+
 Deno.test('propose_create_subscription: mensal grava day_of_month do vencimento; anual/semanal não', async () => {
   const db = seedDb()
   db.credit_cards.push({ id: 'card-a', workspace_id: WORKSPACE_A, name: 'Cartão Mercado Pago', archived: false } as any)
