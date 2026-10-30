@@ -288,6 +288,8 @@
         @edit="handleEdit"
         @delete="handleDelete"
         @duplicate="openDuplicateModal"
+        allow-convert
+        @convert="openConvert"
         @toggle-done="fetchTransactions"
         @switch-transaction="openDetails"
       />
@@ -421,6 +423,9 @@
         </section>
       </div>
   </div>
+
+  <!-- Mover entre conta e cartão: abre o modal do outro lado já preenchido -->
+  <ConvertTransactionModal :transaction="convertingTransaction" @close="convertingTransaction = null" @save="handleConverted" />
 
   <!-- Modal de Edição/Criação -->
   <Teleport to="body">
@@ -574,6 +579,7 @@ import Button from '@/components/ui/Button.vue';
 import { AI_TRIGGER_CLASS } from '@/components/ui/aiStyles';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
+import ConvertTransactionModal from '@/components/financial/ConvertTransactionModal.vue';
 import BalanceAdjustmentModal, { type BalanceAdjustmentPayload } from '@/components/financial/BalanceAdjustmentModal.vue';
 import RegisterInvoicePaymentModal from '@/components/financial/RegisterInvoicePaymentModal.vue';
 import ParcelarFaturaModal from '@/components/financial/ParcelarFaturaModal.vue';
@@ -1394,6 +1400,17 @@ const handleCloseTransactionModal = () => {
   fabTransactionType.value = null;
   resetCardTransactionPrefill();
   closeToList();
+};
+
+// Mover entre conta e cartão (mesma linha, revisada no modal do outro lado).
+const convertingTransaction = ref<any>(null);
+const openConvert = (tx: any) => {
+  closeToList();
+  convertingTransaction.value = tx;
+};
+const handleConverted = () => {
+  convertingTransaction.value = null;
+  fetchTransactions();
 };
 
 const handleTransactionSaved = () => {

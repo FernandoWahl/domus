@@ -109,6 +109,13 @@
                 <!-- Corpo -->
                 <div class="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 sm:px-5">
                   <div class="flex flex-col gap-4">
+                    <p
+                      v-if="convert"
+                      class="flex items-start gap-2 rounded-lg bg-brand-500/10 px-3 py-2 text-sm text-gray-700 dark:text-gray-200"
+                    >
+                      <VIcon name="md-creditcard" class="mt-0.5 size-4 shrink-0 text-brand-500" />
+                      <span>Este lançamento sai da conta e entra na fatura escolhida. Revise os dados e salve.</span>
+                    </p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <!-- Cartão de Crédito -->
                       <div>
@@ -388,7 +395,7 @@
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                     <span v-else class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>
-                    {{ isEditing ? 'Salvar Alterações' : keepOpenActive ? 'Salvar e criar nova' : (isRecurringPurchase ? (recurrence.kind === 'fixed' ? 'Salvar recorrência' : `Salvar ${recurrence.totalCount - recurrence.startNumber + 1} parcelas`) : (form.type === 'expense' ? 'Criar Despesa' : 'Criar Estorno')) }}
+                    {{ convert ? 'Mover para cartão' : isEditing ? 'Salvar Alterações' : keepOpenActive ? 'Salvar e criar nova' : (isRecurringPurchase ? (recurrence.kind === 'fixed' ? 'Salvar recorrência' : `Salvar ${recurrence.totalCount - recurrence.startNumber + 1} parcelas`) : (form.type === 'expense' ? 'Criar Despesa' : 'Criar Estorno')) }}
                   </button>
                 </div>
               </form>
@@ -439,6 +446,7 @@ import type { DescriptionSuggestion } from '@/lib/transactionSuggestions';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
 import RecurrenceField from '@/components/financial/RecurrenceField.vue';
 import EditScopeModal from '@/components/financial/EditScopeModal.vue';
+import { adjustInvoiceTotal } from '@/lib/invoiceTotals';
 import {
   createRecurrencePayload,
   defaultRecurrence,
@@ -489,6 +497,12 @@ const props = defineProps({
   transactionToEdit: {
     type: Object,
     default: null
+  },
+  // transactionToEdit é um lançamento de conta sendo movido pro cartão: mesma
+  // linha, salva com credit_card_id/invoice_id e sem account_id.
+  convert: {
+    type: Boolean,
+    default: false
   }
 });
 
@@ -833,7 +847,7 @@ const handleCreditCardSelect = (cardId: string | null) => {
 // Roda ao abrir e de novo quando os cartões terminam de carregar; nunca
 // troca um cartão já escolhido.
 const applyDefaultCard = () => {
-    if (!props.isOpen || isEditing.value || props.presetCreditCardId || form.value.credit_card_id) return;
+    if (!props.isOpen || (isEditing.value && !props.convert) || props.presetCreditCardId || form.value.credit_card_id) return;
     const main = creditCards.value.find(c => (c as { is_main?: boolean; archived?: boolean }).is_main && !(c as { archived?: boolean }).archived)
         ?? creditCards.value.find(c => !(c as { archived?: boolean }).archived);
     if (main) handleCreditCardSelect(main.id);
@@ -941,7 +955,9 @@ const TYPE_THEMES: Record<'income' | 'expense', { tint: string; text: string; bo
 };
 const typeTheme = computed(() => TYPE_THEMES[form.value.type]);
 
-const modalTitle = computed(() => `${isEditing.value ? 'Editar' : 'Nova'} ${form.value.type === 'income' ? 'estorno' : 'despesa'} de cartão`);
+const modalTitle = computed(() => (props.convert
+    ? 'Mover para cartão'
+    : `${isEditing.value ? 'Editar' : 'Nova'} ${form.value.type === 'income' ? 'estorno' : 'despesa'} de cartão`));
 
 const fieldLabel = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5';
 
@@ -1060,24 +1076,6 @@ const getInvoiceIdForSubmit = async (): Promise<string> => {
     });
     if (error) throw error;
     return data;
-};
-
-// invoices.total_amount não tem trigger automático — todo insert/edição de
-// transação de cartão precisa ajustar manualmente (mesmo padrão de
-// create_credit_card_complete/create_installment_transaction_card/seed).
-const adjustInvoiceTotal = async (invoiceId: string | null, delta: number) => {
-    if (!invoiceId || !delta) return;
-    const { data: invoiceRow, error: readErr } = await supabase
-        .from('invoices')
-        .select('total_amount')
-        .eq('id', invoiceId)
-        .single();
-    if (readErr) throw readErr;
-    const { error: updErr } = await supabase
-        .from('invoices')
-        .update({ total_amount: Number(invoiceRow.total_amount) + delta })
-        .eq('id', invoiceId);
-    if (updErr) throw updErr;
 };
 
 // Estorno reduz o que se deve na fatura — despesa soma.
@@ -1526,7 +1524,9 @@ watch(() => props.isOpen, (newVal) => {
             selectedReceiptFile.value = null;
             removeExistingReceipt.value = false;
 
-            loadInvoiceOptions(form.value.credit_card_id, tx.invoice_id);
+            // Vindo da conta não tem cartão: começa no cartão principal.
+            if (props.convert) applyDefaultCard();
+            else loadInvoiceOptions(form.value.credit_card_id, tx.invoice_id);
 
             (async () => {
                 const { data } = await supabase
@@ -1580,7 +1580,14 @@ watch([purchaseDate, () => form.value.credit_card_id, () => invoiceOptions.value
     const key = await invoicePeriodKey(cardId, date);
     if (request !== suggestionRequest) return;
     if (key) await ensureInvoiceOption(cardId, key);
-    if (request === suggestionRequest) suggestedInvoiceKey.value = key;
+    if (request !== suggestionRequest) return;
+    suggestedInvoiceKey.value = key;
+    // Movendo da conta: já escolhe a fatura da data da compra, se ainda
+    // estiver aberta (fechada/paga só se o usuário escolher na mão).
+    const suggested = invoiceOptions.value.find(o => o.key === key);
+    if (props.convert && suggested && (!suggested.status || suggested.status === 'open')) {
+        selectedInvoiceKey.value = suggested.key;
+    }
 });
 
 watch(() => props.initialType, (newType) => {

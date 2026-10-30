@@ -251,6 +251,8 @@
       @delete="handleDelete"
       :show-duplicate="selectedTransaction?.type !== 'transfer'"
       @duplicate="openDuplicateModal"
+      allow-convert
+      @convert="openConvert"
       @toggle-done="fetchTransactions"
       @switch-transaction="handleSwitchTransaction"
     />
@@ -291,36 +293,13 @@
       @confirm="confirmValueChange"
     />
 
-    <!-- Despesa Cartão (converter transação de conta em despesa de cartão) -->
-    <BaseModal :show="showCardExpenseModal" size="sm" title="Despesa Cartão" @close="closeCardExpenseModal" :footer-close="false">
-        <div class="mb-6">
-          <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">Escolha o cartão que vai receber esta despesa. A transação sai da conta bancária e entra na fatura do cartão escolhido.</p>
-          <select
-            v-model="cardExpenseSelectedCardId"
-            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white"
-          >
-            <option value="" disabled>Selecione um cartão</option>
-            <option v-for="card in creditCardsForPicker" :key="card.id" :value="card.id">
-              {{ card.name }}{{ cardDigitsSuffix(card.last_4_digits) }}
-            </option>
-          </select>
-          <p v-if="creditCardsForPicker.length === 0" class="text-xs text-gray-400 mt-2">Nenhum cartão cadastrado.</p>
-        </div>
-        <template #footer>
-          <div class="flex justify-end gap-3">
-            <Button variant="outline" size="sm" icon="cancel" :on-click="closeCardExpenseModal">Cancelar</Button>
-            <Button variant="primary" size="sm" :disabled="cardExpenseLoading || !cardExpenseSelectedCardId" :on-click="confirmCardExpense">
-              {{ cardExpenseLoading ? 'Convertendo...' : 'Converter' }}
-            </Button>
-          </div>
-        </template>
-    </BaseModal>
+    <!-- Mover para cartão: abre o modal de cartão já preenchido -->
+    <ConvertTransactionModal :transaction="convertingTransaction" @close="convertingTransaction = null" @save="handleConverted" />
 
   </AdminLayout>
 </template>
 
 <script setup lang="ts">
-import { cardDigitsSuffix } from '@/utils/cardDigits';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -338,6 +317,8 @@ import Button from '@/components/ui/Button.vue';
 import { AI_TRIGGER_CLASS } from '@/components/ui/aiStyles';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import TransactionDetailsModal from '@/components/financial/TransactionDetailsModal.vue';
+import ConvertTransactionModal from '@/components/financial/ConvertTransactionModal.vue';
+import { conversionTarget } from '@/utils/paymentMethodConversion';
 import Calculator from '@/components/common/Calculator.vue';
 import AccountFilterList, { type AccountCardFilterValue } from '@/components/financial/AccountFilterList.vue';
 import TransactionRow from '@/components/financial/TransactionRow.vue';
@@ -357,7 +338,6 @@ import {
   summarizeMonth,
   transferInfo,
 } from '@/utils/transactionDisplay';
-import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import DeleteRecurrenceModal from '@/components/financial/DeleteRecurrenceModal.vue';
 
@@ -389,12 +369,8 @@ const deleteModal = ref<{ show: boolean; loading: boolean; transaction: any }>({
 const showValueCalculator = ref(false);
 const valueCalculatorTransaction = ref<any>(null);
 
-// Despesa Cartão (converter transação de conta em despesa de cartão)
-const showCardExpenseModal = ref(false);
-const cardExpenseTransaction = ref<any>(null);
-const cardExpenseSelectedCardId = ref('');
-const cardExpenseLoading = ref(false);
-const creditCardsForPicker = ref<any[]>([]);
+// Mover para cartão (mesma linha, revisada no modal de cartão)
+const convertingTransaction = ref<any>(null);
 
 // Tag Filter State
 const selectedTags = ref<string[]>([]);
@@ -667,12 +643,11 @@ const GetTransactionActions = (tx: any) => [
     icon: 'md-attachmoney',
     onClick: () => handleChangeValue(tx)
   },
-  // Só despesa de conta pode virar despesa de cartão — receita e
-  // transferência não têm conversão pra cartão.
-  ...(tx.type === 'expense' && tx.account_id ? [{
-    label: 'Despesa Cartão',
+  // Lançamento avulso de conta pode ir pro cartão (revisa no modal antes).
+  ...(conversionTarget(tx) === 'card' ? [{
+    label: 'Mover para cartão',
     icon: 'md-creditcard',
-    onClick: () => handleCardExpense(tx)
+    onClick: () => openConvert(tx)
   }] : []),
   {
     label: 'Excluir',
@@ -832,55 +807,14 @@ const confirmDuplicateTransaction = async () => {
   }
 };
 
-const handleCardExpense = async (tx: any) => {
-  if (tx.type !== 'expense' || !tx.account_id) {
-    toast.warning('Só é possível converter despesas de conta bancária em despesa de cartão.');
-    return;
-  }
+const openConvert = (tx: any) => {
   closeToList();
-  cardExpenseTransaction.value = tx;
-  cardExpenseSelectedCardId.value = '';
-  showCardExpenseModal.value = true;
-  if (creditCardsForPicker.value.length === 0 && currentWorkspace.value) {
-    const { data } = await supabase
-      .from('credit_cards')
-      .select('id, name, last_4_digits')
-      .eq('workspace_id', currentWorkspace.value.id)
-      .eq('archived', false)
-      .order('name', { ascending: true });
-    creditCardsForPicker.value = data || [];
-  }
+  convertingTransaction.value = tx;
 };
 
-const closeCardExpenseModal = () => {
-  showCardExpenseModal.value = false;
-  cardExpenseTransaction.value = null;
-};
-
-const confirmCardExpense = async () => {
-  const tx = cardExpenseTransaction.value;
-  if (!tx || !cardExpenseSelectedCardId.value) return;
-  cardExpenseLoading.value = true;
-  try {
-    const { data: invoiceId, error: invErr } = await supabase.rpc('get_or_create_invoice_for_card', {
-      p_card_id: cardExpenseSelectedCardId.value,
-      p_date: tx.date
-    });
-    if (invErr) throw invErr;
-    const { error } = await supabase
-      .from('transactions')
-      .update({ account_id: null, credit_card_id: cardExpenseSelectedCardId.value, invoice_id: invoiceId })
-      .eq('id', tx.id);
-    if (error) throw error;
-    toast.success('Transação convertida para despesa de cartão!');
-    showCardExpenseModal.value = false;
-    cardExpenseTransaction.value = null;
-    fetchTransactions();
-  } catch (err: any) {
-    toast.error(err?.message || 'Erro ao converter para cartão.');
-  } finally {
-    cardExpenseLoading.value = false;
-  }
+const handleConverted = () => {
+  convertingTransaction.value = null;
+  fetchTransactions();
 };
 
 const openDetailsModal = (tx: any) => {

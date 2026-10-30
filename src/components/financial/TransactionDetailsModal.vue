@@ -327,6 +327,7 @@
         <Button v-role="'finance'" variant="danger" size="sm" icon="delete" :on-click="() => $emit('delete', transaction)">Excluir</Button>
         <div class="flex gap-3">
           <Button v-role="'finance'" v-if="showDuplicate" variant="outline" size="sm" :on-click="() => $emit('duplicate', transaction)" icon="plus">Duplicar</Button>
+          <Button v-role="'finance'" v-if="convertLabel" variant="outline" size="sm" :on-click="() => $emit('convert', transaction)">{{ convertLabel }}</Button>
           <Button v-role="'finance'" v-if="transaction && !transaction.done" variant="outline" size="sm" :disabled="togglingDone" :on-click="toggleDone" icon="save">Efetivar</Button>
           <Button v-role="'finance'" variant="primary" size="sm" icon="edit" :on-click="() => $emit('edit', transaction)">Editar</Button>
         </div>
@@ -354,6 +355,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { formatBRL } from '@/utils/currency';
 import { effectiveDayKey } from '@/utils/dateRange';
 import { occurrenceLabel, periodDescription, type RecurrencePeriod } from '@/utils/recurrence';
+import { conversionTarget } from '@/utils/paymentMethodConversion';
 
 const router = useRouter();
 
@@ -363,9 +365,12 @@ const props = withDefaults(defineProps<{
   readonly?: boolean;
   // Mostra "Duplicar" no rodapé (a tela dona trata o evento `duplicate`).
   showDuplicate?: boolean;
+  // Mostra "Mover para cartão/conta" (a tela dona trata o evento `convert`).
+  allowConvert?: boolean;
 }>(), {
   readonly: false,
   showDuplicate: false,
+  allowConvert: false,
 });
 
 const emit = defineEmits<{
@@ -373,11 +378,20 @@ const emit = defineEmits<{
   edit: [tx: any];
   delete: [tx: any];
   duplicate: [tx: any];
+  convert: [tx: any];
   'toggle-done': [tx: any];
   'switch-transaction': [tx: any];
 }>();
 
 const { success: toastSuccess, error: toastError } = useToast();
+
+const convertLabel = computed(() => {
+  if (!props.allowConvert) return null;
+  const target = conversionTarget(props.transaction);
+  if (target === 'card') return 'Mover para cartão';
+  if (target === 'account') return 'Mover para conta';
+  return null;
+});
 const { hasOpenRouterKey } = storeToRefs(useWorkspaceStore());
 
 const SOURCE_LABELS: Record<string, string> = {

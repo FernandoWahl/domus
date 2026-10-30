@@ -109,6 +109,13 @@
                 <!-- Corpo -->
                 <div class="flex-1 overflow-y-auto custom-scrollbar px-4 py-4 sm:px-5">
                   <div class="flex flex-col gap-4">
+                    <p
+                      v-if="convert"
+                      class="flex items-start gap-2 rounded-lg bg-brand-500/10 px-3 py-2 text-sm text-gray-700 dark:text-gray-200"
+                    >
+                      <VIcon name="md-accountbalance" class="mt-0.5 size-4 shrink-0 text-brand-500" />
+                      <span>Este lançamento sai da fatura do cartão e entra na conta escolhida. Revise os dados e salve.</span>
+                    </p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <!-- Método (quando a tela permite conta e cartão) -->
                       <div v-if="allowedMethods.length > 1 && form.type !== 'transfer'">
@@ -395,6 +402,8 @@ import type { DescriptionSuggestion } from '@/lib/transactionSuggestions';
 import DateTimeInput from '@/components/ui/DateTimeInput.vue';
 import RecurrenceField from '@/components/financial/RecurrenceField.vue';
 import EditScopeModal from '@/components/financial/EditScopeModal.vue';
+import { adjustInvoiceTotal } from '@/lib/invoiceTotals';
+import { invoiceSignedAmount } from '@/utils/paymentMethodConversion';
 import {
   createRecurrencePayload,
   defaultRecurrence,
@@ -442,6 +451,12 @@ const props = defineProps({
   allowedMethods: {
       type: Array as () => ('account' | 'credit_card')[],
       default: () => ['account', 'credit_card']
+  },
+  // transactionToEdit é um lançamento de cartão sendo movido pra conta: mesma
+  // linha, salva com account_id e sem credit_card_id/invoice_id.
+  convert: {
+      type: Boolean,
+      default: false
   }
 });
 
@@ -493,6 +508,7 @@ interface TransactionPayload {
     done: boolean;
     account_id: string | null;
     credit_card_id: string | null;
+    invoice_id?: null;
     notes: string;
     due_date: string | null;
     fees: number;
@@ -723,6 +739,8 @@ const maybeOfferRule = (previousCategoryId: string | null) => {
 const mainAccountId = () => (accounts.value.find(a => (a as { is_default?: boolean }).is_default && !a.archived) ?? accounts.value.find(a => !a.archived))?.id ?? null;
 const mainCardId = () => (creditCards.value.find(c => (c as { is_main?: boolean }).is_main && !c.archived) ?? creditCards.value.find(c => !c.archived))?.id ?? null;
 const applyCreateDefaults = () => {
+    // Movendo do cartão: conta principal assim que as contas carregarem.
+    if (props.isOpen && props.convert && !form.value.account_id) form.value.account_id = mainAccountId();
     if (!props.isOpen || isEditing.value) return;
     if (!paymentMethod.value && form.value.type !== 'transfer' && props.allowedMethods.includes('account')) {
         paymentMethod.value = 'account';
@@ -879,6 +897,7 @@ const TYPE_THEMES: Record<TransactionType, { tint: string; text: string; border:
 const typeTheme = computed(() => TYPE_THEMES[form.value.type]);
 
 const modalTitle = computed(() => {
+    if (props.convert) return 'Mover para conta';
     const noun = { income: 'receita', expense: 'despesa', transfer: 'transferência' }[form.value.type];
     return `${isEditing.value ? 'Editar' : 'Nova'} ${noun}`;
 });
@@ -908,6 +927,7 @@ const keepOpenActive = computed(() => saveAndNew.value && !isEditing.value);
 const pendingSaves = ref(0);
 
 const submitLabel = computed(() => {
+    if (props.convert) return 'Mover para conta';
     if (isEditing.value) return 'Salvar Alterações';
     if (keepOpenActive.value) return 'Salvar e criar nova';
     if (recurrence.value.kind === 'installment') {
@@ -1194,13 +1214,19 @@ const handleSubmit = async () => {
 
             // If editing
             if (isEditing.value && props.transactionToEdit) {
-                transactionId = props.transactionToEdit.id;
+                const original = props.transactionToEdit;
+                transactionId = original.id;
+                // Vindo do cartão: sai da fatura (e o total dela baixa).
+                if (props.convert) payload.invoice_id = null;
                 const { error } = await supabase
                     .from('transactions')
                     .update(payload)
                     .eq('id', transactionId);
                 if (error) throw error;
-                success('Transação atualizada com sucesso!');
+                if (props.convert && original.invoice_id) {
+                    await adjustInvoiceTotal(original.invoice_id, -invoiceSignedAmount(original.type, original.amount));
+                }
+                success(props.convert ? 'Lançamento movido para a conta!' : 'Transação atualizada com sucesso!');
                 maybeOfferRule(props.transactionToEdit.category_id ?? null);
             } else {
                 if (ruleMatch.value?.category_id && form.value.category_id === ruleMatch.value.category_id) {
@@ -1408,7 +1434,12 @@ watch(() => props.isOpen, (newVal) => {
             removeExistingReceipt.value = false;
 
             // Set payment method state
-            if (tx.account_id) {
+            if (props.convert) {
+                // Vindo do cartão: vai pra conta principal, sem cartão/fatura.
+                paymentMethod.value = 'account';
+                form.value.account_id = mainAccountId();
+                form.value.credit_card_id = null;
+            } else if (tx.account_id) {
                 paymentMethod.value = 'account';
             } else if (tx.credit_card_id) {
                 paymentMethod.value = 'credit_card';
