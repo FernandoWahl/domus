@@ -7,7 +7,7 @@ Quatro papéis por espaço (`workspace_members.role`): **Proprietário** (`owner
 | Área | Proprietário | Admin | Membro | Visualizador |
 |---|---|---|---|---|
 | **Finanças** — lançamentos (de qualquer pessoa), contas, cartões, faturas, categorias de despesa/receita, tags (renomear/apagar), regras, orçamentos, assinaturas, objetivos, instituições | ✏️ | ✏️ | ✏️ | 👁 |
-| **Open Finance › A conferir** (importar, vincular, ignorar, sincronizar) | ✏️ | ✏️ | ✏️ | 👁 |
+| **A conferir** (notificações do celular: lançar, ignorar) | ✏️ | ✏️ | ✏️ | 👁 |
 | **Casa** — lista de compras, estoque completo, seções (categorias de estoque), criar tag, agenda (eventos **sem custo**) | ✏️ | ✏️ | ✏️ | ✏️ |
 | **Memória do Cato** (tela) | ✏️ | ✏️ | ✏️ | 👁 (o Cato grava as dele) |
 | **Cato / Telegram / MCP** | tudo | tudo | tudo | consultas + casa + memória; pedido financeiro é recusado com explicação |
@@ -15,7 +15,7 @@ Quatro papéis por espaço (`workspace_members.role`): **Proprietário** (`owner
 | **Configurações do espaço** — nome, modo do Cato, objetivos financeiros | ✏️ | ✏️ | 👁 | 👁 |
 | **Membros** — convidar, mudar papel, remover, banir | todos | só membros e visualizadores | — | — |
 | **Tornar alguém administrador** | ✅ | — | — | — |
-| **Chave de IA e Open Finance** (credenciais, conectar/desconectar banco, vincular contas) | ✅ | — | — | — |
+| **Chave de IA** (credenciais) | ✅ | — | — | — |
 | **Excluir o espaço / transferir a propriedade** | ✅ | — | — | — |
 
 Notas:
@@ -41,20 +41,20 @@ A lista do Visualizador no Cato (`_shared/cato-roles.ts`) é de **permitidos**: 
 **Banco** (migration `20260929040000_workspace_roles.sql`) — a garantia real:
 - Funções `workspace_role`, `can_write_finance`, `is_workspace_admin`, `is_workspace_owner`.
 - RLS das tabelas financeiras: leitura para membros, escrita para Membro+. `categories` do tipo `estoque` e criação de `tags` ficam livres (casa).
-- `pluggy_items`/`pluggy_accounts`: escrita só do proprietário. `workspaces`: editar Admin+, excluir proprietário.
+- `workspaces`: editar Admin+, excluir proprietário.
 - RPCs SECURITY DEFINER de finanças (regras, A conferir, contas, cartões) trocam `is_workspace_member` por `can_write_finance`. As SECURITY INVOKER herdam a RLS.
 - `transfer_workspace_ownership(workspace, novo_dono)`.
 
 **Edge functions**:
 - `chat`, `telegram-webhook`, `mcp`: ferramentas, executores e confirmações filtrados pelo papel (`_shared/cato-roles.ts`); o Visualizador recebe no prompt o que pode fazer. Evento com custo é finanças; apagar evento pelo Visualizador não apaga a despesa ligada.
-- `categorize-pending-transactions`, `suggest-tags-pending-transactions`, `import-transactions`, `pluggy-sync`: Membro+.
-- `pluggy-disconnect-item`, `ai-provider-settings`, `openrouter-credentials`: proprietário.
+- `categorize-pending-transactions`, `suggest-tags-pending-transactions`, `import-transactions`: Membro+.
+- `ai-provider-settings`, `openrouter-credentials`: proprietário.
 - `manage-members`: regra `memberManagementError` (`_shared/tenant-guard.ts`).
 
 **Front**:
 - `useWorkspaceStore().currentRole` (lido do banco) e `useWorkspaceRole()`.
 - Diretiva `v-role="'finance' | 'admin' | 'owner'"` esconde ações; `EntityDetailModal` recebe `requires`.
-- Rotas com `meta.requires` (criar/editar finanças, editar espaço, Open Finance) redirecionam com aviso.
+- Rotas com `meta.requires` (criar/editar finanças, editar espaço, telas do proprietário) redirecionam com aviso.
 - `PageAddButton` some nas telas de finanças pro Visualizador; aviso "só leitura" no topo dessas telas.
 - Erro de permissão do banco vira "Seu papel neste espaço não permite essa alteração" (`src/lib/supabase.ts`).
 

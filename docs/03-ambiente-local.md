@@ -66,7 +66,7 @@ Cria o usuário `teste@domus.dev` / `Teste@123` (já confirmado, com workspace p
 
 ## 5. (Opcional) Edge Functions
 
-As funções em `supabase/functions/` (`chat`, `dashboard-insights`, `import-transactions`, `manage-members`, `openrouter-credentials`, `pluggy-connect-token`, `pluggy-credentials`, `pluggy-disconnect-item`, `pluggy-sync`) já sobem junto com `supabase start` (edge runtime local hot-reload). Só é preciso rodar `supabase functions serve` à parte se quiser servir fora desse ciclo (ex: debugar com `--inspect`).
+As funções em `supabase/functions/` (`chat`, `dashboard-insights`, `import-transactions`, `manage-members`, `openrouter-credentials`) já sobem junto com `supabase start` (edge runtime local hot-reload). Só é preciso rodar `supabase functions serve` à parte se quiser servir fora desse ciclo (ex: debugar com `--inspect`).
 
 **Chave de IA (OpenRouter) — por workspace, não mais env global.** Desde a migration `20260909020000_add_openrouter_credentials.sql`, `chat`, `import-transactions` e `dashboard-insights` não leem mais `Deno.env.get('OPENROUTER_API_KEY')` — cada workspace cadastra a própria chave pela tela **Configurações → Chave de IA** (`/settings/openrouter`), guardada no Supabase Vault (`vault.secrets`, nunca em texto puro) via a function `openrouter-credentials`. Sem chave cadastrada, essas functions respondem "não configurado" e o front mostra estado bloqueado (Cato) ou aviso discreto (Import/Insights) — ver `src/stores/workspace.ts` (`hasOpenRouterKey`).
 

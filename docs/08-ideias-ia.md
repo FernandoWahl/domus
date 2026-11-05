@@ -56,7 +56,7 @@ Marcadores de viabilidade:
 
 1. **Resumo semanal do Cato** — gastos da semana, desvios, contas que vencem e itens vencendo. Números via SQL, IA só narra.
 2. **Previsão de quando o item acaba** — consumo médio por item; entra na lista de compras antes de zerar (depende da lista de compras, ver doc 10).
-3. **Merge de categorias/tags** — comum após importar de fontes diferentes (ex.: Pluggy em inglês). Lista curta, chamada ocasional.
+3. **Merge de categorias/tags** — comum após importar de fontes diferentes (ex.: planilhas de bancos distintos). Lista curta, chamada ocasional.
 4. **Receitas com itens perto de vencer** — cruza lotes vencendo com nutrição/ingredientes já salvos no item.
 
 ## Ideias novas — organização familiar (a priorizar)
