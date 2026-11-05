@@ -67,9 +67,14 @@ export async function restoreBankNotification(id: string): Promise<void> {
  * Android atualiza a lista na próxima abertura) e o que já estava pendente dele sai da fila.
  */
 export async function blockNotificationApp(userId: string, packageName: string, appLabel: string | null, workspaceId: string): Promise<void> {
+  // ignoreDuplicates → ON CONFLICT DO NOTHING: a tabela só concede select/insert/delete
+  // ao authenticated, e um upsert com DO UPDATE exigiria o privilégio de UPDATE.
   const { error } = await supabase
     .from('blocked_notification_apps')
-    .upsert({ user_id: userId, package_name: packageName, app_label: appLabel }, { onConflict: 'user_id,package_name' });
+    .upsert(
+      { user_id: userId, package_name: packageName, app_label: appLabel },
+      { onConflict: 'user_id,package_name', ignoreDuplicates: true },
+    );
   if (error) throw error;
   const { error: updateError } = await supabase
     .from('bank_notifications')
