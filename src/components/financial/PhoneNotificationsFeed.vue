@@ -46,8 +46,8 @@
             <template v-if="n.status === 'pending'">
               <button v-role="'finance'" type="button" class="h-9 rounded-lg bg-brand-500 px-3 text-sm font-semibold text-gray-950 hover:bg-brand-600" @click="launch(n, 'account')">Lançar na conta</button>
               <button v-role="'finance'" type="button" class="h-9 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5" @click="launch(n, 'card')">No cartão</button>
-              <button v-role="'finance'" type="button" class="h-9 rounded-lg px-3 text-sm font-medium text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5" :disabled="busyId === n.id" @click="ignore(n)">Ignorar</button>
-              <button v-role="'finance'" type="button" class="h-9 rounded-lg px-2 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :disabled="busyId === n.id" :title="`Nunca mais capturar notificações de ${n.app_label || n.package_name}`" @click="ignoreApp(n)">Ignorar app</button>
+              <button v-role="'finance'" type="button" class="h-9 rounded-lg px-3 text-sm font-medium text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5" :disabled="busyId === n.id" @click="askIgnore(n, 'notification')">Ignorar</button>
+              <button v-role="'finance'" type="button" class="h-9 rounded-lg px-2 text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :disabled="busyId === n.id" :title="`Nunca mais capturar notificações de ${n.app_label || n.package_name}`" @click="askIgnore(n, 'app')">Ignorar app</button>
             </template>
             <button v-else-if="n.status === 'ignored'" v-role="'finance'" type="button" class="h-9 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200" :disabled="busyId === n.id" @click="restore(n)">Voltar para a fila</button>
             <span v-else class="rounded-full bg-green-500/10 px-2 py-0.5 text-xs font-semibold text-green-600 dark:text-green-300">Lançado</span>
@@ -85,6 +85,17 @@
       @close="closeLaunch"
       @save="onSaved"
     />
+    <ConfirmModal
+      :show="pendingIgnore !== null"
+      :title="pendingIgnore?.scope === 'app' ? 'Ignorar app' : 'Ignorar notificação'"
+      :message="ignoreConfirmMessage"
+      :confirm-label="pendingIgnore?.scope === 'app' ? 'Ignorar app' : 'Ignorar'"
+      confirming-label="Ignorando..."
+      :variant="pendingIgnore?.scope === 'app' ? 'danger' : 'default'"
+      :loading="pendingIgnore !== null && busyId === pendingIgnore.n.id"
+      @cancel="cancelIgnore"
+      @confirm="confirmIgnore"
+    />
   </Teleport>
 </template>
 
@@ -97,6 +108,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import FilterPillSelector from '@/components/ui/FilterPillSelector.vue';
 import TransactionModal from '@/components/financial/TransactionModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useNotification } from '@/composables/useNotification';
@@ -225,6 +237,34 @@ const ignoreApp = (n: BankNotification) => {
   const workspaceId = currentWorkspace.value?.id;
   if (!userId || !workspaceId) return;
   return run(n, () => blockNotificationApp(userId, n.package_name, n.app_label, workspaceId), `${n.app_label || n.package_name} não será mais capturado.`);
+};
+
+// Os dois "Ignorar" ficam colados nos botões de lançar: pedem confirmação pra
+// um toque sem querer não tirar a notificação (ou o app inteiro) da fila.
+type IgnoreScope = 'notification' | 'app';
+const pendingIgnore = ref<{ n: BankNotification; scope: IgnoreScope } | null>(null);
+
+const ignoreConfirmMessage = computed(() => {
+  const pending = pendingIgnore.value;
+  if (!pending) return '';
+  const app = pending.n.app_label || pending.n.package_name;
+  return pending.scope === 'app'
+    ? `Nunca mais capturar notificações de ${app}? As pendentes dele saem da fila, e ainda não há tela pra desfazer isso.`
+    : `Tirar "${notificationTitle(pending.n)}" da fila? Ela fica em Ignoradas e pode voltar para a fila.`;
+});
+
+const askIgnore = (n: BankNotification, scope: IgnoreScope) => {
+  pendingIgnore.value = { n, scope };
+};
+const cancelIgnore = () => {
+  if (pendingIgnore.value && busyId.value === pendingIgnore.value.n.id) return;
+  pendingIgnore.value = null;
+};
+const confirmIgnore = async () => {
+  const pending = pendingIgnore.value;
+  if (!pending || busyId.value === pending.n.id) return;
+  await (pending.scope === 'app' ? ignoreApp(pending.n) : ignore(pending.n));
+  pendingIgnore.value = null;
 };
 
 watch([currentWorkspace, filter], load);
