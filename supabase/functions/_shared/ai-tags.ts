@@ -37,15 +37,18 @@ export function resolveTags(names: string[], tags: Tag[]): Tag[] {
   return resolved
 }
 
-// Mesma sanitização de Tags.vue (Management > Tags) — lowercase, só
-// [a-z0-9-], sem hífen duplo/nas pontas — pra tag criada pela IA seguir a
-// mesma convenção de nome de uma tag criada manualmente.
-function sanitizeTagName(raw: string): string {
+// Mesma sanitização de Tags.vue (Management > Tags) — lowercase, só letras
+// (inclusive acentuadas), números e hífen, sem hífen duplo/nas pontas — pra
+// tag criada pela IA seguir a mesma convenção de nome de uma tag criada
+// manualmente. Letra acentuada fica ("alimentação"); antes o filtro [a-z]
+// apagava a letra inteira e gerava "alimentao", "sade", "educao".
+export function sanitizeTagName(raw: string): string {
   return raw
+    .normalize('NFC')
     .toLowerCase()
     .trim()
     .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9-]/g, '')
+    .replace(/[^\p{L}\p{N}-]/gu, '')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '')
 }

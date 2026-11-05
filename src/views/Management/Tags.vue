@@ -369,10 +369,12 @@ const modal = ref<{
 const generatingInstructions = ref(false);
 
 const sanitizeTagName = () => {
-  // Remove espaços e caracteres especiais, mantém apenas letras, números e hífen
+  // Remove espaços e caracteres especiais, mantém apenas letras (inclusive
+  // acentuadas: "alimentação", não "alimentao"), números e hífen
   modal.value.form.name = modal.value.form.name
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '')
+    .replace(/[^\p{L}\p{N}-]/gu, '')
     .replace(/--+/g, '-') // Remove hífens duplos
     .replace(/^-|-$/g, ''); // Remove hífens no início e fim
 };
