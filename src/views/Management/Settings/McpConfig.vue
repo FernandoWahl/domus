@@ -29,7 +29,45 @@
             </label>
             <Button variant="outline" size="sm" class="h-11" :on-click="() => copy(serverUrl, 'Endereço copiado.')">Copiar</Button>
           </div>
-          <p class="text-xs text-gray-500 dark:text-gray-400">Mesmo endereço pra todos os clientes. Quem define o espaço e a pessoa é o token.</p>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Mesmo endereço pra todos os clientes. Quem define o espaço e a pessoa é o token ou o login pelo Claude (OAuth).</p>
+        </div>
+      </PageCard>
+
+      <!-- OAuth: claude.ai -->
+      <PageCard bare>
+        <div class="space-y-4">
+          <div>
+            <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">Claude no navegador, celular e Desktop</h3>
+            <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Sem token: o Claude pede pra você entrar no Domus e escolher o espaço.</p>
+          </div>
+          <ol class="space-y-2 text-sm text-gray-600 dark:text-gray-300">
+            <li v-for="(step, i) in OAUTH_STEPS" :key="i" class="flex gap-3">
+              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-bold text-brand-600 dark:bg-gray-800 dark:text-brand-400">{{ i + 1 }}</span>
+              <span>{{ step }}</span>
+            </li>
+          </ol>
+
+          <LoadingSpinner v-if="oauthLoading" size="md" />
+          <ul v-else-if="oauthApps.length" class="space-y-2">
+            <li
+              v-for="app in oauthApps"
+              :key="app.client_id"
+              class="flex flex-col gap-2 rounded-xl border border-gray-200 p-4 text-gray-700 dark:border-gray-800 dark:text-gray-300 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-gray-800 dark:text-white/90">{{ app.client_name || 'App conectado' }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">
+                  Espaço {{ app.workspace_name ?? '—' }} · conectado em {{ formatDate(app.created_at) }} · {{ relativeTime(app.last_used_at) }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="h-9 self-start rounded-lg border border-red-300 px-3 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-500/10 sm:self-auto"
+                @click="oauthRevokeTarget = app"
+              >Desconectar</button>
+            </li>
+          </ul>
+          <p v-else class="text-xs text-gray-500 dark:text-gray-400">Nenhum app conectado por OAuth ainda.</p>
         </div>
       </PageCard>
 
@@ -228,6 +266,17 @@
       @cancel="revokeTarget = null"
       @confirm="confirmRevoke"
     />
+
+    <ConfirmModal
+      :show="!!oauthRevokeTarget"
+      title="Desconectar app?"
+      :message="oauthRevokeTarget ? `${oauthRevokeTarget.client_name || 'O app'} perde o acesso ao Domus. Lançamentos já feitos por ele continuam. Pra voltar, conecte de novo pelo Claude.` : ''"
+      confirm-label="Desconectar"
+      confirming-label="Desconectando..."
+      :loading="oauthRevoking"
+      @cancel="oauthRevokeTarget = null"
+      @confirm="confirmOAuthRevoke"
+    />
   </AdminLayout>
 </template>
 
@@ -259,6 +308,7 @@ import {
   type McpClient,
   type McpToken,
 } from '@/composables/useMcpTokens';
+import { listMcpOAuthApps, revokeMcpOAuthApp, type McpOAuthApp } from '@/composables/useMcpOAuthApps';
 
 const currentPageTitle = ref('Integrações (MCP)');
 const { success, error: notifyError } = useNotification();
@@ -367,6 +417,46 @@ const confirmRevoke = async () => {
   }
 };
 
+// OAuth (claude.ai): apps conectados de todos os espaços da pessoa.
+const OAUTH_STEPS = [
+  'No Claude: Configurações › Conectores › Adicionar conector personalizado.',
+  'Nome "Domus" e o endereço do servidor acima. Não precisa de token.',
+  'Clique em Conectar, entre no Domus, escolha o espaço e autorize.',
+];
+const oauthApps = ref<McpOAuthApp[]>([]);
+const oauthLoading = ref(true);
+const oauthRevokeTarget = ref<McpOAuthApp | null>(null);
+const oauthRevoking = ref(false);
+
+const fetchOAuthApps = async () => {
+  oauthLoading.value = true;
+  try {
+    oauthApps.value = await listMcpOAuthApps();
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível carregar os apps conectados.');
+  } finally {
+    oauthLoading.value = false;
+  }
+};
+
+const confirmOAuthRevoke = async () => {
+  if (!oauthRevokeTarget.value) return;
+  oauthRevoking.value = true;
+  try {
+    await revokeMcpOAuthApp(oauthRevokeTarget.value.client_id);
+    success('Desconectado', `${oauthRevokeTarget.value.client_name || 'O app'} perdeu o acesso.`);
+    oauthRevokeTarget.value = null;
+    await fetchOAuthApps();
+  } catch (err: unknown) {
+    notifyError('Erro', (err as { message?: string })?.message || 'Não foi possível desconectar.');
+  } finally {
+    oauthRevoking.value = false;
+  }
+};
+
 watch(() => currentWorkspace.value?.id, fetchTokens);
-onMounted(fetchTokens);
+onMounted(() => {
+  fetchTokens();
+  fetchOAuthApps();
+});
 </script>

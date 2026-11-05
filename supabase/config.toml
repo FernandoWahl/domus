@@ -386,14 +386,15 @@ enabled = false
 # Obtain from https://clerk.com/setup/supabase
 # domain = "example.clerk.accounts.dev"
 
-# OAuth server configuration
+# OAuth server configuration — MCP do Domus no conector do claude.ai
+# (docs/11-mcp.md). Em produção liga em Authentication › OAuth Server.
 [auth.oauth_server]
 # Enable OAuth server functionality
-enabled = false
-# Path for OAuth consent flow UI
+enabled = true
+# Path for OAuth consent flow UI (src/views/Auth/OAuthConsent.vue)
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+# Allow dynamic client registration (o claude.ai se registra sozinho)
+allow_dynamic_registration = true
 
 [functions.telegram-webhook]
 # Webhook do Telegram (chamado pelo servidor do Telegram, não por usuário
@@ -432,9 +433,11 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.mcp]
-# Servidor MCP (Claude Code/Desktop, n8n...). O cliente manda o token pessoal
-# do Domus (domus_mcp_…, Configurações › Integrações), não um JWT do
-# Supabase. Validação real: touch_mcp_token dentro da function (ver index.ts).
+# Servidor MCP (Claude Code/Desktop, n8n, claude.ai...). O cliente manda o
+# token pessoal do Domus (domus_mcp_…, Configurações › Integrações) ou o access
+# token do OAuth Server; a descoberta OAuth (GET …/oauth-protected-resource) e o
+# 401 com WWW-Authenticate precisam passar sem JWT. Validação real dentro da
+# function: touch_mcp_token / auth.getUser + touch_mcp_oauth (ver index.ts).
 verify_jwt = false
 
 [functions.pluggy-webhook]

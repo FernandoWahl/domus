@@ -214,3 +214,65 @@ export function bearerToken(header: string | null): string | null {
   const match = /^Bearer\s+(domus_mcp_[A-Za-z0-9]{20,})\s*$/.exec(header ?? '')
   return match ? match[1] : null
 }
+
+// ---------------------------------------------------------------------------
+// OAuth (conector do claude.ai): o Supabase Auth é o servidor de autorização;
+// a função só anuncia isso (RFC 9728) e aceita o access token do usuário.
+// ---------------------------------------------------------------------------
+
+// "Bearer eyJ…" (JWT com 3 partes) → token, ou null. Token pessoal fica de fora.
+export function oauthBearerToken(header: string | null): string | null {
+  const match = /^Bearer\s+([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\s*$/.exec(header ?? '')
+  return match ? match[1] : null
+}
+
+// Payload do JWT SEM verificar assinatura — só usar depois de auth.getUser(token)
+// ter validado o token no Supabase Auth.
+// deno-lint-ignore no-explicit-any
+export function decodeJwtPayload(token: string): Record<string, any> | null {
+  const part = token.split('.')[1]
+  if (!part) return null
+  try {
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')
+    const json = new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)))
+    const payload = JSON.parse(json)
+    return payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : null
+  } catch {
+    return null
+  }
+}
+
+export const PROTECTED_RESOURCE_PATH = 'oauth-protected-resource'
+
+// /mcp/oauth-protected-resource ou /mcp/.well-known/oauth-protected-resource
+export function isProtectedResourcePath(pathname: string): boolean {
+  return /\/(?:\.well-known\/)?oauth-protected-resource\/?$/.test(pathname)
+}
+
+export interface OAuthEndpoints {
+  resource: string // URL pública da função mcp
+  authorizationServer: string // issuer do Supabase Auth (…/auth/v1)
+}
+
+export function oauthEndpoints(supabaseUrl: string, publicUrl?: string | null, issuer?: string | null): OAuthEndpoints {
+  const base = supabaseUrl.replace(/\/+$/, '')
+  return {
+    resource: (publicUrl || `${base}/functions/v1/mcp`).replace(/\/+$/, ''),
+    authorizationServer: (issuer || `${base}/auth/v1`).replace(/\/+$/, ''),
+  }
+}
+
+export function protectedResourceMetadata(endpoints: OAuthEndpoints) {
+  return {
+    resource: endpoints.resource,
+    authorization_servers: [endpoints.authorizationServer],
+    bearer_methods_supported: ['header'],
+    resource_name: 'Domus',
+  }
+}
+
+export function wwwAuthenticate(endpoints: OAuthEndpoints, error?: 'invalid_token'): string {
+  const params = [`realm="domus-mcp"`, `resource_metadata="${endpoints.resource}/${PROTECTED_RESOURCE_PATH}"`]
+  if (error) params.push(`error="${error}"`)
+  return `Bearer ${params.join(', ')}`
+}

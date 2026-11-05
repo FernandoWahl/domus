@@ -248,6 +248,7 @@ import { useVanta } from '@/composables/useVanta'
 import { useSupabaseErrors } from '@/composables/useSupabaseErrors'
 import { useAuth } from '@/composables/useAuth'
 import { supabase } from '@/lib/supabase'
+import { saveAuthRedirect, takeAuthRedirect } from '@/utils/authRedirect'
 
 const route = useRoute()
 const router = useRouter()
@@ -267,6 +268,8 @@ const googleLoading = ref(false)
 useVanta(vantaRef)
 
 onMounted(async () => {
+  // ?redirect=/x (ou o que o guard já guardou) — sobrevive ao login com Google.
+  saveAuthRedirect(route.query.redirect)
   if (route.query.success === 'account-created') {
     successMessage.value = 'Conta criada com sucesso! Verifique seu email para confirmar.'
   } else if (route.query.success === 'password-updated') {
@@ -311,7 +314,7 @@ const handleSubmit = async () => {
     
     if (error) throw error
     
-    router.push('/')
+    router.push(takeAuthRedirect() ?? '/')
   } catch (error: any) {
     errorMessage.value = translateError(error)
   } finally {

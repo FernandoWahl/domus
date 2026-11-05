@@ -7,11 +7,17 @@ import {
   bearerToken,
   buildMcpTools,
   callTool,
+  decodeJwtPayload,
   handleJsonRpc,
   hashToken,
+  isProtectedResourcePath,
   mcpNameFor,
+  oauthBearerToken,
+  oauthEndpoints,
   OVERVIEW_TOOL,
+  protectedResourceMetadata,
   type ToolDeps,
+  wwwAuthenticate,
 } from './mcp-server.ts'
 
 const { tools, routes } = buildMcpTools(buildToolDefinitions())
@@ -151,4 +157,47 @@ Deno.test('hashToken = sha256 hex; bearerToken só aceita token do Domus', async
   assertEquals(bearerToken(`bearer ${token}`), null)
   assertEquals(bearerToken('Bearer eyJhbGciOi.jwt.qualquer'), null)
   assertEquals(bearerToken(null), null)
+})
+
+// ---------------------------------------------------------------------------
+// OAuth (conector do claude.ai)
+// ---------------------------------------------------------------------------
+
+Deno.test('oauthBearerToken: só JWT; token pessoal e lixo ficam de fora', () => {
+  assertEquals(oauthBearerToken('Bearer aaa.bbb.ccc'), 'aaa.bbb.ccc')
+  assertEquals(oauthBearerToken('Bearer eyJhbGciOi.eyJzdWIi.sig-_x  '), 'eyJhbGciOi.eyJzdWIi.sig-_x')
+  assertEquals(oauthBearerToken('Bearer domus_mcp_abcdefghijklmnopqrstu'), null)
+  assertEquals(oauthBearerToken('Bearer aaa.bbb'), null)
+  assertEquals(oauthBearerToken('Basic aaa.bbb.ccc'), null)
+  assertEquals(oauthBearerToken(null), null)
+})
+
+Deno.test('decodeJwtPayload: lê claims base64url; inválido vira null', () => {
+  const b64url = (o: unknown) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const token = `${b64url({ alg: 'ES256' })}.${b64url({ sub: 'u1', client_id: 'c-1', name: 'Ação ✓' })}.sig`
+  assertEquals(decodeJwtPayload(token), { sub: 'u1', client_id: 'c-1', name: 'Ação ✓' })
+  assertEquals(decodeJwtPayload('a.!!!.c'), null)
+  assertEquals(decodeJwtPayload(`a.${b64url([1, 2])}.c`), null)
+  assertEquals(decodeJwtPayload('semponto'), null)
+})
+
+Deno.test('metadata do recurso protegido e WWW-Authenticate (RFC 9728)', () => {
+  const ep = oauthEndpoints('https://ref.supabase.co/', null, null)
+  assertEquals(ep, { resource: 'https://ref.supabase.co/functions/v1/mcp', authorizationServer: 'https://ref.supabase.co/auth/v1' })
+  const proxied = oauthEndpoints('https://ref.supabase.co', 'https://api.exemplo.com/functions/v1/mcp/', '')
+  assertEquals(proxied.resource, 'https://api.exemplo.com/functions/v1/mcp')
+  assertEquals(proxied.authorizationServer, 'https://ref.supabase.co/auth/v1')
+
+  const meta = protectedResourceMetadata(ep)
+  assertEquals(meta.resource, ep.resource)
+  assertEquals(meta.authorization_servers, ['https://ref.supabase.co/auth/v1'])
+  assertEquals(meta.bearer_methods_supported, ['header'])
+
+  assertEquals(wwwAuthenticate(ep), 'Bearer realm="domus-mcp", resource_metadata="https://ref.supabase.co/functions/v1/mcp/oauth-protected-resource"')
+  assert(wwwAuthenticate(ep, 'invalid_token').endsWith(', error="invalid_token"'))
+
+  assert(isProtectedResourcePath('/mcp/oauth-protected-resource'))
+  assert(isProtectedResourcePath('/functions/v1/mcp/.well-known/oauth-protected-resource/'))
+  assert(!isProtectedResourcePath('/mcp'))
+  assert(!isProtectedResourcePath('/mcp/oauth-protected-resource/extra'))
 })

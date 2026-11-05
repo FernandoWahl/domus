@@ -3,6 +3,7 @@ import { useAuth } from '@/composables/useAuth'
 import { useToast } from '@/composables/useToast'
 import { roleAllows, type RoleRequirement } from '@/composables/useWorkspaceRole'
 import { useWorkspaceStore } from '@/stores/workspace'
+import { saveAuthRedirect, takeAuthRedirect } from '@/utils/authRedirect'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -594,6 +595,14 @@ const router = createRouter({
       meta: { title: 'Signin' }
     },
     {
+      // Consentimento do OAuth 2.1 do Supabase Auth (conector MCP do claude.ai).
+      // Exige login; sem sessão vai pro /signin e volta (utils/authRedirect.ts).
+      path: '/oauth/consent',
+      name: 'OAuthConsent',
+      component: () => import('../views/Auth/OAuthConsent.vue'),
+      meta: { title: 'Autorizar app' }
+    },
+    {
       path: '/invite',
       name: 'Invite',
       component: () => import('../views/Auth/Invite.vue'),
@@ -678,6 +687,8 @@ router.beforeEach(async (to) => {
 
   // Redirect to login if not authenticated (except for auth pages)
   if (!isAuthenticated.value && to.name !== 'Signin' && to.name !== 'Signup' && to.name !== 'ResetPassword' && to.name !== 'Invite') {
+    // Lembra a página pedida (ex.: consentimento OAuth) pra voltar depois do login.
+    if (to.fullPath !== '/') saveAuthRedirect(to.fullPath)
     return '/signin'
   }
 
@@ -707,7 +718,7 @@ router.beforeEach(async (to) => {
 
   // Redirect to dashboard if authenticated and trying to access auth pages
   if (isAuthenticated.value && (to.name === 'Signin' || to.name === 'Signup' || to.name === 'ResetPassword')) {
-    return '/'
+    return takeAuthRedirect() ?? '/'
   }
 
   // Papel no espaço (docs/13): telas de criar/editar finanças são Membro+,

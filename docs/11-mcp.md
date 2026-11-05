@@ -48,18 +48,37 @@ Os `render_*` do Cato ficam de fora, porque são blocos visuais do chat.
   ```
 - **n8n e outros**: nó *MCP Client Tool*, transporte HTTP Streamable, header `Authorization: Bearer domus_mcp_…`.
 
-O conector do claude.ai (web e celular) exige OAuth, que ainda não existe aqui (próximo passo).
+- **claude.ai (web, celular e Desktop) — OAuth, sem token**: Configurações › Conectores › Adicionar conector personalizado, URL do servidor (a mesma de Configurações › Integrações). O Claude abre o login do Domus em `/oauth/consent`, a pessoa escolhe o espaço e autoriza.
+
+## OAuth (conector do claude.ai)
+
+O servidor de autorização é o **OAuth 2.1 Server do Supabase Auth** (beta); a função `mcp` é só o recurso protegido.
+
+1. `POST /functions/v1/mcp` sem token → `401` com `WWW-Authenticate: Bearer resource_metadata="<URL>/oauth-protected-resource"`.
+2. `GET /functions/v1/mcp/oauth-protected-resource` (público) → `resource` + `authorization_servers: ["https://<ref>.supabase.co/auth/v1"]` (RFC 9728).
+3. O cliente se registra sozinho (registro dinâmico) e manda a pessoa pro `/oauth/authorize` do Supabase, que redireciona pro **Site URL + `/oauth/consent`** (`src/views/Auth/OAuthConsent.vue`). Sem sessão, o guard leva pro `/signin` e volta (`src/utils/authRedirect.ts`, sobrevive ao login com Google).
+4. Na tela, a pessoa escolhe o espaço → `set_mcp_oauth_workspace(client_id, workspace_id)` grava em `mcp_oauth_workspaces` → `approveAuthorization` devolve o código pro cliente.
+5. Nas chamadas, `Authorization: Bearer <JWT do Supabase>`: a função valida com `auth.getUser`, lê o claim `client_id` e chama `touch_mcp_oauth(user, client_id)` (service_role) pro espaço. Sem escolha gravada e com um espaço só, usa esse. Daí em diante é igual ao token pessoal (mesmo papel, mesma origem `mcp`).
+
+Configurações › Integrações lista os apps conectados e desconecta (`auth.oauth.revokeGrant` + `forget_mcp_oauth_workspace`).
+
+**Produção (uma vez):**
+- Authentication › OAuth Server: ligar, caminho `/oauth/consent`, registro dinâmico ligado.
+- Authentication › URL Configuration: Site URL = domínio do app (é ele + `/oauth/consent`).
+- JWT com chave assimétrica (o projeto já usa ES256).
+- Secret `MCP_PUBLIC_URL=https://api-domus.fwahl.me/functions/v1/mcp`: o app mostra o endereço do proxy, e o `resource` anunciado precisa bater com a URL que o cliente usou. `MCP_AUTH_ISSUER` só se o issuer mudar (padrão `<SUPABASE_URL>/auth/v1`).
 
 ## Arquivos
 
 - `supabase/migrations/20260928010000_mcp_tokens.sql`: tabela, RPCs e origem `mcp` nos checks.
+- `supabase/migrations/20261105144433_mcp_oauth_workspaces.sql`: espaço por app OAuth (`set_`/`forget_`/`touch_mcp_oauth`).
+- `src/views/Auth/OAuthConsent.vue`, `src/composables/useMcpOAuthApps.ts`, `src/utils/authRedirect.ts`: consentimento, apps conectados, volta pós-login.
 - `supabase/functions/_shared/mcp-server.ts` (+ `.test.ts`): protocolo, mapeamento e `callTool`.
 - `supabase/functions/mcp/index.ts`: HTTP, autenticação e dependências (IA do espaço, contexto).
 - `src/views/Management/Settings/McpConfig.vue`, `src/composables/useMcpTokens.ts`, `src/components/settings/McpClientTabs.vue`.
 - Teste SQL: `tests/sql/mcp_tokens_simulation.sql`.
 
 ## Próximos passos
-- OAuth pro conector do claude.ai.
 - Rate limit por token.
 - Ferramentas além das do Cato: sugestão de orçamento, detecção de assinaturas, conflitos de regra.
 - Item no menu do app Android (Flutter), que hoje só tem a rota web.
