@@ -19,11 +19,13 @@ Montadas em `_shared/mcp-server.ts` a partir de `buildToolDefinitions()` do Cato
 
 | Tipo | Ferramentas | Como roda |
 |---|---|---|
-| Resumo | `get_workspace_overview` | Contexto que o Cato recebe no prompt (`buildStaticContext`): contas, cartões, categorias, metas e agenda |
-| Consulta | `list_categories`, `list_tags`, `query_transactions`, `get_spending_total`, `get_category_spending_summary`, `get_account_monthly_summary`, `get_credit_card_invoices`, `query_events`, `get_day_agenda` | Executor do Cato, `readOnlyHint` |
+| Resumo | `get_workspace_overview` | Contexto que o Cato recebe no prompt (`buildStaticContext`): contas, cartões, categorias, metas, assinaturas (conta ou cartão), fluxo até o fim do mês (pior saldo), A pagar e agenda |
+| Consulta | `list_categories`, `list_tags`, `query_transactions`, `get_spending_total`, `get_category_spending_summary`, `get_account_monthly_summary`, `get_credit_card_invoices`, `get_cashflow_projection`, `get_payables`, `query_events`, `get_day_agenda` | Executor do Cato, `readOnlyHint` |
 | Escrita | `create/update/delete_transaction`, `create_rule`, `create/rename/delete_category`, `create/rename/delete_tag`, `create/update/delete_subscription`, `consume_estoque_item`, `add_estoque_entry`, `create/update/delete_event` | Executor `propose_*` valida e resolve nomes → ids; o commit handler grava **na hora**. `delete_*` com `destructiveHint` |
 
 Os `render_*` do Cato ficam de fora, porque são blocos visuais do chat.
+
+**Fluxo e A pagar** (`_shared/cato-cashflow.ts`): `get_cashflow_projection` usa o RPC `get_cashflow_projection` (pendentes, faturas pelo vencimento, A pagar com `in_cashflow`) e soma as assinaturas em conta ainda não lançadas; devolve pior saldo, período negativo, o A pagar que vence **fora do fluxo** e as assinaturas no cartão. `get_payables` lista os itens em aberto (vencidos + período), inclusive os fora do fluxo, com parcela N/M e estimativa de multa/juros. Item do A pagar não é transação: não aparece em `query_transactions`.
 
 **Escrita sem confirmação no Domus:** quem confirma é o cliente MCP (o Claude mostra cada chamada antes de executar). O que é gravado por aqui fica com origem `mcp`:
 - `transactions.source` e `category_source`;

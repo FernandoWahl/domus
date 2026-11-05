@@ -4,6 +4,7 @@ import { unitLabel } from './units.ts'
 import { hideGlobalCategory, saveCategoryChanges } from './category-writes.ts'
 import { MATCH_TYPE_LABELS, ruleDraftFromText } from './categorization-rules.ts'
 import { lookupProduct, type OffNutrition } from './productLookup.ts'
+import { buildCashflowExecutors, buildCashflowSummaryContext, buildPayablesContext, CASHFLOW_PROMPT, CASHFLOW_TOOL_DEFINITIONS } from './cato-cashflow.ts'
 import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors, CALENDAR_PROMPT, CALENDAR_TOOL_DEFINITIONS } from './cato-calendar.ts'
 import { buildMemoryContext, buildMemoryExecutors, MEMORY_PROMPT, MEMORY_TOOL_DEFINITIONS, type MemorySource } from './cato-memory.ts'
 import { canWriteFinance, VIEWER_PROMPT } from './cato-roles.ts'
@@ -55,7 +56,7 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
 
       supabase
         .from('subscriptions')
-        .select('name, amount, frequency, next_due_date')
+        .select('name, amount, frequency, next_due_date, accounts(name), credit_cards(name)')
         .eq('workspace_id', workspaceId)
         .eq('active', true),
 
@@ -167,7 +168,9 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
       subscriptionsResult.data.forEach((sub: any) => {
         const valor = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(sub.amount);
         const freq = sub.frequency === 'monthly' ? 'mensal' : sub.frequency === 'yearly' ? 'anual' : sub.frequency === 'weekly' ? 'semanal' : sub.frequency;
-        contextText += `- ${sub.name}: ${valor} (${freq}), próximo vencimento ${new Date(sub.next_due_date).toLocaleDateString('pt-BR')}\n`;
+        // Onde cobra: cartão vai pra fatura; conta sai do saldo no dia.
+        const onde = sub.credit_cards?.name ? `, no cartão ${sub.credit_cards.name}` : sub.accounts?.name ? `, na conta ${sub.accounts.name}` : '';
+        contextText += `- ${sub.name}: ${valor} (${freq}${onde}), próximo vencimento ${new Date(sub.next_due_date).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}\n`;
       });
     }
 
@@ -203,7 +206,9 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
     console.error('Erro montando contexto estático (continuando sem ele):', contextError);
   }
 
-  // Agenda e memórias têm try/catch próprio: falha nelas não derruba o resto.
+  // Fluxo, A pagar, agenda e memórias têm try/catch próprio: falha neles não derruba o resto.
+  contextText += await buildCashflowSummaryContext(supabase, workspaceId);
+  contextText += await buildPayablesContext(supabase, workspaceId);
   contextText += await buildAgendaContext(supabase, workspaceId);
   contextText += await buildMemoryContext(supabase, workspaceId);
   contextText += await buildShoppingContext(supabase, workspaceId);
@@ -305,6 +310,7 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     não achou e pare, deixando a decisão 100% com o usuário.
     Editar/apagar transação exige achar o registro certo primeiro com
     query_transactions (leitura) pra pegar o id.
+${CASHFLOW_PROMPT}
 ${CALENDAR_PROMPT}
 ${MEMORY_PROMPT}
 ${SHOPPING_PROMPT}
@@ -918,6 +924,7 @@ export function buildToolDefinitions() {
         }
       }
     },
+    ...CASHFLOW_TOOL_DEFINITIONS,
     ...CALENDAR_TOOL_DEFINITIONS,
     ...MEMORY_TOOL_DEFINITIONS,
     ...SHOPPING_TOOL_DEFINITIONS,
@@ -2064,6 +2071,7 @@ export function buildToolExecutors(
       const valueFormat = ['currency', 'percent', 'number'].includes(args.valueFormat) ? args.valueFormat : 'currency';
       return { ui_block: { type: 'chart', chartType, title: args.title, labels, series, valueFormat } };
     },
+    ...buildCashflowExecutors(supabase, workspaceId),
     ...buildCalendarExecutors(supabase, workspaceId),
     ...buildMemoryExecutors(supabase, workspaceId, memory),
     ...buildShoppingExecutors(supabase, workspaceId, { userId: memory.userId, source: memory.channel ?? memory.source ?? 'cato' }),

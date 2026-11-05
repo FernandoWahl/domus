@@ -18,6 +18,7 @@ export const VIEWER_TOOLS = new Set([
   // consultas
   'list_categories', 'list_tags', 'query_transactions', 'get_spending_total', 'get_category_spending_summary',
   'get_account_monthly_summary', 'get_credit_card_invoices', 'query_events', 'get_day_agenda', 'list_shopping_lists',
+  'get_cashflow_projection', 'get_payables',
   // blocos visuais
   'render_card', 'render_choices', 'render_links', 'render_chart',
   // casa

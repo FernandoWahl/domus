@@ -22,6 +22,7 @@ export const MCP_INSTRUCTIONS = [
   'Domus é o gestor financeiro e da casa de uma família. Este servidor dá acesso a UM espaço, em nome de UM usuário.',
   'Antes de gravar algo, chame get_workspace_overview pra saber os nomes exatos de contas, cartões, categorias e a agenda.',
   'Datas em YYYY-MM-DD no fuso de Brasília. Valores sempre positivos (o tipo income/expense diz o sentido).',
+  'Saldo futuro, "quanto vou dever", "vai faltar dinheiro": use get_cashflow_projection (pendentes, faturas, A pagar no fluxo e assinaturas em conta), não só query_transactions. Item do A pagar (financiamento, empréstimo, imposto...) não é lançamento: veja get_payables, inclusive o que está fora do fluxo de caixa.',
   'Lançamento vai em uma conta OU um cartão, nunca os dois. Para editar ou apagar, ache antes o lançamento/evento com query_transactions/query_events.',
   'Ferramentas que gravam executam na hora, sem confirmação do Domus: confirme com o usuário antes quando o pedido for ambíguo.',
 ].join('\n')
@@ -71,7 +72,7 @@ export function buildMcpTools(definitions: CatoToolDefinition[]): { tools: McpTo
   const tools: McpTool[] = [{
     name: OVERVIEW_TOOL,
     title: 'Resumo do espaço',
-    description: 'Resumo do espaço: contas e cartões (com nomes exatos), categorias, metas e a agenda dos próximos dias — o mesmo contexto que o Cato recebe. Chame antes de gravar qualquer coisa.',
+    description: 'Resumo do espaço: contas e cartões (com nomes exatos), categorias, metas, assinaturas (onde cobram), fluxo até o fim do mês (pior saldo), A pagar e a agenda dos próximos dias — o mesmo contexto que o Cato recebe. Chame antes de gravar qualquer coisa.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { readOnlyHint: true, openWorldHint: false },
   }]
