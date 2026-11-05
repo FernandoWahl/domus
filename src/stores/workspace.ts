@@ -22,34 +22,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const currentRole = ref<string | null>(null)
   let roleRequest: Promise<void> | null = null
 
-  // Open Finance (Pluggy) liberado neste espaço? app_feature_flags guarda os
-  // espaços com acesso (lista vazia = todos), lido pela RPC pluggy_enabled.
-  // null = ainda não checou; falha na consulta conta como desligado.
-  const pluggyEnabled = ref<boolean | null>(null)
-  let pluggyRequest: Promise<void> | null = null
-
-  function refreshPluggyEnabled(): Promise<void> {
-    const id = currentWorkspace.value?.id
-    if (!id) {
-      pluggyEnabled.value = false
-      return Promise.resolve()
-    }
-    const request = (async () => {
-      const { data, error } = await supabase.rpc('pluggy_enabled', { p_workspace_id: id })
-      if (currentWorkspace.value?.id === id) pluggyEnabled.value = !error && data === true
-    })()
-      .catch(() => { if (currentWorkspace.value?.id === id) pluggyEnabled.value = false })
-      .finally(() => { if (pluggyRequest === request) pluggyRequest = null })
-    pluggyRequest = request
-    return request
-  }
-
-  // Garante a flag carregada (guarda de rota e telas).
-  async function ensurePluggyEnabled(): Promise<boolean> {
-    if (pluggyEnabled.value === null) await (pluggyRequest ?? refreshPluggyEnabled())
-    return pluggyEnabled.value === true
-  }
-
   function refreshRole(): Promise<void> {
     const id = currentWorkspace.value?.id
     if (!id) {
@@ -114,10 +86,8 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     localStorage.setItem('activeWorkspace', JSON.stringify(workspace))
     hasOpenRouterKey.value = null
     currentRole.value = null
-    pluggyEnabled.value = null
     refreshOpenRouterKeyStatus()
     void refreshRole()
-    void refreshPluggyEnabled()
   }
 
   // Ação: Abre modal de seleção
@@ -129,7 +99,6 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   function clearWorkspace() {
     currentWorkspace.value = null
     currentRole.value = null
-    pluggyEnabled.value = null
     localStorage.removeItem('activeWorkspace')
   }
 
@@ -161,5 +130,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     }
   }
 
-  return { currentWorkspace, currentRole, pluggyEnabled, refreshPluggyEnabled, ensurePluggyEnabled, showModal, hasOpenRouterKey, setWorkspace, openModal, clearWorkspace, validateCurrentWorkspace, refreshOpenRouterKeyStatus, refreshRole, ensureRole }
+  return { currentWorkspace, currentRole, showModal, hasOpenRouterKey, setWorkspace, openModal, clearWorkspace, validateCurrentWorkspace, refreshOpenRouterKeyStatus, refreshRole, ensureRole }
 })

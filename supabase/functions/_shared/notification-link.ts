@@ -48,8 +48,6 @@ export const notificationLink = (n: LinkableNotification): string | null => {
       return '/dashboard'
     case 'receivable_overdue':
       return '/transactions/receivables'
-    case 'bank_feed_review':
-      return '/transactions/bank-feed'
     case 'payable_due':
       return '/transactions/payables'
     default:

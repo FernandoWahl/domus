@@ -9,7 +9,7 @@ import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-rol
 // null) do workspace — não só as recém-importadas. Mesma lógica/prompt do
 // import-transactions (_shared/ai-categorize.ts), reusada aqui.
 //
-// Segurança: mesmo padrão do import-transactions/pluggy-sync — client com
+// Segurança: mesmo padrão do import-transactions — client com
 // SERVICE_ROLE_KEY (ignora RLS) + auth.getUser(token) + checagem manual de
 // workspace_members.
 

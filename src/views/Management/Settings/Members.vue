@@ -337,7 +337,7 @@
     <ConfirmModal
       :show="!!transferTarget"
       title="Transferir propriedade?"
-      :message="transferTarget ? `${transferTarget.auth_data?.email ?? 'Esse administrador'} passa a ser o proprietário do espaço “${currentWorkspace?.name}” (Open Finance, chave de IA, excluir o espaço). Você vira administrador. Só o novo proprietário pode desfazer.` : ''"
+      :message="transferTarget ? `${transferTarget.auth_data?.email ?? 'Esse administrador'} passa a ser o proprietário do espaço “${currentWorkspace?.name}” (chave de IA, excluir o espaço). Você vira administrador. Só o novo proprietário pode desfazer.` : ''"
       confirm-label="Transferir"
       confirming-label="Transferindo..."
       :loading="transferLoading"

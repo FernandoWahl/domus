@@ -13,7 +13,7 @@ import { canWriteFinance, isOwnerRole, VIEWER_DENIED } from '../_shared/cato-rol
 //   - action=commit: recebe de volta só as linhas já validadas/selecionadas
 //     (sem reenviar o arquivo) e grava de fato.
 //
-// Segurança: mesmo padrão do pluggy-sync (client com SERVICE_ROLE_KEY +
+// Segurança: client com SERVICE_ROLE_KEY (
 // auth.getUser(token) + checagem manual de workspace_members) — service role
 // ignora RLS, então todo query abaixo filtra workspace_id manualmente.
 

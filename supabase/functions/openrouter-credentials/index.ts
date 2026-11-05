@@ -1,8 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-// Chave OpenRouter por workspace — mesmo padrão do pluggy-credentials, mas
-// escopo de workspace (não de usuário) e valor guardado no Vault, não em
+// Chave OpenRouter por workspace (não por usuário), guardada no Vault, não em
 // texto puro (ver migration 20260909020000_add_openrouter_credentials.sql).
 // 'status' nunca devolve a chave, nem parcial. 'save' valida contra
 // GET /api/v1/key da OpenRouter antes de gravar. 'save'/'delete' exigem

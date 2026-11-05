@@ -171,9 +171,9 @@
                     >{{ item.name }}</span
                   >
                   <span
-                    v-if="item.dest?.badge === 'bankFeed' && bankFeedCounts.pending && !isItemActive(item) && isFull"
+                    v-if="item.dest?.badge === 'review' && pendingReview && !isItemActive(item) && isFull"
                     class="ml-auto rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950"
-                  >{{ bankFeedCounts.pending }}</span>
+                  >{{ pendingReview }}</span>
                 </router-link>
                 <!-- Abas do destino ativo (ex.: Lançamentos → Extrato, Receitas...)
                      aparecem como subitens; no celular o título da tela vira
@@ -196,7 +196,7 @@
                     >
                       <VIcon :name="tab.icon" class="size-3.5 shrink-0" />
                       {{ tab.label }}
-                      <span v-if="tab.badge === 'bankFeed' && bankFeedCounts.pending" class="ml-auto rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950">{{ bankFeedCounts.pending }}</span>
+                      <span v-if="tab.badge === 'review' && pendingReview" class="ml-auto rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950">{{ pendingReview }}</span>
                     </router-link>
                   </li>
                 </ul>
@@ -314,7 +314,7 @@ import { storeToRefs } from 'pinia';
 import { ChevronDownIcon, HorizontalDots } from "../../icons";
 import { useSidebar } from "@/composables/useSidebar";
 import { PRIMARY_DESTINATIONS, MORE_DESTINATIONS, pathMatches, destinationMatches, findDestination, findActiveTab } from "@/navigation/sections";
-import { useBankFeedCounts } from "@/composables/useBankFeed";
+import { usePendingReviewCount } from "@/composables/useBankNotifications";
 import WorkspaceSwitcher from "./header/WorkspaceSelector.vue";
 import SearchBar from "./header/SearchBar.vue";
 import UserMenu from "./header/UserMenu.vue";
@@ -324,9 +324,9 @@ const route = useRoute();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 
-// Contador de Lançamentos › A conferir (Open Finance).
-const { counts: bankFeedCounts, refresh: refreshBankFeedCounts } = useBankFeedCounts();
-watch(() => currentWorkspace.value?.id, (id) => refreshBankFeedCounts(id), { immediate: true });
+// Contador de Lançamentos › A conferir (notificações do celular pendentes).
+const { pending: pendingReview, refresh: refreshPendingReview } = usePendingReviewCount();
+watch(() => currentWorkspace.value?.id, (id) => refreshPendingReview(id), { immediate: true });
 
 const { isExpanded, isMobileOpen, isHovered, openSubmenu, navScrollTop, toggleSidebar } = useSidebar();
 

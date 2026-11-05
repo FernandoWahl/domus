@@ -85,15 +85,24 @@ export async function blockNotificationApp(userId: string, packageName: string, 
   if (updateError) throw updateError;
 }
 
-export function usePendingBankNotificationCount() {
-  const pending = ref(0);
-  const refresh = async (workspaceId: string | undefined) => {
+// Contagem compartilhada de "A conferir" (menu lateral, barra do celular,
+// menu de seção e a própria tela): um ref só pro app inteiro.
+const pendingReview = ref(0);
+let lastWorkspace: string | null = null;
+let lastFetch = 0;
+
+export function usePendingReviewCount() {
+  const refresh = async (workspaceId: string | null | undefined, force = false) => {
     if (!workspaceId) return;
+    // Sidebar remonta a cada navegação: evita uma consulta por clique.
+    if (!force && workspaceId === lastWorkspace && Date.now() - lastFetch < 30_000) return;
+    lastWorkspace = workspaceId;
+    lastFetch = Date.now();
     try {
-      pending.value = await countPendingBankNotifications(workspaceId);
+      pendingReview.value = await countPendingBankNotifications(workspaceId);
     } catch (err) {
-      console.warn('Contagem de notificações pendentes indisponível:', err);
+      console.warn('Contagem de A conferir indisponível:', err);
     }
   };
-  return { pending, refresh };
+  return { pending: pendingReview, refresh };
 }

@@ -397,7 +397,6 @@ const { hasOpenRouterKey } = storeToRefs(useWorkspaceStore());
 const SOURCE_LABELS: Record<string, string> = {
   manual: 'Manual (no app)',
   import: 'Importação de planilha',
-  open_finance: 'Open Finance',
   cato: 'Cato (chat / Telegram)',
   mcp: 'Integração (MCP)',
   subscription: 'Assinatura recorrente',

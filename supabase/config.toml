@@ -440,11 +440,6 @@ verify_jwt = false
 # function: touch_mcp_token / auth.getUser + touch_mcp_oauth (ver index.ts).
 verify_jwt = false
 
-[functions.pluggy-webhook]
-# Chamado pela Pluggy, não por usuário logado. Validação real: header
-# x-domus-webhook-token (sha256 em pluggy_credentials.webhook_token_hash).
-verify_jwt = false
-
 [functions.streaming-code-intake]
 # Chamado pelo Worker de email do streaming_pass_share (Cloudflare), não por
 # usuário logado. Validação real: header X-Streaming-Intake-Secret contra

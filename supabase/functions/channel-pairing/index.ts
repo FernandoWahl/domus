@@ -6,7 +6,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 // manda "/start <código>" pro bot — essa function só cuida do código de
 // pareamento (channel_pairing_codes) e da listagem/remoção do vínculo já
 // feito. Mesmo padrão de auth das outras credential functions
-// (openrouter-credentials/pluggy-credentials): client SERVICE_ROLE_KEY +
+// (openrouter-credentials): client SERVICE_ROLE_KEY +
 // auth.getUser(token) + checagem manual de workspace_members (RLS das 2
 // tabelas é deny-all, ninguém acessa direto).
 

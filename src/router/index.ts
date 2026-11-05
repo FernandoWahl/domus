@@ -541,12 +541,6 @@ const router = createRouter({
       meta: { requires: 'finance', title: 'Editar Instituição', requiresAuth: true, parent: 'Configurações' }
     },
     {
-      path: '/settings/pluggy',
-      name: 'SettingsPluggy',
-      component: () => import('../views/Management/Settings/PluggyConfig.vue'),
-      meta: { requires: 'owner', requiresFlag: 'pluggy', title: 'Open Finance', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
       path: '/settings/openrouter',
       name: 'SettingsOpenRouter',
       component: () => import('../views/Management/Settings/OpenRouterConfig.vue'),
@@ -722,7 +716,7 @@ router.beforeEach(async (to) => {
   }
 
   // Papel no espaço (docs/13): telas de criar/editar finanças são Membro+,
-  // configurar o espaço é Admin+, Open Finance é do proprietário.
+  // configurar o espaço é Admin+, algumas telas são só do proprietário.
   const requires = to.meta.requires as RoleRequirement | undefined
   if (requires && isAuthenticated.value) {
     const store = useWorkspaceStore()
@@ -736,15 +730,6 @@ router.beforeEach(async (to) => {
       const back = to.path.replace(/\/(new|edit\/[^/]+|[^/]+\/edit)$/, '')
       if (back && back !== to.path) return back
       return to.path.startsWith('/settings') ? '/settings' : '/'
-    }
-  }
-
-  // Funcionalidade desligada para o espaço (app_feature_flags): a rota some.
-  if (to.meta.requiresFlag === 'pluggy' && isAuthenticated.value) {
-    const enabled = await useWorkspaceStore().ensurePluggyEnabled()
-    if (!enabled) {
-      useToast().warning('O Open Finance não está disponível para este espaço.')
-      return '/settings'
     }
   }
 })

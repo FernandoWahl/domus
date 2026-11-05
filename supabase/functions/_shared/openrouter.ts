@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 // function de IA (atual ou futura) resolver a chave OpenRouter do workspace
 // e logar o custo real da chamada. Nada aqui é chamado pelo browser: as
 // chaves precisam de SUPABASE_SERVICE_ROLE_KEY (bypassa RLS de propósito,
-// mesmo padrão do pluggy-credentials).
+// mesmo padrão do openrouter-credentials).
 
 // Busca a chave OpenRouter guardada pro workspace. A chave em si vive
 // criptografada no Supabase Vault (vault.secrets) — openrouter_credentials

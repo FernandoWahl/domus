@@ -1,7 +1,7 @@
 import { supabase, supabaseUrl } from '@/lib/supabase'
 
 // Wrapper único pra chamar Supabase Edge Functions autenticadas via fetch cru
-// com Bearer token — antes desse composable, cada arquivo (PluggyConfig.vue,
+// com Bearer token — antes desse composable, cada arquivo (ex.:
 // Members.vue) reimplementava o mesmo `fetch` manual copy-paste. Use isso pra
 // qualquer function nova em vez de repetir o padrão de novo.
 // Usa `supabaseUrl` (não o VITE cru) pra respeitar o rewrite de hostname no

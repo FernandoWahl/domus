@@ -115,18 +115,13 @@ import { useAuth } from '@/composables/useAuth';
 import { useNotification } from '@/composables/useNotification';
 import { NOTIFICATION_TYPES, type NotificationType } from '@/composables/useUserNotifications';
 import { usePushNotifications } from '@/composables/usePushNotifications';
-import { usePluggyEnabled } from '@/composables/usePluggyEnabled';
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace } = storeToRefs(workspaceStore);
 const { user } = useAuth();
 const { success, error } = useNotification();
 
-// 'Extrato para revisar' é do Open Finance: some com ele desligado no espaço.
-const { pluggyEnabled } = usePluggyEnabled();
-const visibleTypes = computed(() =>
-  NOTIFICATION_TYPES.filter((type) => type.value !== 'bank_feed_review' || pluggyEnabled.value),
-);
+const visibleTypes = computed(() => NOTIFICATION_TYPES);
 
 const {
   supported: pushSupported,

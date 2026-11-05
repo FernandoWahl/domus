@@ -45,7 +45,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
       'Funcionalidades de IA (Cato, categorização automática, sugestões, insights) dependem de provedores externos de modelos de linguagem (via OpenRouter), acessados com uma chave de API que você mesmo cadastra e controla — o custo dessas chamadas é seu.',
       'Respostas geradas por IA podem conter erros. Você é responsável por conferir qualquer informação financeira antes de tomar decisões com base nela.',
       'Se você vincular um canal externo (ex: Telegram) ao seu espaço, mensagens trocadas por esse canal são processadas do mesmo jeito que uma conversa no app — o vínculo pode ser desfeito a qualquer momento nas configurações.',
-      'Integrações de Open Finance (ex: Pluggy) e o cadastro de código de barras (OpenFoodFacts) dependem da disponibilidade e correção dos dados fornecidos por esses terceiros — não garantimos exatidão total.',
+      'O cadastro de código de barras (OpenFoodFacts) depende da disponibilidade e correção dos dados fornecidos por esse terceiro — não garantimos exatidão total.',
     ],
   },
   {
@@ -57,7 +57,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
   {
     title: '7. Limitação de responsabilidade',
     paragraphs: [
-      'Na máxima extensão permitida por lei, o Domus não se responsabiliza por perdas financeiras, decisões tomadas com base em dados ou respostas de IA do serviço, indisponibilidade temporária, ou por falhas de provedores terceiros (banco de dados, IA, Open Finance, Telegram).',
+      'Na máxima extensão permitida por lei, o Domus não se responsabiliza por perdas financeiras, decisões tomadas com base em dados ou respostas de IA do serviço, indisponibilidade temporária, ou por falhas de provedores terceiros (banco de dados, IA, Telegram).',
     ],
   },
   {
@@ -104,7 +104,6 @@ export const PRIVACY_SECTIONS: LegalSection[] = [
     paragraphs: [
       'Infraestrutura (Supabase): banco de dados, autenticação e armazenamento de arquivos (fotos de itens/recibos) rodam sobre a Supabase.',
       'IA (OpenRouter e o modelo escolhido): quando você configura uma chave de IA, o conteúdo relevante da sua pergunta/contexto financeiro necessário pra responder é enviado ao provedor de modelo escolhido através da OpenRouter. Esse envio só acontece se você configurou a chave — sem ela, os recursos de IA ficam desativados.',
-      'Open Finance (Pluggy), quando você conecta uma instituição financeira, para importar transações automaticamente.',
       'OpenFoodFacts, ao buscar informações de um produto pelo código de barras (EAN) no módulo de Estoque — só o código consultado é enviado, nenhum dado pessoal seu.',
       'Telegram, se você vincular um chat: o identificador do chat fica associado ao seu espaço pra permitir a conversa com o Cato por esse canal.',
       'Podemos divulgar dados se exigido por lei ou ordem judicial.',

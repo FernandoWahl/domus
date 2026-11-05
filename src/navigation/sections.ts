@@ -6,8 +6,8 @@ export interface SectionTab {
   label: string
   icon: string
   path: string
-  /** Mostra o contador de "A conferir" (Open Finance) ao lado. */
-  badge?: 'bankFeed'
+  /** Mostra o contador de "A conferir" (notificações do celular pendentes) ao lado. */
+  badge?: 'review'
 }
 
 export interface NavDestination {
@@ -16,7 +16,7 @@ export interface NavDestination {
   shortName?: string
   icon: string
   path: string
-  badge?: 'bankFeed'
+  badge?: 'review'
   /** Telas que viram abas dentro deste destino. */
   tabs?: SectionTab[]
 }
@@ -52,12 +52,12 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
     name: 'Planejar',
     icon: 'md-savings',
     path: '/budgets',
-    badge: 'bankFeed',
+    badge: 'review',
     tabs: [
       { label: 'Orçamentos', icon: 'fa-chart-pie', path: '/budgets' },
       { label: 'Assinaturas', icon: 'fa-sync-alt', path: '/subscriptions' },
       { label: 'Objetivos', icon: 'fa-flag', path: '/goals' },
-      { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'bankFeed' },
+      { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'review' },
       { label: 'A receber', icon: 'md-handshake', path: '/transactions/receivables' },
       { label: 'A pagar', icon: 'md-requestquote', path: '/transactions/payables' },
     ],

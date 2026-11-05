@@ -19,9 +19,9 @@
         ]"
       >
         <span
-          v-if="dest.badge === 'bankFeed' && bankFeedCounts.pending"
+          v-if="dest.badge === 'review' && pendingReview"
           class="absolute left-1/2 top-1.5 ml-2 rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-4 text-gray-950"
-        >{{ bankFeedCounts.pending }}</span>
+        >{{ pendingReview }}</span>
         <VIcon :name="dest.icon" class="size-5" />
         {{ dest.shortName ?? dest.name }}
       </router-link>
@@ -78,7 +78,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import ActionSheet from '@/components/common/ActionSheet.vue'
-import { useBankFeedCounts } from '@/composables/useBankFeed'
+import { usePendingReviewCount } from '@/composables/useBankNotifications'
 import {
   MORE_DESTINATIONS,
   PRIMARY_DESTINATIONS,
@@ -88,7 +88,7 @@ import {
 
 const route = useRoute()
 const showMore = ref(false)
-const { counts: bankFeedCounts } = useBankFeedCounts()
+const { pending: pendingReview } = usePendingReviewCount()
 
 // Na barra cabem 4 destinos + "Mais": Planejar e Casa vão pro "Mais" no celular.
 const barDestinations = PRIMARY_DESTINATIONS.slice(0, 4)
