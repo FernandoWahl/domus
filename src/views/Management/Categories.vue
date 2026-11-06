@@ -434,6 +434,7 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { useNotification } from "@/composables/useNotification";
 import { callEdgeFunction } from "@/composables/useEdgeFunction";
 import { storeToRefs } from 'pinia';
+import { countsAsSpending, spendingShare } from '@/utils/categorySpending';
 
 const router = useRouter();
 const route = useRoute();
@@ -540,10 +541,12 @@ const isRootForm = computed(() => !formParent.value);
 // total mudaria ao digitar, o que não faz sentido pro cabeçalho "Total do
 // mês"). Cada categoria (raiz ou sub) já tem seu próprio total independente
 // vindo da RPC — não soma filho dentro do pai, evita duplicar.
+// Pagamento de fatura fica de fora (countsAsSpending): as compras do cartão já
+// estão nas categorias delas.
 const typeTotal = computed(() => {
   // Inclui categorias ocultas: o dinheiro foi gasto do mesmo jeito.
   return categories.value
-    .filter(cat => cat.type === typeFilter.value)
+    .filter(cat => cat.type === typeFilter.value && countsAsSpending(cat.system_key))
     .reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
 });
 
@@ -555,7 +558,7 @@ const spendingSlices = computed(() => {
   if (total <= 0) return [];
   const byId = new Map(categories.value.map(cat => [cat.id, cat]));
   return categories.value
-    .filter(cat => cat.type === typeFilter.value && (categorySpending.value[cat.id] || 0) > 0)
+    .filter(cat => cat.type === typeFilter.value && countsAsSpending(cat.system_key) && (categorySpending.value[cat.id] || 0) > 0)
     .map((cat) => {
       const value = categorySpending.value[cat.id] || 0;
       const parent = cat.parent_id ? byId.get(cat.parent_id) : null;
@@ -596,7 +599,7 @@ const categoriesTree = computed(() => {
     return {
       ...cat,
       current_spending: spending,
-      share: typeTotal.value > 0 ? (spending / typeTotal.value) * 100 : 0,
+      share: spendingShare(spending, typeTotal.value, countsAsSpending(cat.system_key)),
       children: [] as Category[],
     };
   };
@@ -610,11 +613,17 @@ const categoriesTree = computed(() => {
       if (!rootMatches && !shownChildren.length) return [];
       // Fechada, a linha mostra o grupo (ela + todas as subcategorias, mesmo
       // as fora da busca); aberta, o valor próprio — ver CategoryItem.
-      const groupSpending = [root, ...children].reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
+      const group = [root, ...children];
+      const groupSpending = group.reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
+      // % do grupo só com o que é gasto de verdade; grupo que só tem
+      // pagamento de fatura fica sem % ("—").
+      const countedSpending = group
+        .filter(cat => countsAsSpending(cat.system_key))
+        .reduce((sum, cat) => sum + (categorySpending.value[cat.id] || 0), 0);
       return [{
         ...withSpending(root),
         group_spending: groupSpending,
-        group_share: typeTotal.value > 0 ? (groupSpending / typeTotal.value) * 100 : 0,
+        group_share: spendingShare(countedSpending, typeTotal.value, countedSpending > 0 || groupSpending === 0),
         children: shownChildren.map(withSpending),
       }];
     });

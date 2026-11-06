@@ -65,7 +65,7 @@
           v-if="showSpending"
           class="h-[3px] rounded-full bg-gray-100 overflow-hidden dark:bg-gray-800 sm:hidden"
         >
-          <div class="h-full rounded-full" :style="{ width: shareLabel, background: category.color || getTypeColor(category.type) }"></div>
+          <div class="h-full rounded-full" :style="{ width: shareWidth, background: category.color || getTypeColor(category.type) }"></div>
         </div>
       </div>
 
@@ -74,10 +74,13 @@
         <div class="h-1 flex-1 rounded-full bg-gray-100 overflow-hidden dark:bg-gray-800">
           <div
             class="h-full rounded-full"
-            :style="{ width: shareLabel, background: category.color || getTypeColor(category.type), opacity: level === 0 ? 1 : 0.6 }"
+            :style="{ width: shareWidth, background: category.color || getTypeColor(category.type), opacity: level === 0 ? 1 : 0.6 }"
           ></div>
         </div>
-        <span class="w-9 shrink-0 text-right text-xs text-gray-400 dark:text-gray-500">{{ shareLabel }}</span>
+        <span
+          class="w-9 shrink-0 text-right text-xs text-gray-400 dark:text-gray-500"
+          :title="displayedShare === null ? 'Pagamento de fatura: não entra no total do mês (as compras já estão nas categorias delas)' : undefined"
+        >{{ shareLabel }}</span>
       </div>
 
       <!-- Valor -->
@@ -285,8 +288,13 @@ const subCountShort = computed(() => {
 // filhas). Aberta: só o próprio — cada filha mostra o dela logo abaixo.
 const showsGroup = computed(() => hasChildren.value && !isExpanded.value && props.category.group_spending != null)
 const displayedSpending = computed(() => (showsGroup.value ? props.category.group_spending : props.category.current_spending) || 0)
-const displayedShare = computed(() => (showsGroup.value ? props.category.group_share : props.category.share) || 0)
-const shareLabel = computed(() => `${Math.round(displayedShare.value)}%`)
+// share null = não entra no total do mês (pagamento de fatura): mostra "—".
+const displayedShare = computed<number | null>(() => {
+  const share = showsGroup.value ? props.category.group_share : props.category.share
+  return share === null ? null : share || 0
+})
+const shareLabel = computed(() => (displayedShare.value === null ? '—' : `${Math.round(displayedShare.value)}%`))
+const shareWidth = computed(() => `${displayedShare.value ?? 0}%`)
 
 const getTypeColor = (type: string) => {
   const colors: Record<string, string> = {
