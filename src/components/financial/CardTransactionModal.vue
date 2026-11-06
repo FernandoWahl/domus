@@ -213,7 +213,7 @@
                 </div>
 
                     <!-- Recorrência (só despesa na criação; edição de série pergunta o escopo ao salvar) -->
-                <div v-if="form.type === 'expense' && !isEditing">
+                <div v-if="canChooseRecurrence">
                     <RecurrenceField
                       v-model="recurrence"
                       :amount="form.amount"
@@ -1104,8 +1104,14 @@ watch(() => form.value.due_date, (due, previous) => {
 // ─── Recorrência ─────────────────────────────────────────────────────────────
 const recurrence = ref<RecurrenceValue>(defaultRecurrence());
 
+// Parcelar/fixa: compra nova ou lançamento de conta sendo movido pro cartão
+// (aí a série substitui o lançamento original — ver convert_transaction_to_card_recurrence).
+const canChooseRecurrence = computed(() =>
+    form.value.type === 'expense' && (!isEditing.value || props.convert)
+);
+
 const isRecurringPurchase = computed(() =>
-    form.value.type === 'expense' && !isEditing.value && recurrence.value.kind !== 'none'
+    canChooseRecurrence.value && recurrence.value.kind !== 'none'
 );
 
 const recurrenceFirstDate = computed(() => form.value.due_date || form.value.date);
@@ -1144,9 +1150,10 @@ const applyForwardChanges = async (transactionId: string) => {
 
 // Parcelas/fixa no cartão: cada ocorrência cai na fatura do mês da sua data
 // (o banco resolve), por isso o seletor de Fatura some.
-const createRecurrence = async (workspaceId: string) => {
-    const { data, error } = await supabase.rpc('create_recurrence', {
-        p: createRecurrencePayload({
+// sourceTransactionId: lançamento de conta sendo movido — a série nasce no
+// cartão e o original sai, tudo na mesma transação do banco.
+const createRecurrence = async (workspaceId: string, sourceTransactionId: string | null = null) => {
+    const p = createRecurrencePayload({
             workspaceId,
             type: 'expense',
             accountId: null,
@@ -1159,8 +1166,10 @@ const createRecurrence = async (workspaceId: string) => {
             firstDate: recurrenceFirstDate.value,
             done: form.value.done,
             value: recurrence.value,
-        }),
     });
+    const { data, error } = sourceTransactionId
+        ? await supabase.rpc('convert_transaction_to_card_recurrence', { p_transaction_id: sourceTransactionId, p })
+        : await supabase.rpc('create_recurrence', { p });
     if (error) throw error;
     const recurrenceId = data?.recurrence_id as string | undefined;
     const transactionIds = (data?.transaction_ids as string[] | undefined) ?? [];
@@ -1174,17 +1183,24 @@ const createRecurrence = async (workspaceId: string) => {
     }
 
     const firstId = transactionIds[0];
+    // Movido: o banco já levou o comprovante do original pra 1ª parcela.
+    const carriedReceipt: string | null = sourceTransactionId ? (props.transactionToEdit?.receipt_url ?? null) : null;
     if (firstId && selectedReceiptFile.value) {
         const path = `${workspaceId}/${firstId}/${crypto.randomUUID()}-${selectedReceiptFile.value.name}`;
         const { error: uploadError } = await supabase.storage.from('receipts').upload(path, selectedReceiptFile.value);
         if (uploadError) throw uploadError;
         await supabase.from('transactions').update({ receipt_url: path }).eq('id', firstId);
+        if (carriedReceipt) await supabase.storage.from('receipts').remove([carriedReceipt]);
+    } else if (firstId && carriedReceipt && removeExistingReceipt.value) {
+        await supabase.from('transactions').update({ receipt_url: null }).eq('id', firstId);
+        await supabase.storage.from('receipts').remove([carriedReceipt]);
     }
 
     const count = transactionIds.length;
-    success(recurrence.value.kind === 'fixed'
+    const created = recurrence.value.kind === 'fixed'
         ? 'Recorrência fixa mensal criada no cartão!'
-        : `${count} ${count === 1 ? 'parcela criada' : 'parcelas criadas'} e vinculadas!`);
+        : `${count} ${count === 1 ? 'parcela criada' : 'parcelas criadas'} e vinculadas!`;
+    success(sourceTransactionId ? `Movido para o cartão. ${created}` : created);
 };
 
 const handleSubmit = async () => {
@@ -1247,7 +1263,10 @@ const handleSubmit = async () => {
     let savedTransactionId: string | null = null;
     try {
         if (isRecurringPurchase.value) {
-            await createRecurrence(currentWorkspace.value.id);
+            await createRecurrence(
+                currentWorkspace.value.id,
+                props.convert && props.transactionToEdit ? props.transactionToEdit.id : null
+            );
         } else if (isEditing.value && props.transactionToEdit) {
             const tx = props.transactionToEdit;
             const oldInvoiceId: string | null = tx.invoice_id || null;
