@@ -192,11 +192,17 @@
               </div>
               <div v-if="!editingId" class="sm:col-span-2">
                 <span :class="labelCls">Foto <span class="font-normal text-gray-500">(opcional)</span></span>
-                <label class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/5">
-                  <VIcon name="md-photocamera" class="h-4 w-4" aria-hidden="true" />
-                  {{ photoFile ? photoFile.name : 'Escolher foto' }}
-                  <input type="file" accept="image/*" class="sr-only" @change="onPhoto" />
-                </label>
+                <div class="flex flex-wrap gap-2">
+                  <label class="relative inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/5 sm:hidden">
+                    <VIcon name="md-photocamera" class="h-4 w-4" aria-hidden="true" />
+                    Fotografar
+                    <input type="file" accept="image/*" capture="environment" class="sr-only" @change="onPhoto" />
+                  </label>
+                  <label class="relative inline-flex h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/5">
+                    <span class="truncate">{{ photoFile ? photoFile.name : 'Escolher da galeria' }}</span>
+                    <input type="file" accept="image/*" class="sr-only" @change="onPhoto" />
+                  </label>
+                </div>
               </div>
             </div>
           </PageCard>

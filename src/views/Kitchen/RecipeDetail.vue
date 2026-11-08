@@ -42,12 +42,21 @@
                 class="h-11 rounded-xl bg-gray-950/85 px-4 text-sm font-medium text-gray-100 hover:bg-gray-950 disabled:opacity-60"
                 :disabled="photoBusy"
                 @click="removePhoto"
-              >Tirar foto</button>
+              >Remover foto</button>
+              <!-- Celular: câmera direto (no app Android o WebView abre a câmera nativa pelo capture). -->
+              <label
+                class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl bg-gray-950/85 text-gray-100 hover:bg-gray-950 sm:hidden"
+                :class="photoBusy ? 'pointer-events-none opacity-60' : ''"
+                aria-label="Fotografar agora"
+              >
+                <VIcon name="md-photocamera" class="h-5 w-5" aria-hidden="true" />
+                <input type="file" accept="image/*" capture="environment" class="sr-only" :disabled="photoBusy" @change="onPhoto" />
+              </label>
               <label
                 class="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-gray-950/85 px-4 text-sm font-medium text-gray-100 hover:bg-gray-950"
                 :class="photoBusy ? 'pointer-events-none opacity-60' : ''"
               >
-                <VIcon name="md-photocamera" class="h-4 w-4" aria-hidden="true" />
+                <VIcon name="md-photocamera" class="hidden h-4 w-4 sm:inline" aria-hidden="true" />
                 {{ photoBusy ? 'Enviando…' : recipe.photo_path ? 'Trocar foto' : 'Adicionar foto' }}
                 <input type="file" accept="image/*" class="sr-only" :disabled="photoBusy" @change="onPhoto" />
               </label>

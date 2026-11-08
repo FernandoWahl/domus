@@ -147,6 +147,13 @@ Em `_shared/cato-core.ts` (+ prompt):
 
 ## Fase 6 — App Android (Flutter)
 
+> **Status (08/11/2026):** feita (app 1.6.0+10, web 2.50.0), no padrão do app — casco nativo + WebView, sem telas Flutter duplicando o web:
+> - sub-aba **Cozinha** em Casa (`shell_screen.dart`), título do header acompanhando Receita / Nova receita / Editar receita;
+> - **botão voltar do Android corrigido no app todo** (`lib/utils/nav_paths.dart › decideBack`): volta no histórico do web quando ele foi mais fundo dentro da aba (lista → receita → editar, lista de compras → detalhe), volta pra raiz quando a tela filha foi aberta pelo nativo (link do Cato, push), e só depois cai no Início/sai;
+> - foto: `<input capture>` abre a **câmera nativa** (`main.dart › setOnShowFileSelector`), botão "Fotografar" no celular (web) + galeria;
+> - Cato nativo mostra o bloco `recipes` (busca/abrir) como lista tocável que abre a receita na Cozinha (só aceita caminho `/kitchen/recipes/...`).
+> Testes: `flutter analyze` limpo, `flutter test` 36/36 (`test/nav_paths_test.dart`, `test/cato_recipes_block_test.dart`).
+
 - Sub-aba **Cozinha** em `mobile/lib/screens/shell_screen.dart` (Casa).
 - Telas: lista, detalhe (botão "Fiz hoje" fixo), painel "Salvar receita" (foto pela câmera, catalogação, nota).
 - Cato nativo: card de receita com "Salvar receita".
