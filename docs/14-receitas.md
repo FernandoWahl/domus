@@ -43,9 +43,9 @@ Nome no menu: **Cozinha**, sub-aba de Casa entre Estoque e Compras. "Receitas" j
 
 ## Fase 1 — Banco (Supabase)
 
-> **Status (08/11/2026):** implementada (na `main`, ainda sem commit) — `20261108120000_recipes.sql` + `tests/sql/recipes_simulation.sql` (62 casos ok no banco local). Não aplicada em produção.
+> **Status (08/11/2026):** implementada (na `main`, ainda sem commit) — `20261108224456_recipes.sql` + `tests/sql/recipes_simulation.sql` (62 casos ok no banco local). **Produção:** aplicada em 08/11/2026 como `20261108224456_recipes` + `20261108224525_recipes_hardening` (search_path fixo e gatilhos sem EXECUTE pra anon/authenticated, apontados pelo linter).
 
-Migration `supabase/migrations/20261108120000_recipes.sql`.
+Migration `supabase/migrations/20261108224456_recipes.sql`.
 
 **Tabelas** (todas com `workspace_id`, RLS por `is_workspace_member`, `created_by`, `created_at`, `updated_at` com trigger):
 

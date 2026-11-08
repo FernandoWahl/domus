@@ -5,7 +5,7 @@ import { filtersToRpc, type RecipeFilters } from '@/utils/recipeFilters';
 import type { NormalizeResult, RecipeInput } from '@/utils/recipes';
 
 // Receitas (Casa › Cozinha) — tabelas recipes/recipe_* e RPCs da migration
-// 20261108120000_recipes; IA pela function recipe-ai. v1 sem Estoque.
+// 20261108224456_recipes; IA pela function recipe-ai. v1 sem Estoque.
 // Plano: docs/14-receitas.md (Fase 5).
 
 export const RECIPE_PHOTO_BUCKET = 'recipe-photos';

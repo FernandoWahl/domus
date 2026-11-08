@@ -1,5 +1,5 @@
 -- =============================================================================
--- Simulação de Receitas (20261108120000_recipes) — v1 sem Estoque
+-- Simulação de Receitas (20261108224456_recipes) — v1 sem Estoque
 -- =============================================================================
 -- upsert_recipe_complete (criar, normalizar, validar, edição parcial, trocar
 -- ingredientes), search_recipes (texto sem acento, ingrediente, filtros,

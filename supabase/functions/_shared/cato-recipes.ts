@@ -1,5 +1,5 @@
 // Receitas no Cato (app, Telegram — texto e áudio — e MCP). Plano:
-// docs/14-receitas.md (Fase 3). Banco: migration 20261108120000_recipes.
+// docs/14-receitas.md (Fase 3). Banco: migration 20261108224456_recipes.
 //
 // Leitura: search_recipes, get_recipe. Escrita (propose_* → confirmação no
 // chat/Telegram; no MCP vira save_recipe, update_recipe, log_cooked,

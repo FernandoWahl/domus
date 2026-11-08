@@ -1,5 +1,5 @@
 // Receitas (Casa › Cozinha) — regras sem IA, compartilhadas por Cato, MCP,
-// Telegram e a function recipe-ai. Banco: migration 20261108120000_recipes
+// Telegram e a function recipe-ai. Banco: migration 20261108224456_recipes
 // (RPCs upsert_recipe_complete, search_recipes, get_recipe,
 // log_recipe_cooked, add_recipe_to_shopping). v1 sem Estoque: nada aqui lê
 // ou grava estoque_*. Plano: docs/14-receitas.md.
