@@ -116,6 +116,7 @@
                     <CatoChoices v-else-if="block.type === 'choices'" v-bind="block" class="mt-2" @select="send" />
                     <CatoLinks v-else-if="block.type === 'links'" v-bind="block" class="mt-2" />
                     <CatoChart v-else-if="block.type === 'chart'" v-bind="block" class="mt-2" />
+                    <CatoRecipes v-else-if="block.type === 'recipes'" v-bind="block" class="mt-2" />
                   </template>
                 </div>
               </div>
@@ -144,6 +145,7 @@ import DOMPurify from 'dompurify'
 import CatoCard from '@/components/chat/CatoCard.vue'
 import CatoChoices from '@/components/chat/CatoChoices.vue'
 import CatoLinks from '@/components/chat/CatoLinks.vue'
+import CatoRecipes from '@/components/chat/CatoRecipes.vue'
 import CatoChart from '@/components/chat/CatoChart.vue'
 import { useCatoConversation } from '@/composables/useCatoConversation'
 import { useWorkspaceStore } from '@/stores/workspace'

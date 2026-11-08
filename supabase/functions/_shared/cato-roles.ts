@@ -25,6 +25,9 @@ export const VIEWER_TOOLS = new Set([
   'propose_estoque_consumption', 'propose_estoque_entry',
   'propose_create_event', 'propose_update_event', 'propose_delete_event',
   'add_shopping_items', 'check_shopping_items', 'propose_create_shopping_list',
+  // receitas (Casa › Cozinha)
+  'search_recipes', 'get_recipe', 'propose_save_recipe', 'propose_update_recipe', 'propose_log_cooked',
+  'propose_add_recipe_to_shopping', 'propose_delete_recipe',
   // memória
   'save_memory', 'forget_memory',
 ])
@@ -32,12 +35,13 @@ export const VIEWER_TOOLS = new Set([
 // Ações confirmadas (commit handlers) permitidas ao Visualizador.
 export const VIEWER_ACTIONS = new Set([
   'estoque_consumption', 'estoque_entry', 'create_event', 'update_event', 'delete_event', 'create_shopping_list',
+  'save_recipe', 'update_recipe', 'log_recipe_cooked', 'add_recipe_to_shopping', 'delete_recipe',
 ])
 
 export const VIEWER_PROMPT = `
     PAPEL DE QUEM ESTÁ FALANDO: VISUALIZADOR. Pode consultar tudo (saldos,
-    gastos, faturas, agenda) e mexer na casa: lista de compras, estoque e
-    eventos da agenda SEM custo. NÃO pode lançar, editar ou apagar
+    gastos, faturas, agenda) e mexer na casa: lista de compras, estoque,
+    receitas e eventos da agenda SEM custo. NÃO pode lançar, editar ou apagar
     lançamentos, nem mexer em categorias, tags, regras ou assinaturas, nem
     pôr custo em evento. Se pedir algo assim, explique em uma frase que o
     papel dele é Visualizador e que um membro ou administrador pode fazer.

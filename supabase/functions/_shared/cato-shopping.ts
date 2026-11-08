@@ -123,9 +123,9 @@ export function formatQuantity(quantity: number | null | undefined, unit: string
 // deno-lint-ignore no-explicit-any
 type Db = any
 
-interface ListRow { id: string; name: string; updated_at: string; store: { name: string } | null }
+export interface ListRow { id: string; name: string; updated_at: string; store: { name: string } | null }
 
-async function activeLists(supabase: Db, workspaceId: string): Promise<ListRow[]> {
+export async function activeLists(supabase: Db, workspaceId: string): Promise<ListRow[]> {
   const { data, error } = await supabase
     .from('shopping_lists')
     .select('id, name, updated_at, store:shopping_stores(name)')

@@ -55,6 +55,8 @@ import {
   MdTune, MdTv, MdVaccines, MdVideocamoffRound, MdVisibility, MdVolunteeractivism, MdWarning,
   MdWatch, MdWindow, MdWinebar, MdWork, MdYard, MdTimeline,
   MdAutostories, MdBabychangingstation, MdBadge, MdBalance, MdBedroombaby, MdBlender, MdBolt, MdCelebration, MdChildcare, MdChildfriendly, MdChurch, MdCoffeemaker, MdCreditscore, MdCrib, MdDirectionsrun, MdEgg, MdElderly, MdElectricalservices, MdElectriccar, MdEmojifoodbeverage, MdEscalatorwarning, MdEvstation, MdFaceretouchingnatural, MdFitnesscenter, MdGasmeter, MdGroups, MdHiking, MdHotel, MdIron, MdLiquor, MdLivetv, MdLocalbar, MdLocalgrocerystore, MdLocalshipping, MdLoyalty, MdLuggage, MdMasks, MdMicrowave, MdPhotocamera, MdPolicy, MdPool, MdPregnantwoman, MdPropane, MdRamendining, MdSanitizer, MdSetmeal, MdShoppingbasket, MdSportsesports, MdSportsgymnastics, MdStorefront, MdTakeoutdining, MdTapas, MdTheatercomedy, MdToys, MdTwowheeler, MdWallet, MdWater, MdWaterdrop, MdWeekend, MdWifi,
+  // Receitas (Casa › Cozinha)
+  MdChevronright, MdChevronleft, MdStarborder, MdAdd, MdRemove, MdContentpaste, MdAutoawesome, MdPeople, MdTimer, MdLink,
 } from 'oh-vue-icons/icons/md'
 import {
   FaAppleAlt, FaBalanceScale, FaBan, FaBell, FaBolt, FaBox, FaBoxOpen,
@@ -69,6 +71,7 @@ import {
 } from 'oh-vue-icons/icons/fa'
 
 addIcons(
+  MdChevronright, MdChevronleft, MdStarborder, MdAdd, MdRemove, MdContentpaste, MdAutoawesome, MdPeople, MdTimer, MdLink,
   MdAccountbalance, MdAccountbalancewallet, MdApartment, MdApps, MdAssessment, MdAssignment,
   MdAttachmoney, MdBakerydining, MdBalcony, MdBathtub, MdBeachaccess, MdBed,
   MdBikescooter, MdBloodtype, MdBook, MdBreakfastdining, MdBusiness, MdCake,

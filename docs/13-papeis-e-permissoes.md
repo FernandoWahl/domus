@@ -8,7 +8,7 @@ Quatro papéis por espaço (`workspace_members.role`): **Proprietário** (`owner
 |---|---|---|---|---|
 | **Finanças** — lançamentos (de qualquer pessoa), contas, cartões, faturas, categorias de despesa/receita, tags (renomear/apagar), regras, orçamentos, assinaturas, objetivos, instituições | ✏️ | ✏️ | ✏️ | 👁 |
 | **A conferir** (notificações do celular: lançar, ignorar) | ✏️ | ✏️ | ✏️ | 👁 |
-| **Casa** — lista de compras, estoque completo, seções (categorias de estoque), criar tag, agenda (eventos **sem custo**) | ✏️ | ✏️ | ✏️ | ✏️ |
+| **Casa** — lista de compras, receitas (Cozinha), estoque completo, seções (categorias de estoque), criar tag, agenda (eventos **sem custo**) | ✏️ | ✏️ | ✏️ | ✏️ |
 | **Memória do Cato** (tela) | ✏️ | ✏️ | ✏️ | 👁 (o Cato grava as dele) |
 | **Cato / Telegram / MCP** | tudo | tudo | tudo | consultas + casa + memória; pedido financeiro é recusado com explicação |
 | **Integrações pessoais** — próprio Telegram, próprio token MCP, própria Google Agenda | ✅ | ✅ | ✅ | ✅ (herdam o papel) |

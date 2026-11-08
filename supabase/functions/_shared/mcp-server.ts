@@ -112,6 +112,13 @@ export interface ToolDeps {
 
 const text = (value: string, isError = false): ToolResult => (isError ? { content: [{ type: 'text', text: value }], isError: true } : { content: [{ type: 'text', text: value }] })
 
+// deno-lint-ignore no-explicit-any
+export function withoutUiBlock(result: any): any {
+  if (!result || typeof result !== 'object' || Array.isArray(result) || !('ui_block' in result)) return result
+  const { ui_block: _ui, ...rest } = result
+  return rest
+}
+
 export async function callTool(name: string, args: unknown, routes: Map<string, McpRoute>, deps: ToolDeps): Promise<ToolResult> {
   const route = routes.get(name)
   if (!route) return text(`Ferramenta desconhecida: ${name}`, true)
@@ -124,7 +131,8 @@ export async function callTool(name: string, args: unknown, routes: Map<string, 
     if (!executor) return text(`Ferramenta indisponível: ${name}`, true)
     const result = await executor(input)
     if (result?.error) return text(String(result.error), true)
-    if (route.kind === 'read') return text(JSON.stringify(result))
+    // ui_block é pro chat do Domus desenhar; pra IA conectada é só ruído.
+    if (route.kind === 'read') return text(JSON.stringify(withoutUiBlock(result)))
 
     // Escrita: o executor propose_* já validou e resolveu nomes → ids.
     const commit = result?.action ? deps.commitHandlers[result.action] : undefined

@@ -9,6 +9,7 @@ import { buildAgendaContext, buildCalendarCommitHandlers, buildCalendarExecutors
 import { buildMemoryContext, buildMemoryExecutors, MEMORY_PROMPT, MEMORY_TOOL_DEFINITIONS, type MemorySource } from './cato-memory.ts'
 import { canWriteFinance, VIEWER_PROMPT } from './cato-roles.ts'
 import { buildShoppingCommitHandlers, buildShoppingContext, buildShoppingExecutors, SHOPPING_PROMPT, SHOPPING_TOOL_DEFINITIONS, type ShoppingSource } from './cato-shopping.ts'
+import { buildRecipeCommitHandlers, buildRecipeExecutors, RECIPE_TOOL_DEFINITIONS, RECIPES_PROMPT } from './cato-recipes.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
 // extraído de supabase/functions/chat/index.ts — reusado tanto pelo endpoint
@@ -314,6 +315,7 @@ ${CASHFLOW_PROMPT}
 ${CALENDAR_PROMPT}
 ${MEMORY_PROMPT}
 ${SHOPPING_PROMPT}
+${RECIPES_PROMPT}
 
     ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
     mensagem do usuário incluir uma imagem sem instrução clara em texto,
@@ -928,6 +930,7 @@ export function buildToolDefinitions() {
     ...CALENDAR_TOOL_DEFINITIONS,
     ...MEMORY_TOOL_DEFINITIONS,
     ...SHOPPING_TOOL_DEFINITIONS,
+    ...RECIPE_TOOL_DEFINITIONS,
   ];
 }
 
@@ -2075,6 +2078,7 @@ export function buildToolExecutors(
     ...buildCalendarExecutors(supabase, workspaceId),
     ...buildMemoryExecutors(supabase, workspaceId, memory),
     ...buildShoppingExecutors(supabase, workspaceId, { userId: memory.userId, source: memory.channel ?? memory.source ?? 'cato' }),
+    ...buildRecipeExecutors(supabase, workspaceId, ai),
   };
 }
 
@@ -2421,6 +2425,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
     },
     ...buildCalendarCommitHandlers(supabase, workspaceId),
     ...buildShoppingCommitHandlers(supabase, workspaceId, userId, origin),
+    ...buildRecipeCommitHandlers(supabase, workspaceId, userId, origin),
   };
 }
 

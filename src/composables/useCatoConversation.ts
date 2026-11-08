@@ -43,7 +43,14 @@ export interface CatoUIBlockChart {
   valueFormat?: 'currency' | 'percent' | 'number'
 }
 
-export type CatoUIBlock = CatoUIBlockCard | CatoUIBlockChoices | CatoUIBlockLinks | CatoUIBlockChart
+// search_recipes / get_recipe (supabase/functions/_shared/cato-recipes.ts › recipesBlock).
+export interface CatoUIBlockRecipes {
+  type: 'recipes'
+  total: number
+  recipes: { id: string; title: string; meta: string; cooked: string; tags: string[]; path: string }[]
+}
+
+export type CatoUIBlock = CatoUIBlockCard | CatoUIBlockChoices | CatoUIBlockLinks | CatoUIBlockChart | CatoUIBlockRecipes
 
 export interface CatoPendingAction {
   action: string

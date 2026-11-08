@@ -21,6 +21,7 @@ Montadas em `_shared/mcp-server.ts` a partir de `buildToolDefinitions()` do Cato
 |---|---|---|
 | Resumo | `get_workspace_overview` | Contexto que o Cato recebe no prompt (`buildStaticContext`): contas, cartões, categorias, metas, assinaturas (conta ou cartão), fluxo até o fim do mês (pior saldo), A pagar e agenda |
 | Consulta | `list_categories`, `list_tags`, `query_transactions`, `get_spending_total`, `get_category_spending_summary`, `get_account_monthly_summary`, `get_credit_card_invoices`, `get_cashflow_projection`, `get_payables`, `query_events`, `get_day_agenda` | Executor do Cato, `readOnlyHint` |
+| Receitas (Casa › Cozinha, v1 sem estoque) | `search_recipes`, `get_recipe` (leitura); `save_recipe`, `update_recipe`, `log_cooked`, `add_recipe_to_shopping`, `delete_recipe` (escrita, gravam na hora) | `_shared/cato-recipes.ts` — receita sempre resolvida pelo `workspace_id` antes do RPC; resposta em texto + link `…/kitchen/recipes/<id>` ([14-receitas.md](./14-receitas.md)) |
 | Escrita | `create/update/delete_transaction`, `create_rule`, `create/rename/delete_category`, `create/rename/delete_tag`, `create/update/delete_subscription`, `consume_estoque_item`, `add_estoque_entry`, `create/update/delete_event` | Executor `propose_*` valida e resolve nomes → ids; o commit handler grava **na hora**. `delete_*` com `destructiveHint` |
 
 Os `render_*` do Cato ficam de fora, porque são blocos visuais do chat.

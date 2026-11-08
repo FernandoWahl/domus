@@ -178,6 +178,30 @@ const router = createRouter({
       meta: { title: 'Estoque', requiresAuth: true }
     },
     {
+      path: '/kitchen/recipes',
+      name: 'KitchenRecipes',
+      component: () => import('../views/Kitchen/Recipes.vue'),
+      meta: { title: 'Receitas', requiresAuth: true }
+    },
+    {
+      path: '/kitchen/recipes/new',
+      name: 'KitchenRecipeNew',
+      component: () => import('../views/Kitchen/RecipeEditor.vue'),
+      meta: { title: 'Nova receita', requiresAuth: true }
+    },
+    {
+      path: '/kitchen/recipes/:id',
+      name: 'KitchenRecipe',
+      component: () => import('../views/Kitchen/RecipeDetail.vue'),
+      meta: { title: 'Receita', requiresAuth: true }
+    },
+    {
+      path: '/kitchen/recipes/:id/edit',
+      name: 'KitchenRecipeEdit',
+      component: () => import('../views/Kitchen/RecipeEditor.vue'),
+      meta: { title: 'Editar receita', requiresAuth: true }
+    },
+    {
       path: '/shopping',
       name: 'ShoppingLists',
       component: () => import('../views/Shopping/ShoppingLists.vue'),

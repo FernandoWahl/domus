@@ -241,6 +241,7 @@
                         <CatoChoices v-else-if="block.type === 'choices'" v-bind="block" class="mt-2" @select="sendSuggestion" />
                         <CatoLinks v-else-if="block.type === 'links'" v-bind="block" class="mt-2" />
                         <CatoChart v-else-if="block.type === 'chart'" v-bind="block" class="mt-2" />
+                        <CatoRecipes v-else-if="block.type === 'recipes'" v-bind="block" class="mt-2" />
                       </template>
                     </div>
                   </div>
@@ -465,6 +466,7 @@ import LoadingSpinner from "@/components/ui/LoadingSpinner.vue";
 import CatoCard from "@/components/chat/CatoCard.vue";
 import CatoChoices from "@/components/chat/CatoChoices.vue";
 import CatoLinks from "@/components/chat/CatoLinks.vue";
+import CatoRecipes from "@/components/chat/CatoRecipes.vue";
 import CatoChart from "@/components/chat/CatoChart.vue";
 import ConversationHistoryList from "@/components/chat/ConversationHistoryList.vue";
 import CatoCommandsModal, { type CatoCommand } from "@/components/chat/CatoCommandsModal.vue";
@@ -515,7 +517,14 @@ interface UIBlockChart {
   valueFormat?: 'currency' | 'percent' | 'number';
 }
 
-type UIBlock = UIBlockCard | UIBlockChoices | UIBlockLinks | UIBlockChart;
+// search_recipes / get_recipe (supabase/functions/_shared/cato-recipes.ts › recipesBlock).
+interface UIBlockRecipes {
+  type: 'recipes';
+  total: number;
+  recipes: { id: string; title: string; meta: string; cooked: string; tags: string[]; path: string }[];
+}
+
+type UIBlock = UIBlockCard | UIBlockChoices | UIBlockLinks | UIBlockChart | UIBlockRecipes;
 
 interface Message {
   id: string;
