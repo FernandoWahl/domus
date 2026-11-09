@@ -151,7 +151,7 @@ export async function catalogRecipe(r: RecipeInput, ai: WorkspaceAi | null): Pro
       messages: [{ role: 'user', content: buildCatalogPrompt(r) }],
       temperature: 0.1,
       response_format: { type: 'json_schema', json_schema: { name: 'recipe_catalog', strict: true, schema: catalogSchema } },
-    }, { source: 'recipe-catalog', title: 'Domus Receitas — catalogação', timeoutMs: 30_000 })
+    }, { source: 'recipe-catalog', title: 'Domus Receitas - catalogação', timeoutMs: 30_000 })
     if (!result.ok) {
       console.error(`[recipes] catalogação falhou (${result.status}):`, result.error)
       return {}
@@ -199,7 +199,7 @@ export async function parseRecipeText(text: string, ai: WorkspaceAi | null): Pro
       messages: [{ role: 'user', content: buildParsePrompt(text) }],
       temperature: 0,
       response_format: { type: 'json_schema', json_schema: { name: 'recipe', strict: true, schema: recipeSchema } },
-    }, { source: 'recipe-parse', title: 'Domus Receitas — texto colado', timeoutMs: 45_000 })
+    }, { source: 'recipe-parse', title: 'Domus Receitas - texto colado', timeoutMs: 45_000 })
     if (!result.ok) return { ok: false, error: `A IA não respondeu (${result.status}).` }
     const parsed = parseRecipeResponse(aiMessageContent(result.data))
     if (!parsed) return { ok: false, error: 'A IA devolveu algo que não deu pra ler.' }
@@ -267,7 +267,7 @@ export async function generateRecipeIdeas(request: string, c: IdeaConstraints, a
       messages: [{ role: 'user', content: buildIdeasPrompt(request, c, count) }],
       temperature: 0.7,
       response_format: { type: 'json_schema', json_schema: { name: 'recipe_ideas', strict: true, schema: ideasSchema } },
-    }, { source: 'recipe-ideas', title: 'Domus Receitas — ideias', timeoutMs: 60_000 })
+    }, { source: 'recipe-ideas', title: 'Domus Receitas - ideias', timeoutMs: 60_000 })
     if (!result.ok) return { ok: false, error: `A IA não respondeu (${result.status}).` }
     const ideas = parseIdeasResponse(aiMessageContent(result.data), count)
     if (!ideas.length) return { ok: false, error: 'A IA não trouxe nenhuma receita completa. Tente reformular o pedido.' }

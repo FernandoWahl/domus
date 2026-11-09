@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { parseCompletionBody } from './ai-client.ts'
+import { headerSafe, parseCompletionBody } from './ai-client.ts'
 
 const completion = {
   id: 'gen-1',
@@ -40,4 +40,10 @@ Deno.test('SSE em chunks: junta texto, tool_calls e usage', () => {
 
 Deno.test('corpo sem JSON lança erro legível', () => {
   assertThrows(() => parseCompletionBody('<html>503</html>'), Error, 'Resposta da IA não é JSON')
+})
+
+Deno.test('headerSafe troca o que não é Latin-1 (X-Title)', () => {
+  assertEquals(headerSafe('Domus Receitas — texto colado'), 'Domus Receitas - texto colado')
+  assertEquals(headerSafe('Domus Sugestão de Orçamento'), 'Domus Sugestão de Orçamento')
+  assertEquals(headerSafe('Cato 🍳'), 'Cato --')
 })

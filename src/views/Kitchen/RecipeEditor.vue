@@ -57,6 +57,36 @@
             </div>
 
             <div v-else-if="mode === 'colar'" class="space-y-3">
+              <div class="space-y-3 rounded-xl border border-dashed border-gray-300 p-4 dark:border-gray-700">
+                <div>
+                  <p class="text-[15px] font-semibold text-gray-800 dark:text-white/90">Vai pedir a receita pra outra IA?</p>
+                  <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                    Copie o modelo, cole no Gemini ou no ChatGPT e traga a resposta pra cá. Nesse formato o Domus lê tudo certinho, até sem IA.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <label class="sr-only" for="recipe-template-ask">O que você quer cozinhar (opcional)</label>
+                  <input
+                    id="recipe-template-ask"
+                    v-model="templateRequest"
+                    maxlength="200"
+                    placeholder="O que você quer (opcional). Ex.: lombo de porco na panela de ferro"
+                    :class="[inputCls, 'min-w-0 flex-[1_1_260px]']"
+                  />
+                  <button
+                    type="button"
+                    class="inline-flex h-11 items-center gap-2 rounded-xl border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-white/5"
+                    @click="copyTemplate"
+                  >
+                    <VIcon name="md-contentpaste" class="h-4 w-4" aria-hidden="true" />
+                    {{ templateCopied ? 'Copiado!' : 'Copiar modelo' }}
+                  </button>
+                </div>
+                <details class="text-sm">
+                  <summary class="cursor-pointer text-brand-600 dark:text-brand-400">Ver o modelo</summary>
+                  <pre class="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-3 font-mono text-xs leading-relaxed text-gray-700 dark:bg-gray-950 dark:text-gray-300">{{ templatePrompt }}</pre>
+                </details>
+              </div>
               <label for="recipe-paste" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Cole a receita (do Gemini, ChatGPT, de um site…)</label>
               <textarea
                 id="recipe-paste"
@@ -243,7 +273,9 @@ import {
   catalogRecipeAi, generateRecipeIdeasAi, getRecipe, parseRecipeTextAi, saveRecipe, uploadRecipePhoto, validateRecipePhoto,
   type IdeaConstraints,
 } from '@/composables/useRecipes';
-import { DIFFICULTY_LABELS, MEAL_TYPE_LABELS, PROTEIN_LABELS, normalizeRecipeInput, recipeMeta, type RecipeInput } from '@/utils/recipes';
+import {
+  DIFFICULTY_LABELS, MEAL_TYPE_LABELS, PROTEIN_LABELS, buildRecipeTemplatePrompt, normalizeRecipeInput, recipeMeta, type RecipeInput,
+} from '@/utils/recipes';
 import { countLines, draftFromRecipe, draftToRaw, emptyDraft, mergeCatalog, type RecipeDraft } from '@/utils/recipeDraft';
 
 type Mode = 'cato' | 'colar' | 'manual';
@@ -283,6 +315,9 @@ const ideas = ref<RecipeInput[]>([]);
 const pickedIdea = ref<number | null>(null);
 
 const pasted = ref('');
+const templateRequest = ref('');
+const templateCopied = ref(false);
+const templatePrompt = computed(() => buildRecipeTemplatePrompt(templateRequest.value));
 const parsing = ref(false);
 const parseInfo = ref('');
 
@@ -343,17 +378,50 @@ const parsePasted = async () => {
   try {
     const res = await parseRecipeTextAi(ws, pasted.value);
     if (res.errors.length) {
-      warnings.value = res.errors;
+      warnings.value = [...res.errors, ...res.warnings];
       parseInfo.value = 'Não deu pra ler uma receita desse texto. Confira se tem ingredientes ou modo de preparo.';
       return;
     }
     useRecipe(res.recipe, res.warnings);
-    parseInfo.value = res.aiUsed ? 'Lido com IA. Revise os campos abaixo.' : 'Lido sem IA, pelas seções do texto. Revise os campos abaixo.';
+    parseInfo.value = res.aiUsed
+      ? 'Lido com IA. Revise os campos abaixo.'
+      : res.template
+        ? 'Lido pelo modelo do Domus. Revise os campos abaixo.'
+        : 'Lido sem IA, pelas seções do texto. Revise os campos abaixo.';
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Não foi possível ler o texto.');
   } finally {
     parsing.value = false;
   }
+};
+
+// Clipboard API precisa de contexto seguro e permissão; no WebView do app ou
+// em navegador antigo cai no textarea + execCommand.
+const copyTemplate = async () => {
+  const text = templatePrompt.value;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    document.body.removeChild(area);
+  }
+  if (!ok) return toast.error('Não consegui copiar. Abra "Ver o modelo" e copie na mão.');
+  templateCopied.value = true;
+  toast.success('Modelo copiado. Cole na outra IA e traga a resposta pra cá.');
+  setTimeout(() => { templateCopied.value = false; }, 2500);
 };
 
 const fillCatalog = async () => {

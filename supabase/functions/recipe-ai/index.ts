@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { applyCatalog, catalogRecipe, generateRecipeIdeas, parseRecipeText } from '../_shared/ai-recipes.ts'
-import { normalizeRecipeInput, parseRecipeTextPlain } from '../_shared/recipes.ts'
+import { looksLikeDomusTemplate, normalizeRecipeInput, parseRecipeTextPlain } from '../_shared/recipes.ts'
 
 // IA das Receitas (tela Casa › Cozinha › Nova receita). Não grava nada: devolve
 // rascunho pra tela mostrar a prévia editável; quem salva é o RPC
@@ -67,6 +67,13 @@ serve(async (req) => {
       const text = typeof body.text === 'string' ? body.text : ''
       if (!text.trim()) return jsonResponse({ error: 'Cole o texto da receita.' }, 400)
       if (text.length > MAX_TEXT) return jsonResponse({ error: `Texto muito longo (máximo ${MAX_TEXT} caracteres).` }, 400)
+
+      // Modelo do Domus ("Título: …" + "Ingredientes:"): leitura direta, sem
+      // IA — mais rápido, sem custo e sem a IA reescrever nada.
+      if (looksLikeDomusTemplate(text)) {
+        const plain = parseRecipeTextPlain(text)
+        if (!plain.errors.length) return jsonResponse({ aiConfigured, aiUsed: false, template: true, ...plain })
+      }
 
       const viaAi = aiConfigured ? await parseRecipeText(text, ai) : null
       if (viaAi?.ok && !viaAi.result.errors.length) {

@@ -97,7 +97,7 @@ export function parseQuantity(value: unknown): number | null {
   let m = s.match(/^(\d+)\s*([½¼¾⅓⅔⅛])$/)
   if (m) return round3(Number(m[1]) + UNICODE_FRACTIONS[m[2]])
   if (UNICODE_FRACTIONS[s] !== undefined) return round3(UNICODE_FRACTIONS[s])
-  m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/)
+  m = s.match(/^(\d+)\s+(?:e\s+)?(\d+)\/(\d+)$/)
   if (m && Number(m[3]) > 0) return round3(Number(m[1]) + Number(m[2]) / Number(m[3]))
   m = s.match(/^(\d+)\/(\d+)$/)
   if (m && Number(m[2]) > 0) return round3(Number(m[1]) / Number(m[2]))
@@ -113,6 +113,8 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000
 
 // Alias (sem acento, minúsculas) → unidade gravada. Ordem: mais longo primeiro.
 const UNIT_ALIASES: [string, string][] = ([
+  ['colheres de sobremesa', 'col. sobremesa'], ['colher de sobremesa', 'col. sobremesa'],
+  ['colheres (sobremesa)', 'col. sobremesa'], ['colher (sobremesa)', 'col. sobremesa'],
   ['colheres (sopa)', 'col. sopa'], ['colher (sopa)', 'col. sopa'], ['colheres (cha)', 'col. chá'], ['colher (cha)', 'col. chá'],
   ['colheres de sopa', 'col. sopa'], ['colher de sopa', 'col. sopa'], ['colheres sopa', 'col. sopa'], ['colher sopa', 'col. sopa'],
   ['col. de sopa', 'col. sopa'], ['col. sopa', 'col. sopa'], ['col sopa', 'col. sopa'],
@@ -155,7 +157,9 @@ export interface RecipeIngredient {
   note: string | null
 }
 
-const QTY_RE = /^(\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*/
+const QTY_RE = /^(\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+(?:e\s+)?\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*/
+// "6 a 8 dentes", "150 ml a 200 ml", "1-2 colheres": faixa não vira número.
+const RANGE_RE = /^(a|ou|-|–|até)\s*\d/i
 
 // "600 g de peito de frango (em cubos)" → {qty 600, unit g, name "peito de frango", note "em cubos"}.
 export function parseIngredientLine(line: string): RecipeIngredient | null {
@@ -174,9 +178,11 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
   const q = rest.match(QTY_RE)
   if (q) {
     const parsed = parseQuantity(q[1])
-    if (parsed !== null) {
+    const after = rest.slice(q[0].length)
+    const afterUnit = after.replace(/^[a-zà-ú.]{1,6}\s+/i, '')
+    if (parsed !== null && !RANGE_RE.test(after) && !RANGE_RE.test(afterUnit)) {
       qty = parsed
-      rest = rest.slice(q[0].length)
+      rest = after
       const lower = stripAccents(rest.toLowerCase())
       const hit = UNIT_ALIASES.find(([alias]) => lower.startsWith(alias) && (lower.length === alias.length || /[\s.,]/.test(lower[alias.length])))
       if (hit) {
@@ -367,48 +373,227 @@ export function normalizeRecipeInput(raw: unknown): NormalizeResult {
 export const needsCatalog = (r: RecipeInput) => !r.protein || !r.meal_type || r.main_ingredients.length === 0
 
 // ---------------------------------------------------------------------------
-// Texto colado sem IA: título, "Ingredientes", "Modo de preparo"
+// Texto colado sem IA
 // ---------------------------------------------------------------------------
-const INGREDIENTS_HEADER = /^\s*(ingredientes?|lista de ingredientes|voce vai precisar)\b[\s:]*$/i
-const STEPS_HEADER = /^\s*(modo de (preparo|fazer)|preparo|como fazer|instrucoes|passo a passo|preparacao)\b[\s:]*$/i
-const META_LINE = /^\s*(rendimento|rende|porcoes|serve|tempo( de preparo| total)?)\b\s*[:-]?\s*(.*)$/i
+// Entende o modelo do Domus (RECIPE_TEMPLATE, abaixo) e receitas "soltas"
+// copiadas de outra IA, de um site ou do Google Docs:
+//  - seções pelo começo da linha: "Ingredientes", "Ingredientes da marinada",
+//    "Modo de preparo", "Passo a passo do cozimento", "Dicas"…;
+//  - "Rótulo: valor" — ou rótulo e valor em linhas seguidas, como sai uma
+//    tabela copiada (ficha técnica) — pra rendimento, tempo, proteína, tipo,
+//    equipamentos…; o que não tem campo próprio vai pras anotações;
+//  - subtítulo terminado em ":" e título de parte ("2. Preparo e assado")
+//    viram grupo: nota do ingrediente e prefixo do primeiro passo do grupo.
+type PlainSection = 'intro' | 'ingredients' | 'steps' | 'notes'
+
+const SECTION_RULES: [Exclude<PlainSection, 'intro'>, RegExp][] = [
+  ['ingredients', /^(lista de ingredientes|ingredientes|ingrediente|voce vai precisar)(.*)$/],
+  ['steps', /^(modo de preparo|modo de fazer|preparo|como fazer|instrucoes|passo a passo|preparacao)(.*)$/],
+  ['notes', /^(dicas|dica|anotacoes|observacoes|notas)(.*)$/],
+]
+// O que pode vir depois da palavra da seção ("Ingredientes da marinada:").
+const SECTION_SUFFIX = /^(\s*[:\-–]?\s*$|\s+(de|da|do|das|dos|para|pra|e|na|no)\b|\s*\()/
+
+type MetaField = 'title' | 'description' | 'servings' | 'total_minutes' | 'difficulty' | 'protein' | 'meal_type'
+  | 'cuisine' | 'main_ingredients' | 'equipment' | 'tags' | 'source_url'
+
+const META_KEYS: [RegExp, MetaField][] = [
+  [/^(titulo|nome|nome da receita|receita)$/, 'title'],
+  [/^(descricao|sobre)$/, 'description'],
+  [/^(rendimento|rende|porcoes|serve)$/, 'servings'],
+  [/^(tempo total|tempo de preparo|tempo)$/, 'total_minutes'],
+  [/^(dificuldade|nivel)$/, 'difficulty'],
+  [/^(proteina|proteina principal)$/, 'protein'],
+  [/^(tipo|tipo de prato|categoria|refeicao)$/, 'meal_type'],
+  [/^(culinaria|cozinha)$/, 'cuisine'],
+  [/^ingredientes principais$/, 'main_ingredients'],
+  [/^(equipamento|equipamentos|utensilio|utensilios|utensilio principal|utensilios principais)$/, 'equipment'],
+  [/^(tags|tag|etiquetas)$/, 'tags'],
+  [/^(link|fonte|url)$/, 'source_url'],
+]
+const TABLE_START = /^(ficha tecnica|informacoes|detalhes da receita|resumo da receita)\b/
+const TABLE_HEADER = new Set(['parametro', 'detalhe', 'item', 'valor', 'campo', 'informacao'])
+
+const plainKey = (s: string) => stripAccents(s.toLowerCase()).replace(/\s+/g, ' ').trim()
+const metaFieldFor = (key: string): MetaField | null => META_KEYS.find(([re]) => re.test(plainKey(key)))?.[1] ?? null
+const stripBullet = (s: string) => s.replace(/^[-•*–·▪◦]\s*/, '').trim()
+const isShortLabel = (s: string) => s.length <= 70 && !/[.!?]$/.test(s)
+const isPartTitleLine = (s: string) => /^\d+[.)]\s+\S/.test(s) && isShortLabel(s) && !/:$/.test(s)
+
+function sectionOf(line: string): { section: Exclude<PlainSection, 'intro'>; group: string } | null {
+  const clean = stripBullet(line).replace(/^\d+[.)]\s+/, '')
+  if (!isShortLabel(clean.replace(/:$/, ''))) return null
+  const plain = plainKey(clean)
+  if (plain.startsWith('ingredientes principais')) return null
+  for (const [section, re] of SECTION_RULES) {
+    const m = plain.match(re)
+    if (!m || !SECTION_SUFFIX.test(m[2])) continue
+    // Grupo = o que vem depois da palavra, sem conectivo ("da Marinada" → "Marinada").
+    const group = clean.slice(m[1].length).replace(/^[\s:\-–]+|[\s:]+$/g, '')
+      .replace(/^(de|da|do|das|dos|para a|para o|para|pra|e|na|no)\s+/i, '').replace(/^\((.*)\)$/, '$1').trim()
+    return { section, group: group.slice(0, 60) }
+  }
+  return null
+}
 
 export function parseRecipeTextPlain(text: string): NormalizeResult {
-  const lines = (text ?? '').replace(/\r/g, '').split('\n').map((l) => l.replace(/[*_#>`]+/g, '').trim())
-  let title = ''
-  let section: 'intro' | 'ingredients' | 'steps' = 'intro'
-  const ingredients: string[] = []
-  const steps: string[] = []
-  const intro: string[] = []
-  let servings: number | null = null
-  let minutes: number | null = null
+  const lines = (text ?? '').replace(/\r/g, '').split('\n')
+    // Tabela copiada vem com TAB entre as colunas: "Rendimento⇥4 porções".
+    .map((l) => l.replace(/[*_#>`]+/g, '').trim().replace(/^([^\t:]{2,40})\t+(?=\S)/, '$1: ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
 
-  for (const line of lines) {
-    if (!line) continue
-    const plain = stripAccents(line.toLowerCase())
-    if (INGREDIENTS_HEADER.test(plain)) { section = 'ingredients'; continue }
-    if (STEPS_HEADER.test(plain)) { section = 'steps'; continue }
-    const meta = plain.match(META_LINE)
-    if (meta) {
-      const value = meta[3] ?? ''
-      if (/^(rendimento|rende|porcoes|serve)/.test(meta[1])) servings = servings ?? intInRange(value.match(/\d+/)?.[0], 1, 100)
-      else minutes = minutes ?? parseMinutes(value)
+  const meta: Partial<Record<MetaField, string>> = {}
+  const setMeta = (field: MetaField, value: string) => { if (value.trim() && !meta[field]) meta[field] = value.trim() }
+  const intro: string[] = []
+  const notes: string[] = []
+  const ingredients: { line: string; group: string }[] = []
+  const steps: { text: string; group: string }[] = []
+
+  let section: PlainSection = 'intro'
+  let group = ''
+  let tableMode = false
+  let firstContentSeen = false
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const next = lines[i + 1] ?? ''
+
+    const header = sectionOf(line)
+    if (header) {
+      section = header.section
+      group = header.group
+      tableMode = false
       continue
     }
-    if (!title && section === 'intro') { title = line.replace(/^receita( de)?:?\s*/i, '').trim(); continue }
-    if (section === 'ingredients') ingredients.push(line)
-    else if (section === 'steps') steps.push(line)
-    else intro.push(line)
+
+    // Título de parte ("1. Marinada cítrica", "2. Preparo e assado"): linha
+    // numerada, curta, sem ponto final, logo antes de uma seção. Só numerada —
+    // senão o último ingrediente antes do "Modo de preparo" sumiria.
+    const isPartTitle = isPartTitleLine(line) && !!sectionOf(next)
+    if (isPartTitle && section !== 'intro') continue
+
+    // "Rótulo: valor"
+    const kv = stripBullet(line).match(/^([^:]{2,40}):\s*(.+)$/)
+    if (kv && TABLE_HEADER.has(plainKey(kv[1])) && TABLE_HEADER.has(plainKey(kv[2]))) continue
+    if (kv && section !== 'steps' && section !== 'notes') {
+      const field = metaFieldFor(kv[1])
+      if (field) { setMeta(field, kv[2]); continue }
+      if (section === 'intro') { notes.push(`${kv[1].trim()}: ${kv[2].trim()}`); continue }
+    }
+
+    if (section === 'intro') {
+      const plain = plainKey(line)
+      if (TABLE_START.test(plain)) { tableMode = true; continue }
+      if (TABLE_HEADER.has(plain) && TABLE_HEADER.has(plainKey(next))) { tableMode = true; i++; continue }
+      // Rótulo sozinho com o valor na linha de baixo (tabela copiada).
+      const field = metaFieldFor(line)
+      if ((field || tableMode) && next && !sectionOf(next) && line.length <= 40) {
+        if (field) setMeta(field, next)
+        else notes.push(`${line}: ${next}`)
+        i++
+        continue
+      }
+      if (!firstContentSeen && !meta.title) { setMeta('title', line.replace(/^receita( de)?:?\s*/i, '')); firstContentSeen = true; continue }
+      firstContentSeen = true
+      // Antes de qualquer seção, "Título de parte" também pode aparecer.
+      if (isPartTitle) continue
+      intro.push(line)
+      continue
+    }
+
+    const item = stripBullet(line)
+    if (!item) continue
+    // Subtítulo dentro da seção ("Marinada:", "Selagem:") vira grupo.
+    if (/:$/.test(item) && isShortLabel(item.slice(0, -1)) && section !== 'notes') {
+      group = item.slice(0, -1).trim().slice(0, 60)
+      continue
+    }
+    if (section === 'ingredients') ingredients.push({ line: item, group })
+    else if (section === 'steps') steps.push({ text: item.replace(/^\d+[.)º]\s*/, ''), group })
+    else notes.push(item)
   }
 
-  return normalizeRecipeInput({
-    title,
-    description: intro.join(' ').slice(0, 2000) || null,
-    servings,
-    total_minutes: minutes,
-    ingredients,
-    steps,
+  // Grupo só entra quando há mais de um (receita com partes).
+  const ingredientGroups = new Set(ingredients.map((i) => i.group))
+  const parsedIngredients = ingredients.map(({ line, group: g }) => {
+    const parsed = parseIngredientLine(line)
+    if (!parsed) return null
+    if (ingredientGroups.size < 2 || !g) return parsed
+    return { ...parsed, note: parsed.note ? `${g} · ${parsed.note}` : g }
+  }).filter(Boolean)
+
+  const stepGroups = new Set(steps.map((s) => s.group))
+  let lastGroup = ''
+  const parsedSteps = steps.map(({ text: t, group: g }) => {
+    const prefix = stepGroups.size >= 2 && g && g !== lastGroup ? `${g}: ` : ''
+    lastGroup = g
+    return `${prefix}${t}`
   })
+
+  const list = (v?: string) => (v ? v.split(/[,;]/).map((x) => x.trim()).filter(Boolean) : [])
+  return normalizeRecipeInput({
+    title: meta.title ?? '',
+    description: meta.description ?? (intro.join(' ').slice(0, 2000) || null),
+    servings: meta.servings?.match(/\d+/)?.[0] ?? null,
+    total_minutes: meta.total_minutes ?? null,
+    difficulty: meta.difficulty ?? null,
+    protein: meta.protein ?? null,
+    meal_type: meta.meal_type ?? null,
+    cuisine: meta.cuisine ?? null,
+    main_ingredients: list(meta.main_ingredients),
+    equipment: list(meta.equipment),
+    tags: list(meta.tags),
+    source_url: meta.source_url ?? null,
+    notes: notes.join('\n').slice(0, 4000) || null,
+    ingredients: parsedIngredients,
+    steps: parsedSteps,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Modelo pra pedir a receita a outra IA (Gemini, ChatGPT…) e colar no Domus.
+// parseRecipeTextPlain lê esse formato inteiro sem IA.
+// ---------------------------------------------------------------------------
+export const RECIPE_TEMPLATE = `Título: (nome da receita)
+Descrição: (uma ou duas frases)
+Rendimento: (número de porções)
+Tempo total: (em minutos, ex.: 50 min)
+Dificuldade: (fácil, média ou difícil)
+Proteína: (frango, carne, porco, peixe, frutos do mar, ovos, vegetariano, vegano ou outro)
+Tipo: (café da manhã, prato principal, acompanhamento, lanche, sobremesa, bebida ou molho)
+Culinária: (ex.: Brasileira)
+Ingredientes principais: (de 1 a 5, separados por vírgula)
+Equipamentos: (separados por vírgula)
+Tags: (até 5, separadas por vírgula)
+
+Ingredientes:
+(nome da parte, só se a receita tiver partes):
+- (quantidade) (unidade) de (ingrediente) (observação entre parênteses)
+
+Modo de preparo:
+(nome da parte, só se a receita tiver partes):
+1. (um passo por linha)
+
+Dicas:
+- (opcional: dicas, variações, ponto, temperatura do forno)`
+
+// Resposta no modelo acima (rótulo "Título:" + seção "Ingredientes:").
+export const looksLikeDomusTemplate = (text: string): boolean =>
+  /^\s*t[ií]tulo\s*:/im.test(text ?? '') && /^\s*ingredientes\s*:?\s*$/im.test(text ?? '')
+
+export function buildRecipeTemplatePrompt(request?: string | null): string {
+  const what = request?.trim() ? request.trim() : '[descreva a receita que você quer]'
+  return [
+    `Escreva a receita de: ${what}`,
+    '',
+    'Responda SOMENTE no formato abaixo, em português do Brasil, em texto simples: sem tabela, sem negrito, sem emoji e sem texto antes ou depois.',
+    'Troque cada parte entre parênteses pelo valor e mantenha os rótulos exatamente como estão (Título:, Rendimento:, Ingredientes:, Modo de preparo:…).',
+    'Um ingrediente por linha, começando com "- ", e um passo por linha, numerado.',
+    'Se a receita tiver partes (ex.: marinada e cozimento), use uma linha com o nome da parte terminando em dois-pontos dentro de Ingredientes e de Modo de preparo. Sem partes, não use essas linhas.',
+    'Em Dificuldade, Proteína e Tipo escolha UMA das opções listadas.',
+    '',
+    RECIPE_TEMPLATE,
+  ].join('\n')
 }
 
 // ---------------------------------------------------------------------------

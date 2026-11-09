@@ -116,6 +116,11 @@ interface AiChatOptions {
   timeoutMs?: number
 }
 
+// Valor de cabeçalho HTTP precisa ser ByteString (Latin-1): "—" ou emoji no
+// título derrubavam o fetch inteiro ("not a valid ByteString"). Troca o que
+// estiver fora do Latin-1 por "-" em vez de quebrar a chamada.
+export const headerSafe = (value: string): string => value.replace(/[^\x20-\x7E\xA0-\xFF]/g, '-')
+
 // Monta o request no formato de cada provedor. `body` vem sem model/models/usage.
 function buildRequest(route: AiRoute, body: Record<string, unknown>, title: string): { headers: Record<string, string>; payload: Record<string, unknown> } {
   if (route.provider === 'openrouter') {
@@ -124,7 +129,7 @@ function buildRequest(route: AiRoute, body: Record<string, unknown>, title: stri
         'Authorization': `Bearer ${route.apiKey}`,
         'Content-Type': 'application/json',
         'HTTP-Referer': 'https://domus.fwahl.me',
-        'X-Title': title,
+        'X-Title': headerSafe(title),
       },
       payload: { ...body, models: route.models, usage: { include: true } },
     }
