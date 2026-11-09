@@ -2,16 +2,15 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { applyCatalog, catalogRecipe, generateRecipeIdeas, parseRecipeText } from '../_shared/ai-recipes.ts'
-import { looksLikeDomusTemplate, normalizeRecipeInput, parseRecipeTextPlain } from '../_shared/recipes.ts'
+import { normalizeRecipeInput } from '../_shared/recipes.ts'
 
 // IA das Receitas (tela Casa › Cozinha › Nova receita). Não grava nada: devolve
 // rascunho pra tela mostrar a prévia editável; quem salva é o RPC
 // upsert_recipe_complete.
 //
 // Ações (body.action):
-//   parse_text { text }                 → receita lida do texto colado. Sem IA
-//                                         (ou se a IA falhar) usa a leitura
-//                                         simples por seções (aiUsed=false).
+//   parse_text { text }                 → receita lida do texto colado (só IA;
+//                                         falhou → erro, nada pela metade).
 //   catalog    { recipe }               → receita com a catalogação que faltava.
 //   generate   { request, constraints } → até 3 ideias completas (precisa de IA).
 //
@@ -61,27 +60,16 @@ serve(async (req) => {
     if (!membership) return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
 
     const ai = await getWorkspaceAi(workspaceId)
-    const aiConfigured = ai.configured('short_text')
+    const aiConfigured = ai.configured('chat')
 
     if (action === 'parse_text') {
       const text = typeof body.text === 'string' ? body.text : ''
       if (!text.trim()) return jsonResponse({ error: 'Cole o texto da receita.' }, 400)
       if (text.length > MAX_TEXT) return jsonResponse({ error: `Texto muito longo (máximo ${MAX_TEXT} caracteres).` }, 400)
-
-      // Modelo do Domus ("Título: …" + "Ingredientes:"): leitura direta, sem
-      // IA — mais rápido, sem custo e sem a IA reescrever nada.
-      if (looksLikeDomusTemplate(text)) {
-        const plain = parseRecipeTextPlain(text)
-        if (!plain.errors.length) return jsonResponse({ aiConfigured, aiUsed: false, template: true, ...plain })
-      }
-
-      const viaAi = aiConfigured ? await parseRecipeText(text, ai) : null
-      if (viaAi?.ok && !viaAi.result.errors.length) {
-        return jsonResponse({ aiConfigured, aiUsed: true, ...viaAi.result })
-      }
-      const plain = parseRecipeTextPlain(text)
-      const aiWarning = viaAi && !viaAi.ok ? [`${viaAi.error} Usei a leitura simples — confira os campos.`] : []
-      return jsonResponse({ aiConfigured, aiUsed: false, ...plain, warnings: [...aiWarning, ...plain.warnings] })
+      // Só IA: sem leitura "por seções" de reserva (decisão de 08/11/2026).
+      const res = await parseRecipeText(text, ai)
+      if (!res.ok) return jsonResponse({ aiConfigured, error: res.error }, aiConfigured ? 502 : 400)
+      return jsonResponse({ aiConfigured, aiUsed: true, ...res.result })
     }
 
     if (action === 'catalog') {

@@ -182,8 +182,6 @@ export async function recipePhotoUrls(paths: (string | null | undefined)[]): Pro
 export interface ParseTextResult extends NormalizeResult {
   aiConfigured: boolean;
   aiUsed: boolean;
-  /** Texto veio no modelo do Domus (lido sem IA). */
-  template?: boolean;
 }
 
 export const parseRecipeTextAi = (workspaceId: string, text: string) =>

@@ -61,7 +61,7 @@
                 <div>
                   <p class="text-[15px] font-semibold text-gray-800 dark:text-white/90">Vai pedir a receita pra outra IA?</p>
                   <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Copie o modelo, cole no Gemini ou no ChatGPT e traga a resposta pra cá. Nesse formato o Domus lê tudo certinho, até sem IA.
+                    Copie o modelo, cole no Gemini ou no ChatGPT e traga a resposta pra cá: a receita vem completa e a IA do Domus lê sem perder nada.
                   </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
@@ -256,7 +256,8 @@
 
 <script setup lang="ts">
 // Casa › Cozinha › Nova receita / Editar (docs/14-receitas.md, Fase 5).
-// Pedir ao Cato e Colar texto só geram rascunho (function recipe-ai); quem
+// Pedir ao Cato e Colar texto só geram rascunho (function recipe-ai, sempre
+// com IA — não existe leitura "por seções" de reserva); quem
 // grava é o RPC upsert_recipe_complete ao salvar. v1 sem Estoque.
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -379,15 +380,11 @@ const parsePasted = async () => {
     const res = await parseRecipeTextAi(ws, pasted.value);
     if (res.errors.length) {
       warnings.value = [...res.errors, ...res.warnings];
-      parseInfo.value = 'Não deu pra ler uma receita desse texto. Confira se tem ingredientes ou modo de preparo.';
+      parseInfo.value = 'A IA não achou uma receita nesse texto. Confira se tem ingredientes ou modo de preparo.';
       return;
     }
     useRecipe(res.recipe, res.warnings);
-    parseInfo.value = res.aiUsed
-      ? 'Lido com IA. Revise os campos abaixo.'
-      : res.template
-        ? 'Lido pelo modelo do Domus. Revise os campos abaixo.'
-        : 'Lido sem IA, pelas seções do texto. Revise os campos abaixo.';
+    parseInfo.value = 'Lido pela IA. Revise os campos abaixo.';
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Não foi possível ler o texto.');
   } finally {

@@ -19,7 +19,27 @@ import {
 //   - gerar ideias a partir de um pedido. v1 sem Estoque: não consulta
 //     estoque_* em nenhum dos três.
 // Sem IA configurada ou com erro: catalogar devolve {}, ler/gerar devolvem
-// { ok: false } — quem chama decide o fallback (parseRecipeTextPlain).
+// { ok: false } com o motivo. Não há leitura "sem IA" do texto colado.
+//
+// Ler e gerar usam a tarefa 'chat' (o modelo de conversa do espaço — no
+// 9Router, o mesmo do Cato; OpenRouter de reserva): receita longa em JSON
+// estourava o tempo nos modelos leves de 'short_text'.
+
+const AI_TASK = 'chat' as const
+// Uma tentativa pode usar até 110s; as duas juntas (9Router → OpenRouter),
+// 135s — abaixo do limite de ~150s da Edge Function.
+const LONG_TIMEOUT_MS = 110_000
+const LONG_BUDGET_MS = 135_000
+
+// Alguns modelos (via 9Router) ignoram o json_schema e devolvem o JSON em
+// bloco de código ou com texto em volta: pega do primeiro "{" ao último "}".
+export function jsonFromContent(content: string | null | undefined): string | null {
+  if (!content) return null
+  const t = content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  const a = t.indexOf('{')
+  const b = t.lastIndexOf('}')
+  return a >= 0 && b > a ? t.slice(a, b + 1) : null
+}
 
 const PROTEINS = Object.keys(PROTEIN_LABELS)
 const MEAL_TYPES = Object.keys(MEAL_TYPE_LABELS)
@@ -51,9 +71,10 @@ const recipeSchema = {
     equipment: { type: 'array', items: { type: 'string' } },
     ingredients: { type: 'array', items: ingredientSchema },
     steps: { type: 'array', items: { type: 'string' } },
+    notes: nullable('string'),
   },
   required: ['title', 'description', 'servings', 'total_minutes', 'difficulty', 'protein', 'meal_type', 'cuisine',
-    'main_ingredients', 'tags', 'equipment', 'ingredients', 'steps'],
+    'main_ingredients', 'tags', 'equipment', 'ingredients', 'steps', 'notes'],
   additionalProperties: false,
 }
 
@@ -95,7 +116,7 @@ export function parseCatalog(content: string | null | undefined): RecipeCatalog 
   if (!content) return {}
   try {
     // deno-lint-ignore no-explicit-any
-    const p = JSON.parse(content) as any
+    const p = JSON.parse(jsonFromContent(content) ?? content) as any
     const out: RecipeCatalog = {}
     const protein = normalizeProtein(p.protein)
     if (protein) out.protein = protein
@@ -171,7 +192,11 @@ export function buildParsePrompt(text: string): string {
     'Transforme o texto abaixo (uma receita copiada de outra IA ou de um site) em JSON estruturado.',
     'Regras: não invente ingredientes, quantidades nem passos que não estejam no texto; mantenha o português do texto.',
     'Em cada ingrediente separe qty (número em texto, ex.: "1,5" ou "1/2"; null se não tiver), unit (ex.: "g", "xícara", "col. sopa"; null se não tiver), name (só o ingrediente) e note (ex.: "em cubos"; null).',
-    'steps: um passo por item, sem numeração. Se o texto não for uma receita, devolva title vazio e listas vazias.',
+    'steps: um passo por item, sem numeração, com o texto completo do passo.',
+    'Se a receita tiver partes (ex.: marinada, cozimento, montagem): no ingrediente ponha o nome da parte em note (ex.: "Marinada" ou "Marinada · em cubos"); no PRIMEIRO passo de cada parte ou subtítulo, comece com o nome seguido de dois-pontos (ex.: "Selagem: Aqueça a panela…").',
+    'servings: número de porções (ou de unidades que a receita rende). total_minutes: tempo total em minutos, se o texto disser.',
+    'notes: o que não cabe nos outros campos — temperatura do forno, tempo de marinada, ponto, dicas, variações (uma por linha); null se não houver.',
+    'Se o texto não for uma receita, devolva title vazio e listas vazias.',
     VOCABULARY,
     '',
     'TEXTO:',
@@ -184,7 +209,7 @@ export function buildParsePrompt(text: string): string {
 export function parseRecipeResponse(content: string | null | undefined): NormalizeResult | null {
   if (!content) return null
   try {
-    return normalizeRecipeInput(JSON.parse(content))
+    return normalizeRecipeInput(JSON.parse(jsonFromContent(content) ?? content))
   } catch (err) {
     console.error('[recipes] leitura: JSON inválido da IA:', err instanceof Error ? err.message : err)
     return null
@@ -193,14 +218,16 @@ export function parseRecipeResponse(content: string | null | undefined): Normali
 
 export async function parseRecipeText(text: string, ai: WorkspaceAi | null): Promise<{ ok: true; result: NormalizeResult } | { ok: false; error: string }> {
   if (!text?.trim()) return { ok: false, error: 'Cole o texto da receita.' }
-  if (!ai?.configured('short_text')) return { ok: false, error: 'IA não configurada neste espaço.' }
+  if (!ai?.configured(AI_TASK)) return { ok: false, error: 'IA não configurada neste espaço (Configurações › IA).' }
   try {
-    const result = await aiChat(ai, 'short_text', {
+    const result = await aiChat(ai, AI_TASK, {
       messages: [{ role: 'user', content: buildParsePrompt(text) }],
       temperature: 0,
       response_format: { type: 'json_schema', json_schema: { name: 'recipe', strict: true, schema: recipeSchema } },
-    }, { source: 'recipe-parse', title: 'Domus Receitas - texto colado', timeoutMs: 45_000 })
-    if (!result.ok) return { ok: false, error: `A IA não respondeu (${result.status}).` }
+    }, { source: 'recipe-parse', title: 'Domus Receitas - texto colado', timeoutMs: LONG_TIMEOUT_MS, budgetMs: LONG_BUDGET_MS })
+    if (!result.ok) {
+      return { ok: false, error: result.status === 504 ? 'A IA demorou demais pra responder. Tente de novo.' : `A IA não respondeu (${result.status}).` }
+    }
     const parsed = parseRecipeResponse(aiMessageContent(result.data))
     if (!parsed) return { ok: false, error: 'A IA devolveu algo que não deu pra ler.' }
     return { ok: true, result: parsed }
@@ -246,7 +273,7 @@ export function parseIdeasResponse(content: string | null | undefined, count = 3
   if (!content) return []
   try {
     // deno-lint-ignore no-explicit-any
-    const p = JSON.parse(content) as any
+    const p = JSON.parse(jsonFromContent(content) ?? content) as any
     if (!Array.isArray(p?.recipes)) return []
     return p.recipes
       .map((r: unknown) => normalizeRecipeInput(r))
@@ -261,14 +288,16 @@ export function parseIdeasResponse(content: string | null | undefined, count = 3
 
 export async function generateRecipeIdeas(request: string, c: IdeaConstraints, ai: WorkspaceAi | null, count = 3): Promise<{ ok: true; ideas: RecipeInput[] } | { ok: false; error: string }> {
   if (!request?.trim()) return { ok: false, error: 'Diga o que você quer cozinhar.' }
-  if (!ai?.configured('short_text')) return { ok: false, error: 'IA não configurada neste espaço.' }
+  if (!ai?.configured(AI_TASK)) return { ok: false, error: 'IA não configurada neste espaço (Configurações › IA).' }
   try {
-    const result = await aiChat(ai, 'short_text', {
+    const result = await aiChat(ai, AI_TASK, {
       messages: [{ role: 'user', content: buildIdeasPrompt(request, c, count) }],
       temperature: 0.7,
       response_format: { type: 'json_schema', json_schema: { name: 'recipe_ideas', strict: true, schema: ideasSchema } },
-    }, { source: 'recipe-ideas', title: 'Domus Receitas - ideias', timeoutMs: 60_000 })
-    if (!result.ok) return { ok: false, error: `A IA não respondeu (${result.status}).` }
+    }, { source: 'recipe-ideas', title: 'Domus Receitas - ideias', timeoutMs: LONG_TIMEOUT_MS, budgetMs: LONG_BUDGET_MS })
+    if (!result.ok) {
+      return { ok: false, error: result.status === 504 ? 'A IA demorou demais pra responder. Tente de novo.' : `A IA não respondeu (${result.status}).` }
+    }
     const ideas = parseIdeasResponse(aiMessageContent(result.data), count)
     if (!ideas.length) return { ok: false, error: 'A IA não trouxe nenhuma receita completa. Tente reformular o pedido.' }
     return { ok: true, ideas }

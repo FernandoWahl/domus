@@ -90,6 +90,8 @@ Migration `supabase/migrations/20261108224456_recipes.sql`.
 
 ---
 
+> **Decisão (08/11/2026):** texto colado é lido **só pela IA** — a leitura "por seções" sem IA foi removida (não servia). `parse_text` e `generate` usam a tarefa `chat` (modelo de conversa do espaço; plano B OpenRouter), até 110s por tentativa e 135s no total (`budgetMs` no `ai-client`). O "Copiar modelo" segue existindo pra outra IA gerar a receita completa.
+
 ## Fase 3 — Tools do Cato e do MCP
 
 > **Status (08/11/2026):** implementada (na `main`, sem commit) — `_shared/cato-recipes.ts` ligado em `cato-core.ts`, `cato-roles.ts` (Visualizador liberado) e MCP (derivação automática). Lookup por `recipe_id` ou `recipe_name`; `propose_update_recipe` renomeia com `new_title`. E2E local pelo `callTool` do MCP: 14/14 ok, nenhum movimento de estoque.

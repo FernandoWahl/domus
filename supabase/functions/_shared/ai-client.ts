@@ -113,8 +113,15 @@ interface AiChatOptions {
   source: string
   // Aparece no painel da OpenRouter (X-Title).
   title?: string
+  // Limite de CADA tentativa (rota principal, depois o plano B).
   timeoutMs?: number
+  // Tempo total somando as tentativas (opcional). Chamada longa com plano B
+  // não pode passar do limite da Edge Function (~150s): cada tentativa usa no
+  // máximo o que sobrou, e sem tempo útil não tenta a próxima.
+  budgetMs?: number
 }
+
+const MIN_ATTEMPT_MS = 8_000
 
 // Valor de cabeçalho HTTP precisa ser ByteString (Latin-1): "—" ou emoji no
 // título derrubavam o fetch inteiro ("not a valid ByteString"). Troca o que
@@ -222,8 +229,15 @@ export async function aiChat(
   }
 
   let lastError: AiChatResult = { ok: false, status: 500, error: 'Falha ao chamar a IA' }
+  const deadline = options.budgetMs ? Date.now() + options.budgetMs : null
   for (const route of routes) {
-    const result = await chatWithRoute(ai.workspaceId, route, body, options)
+    let attempt = options
+    if (deadline !== null) {
+      const remaining = deadline - Date.now()
+      if (remaining < MIN_ATTEMPT_MS) break
+      attempt = { ...options, timeoutMs: Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, remaining) }
+    }
+    const result = await chatWithRoute(ai.workspaceId, route, body, attempt)
     if (result.ok) return result
     lastError = result
   }

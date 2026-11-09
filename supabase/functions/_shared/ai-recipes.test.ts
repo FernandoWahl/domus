@@ -8,6 +8,7 @@ import {
   buildParsePrompt,
   catalogRecipe,
   generateRecipeIdeas,
+  jsonFromContent,
   parseCatalog,
   parseIdeasResponse,
   parseRecipeResponse,
@@ -74,8 +75,23 @@ Deno.test('parseRecipeResponse e parseIdeasResponse normalizam e descartam incom
 Deno.test('sem IA configurada: catalogar devolve vazio, ler e gerar devolvem erro claro', async () => {
   assertEquals(await catalogRecipe(recipe, noAi), {})
   assertEquals(await catalogRecipe(recipe, null), {})
-  assertEquals(await parseRecipeText('Bolo\nIngredientes\n2 ovos', noAi), { ok: false, error: 'IA não configurada neste espaço.' })
+  assertEquals(await parseRecipeText('Bolo\nIngredientes\n2 ovos', noAi), { ok: false, error: 'IA não configurada neste espaço (Configurações › IA).' })
   assertEquals(await parseRecipeText('  ', noAi), { ok: false, error: 'Cole o texto da receita.' })
-  assertEquals(await generateRecipeIdeas('frango', {}, noAi), { ok: false, error: 'IA não configurada neste espaço.' })
+  assertEquals(await generateRecipeIdeas('frango', {}, noAi), { ok: false, error: 'IA não configurada neste espaço (Configurações › IA).' })
   assertEquals(await generateRecipeIdeas('', {}, noAi), { ok: false, error: 'Diga o que você quer cozinhar.' })
+})
+
+Deno.test('jsonFromContent tira bloco de código e texto em volta', () => {
+  assertEquals(jsonFromContent('```json\n{"title":"Bolo"}\n```'), '{"title":"Bolo"}')
+  assertEquals(jsonFromContent('Aqui está: {"a":{"b":1}} pronto'), '{"a":{"b":1}}')
+  assertEquals(jsonFromContent('sem json'), null)
+  assertEquals(jsonFromContent(null), null)
+  const r = parseRecipeResponse('```json\n{"title":"Bolo","ingredients":["2 ovos"],"steps":["Asse"],"notes":"Forno 180 °C"}\n```')
+  assertEquals([r?.recipe.title, r?.recipe.notes], ['Bolo', 'Forno 180 °C'])
+})
+
+Deno.test('prompt de leitura pede partes e anotações', () => {
+  const p = buildParsePrompt('Lombo\nIngredientes da marinada\n- sal')
+  assert(p.includes('nome da parte em note'))
+  assert(p.includes('notes: o que não cabe nos outros campos'))
 })

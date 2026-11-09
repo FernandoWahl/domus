@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { headerSafe, parseCompletionBody } from './ai-client.ts'
+import { aiChat, headerSafe, parseCompletionBody } from './ai-client.ts'
 
 const completion = {
   id: 'gen-1',
@@ -46,4 +46,32 @@ Deno.test('headerSafe troca o que não é Latin-1 (X-Title)', () => {
   assertEquals(headerSafe('Domus Receitas — texto colado'), 'Domus Receitas - texto colado')
   assertEquals(headerSafe('Domus Sugestão de Orçamento'), 'Domus Sugestão de Orçamento')
   assertEquals(headerSafe('Cato 🍳'), 'Cato --')
+})
+
+Deno.test('aiChat com orçamento: não começa tentativa sem tempo útil', async () => {
+  const calls: string[] = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = ((url: string) => {
+    calls.push(String(url))
+    return new Promise((_, reject) => setTimeout(() => reject(new DOMException('x', 'AbortError')), 30))
+  }) as typeof fetch
+  try {
+    const ai = {
+      workspaceId: 'w', provider: '9router' as const, configured: () => true,
+      routes: () => [
+        { provider: '9router' as const, url: 'https://router.test/v1/chat/completions', apiKey: 'k', models: ['m'] },
+        { provider: 'openrouter' as const, url: 'https://openrouter.test/api/v1/chat/completions', apiKey: 'k', models: ['m'] },
+      ],
+    }
+    // Orçamento menor que o mínimo por tentativa: nenhuma chamada.
+    const none = await aiChat(ai, 'chat', { messages: [] }, { source: 't', budgetMs: 1_000 })
+    assertEquals(none.ok, false)
+    assertEquals(calls.length, 0)
+    // Sem orçamento: tenta as duas rotas, como sempre.
+    const both = await aiChat(ai, 'chat', { messages: [] }, { source: 't', timeoutMs: 1_000 })
+    assertEquals(both.ok, false)
+    assertEquals(calls.length, 2)
+  } finally {
+    globalThis.fetch = realFetch
+  }
 })

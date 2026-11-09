@@ -4,7 +4,6 @@ import { assert, assertEquals } from 'https://deno.land/std@0.168.0/testing/asse
 import {
   buildRecipeCard,
   buildRecipeTemplatePrompt,
-  looksLikeDomusTemplate,
   formatIngredient,
   needsCatalog,
   normalizeMealType,
@@ -14,7 +13,6 @@ import {
   parseIngredientLine,
   parseMinutes,
   parseQuantity,
-  parseRecipeTextPlain,
   recipeMeta,
   recipeToText,
 } from './recipes.ts'
@@ -117,36 +115,6 @@ Deno.test('needsCatalog', () => {
   assert(!needsCatalog({ ...base, protein: 'ovos', meal_type: 'lanche', main_ingredients: ['ovo'] }))
 })
 
-Deno.test('parseRecipeTextPlain lê texto colado por seções', () => {
-  const text = `**Bobó de camarão**
-Um clássico baiano.
-Rendimento: 4 porções
-Tempo de preparo: 50 minutos
-
-Ingredientes:
-- 500 g de camarão limpo
-- 500 g de mandioca cozida
-- 200 ml de leite de coco
-
-Modo de preparo:
-1. Bata a mandioca com o leite de coco.
-2. Refogue o camarão.
-3. Junte tudo.`
-  const { recipe, errors } = parseRecipeTextPlain(text)
-  assertEquals(errors, [])
-  assertEquals(recipe.title, 'Bobó de camarão')
-  assertEquals(recipe.description, 'Um clássico baiano.')
-  assertEquals(recipe.servings, 4)
-  assertEquals(recipe.total_minutes, 50)
-  assertEquals(recipe.ingredients.map((i) => [i.qty, i.unit, i.name]), [[500, 'g', 'camarão limpo'], [500, 'g', 'mandioca cozida'], [200, 'ml', 'leite de coco']])
-  assertEquals(recipe.steps.map((s) => s.instruction), ['Bata a mandioca com o leite de coco.', 'Refogue o camarão.', 'Junte tudo.'])
-})
-
-Deno.test('parseRecipeTextPlain: texto sem receita dá erro', () => {
-  assertEquals(parseRecipeTextPlain('oi, tudo bem?').errors, ['Mande os ingredientes ou o modo de preparo.'])
-  assertEquals(parseRecipeTextPlain('').errors.length, 2)
-})
-
 Deno.test('apresentação: ingrediente, meta, card e texto', () => {
   assertEquals(formatIngredient({ qty: 1.5, unit: 'xícara', name: 'arroz' }), '1,5 xícara arroz')
   assertEquals(formatIngredient({ qty: null, unit: null, name: 'sal' }), 'sal')
@@ -171,114 +139,10 @@ Deno.test('unidade no plural a partir de 2 e leitura de volta', () => {
   assertEquals(parseIngredientLine('2 dentes alho'), { qty: 2, unit: 'dente', name: 'alho', note: null })
 })
 
-// Receita real (Google Docs) copiada como texto: título, ficha técnica em
-// tabela, partes numeradas, seções com nome e subtítulos com ":".
-const LOMBO = await Deno.readTextFile(new URL('./test-utils/recipe-lombo.txt', import.meta.url))
-
-Deno.test('texto do Google Docs: lê ficha técnica, partes e grupos sem IA', () => {
-  const { recipe, errors } = parseRecipeTextPlain(LOMBO)
-  assertEquals(errors, [])
-  assertEquals(recipe.title, 'Lombo de Porco Suculento na Panela de Ferro')
-  assert(recipe.description?.startsWith('Receita artesanal preparada em panela de ferro fundido'))
-  assertEquals(recipe.servings, 2)
-  assertEquals(recipe.equipment, ['Panela de ferro fundido com tampa'])
-  assert(recipe.notes?.includes('Tempo de Marinada: 2 a 4 horas'))
-  assert(recipe.notes?.includes('Temperatura do Forno: 180 °C'))
-  assert(recipe.notes?.includes('Método de Cozimento: Selagem'))
-  assertEquals(recipe.ingredients.length, 20)
-  assertEquals(recipe.ingredients[0], { qty: 2, unit: null, name: 'lombos de porco inteiros', note: 'Marinada' })
-  assertEquals(recipe.ingredients[1].qty, 1.5)
-  assertEquals(recipe.ingredients[1].unit, 'col. sopa')
-  assertEquals(recipe.ingredients[1].note, 'Marinada · ou sal grosso moído')
-  // Faixa não vira número.
-  const alho = recipe.ingredients.find((i) => i.name.startsWith('6 a 8 dentes'))!
-  assertEquals([alho.qty, alho.unit], [null, null])
-  assertEquals(recipe.ingredients.find((i) => i.name === 'páprica defumada')?.unit, 'col. sobremesa')
-  const caldo = recipe.ingredients.find((i) => i.name.includes('caldo de frango'))!
-  assertEquals([caldo.qty, caldo.note], [null, 'Panela e Legumes · aquecido'])
-  // Passos: grupo vira prefixo do primeiro passo de cada parte/subtítulo.
-  assert(recipe.steps[0].instruction.startsWith('Marinada: Em uma tigela grande'))
-  assert(recipe.steps.some((s) => s.instruction.startsWith('Selagem: Aqueça a panela de ferro')))
-  assert(recipe.steps.some((s) => s.instruction.startsWith('Descanso Obrigatório: Retire os lombos')))
-  assert(!recipe.steps.some((s) => /^(Selagem|Finalização Dourada):?$/.test(s.instruction)))
-  assert(!recipe.steps.some((s) => s.instruction.startsWith('2. Preparo e Assado')))
-  assertEquals(recipe.steps.at(-1)?.instruction, 'Sirva fatiado junto com as batatas, cenouras e o molho reduzido do fundo da panela.')
-})
-
-Deno.test('tabela copiada com TAB entre colunas', () => {
-  const tabbed = LOMBO
-    .replace('Parâmetro\nDetalhe', 'Parâmetro\tDetalhe')
-    .replace('Rendimento\n2 lombos inteiros', 'Rendimento\t2 lombos inteiros')
-    .replace('Utensílio Principal\nPanela de ferro fundido com tampa', 'Utensílio Principal\tPanela de ferro fundido com tampa')
-  const { recipe, errors } = parseRecipeTextPlain(tabbed)
-  assertEquals(errors, [])
-  assertEquals(recipe.servings, 2)
-  assertEquals(recipe.equipment, ['Panela de ferro fundido com tampa'])
-  assert(!recipe.notes?.includes('Parâmetro'))
-})
-
-Deno.test('modelo do Domus preenchido por outra IA', () => {
-  const filled = `Título: Frango cremoso com abobrinha
-Descrição: Rápido, numa panela só.
-Rendimento: 2 porções
-Tempo total: 25 min
-Dificuldade: fácil
-Proteína: frango
-Tipo: prato principal
-Culinária: Brasileira
-Ingredientes principais: frango, abobrinha
-Equipamentos: frigideira grande
-Tags: Rápida, Uma panela
-
-Ingredientes:
-- 400 g de sobrecoxa em tiras
-- 2 abobrinhas (em meia-lua)
-- 1 caixinha de creme de leite
-
-Modo de preparo:
-1. Doure o frango.
-2. Junte a abobrinha por 5 minutos.
-3. Desligue e misture o creme de leite.
-
-Dicas:
-- Dá pra trocar o creme de leite por iogurte.`
-  const { recipe, errors, warnings } = parseRecipeTextPlain(filled)
-  assertEquals(errors, [])
-  assertEquals(warnings, [])
-  assertEquals(
-    [recipe.title, recipe.servings, recipe.total_minutes, recipe.difficulty, recipe.protein, recipe.meal_type, recipe.cuisine],
-    ['Frango cremoso com abobrinha', 2, 25, 'facil', 'frango', 'prato_principal', 'Brasileira'],
-  )
-  assertEquals(recipe.main_ingredients, ['frango', 'abobrinha'])
-  assertEquals(recipe.equipment, ['frigideira grande'])
-  assertEquals(recipe.tags, ['Rápida', 'Uma panela'])
-  assertEquals(recipe.ingredients.map((i) => [i.qty, i.unit, i.name, i.note]), [
-    [400, 'g', 'sobrecoxa em tiras', null], [2, null, 'abobrinhas', 'em meia-lua'], [1, 'caixa', 'creme de leite', null],
-  ])
-  assertEquals(recipe.steps.map((s) => s.instruction), ['Doure o frango.', 'Junte a abobrinha por 5 minutos.', 'Desligue e misture o creme de leite.'])
-  assertEquals(recipe.notes, 'Dá pra trocar o creme de leite por iogurte.')
-  assertEquals(recipe.description, 'Rápido, numa panela só.')
-})
-
 Deno.test('prompt do modelo leva o pedido e o formato', () => {
   const p = buildRecipeTemplatePrompt('lombo de porco na panela de ferro')
   assert(p.startsWith('Escreva a receita de: lombo de porco na panela de ferro'))
   assert(p.includes('Rendimento: (número de porções)'))
   assert(p.includes('Modo de preparo:'))
   assert(buildRecipeTemplatePrompt('  ').startsWith('Escreva a receita de: [descreva a receita que você quer]'))
-})
-
-Deno.test('Google Docs copiado sem os marcadores de lista', () => {
-  const { recipe, errors } = parseRecipeTextPlain(LOMBO.replace(/^• /gm, ''))
-  assertEquals(errors, [])
-  assertEquals(recipe.ingredients.length, 20)
-  assertEquals(recipe.ingredients.at(-1)?.name, 'Opcional: floretes de brócolis')
-  assert(recipe.steps.some((s) => s.instruction.startsWith('Selagem: Aqueça a panela de ferro')))
-  assertEquals(recipe.steps.length, 23)
-})
-
-Deno.test('detecta o modelo do Domus', () => {
-  assert(looksLikeDomusTemplate('Título: Bolo\nRendimento: 8\n\nIngredientes:\n- 2 ovos\n\nModo de preparo:\n1. Asse.'))
-  assert(!looksLikeDomusTemplate(LOMBO))
-  assert(!looksLikeDomusTemplate('Título: só isso'))
 })
