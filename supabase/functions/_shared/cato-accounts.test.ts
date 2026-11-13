@@ -12,9 +12,9 @@ const OTHER = 'ws-b'
 function seed() {
   return {
     accounts: [
-      { id: 'c6', workspace_id: WS, name: 'Conta C6', archived: false },
-      { id: 'mp', workspace_id: WS, name: 'Conta Mercado Pago', archived: false },
-      { id: 'cx', workspace_id: WS, name: 'Carteira', archived: false },
+      { id: 'c6', workspace_id: WS, name: 'Conta C6', archived: false, institutions: { name: 'C6', bank_code: '336' } },
+      { id: 'mp', workspace_id: WS, name: 'Conta Mercado Pago', archived: false, institutions: { name: 'Mercado Pago', bank_code: '323' } },
+      { id: 'cx', workspace_id: WS, name: 'Carteira', archived: false, institutions: { name: 'Caixa', bank_code: '104' } },
       // Mesmo nome em outro espaço: nunca pode aparecer.
       { id: 'c6-other', workspace_id: OTHER, name: 'Conta C6', archived: false },
     ],
@@ -55,7 +55,9 @@ Deno.test('get_account_bank_details: sem nome lista só as que têm algo salvo',
   const r: any = await buildAccountExecutors(makeFakeSupabase(seed()), WS).get_account_bank_details({})
   assertEquals(r.items.map((i: any) => i.account), ['Conta C6', 'Conta Mercado Pago'])
   assertEquals(r.items[1].pix_keys, [{ type: 'Celular', key: '(11) 91234-5678', label: null }])
-  assertEquals(r.items[1].bank, null)
+  // Sem banco nos dados da conta: vem da instituição.
+  assertEquals(r.items[1].bank, '323 - Mercado Pago')
+  assert(r.items[1].copy_text.startsWith('Banco: 323 - Mercado Pago'))
 })
 
 Deno.test('get_account_bank_details: conta sem dados e conta inexistente', async () => {
@@ -63,6 +65,7 @@ Deno.test('get_account_bank_details: conta sem dados e conta inexistente', async
   const empty: any = await exec.get_account_bank_details({ account_name: 'Carteira' })
   assertEquals(empty.items, [])
   assert(empty.message.includes('ainda não tem dados bancários'), empty.message)
+  assertEquals(empty.institution_banks, [{ account: 'Carteira', bank: '104 - Caixa' }])
   assertEquals((await exec.get_account_bank_details({ account_name: 'Itaú' }) as any).error, 'Nenhuma conta parecida com "Itaú".')
 })
 

@@ -65,11 +65,11 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
   return {
     get_account_bank_details: async (args: any = {}) => {
       const name = typeof args?.account_name === 'string' ? args.account_name.trim() : ''
-      let q = supabase.from('accounts').select('id, name, archived').eq('workspace_id', workspaceId)
+      let q = supabase.from('accounts').select('id, name, archived, institutions(name, bank_code)').eq('workspace_id', workspaceId)
       if (name) q = q.ilike('name', `%${likeEscape(name)}%`)
       const { data: accounts, error } = await q.order('name')
       if (error) return { error: `Não consegui ler as contas: ${error.message}` }
-      const list = (accounts ?? []) as { id: string; name: string; archived: boolean }[]
+      const list = (accounts ?? []) as { id: string; name: string; archived: boolean; institutions?: { name: string; bank_code: string | null } | null }[]
       if (!list.length) return { error: name ? `Nenhuma conta parecida com "${name}".` : 'Nenhuma conta neste espaço.' }
 
       const ids = list.map((a) => a.id)
@@ -83,10 +83,17 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
       if (det.error) return { error: `Não consegui ler os dados bancários: ${det.error.message}` }
       if (keys.error) return { error: `Não consegui ler as chaves Pix: ${keys.error.message}` }
 
+      // Banco sem preencher nos dados da conta: usa o da instituição (institutions.bank_code).
+      const withInstitutionBank = (a: (typeof list)[number], d: any) => {
+        if (d?.bank_code || d?.bank_name || !a.institutions?.bank_code) return d
+        return { ...(d ?? {}), bank_code: a.institutions.bank_code, bank_name: a.institutions.name }
+      }
+
       const items = list.map((a) => {
-        const d = (det.data ?? []).find((x: any) => x.account_id === a.id) ?? null
+        const saved = (det.data ?? []).find((x: any) => x.account_id === a.id) ?? null
         const k = (keys.data ?? []).filter((x: any) => x.account_id === a.id)
-        if (!d && !k.length) return null
+        if (!saved && !k.length) return null
+        const d = withInstitutionBank(a, saved)
         return {
           account: a.name + (a.archived ? ' (arquivada)' : ''),
           bank: d?.bank_code || d?.bank_name ? [d.bank_code, d.bank_name].filter(Boolean).join(' - ') : null,
@@ -102,8 +109,13 @@ export function buildAccountExecutors(supabase: any, workspaceId: string): Recor
       }).filter(Boolean)
 
       if (!items.length) {
+        // Pedido por nome: ao menos o código do banco vem da instituição.
+        const banks = name
+          ? list.filter((a) => a.institutions?.bank_code).map((a) => ({ account: a.name, bank: `${a.institutions!.bank_code} - ${a.institutions!.name}` }))
+          : []
         return {
           items: [],
+          ...(banks.length ? { institution_banks: banks } : {}),
           message: `${name ? `A conta "${list.map((a) => a.name).join(', ')}"` : 'Nenhuma conta'} ainda não tem dados bancários salvos. Cadastre em Contas › detalhes da conta › Dados bancários e Pix.`,
         }
       }

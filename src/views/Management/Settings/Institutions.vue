@@ -8,19 +8,19 @@
     <PageCard bare>
       <div class="mb-6">
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          Gerencie as instituições bancárias disponíveis no sistema.
+          Gerencie as instituições bancárias disponíveis no sistema. O código do banco (COMPE) é o número usado em transferência e depósito.
         </p>
       </div>
 
-      <div class="mb-6 max-w-md">
-        <div class="relative">
+      <div class="mb-6 flex flex-wrap items-center gap-3">
+        <div class="relative w-full max-w-md">
           <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="Buscar instituição..."
+            placeholder="Buscar por nome ou código (ex.: 336)..."
             class="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
           />
           <button
@@ -34,6 +34,15 @@
             </svg>
           </button>
         </div>
+        <button
+          type="button"
+          :aria-pressed="onlyLinked"
+          class="inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm"
+          :class="onlyLinked
+            ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300'
+            : 'border-gray-300 text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'"
+          @click="onlyLinked = !onlyLinked"
+        >Só com contas vinculadas <span class="text-xs opacity-70">{{ linkedCount }}</span></button>
       </div>
 
       <LoadingSpinner v-if="loading" />
@@ -56,6 +65,7 @@
                   <div class="flex-1">
                     <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
                       {{ institution.name }}
+                      <span v-if="institution.bank_code" class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 align-middle font-mono text-xs font-normal text-gray-600 dark:bg-gray-800 dark:text-gray-300" :title="`Código do banco ${institution.bank_code}`">{{ institution.bank_code }}</span>
                     </h4>
                     <p class="text-sm text-gray-500 dark:text-gray-400">
                       {{ institution.slug }}
@@ -90,6 +100,7 @@
                 <div class="flex-1">
                   <h4 class="text-lg font-semibold text-gray-800 dark:text-white/90 mb-1">
                     {{ institution.name }}
+                    <span v-if="institution.bank_code" class="ml-1 rounded-full bg-gray-100 px-2 py-0.5 align-middle font-mono text-xs font-normal text-gray-600 dark:bg-gray-800 dark:text-gray-300" :title="`Código do banco ${institution.bank_code}`">{{ institution.bank_code }}</span>
                   </h4>
                   <p class="text-sm text-gray-500 dark:text-gray-400">
                     {{ institution.slug }}
@@ -106,8 +117,8 @@
 
       <EmptyState
         v-else
-        :title="searchQuery ? 'Nenhuma instituição encontrada' : 'Nenhuma instituição cadastrada'"
-        :description="searchQuery ? 'Tente buscar por outro nome.' : 'Crie a primeira instituição bancária'"
+        :title="searchQuery || onlyLinked ? 'Nenhuma instituição encontrada' : 'Nenhuma instituição cadastrada'"
+        :description="onlyLinked ? 'Nenhuma instituição com conta vinculada bate com o filtro. Desligue \'Só com contas vinculadas\' pra ver todas.' : searchQuery ? 'Tente buscar por outro nome.' : 'Crie a primeira instituição bancária'"
       />
     </PageCard>
 
@@ -122,6 +133,21 @@
               required
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
             />
+          </div>
+
+          <div>
+            <label for="institution-bank-code" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Código do banco (opcional)</label>
+            <input
+              id="institution-bank-code"
+              v-model="modal.form.bank_code"
+              type="text"
+              inputmode="numeric"
+              maxlength="3"
+              pattern="[0-9]{1,3}"
+              placeholder="Ex.: 336"
+              class="w-full max-w-[10rem] px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white font-mono"
+            />
+            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Número COMPE de 3 dígitos usado em transferência e depósito.</p>
           </div>
 
           <div>
@@ -172,8 +198,62 @@
             </div>
           </div>
 
+          <PillTabs
+            :model-value="viewTab"
+            :options="[
+              { value: 'detalhes', label: 'Detalhes' },
+              { value: 'contas', label: 'Contas vinculadas', count: getUsage(viewModal.institution.id).accounts + getUsage(viewModal.institution.id).cards },
+            ]"
+            full-width
+            @update:model-value="setViewTab"
+          />
+
+          <!-- Contas e cartões vinculados (só os do seu espaço) -->
+          <div v-if="viewTab === 'contas'" class="space-y-3">
+            <LoadingSpinner v-if="linked.loading" />
+            <template v-else>
+              <p v-if="!linked.accounts.length && !linked.cards.length" class="text-sm text-gray-500 dark:text-gray-400">
+                Nenhuma conta ou cartão deste espaço usa esta instituição.
+              </p>
+              <div v-if="linked.accounts.length">
+                <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Contas</p>
+                <ul class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+                  <li v-for="acc in linked.accounts" :key="acc.id">
+                    <router-link
+                      :to="`/accounts/${acc.id}/view`"
+                      class="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                    >
+                      <span class="min-w-0 truncate font-medium text-gray-900 dark:text-white">{{ acc.name }}</span>
+                      <span class="shrink-0 text-xs text-gray-500 dark:text-gray-400">
+                        {{ ACCOUNT_TYPE_LABELS[acc.type] ?? acc.type }}<template v-if="acc.archived"> · arquivada</template>
+                      </span>
+                    </router-link>
+                  </li>
+                </ul>
+              </div>
+              <div v-if="linked.cards.length">
+                <p class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Cartões</p>
+                <ul class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+                  <li v-for="card in linked.cards" :key="card.id">
+                    <router-link
+                      :to="`/credit-cards/${card.id}/view`"
+                      class="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800/60"
+                    >
+                      <span class="min-w-0 truncate font-medium text-gray-900 dark:text-white">{{ card.name }}</span>
+                      <span v-if="card.archived" class="shrink-0 text-xs text-gray-500 dark:text-gray-400">arquivado</span>
+                    </router-link>
+                  </li>
+                </ul>
+              </div>
+            </template>
+          </div>
+
           <!-- Detalhes -->
-          <div class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+          <div v-else class="rounded-xl border border-gray-100 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+            <div class="flex justify-between items-center px-3 py-2.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Código do banco</span>
+              <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">{{ viewModal.institution.bank_code || '—' }}</span>
+            </div>
             <div class="flex justify-between items-center px-3 py-2.5">
               <span class="text-sm text-gray-500 dark:text-gray-400">Slug</span>
               <span class="text-sm font-medium text-gray-900 dark:text-white font-mono">{{ viewModal.institution.slug }}</span>
@@ -200,7 +280,7 @@
                 variant="danger"
                 size="sm"
                 icon="delete"
-                :on-click="() => { confirmDelete(viewModal.institution); closeViewModal(); }"
+                :on-click="() => { const inst = viewModal.institution; closeViewModal(); confirmDelete(inst); }"
               >
                 Excluir
               </Button>
@@ -208,7 +288,7 @@
                 variant="primary"
                 size="sm"
                 icon="edit"
-                :on-click="() => { const inst = viewModal.institution; closeViewModal(); router.push(`/settings/institutions/${inst.id}/edit`); }"
+                :on-click="() => router.push(`/settings/institutions/${viewModal.institution.id}/edit`)"
               >
                 Editar
               </Button>
@@ -248,6 +328,7 @@ import IconButton from '@/components/ui/IconButton.vue';
 import BaseModal from '@/components/ui/BaseModal.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import Button from '@/components/ui/Button.vue';
+import PillTabs from '@/components/ui/PillTabs.vue';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/composables/useAuth';
 import { useToast } from '@/composables/useToast';
@@ -269,7 +350,8 @@ const modal = ref({
   institutionId: null as string | null,
   form: {
     name: '',
-    svg: ''
+    svg: '',
+    bank_code: ''
   }
 });
 
@@ -305,10 +387,32 @@ const generateSlug = (name: string): string => {
 
 const searchQuery = ref('');
 
+// Filtro "Só com contas vinculadas" (lembrado neste navegador).
+const ONLY_LINKED_KEY = 'domus:institutions:onlyLinked';
+const readOnlyLinked = (): boolean => {
+  try {
+    return localStorage.getItem(ONLY_LINKED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const onlyLinked = ref(readOnlyLinked());
+watch(onlyLinked, (value) => {
+  try {
+    localStorage.setItem(ONLY_LINKED_KEY, value ? '1' : '0');
+  } catch {
+    // Storage bloqueado (aba anônima etc.): o filtro só não é lembrado.
+  }
+});
+
+const hasLinkedAccounts = (institution: { id: string }) => getUsage(institution.id).accounts > 0;
+const linkedCount = computed(() => institutions.value.filter(hasLinkedAccounts).length);
+
 const filteredInstitutions = computed(() => {
   const query = searchQuery.value.trim().toLowerCase();
-  if (!query) return institutions.value;
-  return institutions.value.filter((institution: any) => institution.name.toLowerCase().includes(query));
+  return institutions.value.filter((institution: any) =>
+    (!onlyLinked.value || hasLinkedAccounts(institution)) &&
+    (!query || institution.name.toLowerCase().includes(query) || (institution.bank_code ?? '').includes(query)));
 });
 
 const customInstitutions = computed(() =>
@@ -380,7 +484,8 @@ const openCreateModal = () => {
     institutionId: null as string | null,
     form: {
       name: '',
-      svg: ''
+      svg: '',
+      bank_code: ''
     }
   };
 };
@@ -393,7 +498,8 @@ const openEditModal = (institution: any) => {
     institutionId: institution.id,
     form: {
       name: institution.name,
-      svg: institution.logo_base64.replace('data:image/svg+xml;base64,', '')
+      svg: institution.logo_base64.replace('data:image/svg+xml;base64,', ''),
+      bank_code: institution.bank_code ?? ''
     }
   };
   // Decode base64 back to SVG for editing
@@ -411,16 +517,70 @@ const closeModal = () => {
   }
 };
 
+// ─── Detalhes (rota /settings/institutions/:id/view, aba em ?tab=contas) ───
+type ViewTab = 'detalhes' | 'contas';
+// Mesmos rótulos de Accounts.vue (accountTypes).
+const ACCOUNT_TYPE_LABELS: Record<string, string> = { checking: 'Corrente', investment: 'Investimento', cash: 'Dinheiro' };
+const viewTab = computed<ViewTab>(() => (route.query.tab === 'contas' ? 'contas' : 'detalhes'));
+const setViewTab = (tab: string) => {
+  router.replace({ query: { ...route.query, tab: tab === 'contas' ? 'contas' : undefined } });
+};
+
+interface LinkedAccount { id: string; name: string; type: string; archived: boolean }
+interface LinkedCard { id: string; name: string; archived: boolean }
+const linked = ref<{ institutionId: string | null; loading: boolean; accounts: LinkedAccount[]; cards: LinkedCard[] }>({
+  institutionId: null, loading: false, accounts: [], cards: [],
+});
+
+// RLS já limita aos espaços da pessoa; filtra pelo espaço atual pra bater com a tela.
+const loadLinked = async (institutionId: string) => {
+  if (linked.value.institutionId === institutionId && !linked.value.loading) return;
+  linked.value = { institutionId, loading: true, accounts: [], cards: [] };
+  try {
+    const ws = workspaceStore.currentWorkspace?.id;
+    let accQuery = supabase.from('accounts').select('id, name, type, archived').eq('institution_id', institutionId);
+    let cardQuery = supabase.from('credit_cards').select('id, name, archived').eq('institution_id', institutionId);
+    if (ws) {
+      accQuery = accQuery.eq('workspace_id', ws);
+      cardQuery = cardQuery.eq('workspace_id', ws);
+    }
+    const [acc, cards] = await Promise.all([accQuery.order('archived').order('name'), cardQuery.order('archived').order('name')]);
+    if (acc.error) throw acc.error;
+    if (cards.error) throw cards.error;
+    linked.value = { institutionId, loading: false, accounts: (acc.data ?? []) as LinkedAccount[], cards: (cards.data ?? []) as LinkedCard[] };
+  } catch (err) {
+    console.error('Erro ao carregar contas vinculadas:', err);
+    showError('Não foi possível carregar as contas vinculadas.');
+    linked.value = { institutionId: null, loading: false, accounts: [], cards: [] };
+  }
+};
+
+watch(
+  [() => viewModal.value.show, () => viewModal.value.institution?.id, viewTab],
+  ([show, id, tab]) => {
+    if (show && id && tab === 'contas') void loadLinked(id as string);
+  },
+);
+
 // Abre o modal certo com base na rota — cobre link direto (a lista já
 // carregada ou ainda carregando, por isso reage a `institutions` também).
 watch(
   [() => route.name, () => route.params.id, institutions],
   () => {
     if (route.name === 'InstitutionsNew') {
+      viewModal.value = { show: false, institution: null };
       openCreateModal();
     } else if (route.name === 'InstitutionsEdit' && route.params.id) {
       const institution = institutions.value.find((i: any) => i.id === route.params.id);
-      if (institution) openEditModal(institution);
+      if (institution) {
+        viewModal.value = { show: false, institution: null };
+        openEditModal(institution);
+      }
+    } else if (route.name === 'InstitutionsView' && route.params.id) {
+      const institution = institutions.value.find((i: any) => i.id === route.params.id);
+      if (institution) viewModal.value = { show: true, institution };
+    } else {
+      viewModal.value = { show: false, institution: null };
     }
   },
   { immediate: true }
@@ -431,6 +591,12 @@ const saveInstitution = async () => {
   try {
     const slug = generateSlug(modal.value.form.name);
     const logoBase64 = svgToBase64(modal.value.form.svg);
+    const codeDigits = modal.value.form.bank_code.replace(/\D/g, '');
+    if (codeDigits.length > 3) {
+      showError('Código do banco tem até 3 dígitos (ex.: 336).');
+      return;
+    }
+    const bankCode = codeDigits ? codeDigits.padStart(3, '0') : null;
 
     if (modal.value.isEdit) {
       const { data, error } = await supabase
@@ -438,7 +604,8 @@ const saveInstitution = async () => {
         .update({
           name: modal.value.form.name,
           slug,
-          logo_base64: logoBase64
+          logo_base64: logoBase64,
+          bank_code: bankCode
         })
         .eq('id', modal.value.institutionId)
         .select();
@@ -455,6 +622,7 @@ const saveInstitution = async () => {
           name: modal.value.form.name,
           slug,
           logo_base64: logoBase64,
+          bank_code: bankCode,
           created_by: user.value?.id,
           workspace_id: workspaceStore.currentWorkspace?.id
         });
@@ -475,13 +643,14 @@ const formatDate = (isoDate: string): string => {
   return new Date(isoDate).toLocaleDateString('pt-BR');
 };
 
-const openViewModal = (institution: any) => {
-  viewModal.value = { show: true, institution };
+const openViewModal = (institution: { id: string }) => {
+  router.push(`/settings/institutions/${institution.id}/view`);
 };
 
 const closeViewModal = () => {
-  viewModal.value.show = false;
-  viewModal.value.institution = null;
+  viewModal.value = { show: false, institution: null };
+  linked.value = { institutionId: null, loading: false, accounts: [], cards: [] };
+  if (route.name === 'InstitutionsView') router.push('/settings/institutions');
 };
 
 const confirmDelete = (institution: any) => {

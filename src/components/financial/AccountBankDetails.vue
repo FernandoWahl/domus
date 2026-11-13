@@ -151,6 +151,8 @@ const props = defineProps<{
   workspaceId: string;
   accountName?: string | null;
   institutionName?: string | null;
+  /** Código COMPE da instituição da conta (institutions.bank_code) — fonte preferida do banco. */
+  institutionBankCode?: string | null;
 }>();
 
 const INPUT = 'h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-900 dark:border-gray-700 dark:text-white';
@@ -230,7 +232,11 @@ const copy = async (text: string, message: string) => {
 
 const startEdit = () => {
   const d = details.value;
-  const suggested = suggestBank(props.institutionName, props.accountName);
+  // Instituição da conta primeiro; a lista fixa só cobre conta sem instituição/código.
+  const fromInstitution = props.institutionBankCode
+    ? { code: props.institutionBankCode, name: bankNameByCode(props.institutionBankCode) ?? props.institutionName ?? '' }
+    : null;
+  const suggested = fromInstitution ?? suggestBank(props.institutionName, props.accountName);
   form.value = d
     ? {
         bank_code: d.bank_code ?? '', bank_name: d.bank_name ?? '', branch: d.branch ?? '', account_number: d.account_number ?? '',

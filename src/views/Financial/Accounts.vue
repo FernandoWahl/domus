@@ -587,6 +587,7 @@
             :workspace-id="currentWorkspace.id"
             :account-name="viewModal.account.name"
             :institution-name="viewModal.account.institutions?.name ?? null"
+            :institution-bank-code="viewModal.account.institutions?.bank_code ?? null"
           />
 
           <div v-if="viewModal.account.additional_info">
@@ -1309,7 +1310,8 @@ const fetchAccounts = async () => {
         institutions (
           name,
           slug,
-          logo_base64
+          logo_base64,
+          bank_code
         )
       `)
       .eq('workspace_id', currentWorkspace.value.id)

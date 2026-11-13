@@ -559,6 +559,12 @@ const router = createRouter({
       meta: { requires: 'finance', title: 'Nova Instituição', requiresAuth: true, parent: 'Configurações' }
     },
     {
+      path: '/settings/institutions/:id/view',
+      name: 'InstitutionsView',
+      component: () => import('../views/Management/Settings/Institutions.vue'),
+      meta: { title: 'Detalhes da Instituição', requiresAuth: true, parent: 'Configurações' }
+    },
+    {
       path: '/settings/institutions/:id/edit',
       name: 'InstitutionsEdit',
       component: () => import('../views/Management/Settings/Institutions.vue'),
