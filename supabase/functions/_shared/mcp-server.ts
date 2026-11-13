@@ -23,6 +23,8 @@ export const MCP_INSTRUCTIONS = [
   'Antes de gravar algo, chame get_workspace_overview pra saber os nomes exatos de contas, cartões, categorias e a agenda.',
   'Datas em YYYY-MM-DD no fuso de Brasília. Valores sempre positivos (o tipo income/expense diz o sentido).',
   'Saldo futuro, "quanto vou dever", "vai faltar dinheiro": use get_cashflow_projection (pendentes, faturas, A pagar no fluxo e assinaturas em conta), não só query_transactions. Item do A pagar (financiamento, empréstimo, imposto...) não é lançamento: veja get_payables, inclusive o que está fora do fluxo de caixa.',
+  'Reembolso (ex.: plano de saúde): request_reimbursement cria o A receber a partir da dívida do A pagar; register_receivable_payment registra o que o plano pagou (close_rest=true encerra com o resto como não pago); close_receivable para pedido negado/cancelado; get_receivables mostra a situação.',
+  'Arquivo (nota fiscal, protocolo): attach_finance_file com o conteúdo em content_base64 (PDF ou imagem, até 5 MB); list_finance_attachments devolve links temporários.',
   'Lançamento vai em uma conta OU um cartão, nunca os dois. Para editar ou apagar, ache antes o lançamento/evento com query_transactions/query_events.',
   'Ferramentas que gravam executam na hora, sem confirmação do Domus: confirme com o usuário antes quando o pedido for ambíguo.',
 ].join('\n')

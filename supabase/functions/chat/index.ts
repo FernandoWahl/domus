@@ -146,7 +146,11 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: `Ação "${resolved.action}" desconhecida.` }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
       try {
-        const resultText = await handler(resolved.payload || {});
+        // Anexo financeiro: o arquivo é o que veio junto da mensagem que gerou a proposta.
+        const payload = resolved.action === 'attach_finance_file'
+          ? { ...(resolved.payload || {}), chat_attachment_path: lastAiMessage!.pending_action?.chatAttachmentUrl ?? null }
+          : (resolved.payload || {});
+        const resultText = await handler(payload);
 
         // Comprovante mandado por foto no chat: anexa a mesma imagem na
         // transação recém-criada. O id vem raspado do link que o próprio
@@ -368,11 +372,16 @@ serve(async (req) => {
     const toolExecutors = executorsForRole(buildToolExecutors(supabase, workspaceId, ai, { userId: user.id }), memberRole);
     const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai);
 
-    // Carrega o anexo (se imagem) até a etapa de confirmação — mesmo padrão
-    // do telegramPhotoFileId em channel_links.pending_action (telegram-webhook).
-    // Só pra create_transaction: é o único commit handler que tem pra onde
-    // anexar um comprovante (transactions.receipt_url).
-    const pendingActionToStore = pendingAction && attachmentKind === 'image' && pendingAction.action === 'create_transaction'
+    // Carrega o anexo até a etapa de confirmação — mesmo padrão do
+    // telegramPhotoFileId em channel_links.pending_action (telegram-webhook).
+    // create_transaction: imagem vira comprovante (transactions.receipt_url).
+    // attach_finance_file: PDF ou imagem vai pro A pagar/A receber
+    // (finance_attachments, _shared/cato-reimbursements.ts).
+    const carriesAttachment = pendingAction && (
+      (attachmentKind === 'image' && pendingAction.action === 'create_transaction') ||
+      (!!attachmentKind && pendingAction.action === 'attach_finance_file')
+    );
+    const pendingActionToStore = carriesAttachment
       ? { ...pendingAction, chatAttachmentUrl: attachmentUrl }
       : pendingAction;
 

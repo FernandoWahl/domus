@@ -61,7 +61,7 @@ export const CASHFLOW_TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'get_payables',
-      description: 'Itens do A pagar em aberto (financiamento, empréstimo, imposto, acordo, conta em atraso...): vencidos + os que vencem até end_date, inclusive os que NÃO entram no fluxo de caixa. Cada item com credor, tipo, parcela N/M, vencimento, quanto falta, se está vencido e a estimativa de multa/juros pagando hoje. Esses itens não aparecem em query_transactions.',
+      description: 'Itens do A pagar em aberto (financiamento, empréstimo, imposto, acordo, conta em atraso...): vencidos + os que vencem até end_date, inclusive os que NÃO entram no fluxo de caixa. Cada item com credor, tipo, parcela N/M, vencimento, quanto falta, se está vencido, a estimativa de multa/juros pagando hoje e se já tem reembolso pedido; por dívida, o resumo do reembolso (pedido, recebido, não pago). Esses itens não aparecem em query_transactions.',
       parameters: {
         type: 'object',
         properties: {
@@ -269,6 +269,8 @@ export interface PayableItemRow {
   installment_number?: number | null
   position?: number | null
   payable_payments?: { amount: number }[] | null
+  /** Pedido de reembolso do item (1:1 no PostgREST: objeto ou null). */
+  receivable_payable_items?: { receivable_id: string } | { receivable_id: string }[] | null
   payables: {
     id: string
     creditor: string
@@ -281,6 +283,7 @@ export interface PayableItemRow {
     fine_cap_pct?: number | null
     interest_monthly_pct?: number | null
     payment_account?: { name: string } | null
+    receivables?: { total_amount: number; closed_at: string | null; written_off_amount?: number | null; receivable_payments?: { amount: number }[] | null }[] | null
   } | null
 }
 
@@ -296,6 +299,14 @@ export interface PayableItemView {
   estimated_charges_if_paid_today: number
   in_cashflow: boolean
   payment_account: string | null
+  reimbursement_requested: boolean
+}
+
+export interface ReimbursementView {
+  requested: number
+  received: number
+  not_paid: number
+  open_requests: number
 }
 
 export interface PayableDebtView {
@@ -307,6 +318,27 @@ export interface PayableDebtView {
   remaining_total: number
   overdue_total: number
   next_due: { date: string; amount: number } | null
+  reimbursement?: ReimbursementView
+}
+
+const hasRequest = (link: PayableItemRow['receivable_payable_items']) => (Array.isArray(link) ? link.length > 0 : !!link)
+
+// Pedidos de reembolso ligados à dívida (receivables.payable_id).
+export function reimbursementOf(requests: NonNullable<PayableItemRow['payables']>['receivables']): ReimbursementView | undefined {
+  if (!requests?.length) return undefined
+  let requested = 0
+  let received = 0
+  let notPaid = 0
+  let open = 0
+  for (const r of requests) {
+    const total = Number(r.total_amount) || 0
+    const got = (r.receivable_payments ?? []).reduce((s, p) => s + Number(p.amount || 0), 0)
+    requested += total
+    received += got
+    if (r.closed_at) notPaid += Number(r.written_off_amount) || 0
+    else if (total - got > EPS) open += 1
+  }
+  return { requested: round2(requested), received: round2(received), not_paid: round2(notPaid), open_requests: open }
 }
 
 const floorCents = (n: number) => Math.floor(n * 100 + 1e-6) / 100
@@ -356,6 +388,7 @@ export function summarizePayables(
     const debt = debts.get(p.id) ?? {
       creditor: p.creditor, kind, in_cashflow: !!p.in_cashflow, payment_account: account,
       open_items: 0, remaining_total: 0, overdue_total: 0, next_due: null,
+      ...(reimbursementOf(p.receivables) ? { reimbursement: reimbursementOf(p.receivables) } : {}),
     }
     debt.open_items += 1
     debt.remaining_total = round2(debt.remaining_total + remaining)
@@ -380,6 +413,7 @@ export function summarizePayables(
       estimated_charges_if_paid_today: charges.total,
       in_cashflow: !!p.in_cashflow,
       payment_account: account,
+      reimbursement_requested: hasRequest(r.receivable_payable_items),
     })
   }
 
@@ -390,8 +424,9 @@ export function summarizePayables(
 // ─── Consultas ──────────────────────────────────────────────────────────────
 
 const PAYABLE_ITEMS_SELECT =
-  'id, description, amount, due_date, installment_number, position, payable_payments(amount), ' +
-  'payables!inner(id, creditor, description, kind, in_cashflow, closed_at, fine_mode, fine_pct, fine_cap_pct, interest_monthly_pct, payment_account:accounts(name))'
+  'id, description, amount, due_date, installment_number, position, payable_payments(amount), receivable_payable_items(receivable_id), ' +
+  'payables!inner(id, creditor, description, kind, in_cashflow, closed_at, fine_mode, fine_pct, fine_cap_pct, interest_monthly_pct, payment_account:accounts(name), ' +
+  'receivables(total_amount, closed_at, written_off_amount, receivable_payments(amount)))'
 
 async function loadOpenPayableItems(supabase: any, workspaceId: string): Promise<PayableItemRow[]> {
   const { data, error } = await supabase
@@ -532,7 +567,9 @@ export async function buildPayablesContext(supabase: any, workspaceId: string, n
       const fluxo = d.in_cashflow ? `no fluxo, ${d.payment_account ?? 'conta'}` : 'FORA do fluxo de caixa'
       const proxima = d.next_due ? `, próxima ${dm(d.next_due.date)} ${brl(d.next_due.amount)}` : ''
       const vencido = d.overdue_total > EPS ? `, VENCIDO ${brl(d.overdue_total)}` : ''
-      text += `- ${d.creditor} (${d.kind}, ${fluxo}): falta ${brl(d.remaining_total)}${proxima}${vencido}\n`
+      const r = d.reimbursement
+      const reembolso = r ? `; reembolso pedido ${brl(r.requested)}, recebido ${brl(r.received)}${r.not_paid > EPS ? `, não pago ${brl(r.not_paid)}` : ''}` : ''
+      text += `- ${d.creditor} (${d.kind}, ${fluxo}): falta ${brl(d.remaining_total)}${proxima}${vencido}${reembolso}\n`
     }
     const upcoming = items.filter((i) => i.due_date)
     if (upcoming.length) {

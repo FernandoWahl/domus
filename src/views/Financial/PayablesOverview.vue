@@ -123,10 +123,23 @@
               </div>
             </div>
 
+            <p
+              v-if="card.reimbursement.count"
+              class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:bg-sky-500/10 dark:text-sky-200"
+            >
+              <span class="font-medium">Reembolso{{ card.reimbursement.payers.length ? ` · ${card.reimbursement.payers.join(', ')}` : '' }}:</span>
+              <span>pedido {{ formatBRL(card.reimbursement.requested) }} · recebido {{ formatBRL(card.reimbursement.received) }}</span>
+              <span v-if="card.reimbursement.writtenOff > 0.005">· não pago {{ formatBRL(card.reimbursement.writtenOff) }}</span>
+              <span v-if="card.reimbursement.openCount">· {{ card.reimbursement.openCount }} {{ card.reimbursement.openCount === 1 ? 'pedido em aberto' : 'pedidos em aberto' }}</span>
+              <span v-if="card.summary.paid > 0.005" class="basis-full" title="Pago à dívida menos o que o reembolso já devolveu">Custo líquido até agora: {{ formatBRL(Math.max(0, card.summary.paid - card.reimbursement.received)) }}</span>
+              <router-link to="/transactions/receivables" class="ml-auto font-medium underline-offset-2 hover:underline">Ver no A receber</router-link>
+            </p>
+
             <div class="divide-y divide-gray-100 text-sm dark:divide-gray-800">
               <div v-for="row in card.visibleItems" :key="row.id" class="grid grid-cols-[1fr_auto_6.5rem] items-center gap-3 py-2">
                 <span class="min-w-0 truncate text-gray-600 dark:text-gray-300">
                   {{ row.due_date ? formatDateBR(row.due_date) : 'Sem vencimento' }}<template v-if="row.description"> · {{ row.description }}</template>
+                  <span v-if="card.requestedItemIds.has(row.id)" class="ml-1 rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" title="Este item já está num pedido de reembolso">reembolso pedido</span>
                 </span>
                 <span class="tabular-nums text-gray-900 dark:text-white">
                   {{ formatBRL(row.amount) }}
@@ -143,10 +156,35 @@
               >{{ expanded.has(card.id) ? 'Mostrar menos' : `Mostrar mais ${card.hiddenCount}` }}</button>
             </div>
 
+            <FinanceAttachments
+              v-if="attachmentsOpen.has(card.id) && currentWorkspace"
+              :workspace-id="currentWorkspace.id"
+              :owner="{ payableId: card.id }"
+              :items="attachmentItemOptions(card)"
+              title="Anexos (nota fiscal, contrato, boleto)"
+              @changed="(n) => setAttachmentCount(card.id, n)"
+            />
+
             <div class="flex flex-wrap gap-2">
               <Button v-role="'finance'" size="sm" variant="primary" icon="pay" :disabled="card.summary.remaining <= 0.005" :on-click="() => (paying = card)">Registrar pagamento</Button>
               <Button v-if="card.financing" v-role="'finance'" size="sm" variant="outline" icon="next" :on-click="() => (amortizing = card)">Amortização extra</Button>
               <Button size="sm" variant="outline" icon="view" :on-click="() => (summaryCard = card)">Resumo do ano</Button>
+              <Button
+                v-if="!card.financing"
+                v-role="'finance'"
+                size="sm"
+                variant="outline"
+                icon="sync"
+                :disabled="card.requestedItemIds.size >= card.summary.items.length"
+                :on-click="() => (requesting = card)"
+              >Pedir reembolso</Button>
+              <Button
+                size="sm"
+                variant="outline"
+                icon="attach"
+                :aria-expanded="attachmentsOpen.has(card.id)"
+                :on-click="() => toggleAttachments(card.id)"
+              >Anexos<template v-if="attachmentCount(card)"> ({{ attachmentCount(card) }})</template></Button>
               <Button v-role="'finance'" size="sm" variant="outline" icon="edit" :on-click="() => openForm(card)">Editar</Button>
               <button
                 v-role="'finance'"
@@ -194,6 +232,12 @@
       @saved="afterSave(() => (amortizing = null))"
     />
     <AnnualSummaryModal :card="summaryCard" @close="summaryCard = null" />
+    <ReimbursementRequestModal
+      :card="requesting"
+      :known-payers="knownPayers"
+      @close="requesting = null"
+      @saved="afterSave(() => (requesting = null))"
+    />
 
     <ConfirmModal
       :show="!!toClose"
@@ -206,7 +250,7 @@
     <ConfirmModal
       :show="!!toDelete"
       title="Excluir a pagar"
-      :message="toDelete ? `Excluir ${toDelete.creditor} e todos os itens? Os pagamentos já lançados continuam na conta.` : ''"
+      :message="toDelete ? `Excluir ${toDelete.creditor} e todos os itens e anexos? Os pagamentos já lançados continuam na conta e os pedidos de reembolso continuam no A receber.` : ''"
       :loading="saving"
       @confirm="deletePayable"
       @cancel="toDelete = null"
@@ -234,8 +278,12 @@ import PayableFormModal from '@/components/payables/PayableFormModal.vue';
 import PayablePaymentModal from '@/components/payables/PayablePaymentModal.vue';
 import ExtraAmortizationModal from '@/components/payables/ExtraAmortizationModal.vue';
 import AnnualSummaryModal from '@/components/payables/AnnualSummaryModal.vue';
+import ReimbursementRequestModal from '@/components/payables/ReimbursementRequestModal.vue';
+import { summarizeReimbursements } from '@/utils/reimbursements';
 import DebtEvolutionChart from '@/components/payables/DebtEvolutionChart.vue';
 import ChartCard from '@/components/common/ChartCard.vue';
+import FinanceAttachments from '@/components/financial/FinanceAttachments.vue';
+import { attachmentPathsOf, removeAttachmentFiles } from '@/composables/useFinanceAttachments';
 import { loadChartPayables } from '@/components/payables/chartData';
 import type { ChartPayable } from '@/utils/payableCharts';
 import type { AccountOption, Option, PayableCard, PayableRow } from '@/components/payables/types';
@@ -270,6 +318,7 @@ const balances = ref<Record<string, number>>({});
 const chartPayables = ref<ChartPayable[]>([]);
 const accounts = ref<AccountOption[]>([]);
 const categories = ref<CategoryRow[]>([]);
+const knownPayers = ref<string[]>([]);
 const expanded = ref(new Set<string>());
 const kindFilter = ref<string>('all');
 
@@ -284,13 +333,16 @@ const load = async () => {
       .from('payables')
       .select(`id, creditor, description, category_id, kind, reference, notes, in_cashflow, payment_account_id,
         fine_mode, fine_pct, fine_cap_pct, interest_monthly_pct,
-        payable_items(id, description, amount, due_date, position, installment_number, amortization, interest, insurance, admin_fee, payable_payments(amount)),
-        payable_financing(bank, contract_number, system, annual_rate, indexer, reference_balance, reference_date, remaining_months, due_day, insurance_monthly, admin_fee_monthly)`)
+        payable_items(id, description, amount, due_date, position, installment_number, amortization, interest, insurance, admin_fee, payable_payments(amount), receivable_payable_items(receivable_id)),
+        payable_financing(bank, contract_number, system, annual_rate, indexer, reference_balance, reference_date, remaining_months, due_day, insurance_monthly, admin_fee_monthly),
+        finance_attachments(count),
+        receivables(id, person, total_amount, closed_at, written_off_amount, receivable_payments(amount))`)
       .eq('workspace_id', currentWorkspace.value.id)
       .is('closed_at', null)
       .order('created_at', { ascending: true });
     if (error) throw error;
     payables.value = (data ?? []) as unknown as PayableRow[];
+    attachmentCounts.value = {};
 
     // Saldo devedor de cada financiamento (conta amortizações extras e FGTS).
     const financed = payables.value.filter((p) => p.kind === 'financing');
@@ -320,11 +372,16 @@ const load = async () => {
 const loadFormOptions = async () => {
   if (!currentWorkspace.value) return;
   const ws = currentWorkspace.value.id;
-  const [accRes, catRes] = await Promise.all([
+  const [accRes, catRes, payersRes] = await Promise.all([
     supabase.from('accounts').select('id, name, is_default, institutions(logo_base64)').eq('workspace_id', ws).eq('archived', false)
       .order('is_default', { ascending: false }).order('name'),
     supabase.from('categories_resolved').select('id, name, type, parent_id').eq('workspace_id', ws).order('name'),
+    // Quem já reembolsou algo (sugestão no "Pedir reembolso"), mais recente primeiro.
+    supabase.from('receivables').select('person').eq('workspace_id', ws).not('payable_id', 'is', null)
+      .order('created_at', { ascending: false }).limit(50),
   ]);
+  if (payersRes.error) console.error('Erro ao carregar pagadores de reembolso:', payersRes.error.message);
+  knownPayers.value = [...new Set(((payersRes.data ?? []) as { person: string }[]).map((r) => r.person.trim()).filter(Boolean))];
   if (accRes.error) console.error('Erro ao carregar contas:', accRes.error.message);
   if (catRes.error) console.error('Erro ao carregar categorias:', catRes.error.message);
   accounts.value = ((accRes.data ?? []) as unknown as { id: string; name: string; institutions: { logo_base64?: string | null } | null }[])
@@ -406,6 +463,9 @@ const cards = computed<PayableCard[]>(() => {
       });
     }
     const isFinancing = p.kind === 'financing' && !!p.payable_financing;
+    const requestedItemIds = new Set(
+      p.payable_items.filter((i) => !!i.receivable_payable_items).map((i) => i.id),
+    );
     return {
       id: p.id,
       creditor: p.creditor,
@@ -422,6 +482,8 @@ const cards = computed<PayableCard[]>(() => {
       financing: isFinancing
         ? { balance: balances.value[p.id] ?? null, remaining: open.length, lastDue: open[open.length - 1]?.due_date ?? null }
         : null,
+      reimbursement: summarizeReimbursements(p.receivables),
+      requestedItemIds,
       raw: p,
     };
   });
@@ -431,6 +493,26 @@ const kindFilters = computed(() => PAYABLE_KINDS
   .map((k) => ({ value: k.value as string, label: k.label, count: cards.value.filter((c) => c.kind === k.value).length }))
   .filter((k) => k.count > 0));
 const filteredCards = computed(() => (kindFilter.value === 'all' ? cards.value : cards.value.filter((c) => c.kind === kindFilter.value)));
+
+// ─── Anexos ─────────────────────────────────────────────────────────────────
+const attachmentsOpen = ref(new Set<string>());
+// Contagem vinda do load; o painel aberto atualiza depois de anexar/remover.
+const attachmentCounts = ref<Record<string, number>>({});
+const attachmentCount = (card: PayableCard) =>
+  attachmentCounts.value[card.id] ?? card.raw.finance_attachments?.[0]?.count ?? 0;
+const setAttachmentCount = (id: string, count: number) => {
+  attachmentCounts.value = { ...attachmentCounts.value, [id]: count };
+};
+const toggleAttachments = (id: string) => {
+  const next = new Set(attachmentsOpen.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  attachmentsOpen.value = next;
+};
+const attachmentItemOptions = (card: PayableCard) => card.summary.items.map((i) => ({
+  id: i.id,
+  label: [i.due_date ? formatDateBR(i.due_date) : 'Sem vencimento', i.description, formatBRL(i.amount)].filter(Boolean).join(' · '),
+}));
 
 const toggleExpanded = (id: string) => {
   const next = new Set(expanded.value);
@@ -462,6 +544,7 @@ const editing = ref<PayableRow | null>(null);
 const paying = ref<PayableCard | null>(null);
 const amortizing = ref<PayableCard | null>(null);
 const summaryCard = ref<PayableCard | null>(null);
+const requesting = ref<PayableCard | null>(null);
 
 const openForm = (card: PayableCard | null) => {
   editing.value = card?.raw ?? null;
@@ -470,7 +553,7 @@ const openForm = (card: PayableCard | null) => {
 
 const afterSave = async (close: () => void) => {
   close();
-  await load();
+  await Promise.all([load(), loadFormOptions()]);
 };
 
 // ─── Encerrar / excluir ─────────────────────────────────────────────────────
@@ -499,8 +582,11 @@ const deletePayable = async () => {
   if (!card) return;
   saving.value = true;
   try {
+    // Paths antes: a cascata apaga as linhas dos anexos junto com a dívida.
+    const paths = await attachmentPathsOf({ payableId: card.id });
     const { error } = await supabase.from('payables').delete().eq('id', card.id);
     if (error) throw error;
+    await removeAttachmentFiles(paths);
     success('A pagar excluído.');
     toDelete.value = null;
     await load();

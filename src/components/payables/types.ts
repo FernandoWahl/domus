@@ -1,5 +1,6 @@
 // Tipos compartilhados da tela A pagar (view + modais em src/components/payables).
 import type { AmortizationSystem, ChargeRule, FineMode, PayableKind, PayableSummary } from '@/utils/payables';
+import type { LinkedRequest, ReimbursementSummary } from '@/utils/reimbursements';
 
 export interface PayableItemRow {
   id: string;
@@ -14,6 +15,11 @@ export interface PayableItemRow {
   admin_fee: number | null;
   correction?: number | null;
   payable_payments: { amount: number }[];
+  /**
+   * Pedido de reembolso que cobre este item. unique(payable_item_id) faz o
+   * PostgREST tratar como 1:1: vem objeto ou null, não array.
+   */
+  receivable_payable_items?: { receivable_id: string } | null;
 }
 
 export interface FinancingRow {
@@ -46,6 +52,10 @@ export interface PayableRow {
   interest_monthly_pct: number;
   payable_items: PayableItemRow[];
   payable_financing: FinancingRow | null;
+  /** Contagem embutida do PostgREST (finance_attachments(count)). */
+  finance_attachments?: { count: number }[];
+  /** Pedidos de reembolso ligados (receivables.payable_id). */
+  receivables?: LinkedRequest[];
 }
 
 export interface PayableCard {
@@ -64,6 +74,9 @@ export interface PayableCard {
   hiddenCount: number;
   // Financiamento: saldo devedor atual (RPC), parcelas em aberto, quitação prevista.
   financing: { balance: number | null; remaining: number; lastDue: string | null } | null;
+  reimbursement: ReimbursementSummary;
+  /** Ids dos itens que já estão em algum pedido de reembolso. */
+  requestedItemIds: Set<string>;
   raw: PayableRow;
 }
 

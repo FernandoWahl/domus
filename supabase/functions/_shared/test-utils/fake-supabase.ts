@@ -40,6 +40,7 @@ export function makeFakeSupabase(tables: Record<string, Row[]>, rpcResponses: Re
       if (v && typeof v === 'object' && '$ilike' in v) return ilikeToRegExp(v.$ilike).test(String(row[k] ?? ''))
       if (v && typeof v === 'object' && '$ne' in v) return row[k] !== v.$ne
       if (v && typeof v === 'object' && '$isnull' in v) return row[k] == null
+      if (v && typeof v === 'object' && '$notnull' in v) return row[k] != null
       return row[k] === v
     })
   }
@@ -134,6 +135,11 @@ export function makeFakeSupabase(tables: Record<string, Row[]>, rpcResponses: Re
         filters[col] = { $ilike: pattern }
         return chain
       },
+      // Só o caso usado: .not(col, 'is', null).
+      not(col: string, op: string, val: any) {
+        if (op === 'is' && val === null) filters[col] = { $notnull: true }
+        return chain
+      },
       or() {
         return chain
       },
@@ -164,14 +170,46 @@ export function makeFakeSupabase(tables: Record<string, Row[]>, rpcResponses: Re
   // RPC não é simulada (devolve data null), só registrada pra asserção dos args.
   const rpcCalls: { name: string; args?: any }[] = []
 
+  // Storage em memória: bucket → path → bytes. Registra cada operação.
+  const files = new Map<string, Map<string, Uint8Array>>()
+  const storageCalls: { bucket: string; op: 'upload' | 'download' | 'remove' | 'signedUrl'; path: string | string[]; options?: any }[] = []
+  const bucketOf = (bucket: string) => files.get(bucket) ?? files.set(bucket, new Map()).get(bucket)!
+  const storage = {
+    from: (bucket: string) => ({
+      async upload(path: string, body: Uint8Array | Blob, options?: any) {
+        storageCalls.push({ bucket, op: 'upload', path, options })
+        const bytes = body instanceof Uint8Array ? body : new Uint8Array(await body.arrayBuffer())
+        bucketOf(bucket).set(path, bytes)
+        return { data: { path }, error: null }
+      },
+      async download(path: string) {
+        storageCalls.push({ bucket, op: 'download', path })
+        const bytes = bucketOf(bucket).get(path)
+        return bytes ? { data: new Blob([bytes as Uint8Array<ArrayBuffer>]), error: null } : { data: null, error: { message: 'Object not found' } }
+      },
+      async remove(paths: string[]) {
+        storageCalls.push({ bucket, op: 'remove', path: paths })
+        paths.forEach((p) => bucketOf(bucket).delete(p))
+        return { data: paths.map((name) => ({ name })), error: null }
+      },
+      async createSignedUrl(path: string, expiresIn: number) {
+        storageCalls.push({ bucket, op: 'signedUrl', path, options: { expiresIn } })
+        return { data: { signedUrl: `https://signed.test/${bucket}/${path}?ttl=${expiresIn}` }, error: null }
+      },
+    }),
+  }
+
   return {
     from: (table: string) => builder(table),
     rpc: async (name: string, args?: any) => {
       rpcCalls.push({ name, args })
       return rpcResponses[name] ? rpcResponses[name](args) : { data: null, error: null }
     },
+    storage,
     calls,
     rpcCalls,
+    storageCalls,
+    files,
     tables,
   }
 }

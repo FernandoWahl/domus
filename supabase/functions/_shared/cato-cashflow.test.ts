@@ -215,3 +215,22 @@ Deno.test('contexto: resumo do fluxo e do A pagar', async () => {
   assert(payables.includes('vencido há 3 dia(s)'), payables)
   assertEquals(await buildPayablesContext(makeFakeSupabase({ payable_items: [] }), WS, NOW), '')
 })
+
+Deno.test('get_payables: reembolso por dívida e item já pedido', () => {
+  const psi = debt({
+    id: 'p-psi', creditor: 'Psicóloga', kind: 'service', in_cashflow: false, payment_account: null,
+    receivables: [
+      { total_amount: 600, closed_at: null, written_off_amount: 0, receivable_payments: [{ amount: 200 }] },
+      { total_amount: 300, closed_at: '2026-10-30', written_off_amount: 90, receivable_payments: [{ amount: 210 }] },
+    ],
+  })
+  const rows: PayableItemRow[] = [
+    { id: 's1', description: 'Sessão 1', amount: 300, due_date: '2026-11-03', payable_payments: [], receivable_payable_items: { receivable_id: 'rv1' }, payables: psi },
+    { id: 's2', description: 'Sessão 2', amount: 300, due_date: '2026-11-10', payable_payments: [], receivable_payable_items: null, payables: psi },
+  ]
+  const { items, debts } = summarizePayables(rows, TODAY, '2026-11-30')
+  assertEquals(items.map((i) => i.reimbursement_requested), [true, false])
+  assertEquals(debts[0].reimbursement, { requested: 900, received: 410, not_paid: 90, open_requests: 1 })
+  const plain = summarizePayables(payableRows(), TODAY, '2026-11-30').debts
+  assert(plain.every((d) => d.reimbursement === undefined))
+})

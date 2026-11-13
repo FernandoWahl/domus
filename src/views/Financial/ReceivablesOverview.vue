@@ -8,7 +8,7 @@
     <PageCard bare>
       <div class="space-y-5">
         <p class="text-sm text-gray-500 dark:text-gray-400">
-          Compras suas que outra pessoa devolve. Cada recebimento entra como Reembolso na conta, ligado às parcelas.
+          Compras suas que outra pessoa devolve e reembolsos pedidos a partir do A pagar (ex.: plano de saúde). Cada recebimento entra como Reembolso na conta.
         </p>
 
         <LoadingSpinner v-if="loading" />
@@ -86,6 +86,34 @@
               </div>
             </div>
 
+            <div v-if="item.origin" class="space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
+              <p class="flex flex-wrap items-center gap-x-2">
+                <span class="font-medium">Origem: {{ item.origin.creditor }}<template v-if="item.origin.description"> · {{ item.origin.description }}</template></span>
+                <router-link to="/transactions/payables" class="ml-auto font-medium underline-offset-2 hover:underline">Ver no A pagar</router-link>
+              </p>
+              <p v-if="item.origin.items.length">
+                {{ item.origin.items.length === 1 ? 'Item' : `${item.origin.items.length} itens` }}:
+                {{ item.origin.items.map((i) => [i.due_date ? formatDateBR(i.due_date) : null, i.description, formatBRL(i.amount)].filter(Boolean).join(' · ')).join('; ') }}
+              </p>
+            </div>
+
+            <FinanceAttachments
+              v-if="attachmentsOpen.has(item.id) && currentWorkspace"
+              :workspace-id="currentWorkspace.id"
+              :owner="{ receivableId: item.id }"
+              title="Anexos (protocolo, demonstrativo, recibo)"
+              @changed="(n) => setAttachmentCount(item.id, n)"
+            />
+            <FinanceAttachments
+              v-if="attachmentsOpen.has(item.id) && currentWorkspace && item.origin"
+              :workspace-id="currentWorkspace.id"
+              :owner="{ payableId: item.origin.id }"
+              :items="item.origin.items.map((i) => ({ id: i.id, label: [i.due_date ? formatDateBR(i.due_date) : null, i.description].filter(Boolean).join(' · ') }))"
+              readonly
+              :title="`Anexos da dívida (${item.origin.creditor})`"
+              empty-text="A dívida não tem arquivos anexados."
+            />
+
             <div class="flex flex-wrap gap-2">
               <Button v-role="'finance'" size="sm" variant="primary" icon="pay" :disabled="item.remaining <= 0.005" :on-click="() => openPayment(item)">Registrar recebimento</Button>
               <router-link
@@ -93,6 +121,19 @@
                 :to="`/transactions/series/${item.recurrenceId}`"
                 class="inline-flex h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
               >Ver série</router-link>
+              <Button
+                size="sm"
+                variant="outline"
+                icon="attach"
+                :aria-expanded="attachmentsOpen.has(item.id)"
+                :on-click="() => toggleAttachments(item.id)"
+              >Anexos<template v-if="attachmentCount(item)"> ({{ attachmentCount(item) }})</template></Button>
+              <button
+                v-role="'finance'"
+                type="button"
+                class="inline-flex h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
+                @click="openClose(item)"
+              >Encerrar</button>
               <button
                 v-role="'finance'"
                 type="button"
@@ -102,7 +143,7 @@
             </div>
           </article>
 
-          <!-- Histórico de itens 100% recebidos -->
+          <!-- Histórico: encerrados (recebidos, glosados, negados, cancelados) -->
           <div v-if="completedItems.length" class="pt-2">
             <button
               type="button"
@@ -110,34 +151,35 @@
               class="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
               @click="showCompleted = !showCompleted"
             >
-              <span>{{ showCompleted ? 'Ocultar já recebidos' : 'Mostrar já recebidos' }} ({{ completedItems.length }})</span>
+              <span>{{ showCompleted ? 'Ocultar encerrados' : 'Mostrar encerrados' }} ({{ completedItems.length }})</span>
             </button>
 
             <div v-if="showCompleted" class="mt-4 space-y-4">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Histórico — Já recebidos</h3>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Histórico — Encerrados</h3>
+              <p v-if="totals.writtenOff > 0.005" class="text-xs text-gray-500 dark:text-gray-400">Não pago pelos encerrados com valor menor: {{ formatBRL(totals.writtenOff) }}.</p>
               <article
                 v-for="item in completedItems"
                 :key="item.id"
                 class="space-y-4 rounded-2xl border border-gray-200 bg-white/70 p-5 opacity-85 dark:border-gray-800 dark:bg-gray-900/70"
               >
                 <div class="flex items-start gap-3">
-                  <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-lg font-bold text-emerald-700 dark:text-emerald-300" aria-hidden="true">{{ item.person.charAt(0).toUpperCase() }}</span>
+                  <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-bold" :class="TONE_AVATAR[item.close.tone]" aria-hidden="true">{{ item.person.charAt(0).toUpperCase() }}</span>
                   <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <p class="text-base font-semibold text-gray-900 dark:text-white">{{ item.person }}</p>
-                      <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">100% recebido</span>
+                      <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="TONE_BADGE[item.close.tone]">{{ item.close.label }}</span>
                     </div>
                     <p class="truncate text-sm text-gray-500 dark:text-gray-400">{{ item.subtitle }}</p>
                   </div>
                   <div class="text-right">
                     <p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(item.total) }}</p>
-                    <p class="text-xs text-emerald-600 dark:text-emerald-400">{{ formatBRL(item.received) }} recebido</p>
+                    <p class="text-xs" :class="item.close.tone === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-gray-500 dark:text-gray-400'">{{ formatBRL(item.received) }} recebido</p>
                   </div>
                 </div>
 
                 <div class="space-y-1.5">
-                  <div class="h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="img" aria-label="100% recebido">
-                    <div class="h-full rounded-full bg-emerald-500" style="width: 100%"></div>
+                  <div class="h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="img" :aria-label="`${item.pct}% recebido`">
+                    <div class="h-full rounded-full bg-emerald-500" :style="{ width: `${item.pct}%` }"></div>
                   </div>
                   <div class="flex flex-wrap justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
                     <span>
@@ -145,8 +187,38 @@
                       {{ formatBRL(item.received) }} recebido
                     </span>
                     <span v-if="item.lastReceivedAt">último recebimento em {{ formatDateBR(item.lastReceivedAt) }}</span>
+                    <span v-else-if="item.closedAt">encerrado em {{ formatDateBR(item.closedAt) }}</span>
                   </div>
+                  <p v-if="item.closeNotes" class="whitespace-pre-line text-xs text-gray-600 dark:text-gray-300">{{ item.closeNotes }}</p>
                 </div>
+
+                <div v-if="item.origin" class="space-y-1 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
+                  <p class="flex flex-wrap items-center gap-x-2">
+                    <span class="font-medium">Origem: {{ item.origin.creditor }}<template v-if="item.origin.description"> · {{ item.origin.description }}</template></span>
+                    <router-link to="/transactions/payables" class="ml-auto font-medium underline-offset-2 hover:underline">Ver no A pagar</router-link>
+                  </p>
+                  <p v-if="item.origin.items.length">
+                    {{ item.origin.items.length === 1 ? 'Item' : `${item.origin.items.length} itens` }}:
+                    {{ item.origin.items.map((i) => [i.due_date ? formatDateBR(i.due_date) : null, i.description, formatBRL(i.amount)].filter(Boolean).join(' · ')).join('; ') }}
+                  </p>
+                </div>
+
+                <FinanceAttachments
+                  v-if="attachmentsOpen.has(item.id) && currentWorkspace"
+                  :workspace-id="currentWorkspace.id"
+                  :owner="{ receivableId: item.id }"
+                  title="Anexos (protocolo, demonstrativo, recibo)"
+                  @changed="(n) => setAttachmentCount(item.id, n)"
+                />
+                <FinanceAttachments
+                  v-if="attachmentsOpen.has(item.id) && currentWorkspace && item.origin"
+                  :workspace-id="currentWorkspace.id"
+                  :owner="{ payableId: item.origin.id }"
+                  :items="item.origin.items.map((i) => ({ id: i.id, label: [i.due_date ? formatDateBR(i.due_date) : null, i.description].filter(Boolean).join(' · ') }))"
+                  readonly
+                  :title="`Anexos da dívida (${item.origin.creditor})`"
+                  empty-text="A dívida não tem arquivos anexados."
+                />
 
                 <div class="flex flex-wrap gap-2">
                   <router-link
@@ -154,6 +226,20 @@
                     :to="`/transactions/series/${item.recurrenceId}`"
                     class="inline-flex h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
                   >Ver série</router-link>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    icon="attach"
+                    :aria-expanded="attachmentsOpen.has(item.id)"
+                    :on-click="() => toggleAttachments(item.id)"
+                  >Anexos<template v-if="attachmentCount(item)"> ({{ attachmentCount(item) }})</template></Button>
+                  <button
+                    v-if="item.closedAt"
+                    v-role="'finance'"
+                    type="button"
+                    class="inline-flex h-11 items-center rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800"
+                    @click="toReopen = item"
+                  >Reabrir</button>
                   <button
                     v-role="'finance'"
                     type="button"
@@ -219,7 +305,14 @@
           <label for="pay-date" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Data</label>
           <DateInput v-model="payment.date" />
         </div>
-        <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">Entra como receita em Transferência › Reembolso, já efetivada.</p>
+        <label v-if="payment.amount > 0 && paying.remaining - payment.amount > 0.005" class="flex cursor-pointer items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-800">
+          <input v-model="payment.closeRest" type="checkbox" class="mt-0.5 h-4 w-4 rounded border-gray-300" />
+          <span>
+            <span class="block font-medium text-gray-800 dark:text-gray-100">Não vem mais nada: encerrar</span>
+            <span class="block text-xs text-gray-500 dark:text-gray-400">Os {{ formatBRL(Math.round((paying.remaining - payment.amount) * 100) / 100) }} que faltam ficam registrados como não pagos (ex.: glosa do plano).</span>
+          </span>
+        </label>
+        <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">Entra como receita em Transferência › Reembolso, já efetivada. Se cobrir o total, o a receber encerra sozinho.</p>
       </form>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -229,10 +322,61 @@
       </template>
     </BaseModal>
 
+    <!-- Encerrar -->
+    <BaseModal :show="!!closing" size="sm" title="Encerrar a receber" :footer-close="false" @close="closing = null">
+      <form v-if="closing" id="close-form" class="space-y-4" @submit.prevent="saveClose">
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ closing.person }} · {{ closing.subtitle }}</p>
+        <dl class="grid grid-cols-3 gap-2 rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800/60">
+          <div><dt class="text-xs text-gray-500 dark:text-gray-400">Total</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(closing.total) }}</dd></div>
+          <div><dt class="text-xs text-gray-500 dark:text-gray-400">Recebido</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(closing.received) }}</dd></div>
+          <div><dt class="text-xs text-gray-500 dark:text-gray-400">Falta</dt><dd class="font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(closing.remaining) }}</dd></div>
+        </dl>
+        <div class="grid gap-2" role="radiogroup" aria-label="Motivo do encerramento">
+          <label class="flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm" :class="!closeForm.cancel ? 'border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/10' : 'border-gray-200 dark:border-gray-800'">
+            <input v-model="closeForm.cancel" type="radio" name="close-kind" :value="false" class="mt-0.5" />
+            <span>
+              <span class="block font-medium text-gray-800 dark:text-gray-100">{{ closing.received > 0 ? 'Recebi menos e não vem mais nada' : 'Não vou receber (pedido negado)' }}</span>
+              <span class="block text-xs text-gray-500 dark:text-gray-400">{{ formatBRL(closing.remaining) }} ficam registrados como não pagos.</span>
+            </span>
+          </label>
+          <label class="flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm" :class="closeForm.cancel ? 'border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/10' : 'border-gray-200 dark:border-gray-800'">
+            <input v-model="closeForm.cancel" type="radio" name="close-kind" :value="true" class="mt-0.5" />
+            <span>
+              <span class="block font-medium text-gray-800 dark:text-gray-100">Cancelar</span>
+              <span class="block text-xs text-gray-500 dark:text-gray-400">Pedido feito por engano ou desistência; não conta como não pago.</span>
+            </span>
+          </label>
+        </div>
+        <div>
+          <label for="close-notes" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Motivo (opcional)</label>
+          <textarea id="close-notes" v-model="closeForm.notes" rows="2" placeholder="Ex.: plano paga até R$ 210 por sessão" class="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-900 dark:border-gray-700 dark:text-white"></textarea>
+        </div>
+        <p class="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">Não cria lançamento. Dá pra reabrir depois (ex.: recurso aprovado).</p>
+      </form>
+      <template #footer>
+        <div class="flex justify-end gap-3">
+          <Button variant="outline" size="sm" icon="cancel" :on-click="() => (closing = null)">Cancelar</Button>
+          <Button variant="primary" size="sm" icon="save" type="submit" form="close-form" :disabled="saving">Encerrar</Button>
+        </div>
+      </template>
+    </BaseModal>
+
+    <ConfirmModal
+      :show="!!toReopen"
+      title="Reabrir a receber"
+      variant="default"
+      confirm-label="Reabrir"
+      confirming-label="Reabrindo..."
+      :message="toReopen ? `Reabrir o a receber de ${toReopen.person}? Ele volta para a lista com ${formatBRL(Math.max(0, Math.round((toReopen.total - toReopen.received) * 100) / 100))} a receber.` : ''"
+      :loading="saving"
+      @confirm="reopenReceivable"
+      @cancel="toReopen = null"
+    />
+
     <ConfirmModal
       :show="!!toDelete"
       title="Excluir a receber"
-      :message="toDelete ? `Excluir o a receber de ${toDelete.person}? Os recebimentos já lançados continuam na conta.` : ''"
+      :message="toDelete ? `Excluir o a receber de ${toDelete.person} e os anexos? Os recebimentos já lançados continuam na conta.` : ''"
       :loading="saving"
       @confirm="deleteReceivable"
       @cancel="toDelete = null"
@@ -259,6 +403,9 @@ import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import Button from '@/components/ui/Button.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
+import FinanceAttachments from '@/components/financial/FinanceAttachments.vue';
+import { attachmentPathsOf, removeAttachmentFiles } from '@/composables/useFinanceAttachments';
+import { closeInfo, type CloseInfo, type CloseReason } from '@/utils/reimbursements';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useToast } from '@/composables/useToast';
@@ -268,6 +415,18 @@ import { formatDateBR } from '@/utils/recurrence';
 type ScheduleStatus = 'paid' | 'overdue' | 'upcoming';
 const STATUS_LABELS: Record<ScheduleStatus, string> = { paid: 'recebida', overdue: 'vencida', upcoming: 'a vencer' };
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const TONE_BADGE: Record<CloseInfo['tone'], string> = {
+  success: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  warning: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  danger: 'bg-red-500/10 text-red-600 dark:text-red-400',
+  neutral: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+};
+const TONE_AVATAR: Record<CloseInfo['tone'], string> = {
+  success: 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+  warning: 'bg-amber-500/20 text-amber-700 dark:text-amber-300',
+  danger: 'bg-red-500/15 text-red-600 dark:text-red-400',
+  neutral: 'bg-gray-200 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+};
 
 interface ReceivableRow {
   id: string;
@@ -275,7 +434,17 @@ interface ReceivableRow {
   description: string | null;
   recurrence_id: string | null;
   total_amount: number;
+  closed_at: string | null;
+  close_reason: CloseReason | null;
+  written_off_amount: number | null;
+  close_notes: string | null;
   receivable_payments: { amount: number; received_at: string }[];
+  /** Contagem embutida do PostgREST (finance_attachments(count)). */
+  finance_attachments?: { count: number }[];
+  /** Dívida de origem (pedido de reembolso criado no A pagar). */
+  payable_id?: string | null;
+  payables?: { id: string; creditor: string; description: string | null } | null;
+  receivable_payable_items?: { payable_items: { id: string; description: string | null; due_date: string | null; amount: number } | null }[];
 }
 
 interface OccurrenceRow {
@@ -308,14 +477,17 @@ const load = async () => {
   try {
     const { data, error } = await supabase
       .from('receivables')
-      .select('id, person, description, recurrence_id, total_amount, receivable_payments(amount, received_at)')
+      .select(`id, person, description, recurrence_id, total_amount, closed_at, close_reason, written_off_amount, close_notes,
+        receivable_payments(amount, received_at), finance_attachments(count),
+        payable_id, payables(id, creditor, description), receivable_payable_items(payable_items(id, description, due_date, amount))`)
       .eq('workspace_id', ws)
-      .is('closed_at', null)
       .order('created_at', { ascending: true });
     if (error) throw error;
     receivables.value = (data ?? []) as unknown as ReceivableRow[];
+    attachmentCounts.value = {};
 
-    const ids = receivables.value.map((r) => r.recurrence_id).filter((id): id is string => !!id);
+    // Parcelas só dos abertos (os encerrados não mostram cronograma).
+    const ids = receivables.value.filter((r) => !r.closed_at).map((r) => r.recurrence_id).filter((id): id is string => !!id);
     if (ids.length) {
       const { data: occ, error: occError } = await supabase
         .from('transactions')
@@ -379,7 +551,10 @@ const items = computed(() => {
     const next = schedule.find((s) => s.status === 'upcoming') ?? null;
     const firstOpen = schedule.findIndex((s) => s.status !== 'paid');
     const visibleSchedule = firstOpen < 0 ? schedule.slice(-2) : schedule.slice(Math.max(0, firstOpen - 1), firstOpen + 4);
-    const remaining = Math.max(0, Math.round((total - received) * 100) / 100);
+    // Encerrado não tem mais nada a receber (o resto virou "não pago" ou foi cancelado).
+    const remaining = r.closed_at ? 0 : Math.max(0, Math.round((total - received) * 100) / 100);
+    const pct = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
+    const writtenOff = Number(r.written_off_amount) || 0;
     const lastReceivedAt = r.receivable_payments
       .map((p) => p.received_at?.slice(0, 10))
       .filter((d): d is string => !!d)
@@ -389,11 +564,15 @@ const items = computed(() => {
       id: r.id,
       person: r.person,
       recurrenceId: r.recurrence_id,
-      subtitle: r.description || (r.recurrence_id ? 'Compra parcelada' : 'Valor a receber'),
+      subtitle: r.description || (r.recurrence_id ? 'Compra parcelada' : r.payables ? `Reembolso · ${r.payables.creditor}` : 'Valor a receber'),
       total,
       received,
       remaining,
-      pct: total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0,
+      pct,
+      closedAt: r.closed_at ? r.closed_at.slice(0, 10) : null,
+      closeNotes: r.close_notes,
+      writtenOff,
+      close: closeInfo(r.close_reason, writtenOff, pct),
       schedule,
       visibleSchedule,
       coveredCount: schedule.filter((s) => s.status === 'paid').length,
@@ -401,17 +580,50 @@ const items = computed(() => {
       overdue,
       next,
       lastReceivedAt,
+      attachmentsLoaded: r.finance_attachments?.[0]?.count ?? 0,
+      origin: r.payables
+        ? {
+            id: r.payables.id,
+            creditor: r.payables.creditor,
+            description: r.payables.description,
+            items: (r.receivable_payable_items ?? [])
+              .map((l) => l.payable_items)
+              .filter((i): i is NonNullable<typeof i> => !!i)
+              .map((i) => ({ ...i, amount: Number(i.amount) }))
+              .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? '')),
+          }
+        : null,
     };
   });
 });
 
-const openItems = computed(() => items.value.filter((i) => i.remaining > 0.005));
-const completedItems = computed(() => items.value.filter((i) => i.remaining <= 0.005));
+// ─── Anexos ─────────────────────────────────────────────────────────────────
+const attachmentsOpen = ref(new Set<string>());
+// Contagem vinda do load; o painel aberto atualiza depois de anexar/remover.
+const attachmentCounts = ref<Record<string, number>>({});
+const attachmentCount = (item: { id: string; attachmentsLoaded: number }) =>
+  attachmentCounts.value[item.id] ?? item.attachmentsLoaded;
+const setAttachmentCount = (id: string, count: number) => {
+  attachmentCounts.value = { ...attachmentCounts.value, [id]: count };
+};
+const toggleAttachments = (id: string) => {
+  const next = new Set(attachmentsOpen.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  attachmentsOpen.value = next;
+};
+
+const openItems = computed(() => items.value.filter((i) => !i.closedAt && i.remaining > 0.005));
+// Encerrados (e algum antigo 100% recebido sem encerramento), mais recentes primeiro.
+const completedItems = computed(() => items.value
+  .filter((i) => i.closedAt || i.remaining <= 0.005)
+  .sort((a, b) => (b.closedAt ?? b.lastReceivedAt ?? '').localeCompare(a.closedAt ?? a.lastReceivedAt ?? '')));
 
 const totals = computed(() => ({
   remaining: openItems.value.reduce((sum, i) => sum + i.remaining, 0),
   overdue: openItems.value.reduce((sum, i) => sum + i.overdue, 0),
   people: new Set(openItems.value.map((i) => i.person.trim().toLowerCase())).size,
+  writtenOff: completedItems.value.reduce((sum, i) => sum + i.writtenOff, 0),
 }));
 
 const knownPeople = computed(() => [...new Set(receivables.value.map((r) => r.person))]);
@@ -462,12 +674,12 @@ const saveReceivable = async () => {
 // ─── Registrar recebimento ──────────────────────────────────────────────────
 type Item = (typeof items.value)[number];
 const paying = ref<Item | null>(null);
-const payment = ref({ amount: 0, accountId: '', date: todayIso() });
+const payment = ref({ amount: 0, accountId: '', date: todayIso(), closeRest: false });
 
 const openPayment = (item: Item) => {
   // Sugere o que está vencido; sem nada vencido, a próxima parcela (ou o que falta).
   const suggested = item.overdue > 0 ? item.overdue : (item.next ? item.next.amount : item.remaining);
-  payment.value = { amount: Math.min(suggested, item.remaining), accountId: accounts.value[0]?.id ?? '', date: todayIso() };
+  payment.value = { amount: Math.min(suggested, item.remaining), accountId: accounts.value[0]?.id ?? '', date: todayIso(), closeRest: false };
   paying.value = item;
 };
 
@@ -487,14 +699,66 @@ const savePayment = async () => {
       p_account_id: payment.value.accountId,
       p_amount: payment.value.amount,
       p_date: payment.value.date,
+      p_close_rest: payment.value.closeRest && item.remaining - payment.value.amount > 0.005,
     });
     if (error) throw error;
-    success(`Recebimento de ${formatBRL(payment.value.amount)} registrado.`);
+    const closes = payment.value.amount >= item.remaining - 0.005 || payment.value.closeRest;
+    success(`Recebimento de ${formatBRL(payment.value.amount)} registrado${closes ? ' e a receber encerrado' : ''}.`);
     paying.value = null;
     await load();
   } catch (err) {
     console.error('Erro ao registrar recebimento:', err);
     showError('Não foi possível registrar o recebimento.');
+  } finally {
+    saving.value = false;
+  }
+};
+
+// ─── Encerrar / reabrir ─────────────────────────────────────────────────────
+const closing = ref<Item | null>(null);
+const closeForm = ref({ cancel: false, notes: '' });
+
+const openClose = (item: Item) => {
+  closeForm.value = { cancel: false, notes: '' };
+  closing.value = item;
+};
+
+const saveClose = async () => {
+  const item = closing.value;
+  if (!item) return;
+  saving.value = true;
+  try {
+    const { error } = await supabase.rpc('close_receivable', {
+      p_receivable_id: item.id,
+      p_cancel: closeForm.value.cancel,
+      p_notes: closeForm.value.notes.trim() || null,
+    });
+    if (error) throw error;
+    success(closeForm.value.cancel ? 'A receber cancelado.' : 'A receber encerrado.');
+    closing.value = null;
+    await load();
+  } catch (err) {
+    console.error('Erro ao encerrar a receber:', err);
+    showError('Não foi possível encerrar.');
+  } finally {
+    saving.value = false;
+  }
+};
+
+const toReopen = ref<Item | null>(null);
+const reopenReceivable = async () => {
+  const item = toReopen.value;
+  if (!item) return;
+  saving.value = true;
+  try {
+    const { error } = await supabase.rpc('reopen_receivable', { p_receivable_id: item.id });
+    if (error) throw error;
+    success('A receber reaberto.');
+    toReopen.value = null;
+    await load();
+  } catch (err) {
+    console.error('Erro ao reabrir a receber:', err);
+    showError('Não foi possível reabrir.');
   } finally {
     saving.value = false;
   }
@@ -507,8 +771,11 @@ const deleteReceivable = async () => {
   if (!item) return;
   saving.value = true;
   try {
+    // Paths antes: a cascata apaga as linhas dos anexos junto com o a receber.
+    const paths = await attachmentPathsOf({ receivableId: item.id });
     const { error } = await supabase.from('receivables').delete().eq('id', item.id);
     if (error) throw error;
+    await removeAttachmentFiles(paths);
     success('A receber excluído.');
     toDelete.value = null;
     await load();
