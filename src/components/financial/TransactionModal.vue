@@ -875,6 +875,15 @@ watch(() => form.value.due_date, (due, previous) => {
     if (launchedAt) form.value.created_at = launchedAt;
 });
 
+// Na transferência o campo principal é Data (`form.date`, não `due_date`).
+// Trocar a Data na criação também atualiza `due_date` e `created_at`.
+watch(() => form.value.date, (date, previous) => {
+    if (isEditing.value || form.value.type !== 'transfer' || !date || date === previous) return;
+    form.value.due_date = date;
+    const launchedAt = withLocalDay(form.value.created_at, date);
+    if (launchedAt) form.value.created_at = launchedAt;
+});
+
 const toggleDone = () => {
     form.value.done = !form.value.done;
     onDoneToggle();

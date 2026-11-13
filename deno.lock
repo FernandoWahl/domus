@@ -95,7 +95,8 @@
   },
   "redirects": {
     "https://esm.sh/@supabase/supabase-js@2": "https://esm.sh/@supabase/supabase-js@2.115.0",
-    "https://esm.sh/iceberg-js@^0.8.1?target=denonext": "https://esm.sh/iceberg-js@0.8.1?target=denonext"
+    "https://esm.sh/iceberg-js@^0.8.1?target=denonext": "https://esm.sh/iceberg-js@0.8.1?target=denonext",
+    "https://esm.sh/wasm-feature-detect@^1.2.11?target=denonext": "https://esm.sh/wasm-feature-detect@1.9.0?target=denonext"
   },
   "remote": {
     "https://deno.land/std@0.168.0/async/abortable.ts": "80b2ac399f142cc528f95a037a7d0e653296352d95c681e284533765961de409",
@@ -148,6 +149,10 @@
     "https://deno.land/std@0.224.0/internal/format.ts": "0a98ee226fd3d43450245b1844b47003419d34d210fa989900861c79820d21c2",
     "https://deno.land/std@0.224.0/internal/mod.ts": "534125398c8e7426183e12dc255bb635d94e06d0f93c60a297723abe69d3b22e",
     "https://esm.sh/@jsquash/jpeg@1.4.0/decode": "c89d5993c214c7b45853a69f6b47305238234c2fe53f13fa50f433e9da9800ad",
+    "https://esm.sh/@jsquash/jpeg@1.4.0/denonext/decode.mjs": "c7a7994eb5daa48cf41fcdb2bba4ff2fe2460bb56690928f8fdba0b0b2623b4f",
+    "https://esm.sh/@jsquash/webp@1.4.0/denonext/codec/enc/webp_enc.mjs": "24313451c278d5215dce8952010911989bd2c9f51b16337a84bc951b5c22d689",
+    "https://esm.sh/@jsquash/webp@1.4.0/denonext/codec/enc/webp_enc_simd.mjs": "42b4d5d734fcaf5b644ce03fee2bc0386be37f8403d376fdf57fef5e8da4035b",
+    "https://esm.sh/@jsquash/webp@1.4.0/denonext/encode.mjs": "1779e862c301afec51e637388878112056b44b54438a32f0de5b17795abce6e6",
     "https://esm.sh/@jsquash/webp@1.4.0/encode": "8e88274c6f39bce4de9ca6bccd67b0c64adc1e778871ecc39a27e4a2cda18bd4",
     "https://esm.sh/@supabase/auth-js@2.115.0/denonext/auth-js.mjs": "ee695fb5271cd20891151acb8f7b7dccd7a3d2cddcf7ea22707ed847c6310068",
     "https://esm.sh/@supabase/functions-js@2.115.0/denonext/functions-js.mjs": "45dbef89b45252297c8088c37f5085fddf14f56e9d662efe9cf6fe928249b76a",
@@ -160,7 +165,9 @@
     "https://esm.sh/@supabase/supabase-js@2.115.0/denonext/supabase-js.mjs": "6e4d33a86264c0c0505b514a2b748d184a0836d3f501f33d0c533731726c63db",
     "https://esm.sh/iceberg-js@0.8.1/denonext/iceberg-js.mjs": "d839d81a2e3966500ca2cdd0c1cb458e9608bacfc91f7bb67a69b2e878dcdb4f",
     "https://esm.sh/iceberg-js@0.8.1?target=denonext": "58c849d7fe2bf4eca4a84eb501e83c161a7d8c34ca1bec15a962b3bec3062633",
-    "https://esm.sh/tslib@2.8.1/denonext/tslib.mjs": "c38da5dd6da6281964435002ce204cd586634fe3bdfb24a0ee116f48cf3292e9"
+    "https://esm.sh/tslib@2.8.1/denonext/tslib.mjs": "c38da5dd6da6281964435002ce204cd586634fe3bdfb24a0ee116f48cf3292e9",
+    "https://esm.sh/wasm-feature-detect@1.9.0/denonext/wasm-feature-detect.mjs": "9faf9fa36d6e6933d7bcce6e0a387c839c23aa584d72c5819e7370161896c963",
+    "https://esm.sh/wasm-feature-detect@1.9.0?target=denonext": "0522d2cd0d08e9576b86f5feb673b055eb5e1154b46c8b3ff3a9404e16a784d4"
   },
   "workspace": {
     "packageJson": {

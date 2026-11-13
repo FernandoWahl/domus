@@ -35,8 +35,15 @@
             </div>
           </div>
 
+          <EmptyState
+            v-if="!openItems.length"
+            icon="fa-check-circle"
+            title="Tudo recebido por aqui"
+            description="Não há valores em aberto no momento."
+          />
+
           <article
-            v-for="item in items"
+            v-for="item in openItems"
             :key="item.id"
             class="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900"
           >
@@ -94,6 +101,69 @@
               >Excluir</button>
             </div>
           </article>
+
+          <!-- Histórico de itens 100% recebidos -->
+          <div v-if="completedItems.length" class="pt-2">
+            <button
+              type="button"
+              :aria-expanded="showCompleted"
+              class="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              @click="showCompleted = !showCompleted"
+            >
+              <span>{{ showCompleted ? 'Ocultar já recebidos' : 'Mostrar já recebidos' }} ({{ completedItems.length }})</span>
+            </button>
+
+            <div v-if="showCompleted" class="mt-4 space-y-4">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">Histórico — Já recebidos</h3>
+              <article
+                v-for="item in completedItems"
+                :key="item.id"
+                class="space-y-4 rounded-2xl border border-gray-200 bg-white/70 p-5 opacity-85 dark:border-gray-800 dark:bg-gray-900/70"
+              >
+                <div class="flex items-start gap-3">
+                  <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-lg font-bold text-emerald-700 dark:text-emerald-300" aria-hidden="true">{{ item.person.charAt(0).toUpperCase() }}</span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="text-base font-semibold text-gray-900 dark:text-white">{{ item.person }}</p>
+                      <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">100% recebido</span>
+                    </div>
+                    <p class="truncate text-sm text-gray-500 dark:text-gray-400">{{ item.subtitle }}</p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-lg font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(item.total) }}</p>
+                    <p class="text-xs text-emerald-600 dark:text-emerald-400">{{ formatBRL(item.received) }} recebido</p>
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="h-2.5 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800" role="img" aria-label="100% recebido">
+                    <div class="h-full rounded-full bg-emerald-500" style="width: 100%"></div>
+                  </div>
+                  <div class="flex flex-wrap justify-between gap-2 text-xs text-gray-500 dark:text-gray-400">
+                    <span>
+                      <template v-if="item.schedule.length">{{ item.coveredCount }} de {{ item.schedule.length }} parcelas recebidas · </template>
+                      {{ formatBRL(item.received) }} recebido
+                    </span>
+                    <span v-if="item.lastReceivedAt">último recebimento em {{ formatDateBR(item.lastReceivedAt) }}</span>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <router-link
+                    v-if="item.recurrenceId"
+                    :to="`/transactions/series/${item.recurrenceId}`"
+                    class="inline-flex h-11 items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                  >Ver série</router-link>
+                  <button
+                    v-role="'finance'"
+                    type="button"
+                    class="ml-auto inline-flex h-11 items-center rounded-lg px-3 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+                    @click="toDelete = item"
+                  >Excluir</button>
+                </div>
+              </article>
+            </div>
+          </div>
         </template>
       </div>
     </PageCard>
@@ -205,7 +275,7 @@ interface ReceivableRow {
   description: string | null;
   recurrence_id: string | null;
   total_amount: number;
-  receivable_payments: { amount: number }[];
+  receivable_payments: { amount: number; received_at: string }[];
 }
 
 interface OccurrenceRow {
@@ -223,6 +293,7 @@ const { success, error: showError } = useToast();
 
 const loading = ref(true);
 const saving = ref(false);
+const showCompleted = ref(false);
 const receivables = ref<ReceivableRow[]>([]);
 const occurrences = ref<OccurrenceRow[]>([]);
 const accounts = ref<{ id: string; name: string }[]>([]);
@@ -237,7 +308,7 @@ const load = async () => {
   try {
     const { data, error } = await supabase
       .from('receivables')
-      .select('id, person, description, recurrence_id, total_amount, receivable_payments(amount)')
+      .select('id, person, description, recurrence_id, total_amount, receivable_payments(amount, received_at)')
       .eq('workspace_id', ws)
       .is('closed_at', null)
       .order('created_at', { ascending: true });
@@ -309,6 +380,11 @@ const items = computed(() => {
     const firstOpen = schedule.findIndex((s) => s.status !== 'paid');
     const visibleSchedule = firstOpen < 0 ? schedule.slice(-2) : schedule.slice(Math.max(0, firstOpen - 1), firstOpen + 4);
     const remaining = Math.max(0, Math.round((total - received) * 100) / 100);
+    const lastReceivedAt = r.receivable_payments
+      .map((p) => p.received_at?.slice(0, 10))
+      .filter((d): d is string => !!d)
+      .sort()
+      .pop() ?? null;
     return {
       id: r.id,
       person: r.person,
@@ -324,14 +400,18 @@ const items = computed(() => {
       overdueCount: overdueRows.length,
       overdue,
       next,
+      lastReceivedAt,
     };
   });
 });
 
+const openItems = computed(() => items.value.filter((i) => i.remaining > 0.005));
+const completedItems = computed(() => items.value.filter((i) => i.remaining <= 0.005));
+
 const totals = computed(() => ({
-  remaining: items.value.reduce((sum, i) => sum + i.remaining, 0),
-  overdue: items.value.reduce((sum, i) => sum + i.overdue, 0),
-  people: new Set(items.value.map((i) => i.person.trim().toLowerCase())).size,
+  remaining: openItems.value.reduce((sum, i) => sum + i.remaining, 0),
+  overdue: openItems.value.reduce((sum, i) => sum + i.overdue, 0),
+  people: new Set(openItems.value.map((i) => i.person.trim().toLowerCase())).size,
 }));
 
 const knownPeople = computed(() => [...new Set(receivables.value.map((r) => r.person))]);

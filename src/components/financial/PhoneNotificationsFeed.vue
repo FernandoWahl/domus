@@ -1,9 +1,19 @@
 <template>
   <PageCard bare>
-    <div class="mb-4 flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+    <div class="mb-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="no-scrollbar min-w-0 max-w-full overflow-x-auto">
         <FilterPillSelector v-model="filter" sheet-title="Mostrar" :options="filterOptions" />
       </div>
+      <button
+        v-if="filter === 'pending' && entries.length > 0"
+        v-role="'finance'"
+        type="button"
+        class="h-9 shrink-0 self-start rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-white/5 sm:self-auto"
+        :disabled="busyId !== null"
+        @click="askIgnoreAll"
+      >
+        Ignorar todas ({{ entries.length }})
+      </button>
     </div>
 
     <LoadingSpinner v-if="loading" />
@@ -87,12 +97,12 @@
     />
     <ConfirmModal
       :show="pendingIgnore !== null"
-      :title="pendingIgnore?.scope === 'app' ? 'Ignorar app' : 'Ignorar notificação'"
+      :title="ignoreConfirmTitle"
       :message="ignoreConfirmMessage"
-      :confirm-label="pendingIgnore?.scope === 'app' ? 'Ignorar app' : 'Ignorar'"
+      :confirm-label="ignoreConfirmButtonLabel"
       confirming-label="Ignorando..."
       :variant="pendingIgnore?.scope === 'app' ? 'danger' : 'default'"
-      :loading="pendingIgnore !== null && busyId === pendingIgnore.n.id"
+      :loading="pendingIgnore !== null && (pendingIgnore.scope === 'all' ? busyId === 'all' : busyId === pendingIgnore.n.id)"
       @cancel="cancelIgnore"
       @confirm="confirmIgnore"
     />
@@ -114,7 +124,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useNotification } from '@/composables/useNotification';
 import { useAuth } from '@/composables/useAuth';
 import {
-  blockNotificationApp, fetchBankNotifications, ignoreBankNotification, markBankNotificationImported, restoreBankNotification,
+  blockNotificationApp, fetchBankNotifications, ignoreAllBankNotifications, ignoreBankNotification, markBankNotificationImported, restoreBankNotification,
 } from '@/composables/useBankNotifications';
 import { KIND_LABEL, localDay, notificationTitle, prefillFor, type BankNotification, type BankNotificationStatus } from '@/lib/bankNotifications';
 
@@ -239,14 +249,51 @@ const ignoreApp = (n: BankNotification) => {
   return run(n, () => blockNotificationApp(userId, n.package_name, n.app_label, workspaceId), `${n.app_label || n.package_name} não será mais capturado.`);
 };
 
-// Os dois "Ignorar" ficam colados nos botões de lançar: pedem confirmação pra
-// um toque sem querer não tirar a notificação (ou o app inteiro) da fila.
+// Os botões de "Ignorar" pedem confirmação pra um toque sem querer não tirar
+// a notificação (ou o app inteiro, ou todas as pendentes) da fila.
 type IgnoreScope = 'notification' | 'app';
-const pendingIgnore = ref<{ n: BankNotification; scope: IgnoreScope } | null>(null);
+type PendingIgnore =
+  | { scope: IgnoreScope; n: BankNotification }
+  | { scope: 'all' };
+const pendingIgnore = ref<PendingIgnore | null>(null);
+
+const ignoreAll = async () => {
+  const workspaceId = currentWorkspace.value?.id;
+  if (!workspaceId) return;
+  busyId.value = 'all';
+  try {
+    await ignoreAllBankNotifications(workspaceId);
+    success('Pronto', 'Todas as notificações pendentes foram ignoradas.');
+    await load();
+    emit('changed');
+  } catch (err: unknown) {
+    notifyError('Erro', err instanceof Error ? err.message : 'Não foi possível ignorar as notificações.');
+  } finally {
+    busyId.value = null;
+  }
+};
+
+const ignoreConfirmTitle = computed(() => {
+  const pending = pendingIgnore.value;
+  if (!pending) return '';
+  if (pending.scope === 'all') return 'Ignorar todas as notificações';
+  return pending.scope === 'app' ? 'Ignorar app' : 'Ignorar notificação';
+});
+
+const ignoreConfirmButtonLabel = computed(() => {
+  const pending = pendingIgnore.value;
+  if (!pending) return 'Ignorar';
+  if (pending.scope === 'all') return 'Ignorar todas';
+  return pending.scope === 'app' ? 'Ignorar app' : 'Ignorar';
+});
 
 const ignoreConfirmMessage = computed(() => {
   const pending = pendingIgnore.value;
   if (!pending) return '';
+  if (pending.scope === 'all') {
+    const count = entries.value.length;
+    return `Tirar ${count === 1 ? 'a notificação pendente' : `todas as ${count} notificações pendentes`} da fila? Elas ficam em Ignoradas e podem voltar para a fila.`;
+  }
   const app = pending.n.app_label || pending.n.package_name;
   return pending.scope === 'app'
     ? `Nunca mais capturar notificações de ${app}? As pendentes dele saem da fila, e ainda não há tela pra desfazer isso.`
@@ -256,13 +303,25 @@ const ignoreConfirmMessage = computed(() => {
 const askIgnore = (n: BankNotification, scope: IgnoreScope) => {
   pendingIgnore.value = { n, scope };
 };
+const askIgnoreAll = () => {
+  pendingIgnore.value = { scope: 'all' };
+};
 const cancelIgnore = () => {
-  if (pendingIgnore.value && busyId.value === pendingIgnore.value.n.id) return;
+  if (!pendingIgnore.value) return;
+  if (pendingIgnore.value.scope === 'all' && busyId.value === 'all') return;
+  if (pendingIgnore.value.scope !== 'all' && busyId.value === pendingIgnore.value.n.id) return;
   pendingIgnore.value = null;
 };
 const confirmIgnore = async () => {
   const pending = pendingIgnore.value;
-  if (!pending || busyId.value === pending.n.id) return;
+  if (!pending) return;
+  if (pending.scope === 'all') {
+    if (busyId.value === 'all') return;
+    await ignoreAll();
+    pendingIgnore.value = null;
+    return;
+  }
+  if (busyId.value === pending.n.id) return;
   await (pending.scope === 'app' ? ignoreApp(pending.n) : ignore(pending.n));
   pendingIgnore.value = null;
 };

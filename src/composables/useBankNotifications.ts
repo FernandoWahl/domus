@@ -52,6 +52,15 @@ export async function ignoreBankNotification(id: string): Promise<void> {
   if (error) throw error;
 }
 
+export async function ignoreAllBankNotifications(workspaceId: string): Promise<void> {
+  const { error } = await supabase
+    .from('bank_notifications')
+    .update({ status: 'ignored', decided_at: new Date().toISOString() })
+    .eq('workspace_id', workspaceId)
+    .eq('status', 'pending');
+  if (error) throw error;
+}
+
 /** Volta uma ignorada para pendente. */
 export async function restoreBankNotification(id: string): Promise<void> {
   const { error } = await supabase
