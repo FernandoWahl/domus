@@ -581,6 +581,14 @@
             </div>
           </div>
 
+          <AccountBankDetails
+            v-if="viewModal.account.id && currentWorkspace"
+            :account-id="viewModal.account.id"
+            :workspace-id="currentWorkspace.id"
+            :account-name="viewModal.account.name"
+            :institution-name="viewModal.account.institutions?.name ?? null"
+          />
+
           <div v-if="viewModal.account.additional_info">
              <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">Informações Adicionais</p>
              <div class="p-2.5 bg-gray-50 dark:bg-gray-800/50 rounded-lg text-sm text-gray-700 dark:text-gray-300">
@@ -636,6 +644,7 @@
 
 <script setup lang="ts">
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
+import AccountBankDetails from '@/components/financial/AccountBankDetails.vue';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';

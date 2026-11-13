@@ -10,6 +10,7 @@ import { buildMemoryContext, buildMemoryExecutors, MEMORY_PROMPT, MEMORY_TOOL_DE
 import { canWriteFinance, VIEWER_PROMPT } from './cato-roles.ts'
 import { buildShoppingCommitHandlers, buildShoppingContext, buildShoppingExecutors, SHOPPING_PROMPT, SHOPPING_TOOL_DEFINITIONS, type ShoppingSource } from './cato-shopping.ts'
 import { buildRecipeCommitHandlers, buildRecipeExecutors, RECIPE_TOOL_DEFINITIONS, RECIPES_PROMPT } from './cato-recipes.ts'
+import { ACCOUNT_TOOL_DEFINITIONS, ACCOUNTS_PROMPT, buildAccountExecutors } from './cato-accounts.ts'
 import { buildReimbursementCommitHandlers, buildReimbursementExecutors, REIMBURSEMENT_TOOL_DEFINITIONS, REIMBURSEMENTS_PROMPT } from './cato-reimbursements.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
@@ -318,6 +319,7 @@ ${MEMORY_PROMPT}
 ${SHOPPING_PROMPT}
 ${RECIPES_PROMPT}
 ${REIMBURSEMENTS_PROMPT}
+${ACCOUNTS_PROMPT}
 
     ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
     mensagem do usuário incluir uma imagem sem instrução clara em texto,
@@ -934,6 +936,7 @@ export function buildToolDefinitions() {
     ...SHOPPING_TOOL_DEFINITIONS,
     ...RECIPE_TOOL_DEFINITIONS,
     ...REIMBURSEMENT_TOOL_DEFINITIONS,
+    ...ACCOUNT_TOOL_DEFINITIONS,
   ];
 }
 
@@ -2083,6 +2086,7 @@ export function buildToolExecutors(
     ...buildShoppingExecutors(supabase, workspaceId, { userId: memory.userId, source: memory.channel ?? memory.source ?? 'cato' }),
     ...buildRecipeExecutors(supabase, workspaceId, ai),
     ...buildReimbursementExecutors(supabase, workspaceId, memory.source === 'mcp' ? 'mcp' : 'cato'),
+    ...buildAccountExecutors(supabase, workspaceId),
   };
 }
 
