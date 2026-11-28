@@ -42,8 +42,13 @@ export function invoicePeriodForDate(card: PeriodCard, isoDate: string): Invoice
     return { month: target.m, year: target.y };
   }
 
-  if (d >= (Number(card.closing_day) || 1)) {
-    return m === 12 ? { month: 1, year: y + 1 } : { month: m + 1, year: y };
-  }
-  return { month: m, year: y };
+  // Fixo: fechamento no dia closing_day deste mês (dia inexistente → último
+  // dia); compra no dia do fechamento já vai pra próxima. Se fecha no mês
+  // ANTERIOR ao vencimento (closing_day >= due_day, ex.: fecha 29, vence 4),
+  // a fatura anda +1 mês.
+  const closingDay = Math.max(Number(card.closing_day) || 1, 1);
+  let shift = d >= Math.min(closingDay, lastDay(y, m)) ? 1 : 0;
+  if (closingDay >= (Number(card.due_day) || 1)) shift += 1;
+  const target = addMonthsYmd(y, m, 1, shift);
+  return { month: target.m, year: target.y };
 }

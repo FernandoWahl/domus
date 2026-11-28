@@ -19,6 +19,7 @@ export interface InvoiceCard {
   closing_day?: number | null;
   is_closing_date_dynamic?: boolean | null;
   closing_days_buffer?: number | null;
+  due_day?: number | null;
 }
 
 export const MONTH_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -42,8 +43,10 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const lastDayOfMonth = (year: number, month: number) => new Date(year, month, 0).getDate();
 
 // Dia de fechamento, pela mesma regra de compute_invoice_period_for_card:
-// fixo = dia `closing_day` do mês da fatura (compra nesse dia já vai pra
-// próxima); dinâmico = vencimento − `closing_days_buffer` (padrão 10).
+// fixo = dia `closing_day` do mês da fatura — ou do mês ANTERIOR, se fecha
+// antes do vencimento virar o mês (closing_day >= due_day, ex.: fecha 29,
+// vence 4) — dia inexistente vira o último do mês (compra nesse dia já vai
+// pra próxima); dinâmico = vencimento − `closing_days_buffer` (padrão 10).
 export function closingDate(card: InvoiceCard | null | undefined, year: number, month: number, dueDate: string | null): string | null {
   if (!card) return null;
   if (card.is_closing_date_dynamic) {
@@ -53,8 +56,14 @@ export function closingDate(card: InvoiceCard | null | undefined, year: number, 
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }
   if (!card.closing_day) return null;
-  const day = Math.min(card.closing_day, lastDayOfMonth(year, month));
-  return `${year}-${pad(month)}-${pad(day)}`;
+  let closingYear = year;
+  let closingMonth = month;
+  if (card.closing_day >= (Number(card.due_day) || 1)) {
+    closingMonth = month === 1 ? 12 : month - 1;
+    if (month === 1) closingYear = year - 1;
+  }
+  const day = Math.min(card.closing_day, lastDayOfMonth(closingYear, closingMonth));
+  return `${closingYear}-${pad(closingMonth)}-${pad(day)}`;
 }
 
 // "fecha 01/10 · vence 10/10" (o que tiver).
