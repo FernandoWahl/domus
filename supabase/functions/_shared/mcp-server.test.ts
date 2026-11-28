@@ -201,3 +201,21 @@ Deno.test('metadata do recurso protegido e WWW-Authenticate (RFC 9728)', () => {
   assert(!isProtectedResourcePath('/mcp'))
   assert(!isProtectedResourcePath('/mcp/oauth-protected-resource/extra'))
 })
+
+Deno.test('mapeamento: transferência, fechamento e pagamento de fatura são escrita', () => {
+  for (const [name, catoName] of [
+    ['create_transfer', 'propose_create_transfer'],
+    ['set_invoice_closing', 'propose_set_invoice_closing'],
+    ['pay_invoice', 'propose_pay_invoice'],
+  ]) {
+    assertEquals(routes.get(name), { catoName, kind: 'write' }, name)
+    assertEquals(byName.get(name)!.annotations.readOnlyHint, false, name)
+    assertEquals(byName.get(name)!.annotations.destructiveHint, false, name)
+  }
+  const transfer = byName.get('create_transfer')!.inputSchema
+  assertEquals(transfer.required, ['origin_account_name', 'destination_account_name', 'amount'])
+  for (const field of ['date', 'description', 'notes', 'done', 'launch_datetime', 'tag_names', 'recurrence']) {
+    assert(field in transfer.properties, `create_transfer sem ${field}`)
+  }
+  assertEquals(byName.get('set_invoice_closing')!.inputSchema.properties.action.enum, ['close_now', 'set_date', 'reset'])
+})

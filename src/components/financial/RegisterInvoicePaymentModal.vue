@@ -163,132 +163,32 @@ watch(() => props.show, (isShown) => {
   }
 });
 
+// Pagamento numa operação só (RPC pay_invoice — mesma que o Cato/MCP usa):
+// perna expense na conta ("Pagamento Cartão") + perna income no cartão
+// ("Pagamento Antecipado") ligadas em transfers, saldo rolado opcional e
+// status "paga" quando quita.
 const handlePay = async () => {
   if (!accountId.value) {
     showError('Selecione uma conta.');
     return;
   }
-  if (!currentWorkspace.value) return;
+  if (!currentWorkspace.value || !props.invoice?.id) return;
 
   loading.value = true;
   try {
-    // Perna da conta é expense ("Pagamento Cartão"), perna do cartão é
-    // income ("Pagamento Antecipado") — categorias com tipo certo pra cada
-    // lado, não a mesma categoria expense nos dois (quebra filtro por tipo).
-    const { data: expenseCategoryRow } = await supabase
-      .from('categories')
-      .select('id')
-      .is('workspace_id', null)
-      .eq('type', 'expense')
-      .eq('name', 'Pagamento Cartão')
-      .maybeSingle();
-    const { data: incomeCategoryRow } = await supabase
-      .from('categories')
-      .select('id')
-      .is('workspace_id', null)
-      .eq('type', 'income')
-      .eq('name', 'Pagamento Antecipado')
-      .maybeSingle();
-
-    const merchantName = props.invoice.status === 'open' ? 'Adiantamento de Fatura' : 'Pagamento de Fatura';
-
-    // Duas pernas ligadas (mesmo padrão de create_transfer/tabela transfers):
-    // dinheiro sai da conta (expense) e credita a fatura no cartão (income,
-    // credit_card_id+invoice_id) — não é type='transfer' (isso é só entre
-    // contas), mas o link em "transfers" identifica que são o mesmo evento.
-    const { data: originTx, error: originErr } = await supabase
-      .from('transactions')
-      .insert({
-        workspace_id: currentWorkspace.value.id,
-        account_id: accountId.value,
-        category_id: expenseCategoryRow?.id || null,
-        merchant_name: merchantName,
-        amount: amount.value,
-        fees: fees.value || 0,
-        type: 'expense',
-        date: date.value,
-        notes: notes.value || null,
-        done: true,
-      })
-      .select('id')
-      .single();
-    if (originErr) throw originErr;
-
-    const { data: cardTx, error: cardErr } = await supabase
-      .from('transactions')
-      .insert({
-        workspace_id: currentWorkspace.value.id,
-        credit_card_id: props.card.id,
+    const { error } = await supabase.rpc('pay_invoice', {
+      p: {
         invoice_id: props.invoice.id,
-        category_id: incomeCategoryRow?.id || null,
-        merchant_name: merchantName,
+        account_id: accountId.value,
         amount: amount.value,
-        type: 'income',
         date: date.value,
-        done: true,
-      })
-      .select('id')
-      .single();
-    if (cardErr) throw cardErr;
-
-    const { error: linkErr } = await supabase.from('transfers').insert({
-      workspace_id: currentWorkspace.value.id,
-      origin_transaction_id: originTx.id,
-      destination_transaction_id: cardTx.id,
-      description: merchantName,
+        fees: fees.value || 0,
+        notes: notes.value || null,
+        roll_remainder: rollRemainder.value && restante.value > 0.005,
+        set_default_account: keepAccount.value,
+      },
     });
-    if (linkErr) throw linkErr;
-
-    let newTotal = props.invoice.total_amount - amount.value;
-
-    if (rollRemainder.value && restante.value > 0.005) {
-      const nextDate = new Date(props.invoice.year, props.invoice.month, 1);
-      const { data: nextInvoiceId, error: nextErr } = await supabase.rpc('get_or_create_invoice_for_card_period', {
-        p_card_id: props.card.id,
-        p_month: nextDate.getMonth() + 1,
-        p_year: nextDate.getFullYear(),
-      });
-      if (nextErr) throw nextErr;
-
-      const { error: rollTxErr } = await supabase.from('transactions').insert({
-        workspace_id: currentWorkspace.value.id,
-        credit_card_id: props.card.id,
-        invoice_id: nextInvoiceId,
-        merchant_name: 'Saldo Rolado da Fatura Anterior',
-        amount: restante.value,
-        type: 'expense',
-        date: date.value,
-      });
-      if (rollTxErr) throw rollTxErr;
-
-      const { data: nextInvoiceRow, error: readErr } = await supabase
-        .from('invoices')
-        .select('total_amount')
-        .eq('id', nextInvoiceId)
-        .single();
-      if (readErr) throw readErr;
-
-      const { error: updNextErr } = await supabase
-        .from('invoices')
-        .update({ total_amount: Number(nextInvoiceRow.total_amount) + restante.value })
-        .eq('id', nextInvoiceId);
-      if (updNextErr) throw updNextErr;
-
-      newTotal -= restante.value;
-    }
-
-    // Quitou (considerando arredondamento de centavos) — fatura muda pra
-    // "paga"; senão mantém o status atual (open/closed), só abate o valor.
-    const isFullyPaid = newTotal <= 0.005;
-    const { error: updErr } = await supabase
-      .from('invoices')
-      .update({ total_amount: newTotal, status: isFullyPaid ? 'paid' : props.invoice.status })
-      .eq('id', props.invoice.id);
-    if (updErr) throw updErr;
-
-    if (keepAccount.value) {
-      await supabase.from('credit_cards').update({ default_payment_account_id: accountId.value }).eq('id', props.card.id);
-    }
+    if (error) throw error;
 
     success('Pagamento registrado com sucesso!');
     emit('save');

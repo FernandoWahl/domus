@@ -26,6 +26,8 @@ export const MCP_INSTRUCTIONS = [
   'Reembolso (ex.: plano de saúde): request_reimbursement cria o A receber a partir da dívida do A pagar; register_receivable_payment registra o que o plano pagou (close_rest=true encerra com o resto como não pago); close_receivable para pedido negado/cancelado; get_receivables mostra a situação.',
   'Arquivo (nota fiscal, protocolo): attach_finance_file com o conteúdo em content_base64 (PDF ou imagem, até 5 MB); list_finance_attachments devolve links temporários.',
   'Lançamento vai em uma conta OU um cartão, nunca os dois. Para editar ou apagar, ache antes o lançamento/evento com query_transactions/query_events.',
+  'Dinheiro entre duas contas do espaço (caixinha, outro banco): create_transfer (origem, destino, valor, data/hora, descrição, observação, efetivada, tags, repetição) — nunca duas create_transaction. Pagar/adiantar fatura de cartão: pay_invoice.',
+  'Fechamento de UMA fatura sem mexer no padrão do cartão: set_invoice_closing (close_now, set_date com o último dia de compras, reset). get_credit_card_invoices mostra last_purchase_day e closing_changed.',
   'Ferramentas que gravam executam na hora, sem confirmação do Domus: confirme com o usuário antes quando o pedido for ambíguo.',
 ].join('\n')
 

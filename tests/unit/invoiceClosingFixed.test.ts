@@ -54,3 +54,30 @@ Deno.test('dinâmico não muda', () => {
   assertEquals(invoicePeriodForDate(dyn, '2026-11-29'), { month: 1, year: 2027 })
   assertEquals(closingDate(dyn, 2026, 12, '2026-12-04'), '2026-11-28')
 })
+
+// ─── Exceção de fechamento por fatura (invoices.closing_date) ────────────────
+Deno.test('exceção: antecipar a fatura 12/2026 pra 25/11 manda 26/11 pra 01/2027', () => {
+  const overrides = { '2026-12': '2026-11-25' }
+  assertEquals(invoicePeriodForDate(mp, '2026-11-25', overrides), { month: 12, year: 2026 })
+  assertEquals(invoicePeriodForDate(mp, '2026-11-26', overrides), { month: 1, year: 2027 })
+  assertEquals(invoicePeriodForDate(mp, '2026-11-10', overrides), { month: 12, year: 2026 })
+})
+
+Deno.test('exceção: adiar a fatura 12/2026 pra 30/11 segura 29 e 30/11 nela', () => {
+  const overrides = { '2026-12': '2026-11-30' }
+  assertEquals(invoicePeriodForDate(mp, '2026-11-29', overrides), { month: 12, year: 2026 })
+  assertEquals(invoicePeriodForDate(mp, '2026-11-30', overrides), { month: 12, year: 2026 })
+  assertEquals(invoicePeriodForDate(mp, '2026-12-01', overrides), { month: 1, year: 2027 })
+})
+
+Deno.test('exceção: sem exceção ou outra fatura → padrão', () => {
+  assertEquals(invoicePeriodForDate(mp, '2026-11-29', {}), { month: 1, year: 2027 })
+  assertEquals(invoicePeriodForDate(mp, '2026-11-29', { '2027-3': '2027-02-20' }), { month: 1, year: 2027 })
+  assertEquals(invoicePeriodForDate(mp, '2026-11-29', null), { month: 1, year: 2027 })
+})
+
+Deno.test('exceção: closingDate mostra a data da exceção', () => {
+  assertEquals(closingDate(mp, 2026, 12, '2026-12-04', '2026-11-25'), '2026-11-25')
+  assertEquals(closingDate(mp, 2026, 12, '2026-12-04', null), '2026-11-29')
+  assertEquals(closingDate(null, 2026, 12, null, '2026-11-25'), '2026-11-25')
+})

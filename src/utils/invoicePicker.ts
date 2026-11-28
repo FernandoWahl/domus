@@ -47,7 +47,15 @@ const lastDayOfMonth = (year: number, month: number) => new Date(year, month, 0)
 // antes do vencimento virar o mês (closing_day >= due_day, ex.: fecha 29,
 // vence 4) — dia inexistente vira o último do mês (compra nesse dia já vai
 // pra próxima); dinâmico = vencimento − `closing_days_buffer` (padrão 10).
-export function closingDate(card: InvoiceCard | null | undefined, year: number, month: number, dueDate: string | null): string | null {
+// `override` = invoices.closing_date (exceção só desta fatura): vence tudo.
+export function closingDate(
+  card: InvoiceCard | null | undefined,
+  year: number,
+  month: number,
+  dueDate: string | null,
+  override?: string | null,
+): string | null {
+  if (override) return override.slice(0, 10);
   if (!card) return null;
   if (card.is_closing_date_dynamic) {
     if (!dueDate) return null;

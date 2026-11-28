@@ -105,7 +105,7 @@
 
       <!-- Lista -->
       <section aria-label="Faturas" class="flex flex-col">
-        <div class="hidden grid-cols-[9rem_1.3fr_1fr_1fr_8rem_7rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
+        <div class="hidden grid-cols-[9rem_1.3fr_1fr_1fr_8rem_10rem] gap-4 border-b border-gray-200 px-1 pb-2 text-xs text-gray-500 dark:border-white/[0.07] dark:text-gray-400 lg:grid">
           <span>Fatura</span><span>Situação</span><span class="text-right">Valor</span><span class="text-right">{{ isBenefit ? 'Estornos' : 'Pago / estornos' }}</span><span class="text-right">{{ isBenefit ? '' : 'Falta pagar' }}</span><span></span>
         </div>
 
@@ -119,7 +119,7 @@
           role="button"
           tabindex="0"
           :aria-label="`Fatura de ${monthName(row.month)}`"
-          class="grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-gray-100 px-1 py-3 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[9rem_1.3fr_1fr_1fr_8rem_7rem] lg:gap-4"
+          class="grid cursor-pointer grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-b border-gray-100 px-1 py-3 transition-colors hover:bg-gray-50 focus-visible:bg-gray-50 focus-visible:outline-none dark:border-white/[0.04] dark:hover:bg-white/[0.03] dark:focus-visible:bg-white/[0.03] lg:grid-cols-[9rem_1.3fr_1fr_1fr_8rem_10rem] lg:gap-4"
           :class="[row.month === focusedMonth ? 'bg-brand-50 dark:bg-brand-500/[0.07]' : '', row.isCurrent && row.month !== focusedMonth ? 'bg-blue-50/60 dark:bg-blue-500/[0.05]' : '', !row.invoice ? 'opacity-60' : '']"
           @click="openStatement(row)"
           @keydown.enter="openStatement(row)"
@@ -137,7 +137,18 @@
           <span class="col-start-2 text-right text-sm font-semibold tabular-nums lg:col-start-auto" :class="row.remaining > 0.005 ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-500'">
             <span class="text-xs font-normal text-gray-400 lg:hidden">falta </span>{{ row.remaining > 0.005 ? mask(row.remaining) : '—' }}
           </span>
-          <span class="col-span-2 flex justify-end lg:col-span-1">
+          <span class="col-span-2 flex justify-end gap-1.5 lg:col-span-1">
+            <button v-role="'finance'"
+              v-if="row.canChangeClosing"
+              type="button"
+              class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors hover:bg-gray-50 dark:hover:bg-white/[0.04]"
+              :class="row.invoice?.closing_date ? 'border-amber-400 text-amber-600 dark:border-amber-400/60 dark:text-amber-300' : 'border-gray-300 text-gray-500 hover:text-gray-800 dark:border-white/[0.12] dark:text-gray-400 dark:hover:text-gray-100'"
+              :aria-label="`Fechamento da fatura de ${monthName(row.month)}`"
+              :title="row.invoice?.closing_date ? 'Fechamento alterado nesta fatura' : 'Fechar agora ou mudar o fechamento desta fatura'"
+              @click.stop="openClosing(row)"
+            >
+              <VIcon name="fa-calendar-day" class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
             <button v-role="'finance'"
               v-if="row.action"
               type="button"
@@ -177,6 +188,12 @@
       @close="parcelar.show = false"
       @save="onChanged"
     />
+    <InvoiceClosingModal
+      :show="closing.show"
+      :invoice="closing.invoice"
+      @close="closing.show = false"
+      @save="onChanged"
+    />
     <CardTransactionModal
       :is-open="showExpenseModal"
       initial-type="expense"
@@ -203,6 +220,7 @@ import EmptyState from '@/components/ui/EmptyState.vue';
 import RegisterInvoicePaymentModal from '@/components/financial/RegisterInvoicePaymentModal.vue';
 import ParcelarFaturaModal from '@/components/financial/ParcelarFaturaModal.vue';
 import CardTransactionModal from '@/components/financial/CardTransactionModal.vue';
+import InvoiceClosingModal from '@/components/financial/InvoiceClosingModal.vue';
 import { supabase } from '@/lib/supabase';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
@@ -217,6 +235,8 @@ interface InvoiceRow {
   year: number;
   status: 'open' | 'closed' | 'paid';
   due_date: string | null;
+  // Exceção de fechamento só desta fatura (último dia de compras).
+  closing_date: string | null;
   total_amount: number;
 }
 
@@ -256,7 +276,7 @@ const load = async () => {
   try {
     const [cardRes, invoicesRes] = await Promise.all([
       supabase.from('credit_cards').select('*').eq('id', cardId).eq('workspace_id', currentWorkspace.value.id).maybeSingle(),
-      supabase.from('invoices').select('id, month, year, status, due_date, total_amount').eq('credit_card_id', cardId).eq('workspace_id', currentWorkspace.value.id),
+      supabase.from('invoices').select('id, month, year, status, due_date, closing_date, total_amount').eq('credit_card_id', cardId).eq('workspace_id', currentWorkspace.value.id),
     ]);
     if (cardRes.error) throw cardRes.error;
     if (invoicesRes.error) throw invoicesRes.error;
@@ -324,6 +344,8 @@ const closingKeyOf = (inv: InvoiceRow) => {
   if (!c) return null;
   // Benefício: a fatura é o mês do calendário — "fecha" no último dia dele.
   if (c.card_type === 'benefit') return toDayKey(new Date(inv.year, inv.month, 0, 12));
+  // Exceção só desta fatura (Fechar agora / data escolhida).
+  if (inv.closing_date) return inv.closing_date.slice(0, 10);
   const due = inv.due_date ? inv.due_date.slice(0, 10) : `${inv.year}-${pad2(inv.month)}-${pad2(c.due_day || 1)}`;
   if (c.is_closing_date_dynamic && c.closing_days_buffer) {
     const d = new Date(`${due}T12:00:00`);
@@ -353,6 +375,7 @@ const currentInvoiceHint = computed(() => {
   if (closing) {
     const days = daysUntil(closing);
     parts.push(days > 1 ? `fecha em ${days} dias (${dayMonth(closing)})` : days === 1 ? 'fecha amanhã' : days === 0 ? 'fecha hoje' : `fechou ${dayMonth(closing)}`);
+    if (inv.closing_date) parts.push('fechamento alterado');
   }
   if (inv.due_date && !isBenefit.value) parts.push(`vence ${dayMonth(inv.due_date)}`);
   return parts.join(' · ');
@@ -397,6 +420,7 @@ interface MonthRow {
   urgent: boolean;
   isCurrent: boolean;
   action: '' | 'Pagar' | 'Adiantar';
+  canChangeClosing: boolean;
 }
 
 const rows = computed<MonthRow[]>(() => {
@@ -405,7 +429,7 @@ const rows = computed<MonthRow[]>(() => {
   for (let month = 12; month >= 1; month--) {
     const inv = byMonth.get(month) || null;
     if (!inv || (valueOf(inv) <= 0.005 && refundedOf(inv) <= 0.005)) {
-      list.push({ month, invoice: null, value: 0, remaining: 0, paidText: '', dueText: '', statusText: 'Sem gastos', dotColor: '#71717a', urgent: false, isCurrent: false, action: '' });
+      list.push({ month, invoice: null, value: 0, remaining: 0, paidText: '', dueText: '', statusText: 'Sem gastos', dotColor: '#71717a', urgent: false, isCurrent: false, action: '', canChangeClosing: false });
       continue;
     }
     const remaining = remainingOf(inv);
@@ -421,6 +445,7 @@ const rows = computed<MonthRow[]>(() => {
     } else if (inv.status === 'closed') {
       urgent = days !== null && days <= 3;
       statusText = days === null ? 'Fechada' : days < 0 ? `Fechada · venceu há ${-days} ${-days === 1 ? 'dia' : 'dias'}` : days === 0 ? 'Fechada · vence hoje' : days === 1 ? 'Fechada · vence amanhã' : 'Fechada';
+      if (inv.closing_date) statusText += ` · fechou ${dayMonth(inv.closing_date)} (alterado)`;
       dotColor = '#f59e0b';
     } else if (inv.status === 'open') {
       const closing = closingKeyOf(inv);
@@ -428,6 +453,7 @@ const rows = computed<MonthRow[]>(() => {
       statusText = isCurrent
         ? (closeDays !== null && closeDays >= 0 ? `Aberta · fecha em ${closeDays} ${closeDays === 1 ? 'dia' : 'dias'}` : 'Aberta')
         : 'Futura · parcelas';
+      if (inv.closing_date) statusText += ` · compras até ${dayMonth(inv.closing_date)} (alterado)`;
       dotColor = isCurrent ? BAR_COLOR : '#71717a';
     }
     const parts = [];
@@ -445,6 +471,7 @@ const rows = computed<MonthRow[]>(() => {
       urgent,
       isCurrent,
       action: remaining > 0.005 && !isBenefit.value ? (inv.status === 'closed' ? 'Pagar' : 'Adiantar') : '',
+      canChangeClosing: !isBenefit.value && inv.status !== 'paid',
     });
   }
   return list;
@@ -497,6 +524,12 @@ const openStatement = (row: MonthRow) => {
 const payment = ref<{ show: boolean; invoice: InvoiceRow | null }>({ show: false, invoice: null });
 const parcelar = ref<{ show: boolean; invoice: InvoiceRow | null }>({ show: false, invoice: null });
 const showExpenseModal = ref(false);
+const closing = ref<{ show: boolean; invoice: InvoiceRow | null }>({ show: false, invoice: null });
+
+const openClosing = (row: MonthRow) => {
+  if (!row.invoice) return;
+  closing.value = { show: true, invoice: row.invoice };
+};
 
 const openPayment = (row: MonthRow) => {
   if (!row.invoice) return;
@@ -509,6 +542,7 @@ const openParcelar = () => {
 const onChanged = () => {
   payment.value.show = false;
   parcelar.value.show = false;
+  closing.value.show = false;
   load();
 };
 const onExpenseSaved = () => {

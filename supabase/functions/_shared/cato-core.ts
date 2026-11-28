@@ -511,7 +511,7 @@ export function buildToolDefinitions() {
       type: 'function',
       function: {
         name: 'get_credit_card_invoices',
-        description: 'Lista faturas (passadas e futuras) de um cartão de crédito, com total, status, vencimento e quanto já foi pago/estornado de cada uma.',
+        description: 'Lista faturas (passadas e futuras) de um cartão de crédito, com total, status, vencimento, último dia de compras (last_purchase_day; closing_changed=true quando o fechamento daquela fatura foi alterado à mão) e quanto já foi pago/estornado de cada uma.',
         parameters: {
           type: 'object',
           properties: {
@@ -529,7 +529,7 @@ export function buildToolDefinitions() {
       type: 'function',
       function: {
         name: 'propose_create_transaction',
-        description: 'Propõe criar uma despesa ou receita simples, à vista (não transfere entre contas). Para compra parcelada (comprovante mostra "Parcela 1 de N"), use propose_create_installment_purchase em vez desta. Retorna um resumo pro usuário confirmar antes de gravar.',
+        description: 'Propõe criar uma despesa ou receita simples, à vista (não transfere entre contas — pra isso use propose_create_transfer; pagamento de fatura de cartão é propose_pay_invoice). Para compra parcelada (comprovante mostra "Parcela 1 de N"), use propose_create_installment_purchase em vez desta. Retorna um resumo pro usuário confirmar antes de gravar.',
         parameters: {
           type: 'object',
           properties: {
@@ -549,6 +549,80 @@ export function buildToolDefinitions() {
           required: ['type', 'amount', 'merchant_name']
         }
       }
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'propose_create_transfer',
+        description: 'Propõe uma transferência entre duas contas bancárias do espaço (ex.: guardar na caixinha, resgatar, mandar de um banco pro outro) — grava as duas pernas ligadas (sai da origem, entra no destino). Não serve pra cartão: pagar fatura é propose_pay_invoice. Pode repetir (recurrence). Retorna um resumo pro usuário confirmar antes de gravar.',
+        parameters: {
+          type: 'object',
+          properties: {
+            origin_account_name: { type: 'string', description: 'Conta de onde SAI o dinheiro — nome exato (ou parte) como no get_workspace_overview.' },
+            destination_account_name: { type: 'string', description: 'Conta que RECEBE o dinheiro — diferente da origem.' },
+            amount: { type: 'number', description: 'Valor, sempre positivo.' },
+            date: { type: 'string', description: 'Data da transferência YYYY-MM-DD, ou YYYY-MM-DDTHH:MM:SS (horário de Brasília) se souber a hora — a hora vira a Data de lançamento das duas pernas. Padrão: hoje.' },
+            description: { type: 'string', description: 'Descrição. Padrão: "Transferência <origem> para <destino>".' },
+            notes: { type: 'string', description: 'Observações.' },
+            done: { type: 'boolean', description: 'Já efetivada? Padrão true. false = as duas pernas ficam pendentes (agendada).' },
+            launch_datetime: { type: 'string', description: 'Data de lançamento (YYYY-MM-DDTHH:MM:SS, Brasília) quando for diferente da data da transferência — o campo "Hora do lançamento" da tela.' },
+            tag_names: { type: 'array', items: { type: 'string' }, description: 'Tags existentes (nome exato); vão pras duas pernas.' },
+            recurrence: {
+              type: 'object',
+              description: 'Só se a transferência se repete. kind "fixed" = todo mês sem fim (ex.: guardar R$ 500 todo dia 5); "installment" = N vezes (total_count 2-120), com period e interval_days quando period="custom".',
+              properties: {
+                kind: { type: 'string', enum: ['fixed', 'installment'] },
+                total_count: { type: 'integer', description: 'Quantas vezes (2-120), só pra installment.' },
+                period: { type: 'string', enum: ['monthly', 'daily', 'weekly', 'quarterly', 'yearly', 'custom'], description: 'Só pra installment. Padrão monthly.' },
+                interval_days: { type: 'integer', description: 'De quantos em quantos dias, só com period="custom".' },
+              },
+              required: ['kind'],
+            },
+          },
+          required: ['origin_account_name', 'destination_account_name', 'amount'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'propose_set_invoice_closing',
+        description: 'Propõe mudar o fechamento de UMA fatura de cartão sem mexer no padrão do cartão: "close_now" fecha agora (compras de hoje ainda entram, de amanhã em diante vão pra próxima), "set_date" define o último dia de compras daquela fatura, "reset" volta ao padrão do cartão (reabre se ainda não chegou o fechamento). Lançamentos avulsos que ficarem do outro lado da nova data mudam de fatura junto (parcelas, pagamentos e lançamentos postos à mão numa fatura ficam). O resumo mostra o que muda. Retorna um resumo pro usuário confirmar antes de gravar.',
+        parameters: {
+          type: 'object',
+          properties: {
+            card_name: { type: 'string', description: 'Nome (ou parte) do cartão.' },
+            action: { type: 'string', enum: ['close_now', 'set_date', 'reset'] },
+            closing_date: { type: 'string', description: 'Só com action="set_date": último dia de compras da fatura (YYYY-MM-DD).' },
+            invoice_month: { type: 'integer', description: 'Mês (1-12) da fatura (mês do vencimento). Padrão: a fatura aberta mais antiga (a atual).' },
+            invoice_year: { type: 'integer', description: 'Ano da invoice_month.' },
+          },
+          required: ['card_name', 'action'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'propose_pay_invoice',
+        description: 'Propõe pagar (ou adiantar) a fatura de um cartão a partir de uma conta: sai da conta ("Pagamento Cartão") e abate a fatura; quitando, a fatura vira paga. Retorna um resumo pro usuário confirmar antes de gravar.',
+        parameters: {
+          type: 'object',
+          properties: {
+            card_name: { type: 'string', description: 'Nome (ou parte) do cartão.' },
+            invoice_month: { type: 'integer', description: 'Mês (1-12) da fatura (mês do vencimento). Padrão: a fatura não paga mais antiga com valor (fechada primeiro, senão a aberta).' },
+            invoice_year: { type: 'integer', description: 'Ano da invoice_month.' },
+            account_name: { type: 'string', description: 'Conta de onde sai o pagamento. Padrão: a conta de pagamento do cartão.' },
+            amount: { type: 'number', description: 'Valor pago. Padrão: o que falta pagar da fatura.' },
+            date: { type: 'string', description: 'Data do pagamento YYYY-MM-DD. Padrão: hoje.' },
+            fees: { type: 'number', description: 'Encargos (juros/multa) pagos junto, se houver.' },
+            notes: { type: 'string' },
+            roll_remainder: { type: 'boolean', description: 'Pagamento parcial de fatura FECHADA: true joga o que faltou pra próxima fatura ("Saldo Rolado") e esta fica paga.' },
+            set_default_account: { type: 'boolean', description: 'true = esta conta vira a conta padrão de pagamento do cartão.' },
+          },
+          required: ['card_name'],
+        },
+      },
     },
     {
       type: 'function',
@@ -1180,6 +1254,60 @@ async function resolveCategoryAndTags(supabase: any, workspaceId: string, args: 
   return { category_id, categoryLabel, tag_ids, tagLabels };
 }
 
+// Hoje no fuso de Brasília (YYYY-MM-DD).
+export const brasiliaToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
+const brl = (value: number) => `R$ ${Number(value).toFixed(2)}`;
+const dayLabel = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—');
+
+// Valida o bloco "recurrence" de propose_create_transfer (mesmas regras do
+// create_recurrence). null = sem repetição.
+export function normalizeTransferRecurrence(raw: any): { error: string } | { value: { kind: 'fixed' | 'installment'; total_count: number | null; period: string; interval_days: number | null } | null } {
+  if (!raw || typeof raw !== 'object' || !raw.kind) return { value: null };
+  if (raw.kind !== 'fixed' && raw.kind !== 'installment') return { error: 'Repetição inválida: use kind "fixed" ou "installment".' };
+  if (raw.kind === 'fixed') return { value: { kind: 'fixed', total_count: null, period: 'monthly', interval_days: null } };
+  const total = Number(raw.total_count);
+  if (!Number.isInteger(total) || total < 2 || total > 120) return { error: 'Quantidade de repetições deve ser entre 2 e 120.' };
+  const period = raw.period || 'monthly';
+  if (!['monthly', 'daily', 'weekly', 'quarterly', 'yearly', 'custom'].includes(period)) return { error: `Período inválido: ${period}.` };
+  const interval = period === 'custom' ? Number(raw.interval_days) : null;
+  if (period === 'custom' && (!Number.isInteger(interval) || (interval as number) < 1)) return { error: 'Informe de quantos em quantos dias repetir (interval_days).' };
+  return { value: { kind: 'installment', total_count: total, period, interval_days: interval } };
+}
+
+// Cartão (pelo nome) + fatura: mês/ano explícitos, ou a padrão de cada uso —
+// 'closing' = aberta mais antiga (a atual); 'payment' = não paga mais antiga
+// com valor (fechada primeiro, senão aberta).
+async function resolveCardInvoice(supabase: any, workspaceId: string, args: any, mode: 'closing' | 'payment'): Promise<
+  { error: string; candidate_cards?: string[] } | { card: any; invoice: any }
+> {
+  const target = await resolveAccountOrCard(supabase, workspaceId, { credit_card_name: args.card_name });
+  if ('error' in target) return target;
+  const { data: card } = await supabase.from('credit_cards')
+    .select('id, name, card_type, default_payment_account_id').eq('id', target.credit_card_id).eq('workspace_id', workspaceId).maybeSingle();
+  if (!card) return { error: 'Cartão não encontrado.' };
+  if (card.card_type === 'benefit') return { error: `${card.name} é cartão de benefício: não tem fechamento nem fatura a pagar.` };
+
+  const columns = 'id, month, year, status, total_amount, due_date, closing_date';
+  if (args.invoice_month || args.invoice_year) {
+    if (!args.invoice_month || !args.invoice_year) return { error: 'Informe invoice_month e invoice_year juntos.' };
+    const { data: invoice } = await supabase.from('invoices').select(columns)
+      .eq('credit_card_id', card.id).eq('workspace_id', workspaceId).eq('month', args.invoice_month).eq('year', args.invoice_year).maybeSingle();
+    if (!invoice) return { error: `A fatura ${periodLabel(args.invoice_month, args.invoice_year)} do ${card.name} ainda não existe.` };
+    return { card, invoice };
+  }
+
+  const { data: invoices } = await supabase.from('invoices').select(columns)
+    .eq('credit_card_id', card.id).eq('workspace_id', workspaceId).neq('status', 'paid')
+    .order('year', { ascending: true }).order('month', { ascending: true });
+  const list = invoices || [];
+  const invoice = mode === 'closing'
+    ? list.find((i: any) => i.status === 'open')
+    : list.find((i: any) => i.status === 'closed' && Number(i.total_amount) > 0.005) ?? list.find((i: any) => Number(i.total_amount) > 0.005);
+  if (!invoice) return { error: mode === 'closing' ? `O ${card.name} não tem fatura aberta.` : `O ${card.name} não tem fatura com valor a pagar.` };
+  return { card, invoice };
+}
+
 // ─── Fatura do cartão: mostrar/deixar confirmar antes de lançar ────────────
 // Perto da borda do fechamento (sobretudo em cartão de fechamento dinâmico:
 // due_day - closing_days_buffer), decidir a fatura só pela data pode errar —
@@ -1438,7 +1566,7 @@ export function buildToolExecutors(
 
       const { data: invoices, error } = await supabase
         .from('invoices')
-        .select('id, credit_card_id, month, year, status, total_amount, due_date')
+        .select('id, credit_card_id, month, year, status, total_amount, due_date, closing_date')
         .in('credit_card_id', cardIds)
         .order('year', { ascending: false })
         .order('month', { ascending: false })
@@ -1478,14 +1606,22 @@ export function buildToolExecutors(
         }
       }
 
+      // Último dia de compras efetivo (exceção da fatura ou regra do cartão).
+      const lastDays = await Promise.all(filtered.map(async (inv: any) => {
+        const { data } = await supabase.rpc('compute_invoice_last_day', { p_card_id: inv.credit_card_id, p_month: inv.month, p_year: inv.year });
+        return data ?? null;
+      }));
+
       return {
-        invoices: filtered.map((inv: any) => ({
+        invoices: filtered.map((inv: any, index: number) => ({
           card_name: nameById[inv.credit_card_id],
           month: inv.month,
           year: inv.year,
           status: inv.status,
           total_amount: inv.total_amount,
           due_date: inv.due_date,
+          last_purchase_day: lastDays[index],
+          closing_changed: !!inv.closing_date,
           paid: breakdown[inv.id]?.paid || 0,
           refunded: breakdown[inv.id]?.refunded || 0,
         }))
@@ -1545,6 +1681,158 @@ export function buildToolExecutors(
     // "amount" é o valor de CADA parcela por padrão (o que aparece na fatura/
     // comprovante, ex: "R$ 108,49 — Parcela 1 de 3"); value_mode:'total'
     // inverte pra "amount" ser o valor total, dividido em total_count.
+    propose_create_transfer: async (args: any) => {
+      const amount = Number(args.amount);
+      if (!Number.isFinite(amount) || amount <= 0) return { error: 'Valor precisa ser maior que zero.' };
+      if (!args.origin_account_name || !args.destination_account_name) return { error: 'Preciso da conta de origem e da de destino.' };
+
+      const origin = await resolveAccountOrCard(supabase, workspaceId, { account_name: args.origin_account_name });
+      if ('error' in origin) return origin;
+      const destination = await resolveAccountOrCard(supabase, workspaceId, { account_name: args.destination_account_name });
+      if ('error' in destination) return destination;
+      if (origin.account_id === destination.account_id) return { error: 'Origem e destino precisam ser contas diferentes.' };
+
+      const recurrence = normalizeTransferRecurrence(args.recurrence);
+      if ('error' in recurrence) return recurrence;
+
+      const { tag_ids, tagLabels } = await resolveCategoryAndTags(supabase, workspaceId, { type: 'expense', tag_names: args.tag_names });
+      const rawDate = String(args.date || brasiliaToday());
+      const date = rawDate.slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Data inválida: use YYYY-MM-DD.' };
+      const launchedAt = purchaseTimestamps(args.launch_datetime || rawDate).createdAt;
+      const done = args.done !== false;
+      const description = String(args.description || '').trim() || `Transferência ${origin.sourceLabel} para ${destination.sourceLabel}`;
+      const repeatLabel = !recurrence.value ? '' : recurrence.value.kind === 'fixed'
+        ? 'todo mês, sem data pra acabar'
+        : `${recurrence.value.total_count}x (${recurrence.value.period === 'custom' ? `a cada ${recurrence.value.interval_days} dias` : recurrence.value.period})`;
+
+      const summary = `Transferir ${brl(amount)} de ${origin.sourceLabel} para ${destination.sourceLabel} em ${formatDateTimeBR(launchedAt ? rawDate : date)}`
+        + `${done ? '' : ' (pendente)'}${repeatLabel ? `, repetindo ${repeatLabel}` : ''}${tagLabels.length ? `, tags: ${tagLabels.join(', ')}` : ''}: "${description}".`;
+
+      return {
+        requires_confirmation: true,
+        action: 'create_transfer',
+        summary,
+        payload: {
+          origin_account_id: origin.account_id, destination_account_id: destination.account_id,
+          amount: Math.round(amount * 100) / 100, date, launched_at: launchedAt, description,
+          notes: args.notes || null, done, tag_ids, recurrence: recurrence.value,
+        },
+        card: {
+          title: 'Nova transferência',
+          items: [
+            { label: 'De', value: origin.sourceLabel },
+            { label: 'Para', value: destination.sourceLabel },
+            { label: 'Valor', value: brl(amount) },
+            { label: 'Data', value: formatDateTimeBR(launchedAt ? rawDate : date) },
+            { label: 'Situação', value: done ? 'Efetivada' : 'Pendente' },
+            { label: 'Descrição', value: description },
+            ...(repeatLabel ? [{ label: 'Repete', value: repeatLabel }] : []),
+            ...(tagLabels.length ? [{ label: 'Tags', value: tagLabels.join(', ') }] : []),
+            ...(args.notes ? [{ label: 'Observações', value: String(args.notes) }] : []),
+          ],
+        },
+      };
+    },
+
+    propose_set_invoice_closing: async (args: any) => {
+      if (!['close_now', 'set_date', 'reset'].includes(args.action)) return { error: 'action deve ser close_now, set_date ou reset.' };
+      if (args.action === 'set_date' && !/^\d{4}-\d{2}-\d{2}$/.test(String(args.closing_date || ''))) return { error: 'Informe closing_date (YYYY-MM-DD) pra set_date.' };
+
+      const resolved = await resolveCardInvoice(supabase, workspaceId, args, 'closing');
+      if ('error' in resolved) return resolved;
+      const { card, invoice } = resolved;
+      if (invoice.status === 'paid') return { error: 'Fatura paga não muda de fechamento.' };
+      if (args.action === 'reset' && !invoice.closing_date) return { error: `A fatura ${periodLabel(invoice.month, invoice.year)} do ${card.name} já segue o padrão do cartão.` };
+
+      const closingDate = args.action === 'close_now' ? brasiliaToday() : args.action === 'set_date' ? String(args.closing_date) : null;
+      const { data: preview, error } = await supabase.rpc('set_invoice_closing', {
+        p_invoice_id: invoice.id, p_closing_date: closingDate, p_move_transactions: true, p_dry_run: true,
+      });
+      if (error) return { error: error.message };
+
+      const label = periodLabel(invoice.month, invoice.year);
+      const what = args.action === 'reset'
+        ? `Voltar a fatura ${label} do ${card.name} ao padrão do cartão (compras até ${dayLabel(preview.default_last_day)})`
+        : args.action === 'close_now'
+          ? `Fechar agora a fatura ${label} do ${card.name} (compras até hoje, ${dayLabel(closingDate)})`
+          : `Mudar o fechamento da fatura ${label} do ${card.name}: compras até ${dayLabel(closingDate)} (padrão: ${dayLabel(preview.default_last_day)})`;
+      const moved = Number(preview.moved_count) || 0;
+      const movedText = moved
+        ? ` ${moved} lançamento${moved === 1 ? '' : 's'} muda${moved === 1 ? '' : 'm'} de fatura: ${preview.moved.slice(0, 5).map((m: any) => `${dayLabel(m.date)} ${m.merchant_name} ${brl(m.amount)} (${m.from} → ${m.to})`).join('; ')}${moved > 5 ? '…' : ''}.`
+        : ' Nenhum lançamento muda de fatura.';
+      const summary = `${what}. A fatura fica ${preview.status === 'closed' ? 'fechada' : 'aberta'}.${movedText}`;
+
+      return {
+        requires_confirmation: true,
+        action: 'set_invoice_closing',
+        summary,
+        payload: { invoice_id: invoice.id, card_id: card.id, closing_date: closingDate },
+        card: {
+          title: 'Fechamento da fatura',
+          items: [
+            { label: 'Cartão', value: card.name },
+            { label: 'Fatura', value: label },
+            { label: 'Compras até', value: dayLabel(preview.last_day) },
+            { label: 'Situação', value: preview.status === 'closed' ? 'Fechada' : 'Aberta' },
+            { label: 'Mudam de fatura', value: moved ? `${moved} (${brl(Math.abs(Number(preview.moved_out_amount) || 0) + Math.abs(Number(preview.moved_in_amount) || 0))})` : 'nenhum' },
+          ],
+        },
+      };
+    },
+
+    propose_pay_invoice: async (args: any) => {
+      const resolved = await resolveCardInvoice(supabase, workspaceId, args, 'payment');
+      if ('error' in resolved) return resolved;
+      const { card, invoice } = resolved;
+      if (invoice.status === 'paid') return { error: 'Fatura já está paga.' };
+
+      let accountId = card.default_payment_account_id as string | null;
+      let accountLabel = '';
+      if (args.account_name) {
+        const account = await resolveAccountOrCard(supabase, workspaceId, { account_name: args.account_name });
+        if ('error' in account) return account;
+        accountId = account.account_id;
+        accountLabel = account.sourceLabel;
+      } else if (accountId) {
+        const { data: acc } = await supabase.from('accounts').select('name').eq('id', accountId).eq('workspace_id', workspaceId).maybeSingle();
+        accountLabel = acc?.name || '';
+      }
+      if (!accountId) return { error: `O ${card.name} não tem conta de pagamento padrão: informe account_name.` };
+
+      const total = Math.round(Number(invoice.total_amount) * 100) / 100;
+      const amount = args.amount !== undefined && args.amount !== null ? Math.round(Number(args.amount) * 100) / 100 : total;
+      if (!Number.isFinite(amount) || amount <= 0) return { error: 'Valor precisa ser maior que zero.' };
+      const date = String(args.date || brasiliaToday()).slice(0, 10);
+      const remaining = Math.round((total - amount) * 100) / 100;
+      const roll = !!args.roll_remainder && invoice.status === 'closed' && remaining > 0.005;
+      const label = periodLabel(invoice.month, invoice.year);
+      const result = remaining <= 0.005 ? 'a fatura fica paga' : roll ? `os ${brl(remaining)} que faltam vão pra próxima fatura e esta fica paga` : `ainda faltam ${brl(remaining)}`;
+      const verb = invoice.status === 'open' ? 'Adiantar' : 'Pagar';
+      const summary = `${verb} ${brl(amount)} da fatura ${label} do ${card.name} (vence ${dayLabel(invoice.due_date)}, total ${brl(total)}) saindo da ${accountLabel || 'conta'} em ${dayLabel(date)}${args.fees ? `, com ${brl(args.fees)} de encargos` : ''}: ${result}.`;
+
+      return {
+        requires_confirmation: true,
+        action: 'pay_invoice',
+        summary,
+        payload: {
+          invoice_id: invoice.id, card_id: card.id, account_id: accountId, amount, date,
+          fees: Number(args.fees) || 0, notes: args.notes || null, roll_remainder: roll, set_default_account: !!args.set_default_account,
+        },
+        card: {
+          title: `${verb} fatura`,
+          items: [
+            { label: 'Cartão', value: card.name },
+            { label: 'Fatura', value: `${label} · vence ${dayLabel(invoice.due_date)}` },
+            { label: 'Valor', value: brl(amount), color: 'negative' },
+            { label: 'Conta', value: accountLabel || '—' },
+            { label: 'Data', value: dayLabel(date) },
+            { label: 'Depois', value: result },
+          ],
+        },
+      };
+    },
+
     propose_create_installment_purchase: async (args: any) => {
       if (!args.amount || args.amount <= 0) return { error: 'Valor precisa ser maior que zero.' };
       if (!args.total_count || args.total_count < 2 || args.total_count > 120) return { error: 'Quantidade de parcelas precisa ser entre 2 e 120.' };
@@ -2178,6 +2466,106 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
     // pro chamador — pulado quando quem chama é service_role, como aqui — e
     // não confere se account_id/credit_card_id são deste workspace. Mesma
     // proteção do create_transaction acima: checar posse antes de invocar.
+    // Transferência entre contas: create_transfer (2 pernas + transfers) ou,
+    // repetindo, create_recurrence com type='transfer' (mesmas RPCs da tela).
+    // Service role pula is_workspace_member nas RPCs: conferir posse aqui.
+    create_transfer: async (payload: any) => {
+      const { data: accs } = await supabase.from('accounts').select('id')
+        .eq('workspace_id', workspaceId).in('id', [payload.origin_account_id, payload.destination_account_id]);
+      if ((accs || []).length !== 2) throw new Error('Conta não encontrada.');
+
+      let originTxId: string | null = null;
+      let recurrenceId: string | null = null;
+      if (payload.recurrence) {
+        const { data, error } = await supabase.rpc('create_recurrence', {
+          p: {
+            workspace_id: workspaceId,
+            kind: payload.recurrence.kind,
+            origin,
+            type: 'transfer',
+            account_id: payload.origin_account_id,
+            destination_account_id: payload.destination_account_id,
+            merchant_name: payload.description,
+            notes: payload.notes,
+            tag_ids: payload.tag_ids || [],
+            amount: payload.amount,
+            first_date: payload.date,
+            total_count: payload.recurrence.total_count,
+            period: payload.recurrence.period,
+            interval_days: payload.recurrence.interval_days,
+            done: payload.done,
+          },
+        });
+        if (error) throw new Error(error.message);
+        originTxId = data?.transaction_ids?.[0] ?? null;
+        recurrenceId = data?.recurrence_id ?? null;
+      } else {
+        const { data: transferId, error } = await supabase.rpc('create_transfer', {
+          p_workspace_id: workspaceId,
+          p_origin_account_id: payload.origin_account_id,
+          p_destination_account_id: payload.destination_account_id,
+          p_amount: payload.amount,
+          p_date: payload.date,
+          p_description: payload.description,
+          p_notes: payload.notes,
+          p_done: payload.done,
+        });
+        if (error) throw new Error(error.message);
+        const { data: legs } = await supabase.from('transfers').select('origin_transaction_id').eq('id', transferId).single();
+        originTxId = legs?.origin_transaction_id ?? null;
+        if (originTxId && payload.tag_ids?.length) {
+          // A trigger sync_transfer_leg_tags espelha na perna de destino.
+          const { error: tagError } = await supabase.from('transaction_tags')
+            .insert(payload.tag_ids.map((tag_id: string) => ({ transaction_id: originTxId, tag_id })));
+          if (tagError) throw new Error(tagError.message);
+        }
+      }
+
+      // Quem gravou e a Data de lançamento nas duas pernas da 1ª ocorrência.
+      if (originTxId) {
+        const { data: legLink } = await supabase.from('transfers').select('origin_transaction_id, destination_transaction_id')
+          .eq('origin_transaction_id', originTxId).maybeSingle();
+        const legIds = [originTxId, legLink?.destination_transaction_id].filter(Boolean);
+        const { error: legError } = await supabase.from('transactions')
+          .update({ source: origin, created_by: userId, ...(payload.launched_at ? { created_at: payload.launched_at } : {}) })
+          .in('id', legIds).eq('workspace_id', workspaceId);
+        if (legError) throw new Error(legError.message);
+      }
+
+      const link = recurrenceId
+        ? `https://domus.fwahl.me/transactions/series/${recurrenceId}`
+        : `https://domus.fwahl.me/transactions/transfer/${originTxId}`;
+      return `Transferência de R$ ${Number(payload.amount).toFixed(2)} criada com sucesso. ${link}`;
+    },
+
+    set_invoice_closing: async (payload: any) => {
+      const { data: inv } = await supabase.from('invoices').select('id, credit_card_id').eq('id', payload.invoice_id).eq('workspace_id', workspaceId).maybeSingle();
+      if (!inv) throw new Error('Fatura não encontrada.');
+      const { data, error } = await supabase.rpc('set_invoice_closing', {
+        p_invoice_id: payload.invoice_id, p_closing_date: payload.closing_date, p_move_transactions: true, p_dry_run: false,
+      });
+      if (error) throw new Error(error.message);
+      const moved = Number(data?.moved_count) || 0;
+      return `Fechamento da fatura ${periodLabel(data.month, data.year)} ${payload.closing_date ? `alterado: compras até ${dayLabel(data.last_day)}` : 'voltou ao padrão do cartão'}; fatura ${data.status === 'closed' ? 'fechada' : 'aberta'}`
+        + `${moved ? `, ${moved} lançamento${moved === 1 ? '' : 's'} mudou${moved === 1 ? '' : 'aram'} de fatura` : ''}. https://domus.fwahl.me/credit-cards/${inv.credit_card_id}/invoices`;
+    },
+
+    pay_invoice: async (payload: any) => {
+      const { data: inv } = await supabase.from('invoices').select('id, credit_card_id').eq('id', payload.invoice_id).eq('workspace_id', workspaceId).maybeSingle();
+      if (!inv) throw new Error('Fatura não encontrada.');
+      const { data: acc } = await supabase.from('accounts').select('id').eq('id', payload.account_id).eq('workspace_id', workspaceId).maybeSingle();
+      if (!acc) throw new Error('Conta não encontrada.');
+      const { data, error } = await supabase.rpc('pay_invoice', {
+        p: {
+          invoice_id: payload.invoice_id, account_id: payload.account_id, amount: payload.amount, date: payload.date,
+          fees: payload.fees, notes: payload.notes, roll_remainder: payload.roll_remainder,
+          set_default_account: payload.set_default_account, origin, created_by: userId,
+        },
+      });
+      if (error) throw new Error(error.message);
+      return `Pagamento de R$ ${Number(data.paid).toFixed(2)} registrado; fatura ${data.status === 'paid' ? 'paga' : `com R$ ${Number(data.remaining).toFixed(2)} a pagar`}${Number(data.rolled) > 0 ? ` (R$ ${Number(data.rolled).toFixed(2)} rolados pra próxima)` : ''}. https://domus.fwahl.me/credit-cards/${inv.credit_card_id}/invoices`;
+    },
+
     create_installment_purchase: async (payload: any) => {
       if (payload.account_id) {
         const { data: acc } = await supabase.from('accounts').select('id').eq('id', payload.account_id).eq('workspace_id', workspaceId).maybeSingle();

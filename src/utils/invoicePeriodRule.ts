@@ -24,7 +24,32 @@ const addMonthsYmd = (y: number, m: number, d: number, n: number) => {
 
 const ymdKey = (p: { y: number; m: number; d: number }) => p.y * 10000 + p.m * 100 + p.d;
 
-export function invoicePeriodForDate(card: PeriodCard, isoDate: string): InvoicePeriod | null {
+// Exceções de fechamento por fatura (invoices.closing_date): chave
+// "AAAA-M" (mesma de invoiceKey) → último dia de compras (YYYY-MM-DD).
+export type ClosingOverrides = Record<string, string | null | undefined>;
+
+export const overrideKey = (year: number, month: number) => `${year}-${month}`;
+
+// Espelho de compute_invoice_period_for_card: período padrão do cartão +
+// fatura anterior adiada (compra até a nova data fica nela) ou esta fatura
+// antecipada (compra depois da nova data vai pra próxima).
+export function invoicePeriodForDate(card: PeriodCard, isoDate: string, overrides?: ClosingOverrides | null): InvoicePeriod | null {
+  const base = invoiceDefaultPeriodForDate(card, isoDate);
+  if (!base || !overrides || card.card_type === 'benefit') return base;
+  const day = isoDate.slice(0, 10);
+  const prev = addMonthsYmd(base.year, base.month, 1, -1);
+  const prevClosing = overrides[overrideKey(prev.y, prev.m)];
+  if (prevClosing && day <= prevClosing) return { month: prev.m, year: prev.y };
+  const ownClosing = overrides[overrideKey(base.year, base.month)];
+  if (ownClosing && day > ownClosing) {
+    const next = addMonthsYmd(base.year, base.month, 1, 1);
+    return { month: next.m, year: next.y };
+  }
+  return base;
+}
+
+// Período pela regra do cartão, sem exceções (compute_invoice_default_period).
+export function invoiceDefaultPeriodForDate(card: PeriodCard, isoDate: string): InvoicePeriod | null {
   const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return null;
 

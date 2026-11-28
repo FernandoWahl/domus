@@ -1340,7 +1340,8 @@ const fetchCards = async () => {
           status,
           month,
           year,
-          due_date
+          due_date,
+          closing_date
         )
       `)
       .eq('workspace_id', currentWorkspace.value.id)
@@ -1538,7 +1539,7 @@ interface CardRow {
   closing_day: number;
   closing_days_buffer?: number | null;
   is_closing_date_dynamic?: boolean | null;
-  invoices?: { total_amount?: number | null; due_date?: string | null; status?: string | null }[];
+  invoices?: { total_amount?: number | null; due_date?: string | null; closing_date?: string | null; status?: string | null }[];
 }
 
 const activeCards = computed(() => (filteredCards.value as CardRow[]).filter((c) => !c.archived));
@@ -1652,7 +1653,7 @@ const invoiceDates = (card: CardRow) => {
   const y = selectedMonth.value.getFullYear();
   const m = selectedMonth.value.getMonth() + 1;
   const rawDue = `${y}-${month}-${pad2(Math.min(card.due_day, new Date(y, m, 0).getDate()))}`;
-  const closing = dayMonth(closingDate(card, y, m, rawDue));
+  const closing = dayMonth(closingDate(card, y, m, rawDue, card.invoices?.[0]?.closing_date));
   return `${closing ? `fecha ${closing} · ` : ''}vence ${dueText}`;
 };
 

@@ -436,7 +436,7 @@ import TagMultiSelect from '@/components/common/TagMultiSelect.vue';
 import CreditCardPicker from '@/components/financial/CreditCardPicker.vue';
 import InvoicePicker from '@/components/financial/InvoicePicker.vue';
 import { closingDate, invoiceKey, monthLabel, periodLabel, type InvoicePickerOption } from '@/utils/invoicePicker';
-import { invoicePeriodForDate } from '@/utils/invoicePeriodRule';
+import { invoicePeriodForDate, type ClosingOverrides } from '@/utils/invoicePeriodRule';
 import CategoryPicker from '@/components/financial/CategoryPicker.vue';
 import CurrencyInput from '@/components/ui/CurrencyInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
@@ -658,7 +658,7 @@ const invoicePreview = computed(() => {
         if (!planned.length) return null;
         const items = planned.map((o) => ({
             label: o.total ? `${o.number}/${o.total}` : `${o.number}ª`,
-            period: short(invoicePeriodForDate(card, o.date)),
+            period: short(invoicePeriodForDate(card, o.date, closingOverrides.value)),
         }));
         if (recurrence.value.kind === 'fixed') {
             return `Começa na fatura ${items[0].period} e segue uma por fatura`;
@@ -685,7 +685,11 @@ const invoicePeriodKey = async (cardId: string, isoDate: string): Promise<string
     return invoiceKey(row.out_year, row.out_month);
 };
 
-type InvoiceRow = { id: string; month: number; year: number; status: string | null; total_amount: number | null; due_date: string | null };
+type InvoiceRow = { id: string; month: number; year: number; status: string | null; total_amount: number | null; due_date: string | null; closing_date: string | null };
+
+// Exceções de fechamento por fatura do cartão escolhido (invoices.closing_date),
+// pra prévia por data respeitar "fechar agora"/data alterada como o banco.
+const closingOverrides = ref<ClosingOverrides>({});
 
 const toOption = (month: number, year: number, inv: InvoiceRow | null | undefined, counts: Map<string, number>): InvoiceOption => {
     const card = creditCards.value.find(c => c.id === form.value.credit_card_id) as Parameters<typeof closingDate>[0];
@@ -698,7 +702,7 @@ const toOption = (month: number, year: number, inv: InvoiceRow | null | undefine
         status: inv?.status ?? null,
         total_amount: inv?.total_amount ?? null,
         due_date: due,
-        closing_date: closingDate(card, year, month, due),
+        closing_date: closingDate(card, year, month, due, inv?.closing_date),
         count: inv?.id ? counts.get(inv.id) ?? 0 : 0,
     };
 };
@@ -710,7 +714,7 @@ const ensureInvoiceOption = async (cardId: string, key: string) => {
     const [year, month] = key.split('-').map(Number);
     const { data: inv } = await supabase
         .from('invoices')
-        .select('id, month, year, status, total_amount, due_date')
+        .select('id, month, year, status, total_amount, due_date, closing_date')
         .eq('credit_card_id', cardId).eq('month', month).eq('year', year)
         .maybeSingle();
     let counts = new Map<string, number>();
@@ -730,14 +734,18 @@ const loadInvoiceOptions = async (cardId: string | null, preselectInvoiceId?: st
     selectedInvoiceKey.value = '';
     currentInvoiceKey.value = null;
     suggestedInvoiceKey.value = null;
+    closingOverrides.value = {};
     if (!cardId) return;
 
     const { data } = await supabase
         .from('invoices')
-        .select('id, month, year, status, total_amount, due_date')
+        .select('id, month, year, status, total_amount, due_date, closing_date')
         .eq('credit_card_id', cardId);
     const rows = (data || []) as InvoiceRow[];
     const existing = new Map(rows.map((inv) => [invoiceKey(inv.year, inv.month), inv]));
+    closingOverrides.value = Object.fromEntries(
+        rows.filter((inv) => inv.closing_date).map((inv) => [invoiceKey(inv.year, inv.month), inv.closing_date!.slice(0, 10)]),
+    );
 
     const today = new Date();
     const windowKeys: { month: number; year: number }[] = [];

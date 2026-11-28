@@ -686,6 +686,7 @@ const cardInvoice = ref<{
   total_amount: number;
   status: string;
   due_date: string | null;
+  closing_date: string | null;
 } | null>(null);
 
 const invoiceMonthNames = [
@@ -1234,7 +1235,7 @@ const cardClosingLabel = computed(() => {
     const last = new Date(year, month, 0).getDate();
     due = `${year}-${String(month).padStart(2, '0')}-${String(Math.min(card.due_day, last)).padStart(2, '0')}`;
   }
-  return dayMonth(closingDate(card, year, month, due));
+  return dayMonth(closingDate(card, year, month, due, inv?.closing_date));
 });
 
 // Benefício: creditado (receitas) e gasto (despesas) do mês exibido — as
@@ -1768,7 +1769,7 @@ const resolveCardInvoice = async () => {
   if (invoiceId) {
     const { data, error } = await supabase
       .from('invoices')
-      .select('id, month, year, total_amount, status, due_date')
+      .select('id, month, year, total_amount, status, due_date, closing_date')
       .eq('id', invoiceId)
       .eq('credit_card_id', effectiveCreditCardId.value)
       .eq('workspace_id', currentWorkspace.value.id)
@@ -1789,7 +1790,7 @@ const resolveCardInvoice = async () => {
   const year = Number(route.query.year) || fallback.year;
   const { data, error } = await supabase
     .from('invoices')
-    .select('id, month, year, total_amount, status, due_date')
+    .select('id, month, year, total_amount, status, due_date, closing_date')
     .eq('credit_card_id', effectiveCreditCardId.value)
     .eq('workspace_id', currentWorkspace.value.id)
     .eq('month', month)
