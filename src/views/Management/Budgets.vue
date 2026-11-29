@@ -245,19 +245,9 @@
             </div>
           </div>
 
-          <!-- Cartões inclusos -->
-          <div v-if="modal.form.type === 'expense'">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-              Cartões inclusos <span class="text-xs text-gray-400 font-normal">(por padrão só conta contas bancárias)</span>
-            </label>
-            <div v-if="creditCards.length > 0" class="space-y-1.5 max-h-32 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
-              <label v-for="card in creditCards" :key="card.id" class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <input type="checkbox" :value="card.id" v-model="modal.form.creditCardIds" />
-                {{ card.name }}<span v-if="formatCardDigits(card.last_4_digits)" class="text-xs text-gray-400"> •••• {{ formatCardDigits(card.last_4_digits) }}</span>
-              </label>
-            </div>
-            <p v-else class="text-xs text-gray-400">Nenhum cartão cadastrado.</p>
-          </div>
+          <p v-if="modal.form.type === 'expense'" class="text-xs text-gray-500 dark:text-gray-400">
+            Conta o gasto em qualquer conta ou cartão. Numa categoria principal, soma também as subcategorias que não têm orçamento próprio.
+          </p>
 
           <ColorSwatchPicker v-model="modal.form.color" optional />
 
@@ -373,7 +363,6 @@
 </template>
 
 <script setup lang="ts">
-import { formatCardDigits } from '@/utils/cardDigits';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
@@ -428,7 +417,6 @@ const budgetsStatus = ref<any[]>([]);
 const rawBudgets = ref<any[]>([]);
 const categories = ref<any[]>([]);
 const tags = ref<any[]>([]);
-const creditCards = ref<any[]>([]);
 
 const expenseBudgets = computed(() => budgetsStatus.value.filter(b => b.category_type !== 'income'));
 const incomeBudgets = computed(() => budgetsStatus.value.filter(b => b.category_type === 'income'));
@@ -523,7 +511,6 @@ function defaultForm(type: 'income' | 'expense') {
     amount_limit: 0,
     income_budget_id: '',
     percentage_of_income: 0,
-    creditCardIds: [] as string[],
     color: '#6366f1'
   };
 }
@@ -593,12 +580,11 @@ const fetchAll = async () => {
     const workspaceId = currentWorkspace.value.id;
     const refDate = new Date(selectedMonth.value.getFullYear(), selectedMonth.value.getMonth(), 1);
 
-    const [statusRes, rawRes, categoriesRes, tagsRes, creditCardsRes] = await Promise.all([
+    const [statusRes, rawRes, categoriesRes, tagsRes] = await Promise.all([
       supabase.rpc('get_budget_status_for_date', { filter_workspace_id: workspaceId, p_ref: refDate.toISOString() }),
       supabase.from('budgets').select('*').eq('workspace_id', workspaceId),
       supabase.from('categories_resolved').select('*').eq('workspace_id', workspaceId).order('name', { ascending: true }),
-      supabase.from('tags').select('*').eq('workspace_id', workspaceId).order('name', { ascending: true }),
-      supabase.from('credit_cards').select('id, name, last_4_digits, is_main').eq('workspace_id', workspaceId).eq('archived', false).order('is_main', { ascending: false }).order('name', { ascending: true })
+      supabase.from('tags').select('*').eq('workspace_id', workspaceId).order('name', { ascending: true })
     ]);
 
     if (statusRes.error) throw statusRes.error;
@@ -606,7 +592,6 @@ const fetchAll = async () => {
     rawBudgets.value = rawRes.data || [];
     categories.value = categoriesRes.data || [];
     tags.value = tagsRes.data || [];
-    creditCards.value = creditCardsRes.data || [];
   } catch (err) {
     console.error('Erro ao buscar orçamentos:', err);
     error('Erro', 'Erro ao carregar orçamentos. Tente recarregar a página.');
@@ -632,7 +617,6 @@ const populateEditForm = async (id: string) => {
   if (!budget) return;
 
   const category = budget.category_id ? categories.value.find(c => c.id === budget.category_id) : null;
-  const { data: ccRows } = await supabase.from('budget_credit_cards').select('credit_card_id').eq('budget_id', id);
 
   modal.value = {
     show: true,
@@ -649,7 +633,6 @@ const populateEditForm = async (id: string) => {
       amount_limit: budget.amount_limit || 0,
       income_budget_id: budget.income_budget_id || '',
       percentage_of_income: budget.percentage_of_income || 0,
-      creditCardIds: (ccRows || []).map((r: any) => r.credit_card_id),
       color: budget.color || '#6366f1'
     }
   };
@@ -662,8 +645,9 @@ const budgetDetailIdFromPath = (path: string): string | null => {
 };
 
 // Modal com os lançamentos que compõem a soma do orçamento no período —
-// usa a RPC get_budget_transactions (mesmo filtro de budget_current_spent,
-// só devolvendo as linhas). Navegar pra Receitas/Despesas com filtro de
+// usa a RPC get_budget_transactions (mesma regra de budget_current_spent:
+// qualquer conta/cartão, categoria + filhas sem orçamento próprio — por isso
+// pode listar lançamento de subcategoria; só devolve as linhas). Navegar pra Receitas/Despesas com filtro de
 // categoria/tag não bate exatamente com o período do orçamento (weekly,
 // biweekly, semestral etc não têm equivalente na tela de mês inteiro), por
 // isso lista aqui em vez de só redirecionar.
@@ -766,21 +750,13 @@ const saveBudget = async () => {
       payload.percentage_of_income = null;
     }
 
-    let budgetId = modal.value.budget?.id as string | undefined;
+    const budgetId = modal.value.budget?.id as string | undefined;
     if (modal.value.isEdit && budgetId) {
       const { error: updErr } = await supabase.from('budgets').update(payload).eq('id', budgetId);
       if (updErr) throw updErr;
     } else {
-      const { data: inserted, error: insErr } = await supabase.from('budgets').insert(payload).select('id').single();
+      const { error: insErr } = await supabase.from('budgets').insert(payload);
       if (insErr) throw insErr;
-      budgetId = inserted.id;
-    }
-
-    await supabase.from('budget_credit_cards').delete().eq('budget_id', budgetId);
-    if (form.type === 'expense' && form.creditCardIds.length > 0) {
-      const rows = form.creditCardIds.map((ccId: string) => ({ budget_id: budgetId, credit_card_id: ccId }));
-      const { error: ccErr } = await supabase.from('budget_credit_cards').insert(rows);
-      if (ccErr) throw ccErr;
     }
 
     success('Sucesso', modal.value.isEdit ? 'Orçamento atualizado com sucesso!' : 'Orçamento criado com sucesso!');

@@ -228,7 +228,11 @@ Deno.test('mapeamento: orçamentos (list leitura; create/update escrita; delete 
   assertEquals(routes.get('delete_budget'), { catoName: 'propose_delete_budget', kind: 'write' })
   assertEquals(byName.get('delete_budget')!.annotations.destructiveHint, true)
   assertEquals(byName.get('create_budget')!.annotations.destructiveHint, false)
-  for (const field of ['category_name', 'tag_name', 'amount_limit', 'percentage_of_income', 'income_budget_category', 'period', 'alert_threshold', 'color', 'credit_card_names', 'include_cards']) {
+  for (const field of ['category_name', 'tag_name', 'amount_limit', 'percentage_of_income', 'income_budget_category', 'period', 'alert_threshold', 'color']) {
     assert(field in byName.get('create_budget')!.inputSchema.properties, `create_budget sem ${field}`)
+  }
+  // orçamento conta qualquer conta/cartão: sem seleção de cartões
+  for (const field of ['credit_card_names', 'include_cards']) {
+    assert(!(field in byName.get('create_budget')!.inputSchema.properties), `create_budget ainda tem ${field}`)
   }
 })

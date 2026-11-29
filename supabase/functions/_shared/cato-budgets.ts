@@ -5,11 +5,10 @@
 // Regras do banco que a ferramenta precisa respeitar:
 // - Orçamento é de UMA categoria OU UMA tag (budget_target_check), único por
 //   categoria/tag + período (idx_unique_budget_category/_tag).
-// - Gasto conta só a categoria EXATA (sem somar subcategorias —
-//   budget_current_spent, migration 20260915030000).
-// - Gasto no CARTÃO só conta se o cartão estiver em budget_credit_cards. Por
-//   isso, por padrão, entram os cartões usados na categoria nos últimos 6
-//   meses (mesma regra das sugestões de orçamento, useBudgetSuggestions.ts).
+// - Gasto conta a categoria + as subcategorias diretas que NÃO têm orçamento
+//   próprio (budget_category_ids / budget_current_spent, migration
+//   20261128220000). Filha com orçamento próprio conta só no dela.
+// - Qualquer conta ou cartão entra (budget_credit_cards não é mais usada).
 // - Limite em R$ (amount_limit) OU % de um orçamento de receita
 //   (percentage_of_income + income_budget_id) — budget_limit_mode_check.
 //
@@ -19,10 +18,10 @@
 export const BUDGETS_PROMPT = `
     ORÇAMENTOS: "quanto falta no orçamento de X", "como estão meus
     orçamentos" → list_budgets. Criar/ajustar/apagar → propose_create_budget,
-    propose_update_budget, propose_delete_budget. Orçamento conta só a
-    categoria exata (não soma subcategorias) e gasto no cartão só entra se o
-    cartão estiver no orçamento — por padrão entram os cartões já usados na
-    categoria. Categoria com nome repetido (ex.: "Outros"): use "Pai > Filha".
+    propose_update_budget, propose_delete_budget. Orçamento conta gasto em
+    qualquer conta ou cartão; numa categoria principal soma também as
+    subcategorias que não têm orçamento próprio (as que têm contam só no
+    delas). Categoria com nome repetido (ex.: "Outros"): use "Pai > Filha".
 `
 
 export const BUDGET_PERIODS = ['weekly', 'biweekly', 'monthly', 'semiannual', 'yearly'] as const
@@ -38,11 +37,6 @@ const targetProps = {
   tag_name: { type: 'string', description: 'Tag do orçamento (nome exato). Use isso OU category_name.' },
 }
 
-const cardProps = {
-  credit_card_names: { type: 'array', items: { type: 'string' }, description: 'Cartões cujo gasto entra no orçamento (substitui a lista). Gasto em conta sempre entra.' },
-  include_cards: { type: 'string', enum: ['used', 'all', 'none'], description: 'Sem credit_card_names: "used" = cartões usados na categoria/tag nos últimos 6 meses (padrão na criação), "all" = todos os cartões ativos, "none" = só gasto em conta.' },
-}
-
 const limitProps = {
   amount_limit: { type: 'number', description: 'Limite em R$ por período.' },
   percentage_of_income: { type: 'number', description: 'Em vez de valor fixo: % (0-100) do realizado de um orçamento de RECEITA (income_budget_category).' },
@@ -54,7 +48,7 @@ export const BUDGET_TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'list_budgets',
-      description: 'Orçamentos do espaço com limite, gasto no período atual (ou no período de ref_date), quanto falta, % usado, aviso de alerta, período e cartões que entram. Só leitura.',
+      description: 'Orçamentos do espaço com limite, gasto no período atual (ou no período de ref_date), quanto falta, % usado, aviso de alerta e período. Só leitura.',
       parameters: {
         type: 'object',
         properties: {
@@ -69,7 +63,7 @@ export const BUDGET_TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'propose_create_budget',
-      description: 'Propõe criar um orçamento pra uma categoria ou tag. O resumo mostra a média gasta nos últimos 3 meses e os cartões que entram. Retorna um resumo pro usuário confirmar antes de gravar.',
+      description: 'Propõe criar um orçamento pra uma categoria ou tag. O resumo mostra a média gasta nos últimos 3 meses. Retorna um resumo pro usuário confirmar antes de gravar.',
       parameters: {
         type: 'object',
         properties: {
@@ -78,7 +72,6 @@ export const BUDGET_TOOL_DEFINITIONS = [
           period: { type: 'string', enum: [...BUDGET_PERIODS], description: 'Padrão monthly.' },
           alert_threshold: { type: 'integer', description: '% do limite que dispara o alerta (1-100). Padrão 80.' },
           color: { type: 'string', description: 'Cor (#RRGGBB). Padrão: a da categoria/tag.' },
-          ...cardProps,
         },
         required: [],
       },
@@ -88,7 +81,7 @@ export const BUDGET_TOOL_DEFINITIONS = [
     type: 'function',
     function: {
       name: 'propose_update_budget',
-      description: 'Propõe alterar um orçamento existente (achado pela categoria/tag e, se tiver mais de um, pelo período): limite, % da receita, período, alerta, cor e cartões. Campos omitidos não mudam. Retorna um resumo pro usuário confirmar antes de gravar.',
+      description: 'Propõe alterar um orçamento existente (achado pela categoria/tag e, se tiver mais de um, pelo período): limite, % da receita, período, alerta e cor. Campos omitidos não mudam. Retorna um resumo pro usuário confirmar antes de gravar.',
       parameters: {
         type: 'object',
         properties: {
@@ -98,7 +91,6 @@ export const BUDGET_TOOL_DEFINITIONS = [
           period: { type: 'string', enum: [...BUDGET_PERIODS], description: 'Novo período.' },
           alert_threshold: { type: 'integer', description: 'Novo % de alerta (1-100).' },
           color: { type: 'string', description: 'Nova cor (#RRGGBB).' },
-          ...cardProps,
         },
         required: [],
       },
@@ -222,64 +214,35 @@ export function buildBudgetExecutors(supabase: any, workspaceId: string, today: 
     return { error: 'Informe category_name ou tag_name.' }
   }
 
-  // Cartões que entram: lista explícita, todos, nenhum ou os usados no alvo.
-  const resolveCards = async (args: any, target: { category_id: string | null; tag_id: string | null; categoryType: string }, defaultMode: 'used' | null) => {
-    const { data: allCards } = await supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId).eq('archived', false)
-    const cards = allCards || []
-    if (Array.isArray(args.credit_card_names)) {
-      const ids: string[] = [], labels: string[] = []
-      for (const wanted of args.credit_card_names) {
-        const found = cards.filter((c: any) => c.name.toLowerCase().includes(String(wanted).toLowerCase()))
-        if (!found.length) return { error: `Nenhum cartão parecido com "${wanted}".` }
-        if (found.length > 1) return { error: `Mais de um cartão bate com "${wanted}": ${found.map((c: any) => c.name).join(', ')}.` }
-        if (!ids.includes(found[0].id)) { ids.push(found[0].id); labels.push(found[0].name) }
-      }
-      return { ids, labels }
-    }
-    const mode = args.include_cards ?? defaultMode
-    if (!mode) return null // não mexe
-    if (!['used', 'all', 'none'].includes(mode)) return { error: 'include_cards deve ser used, all ou none.' }
-    if (mode === 'none') return { ids: [], labels: [] }
-    if (mode === 'all') return { ids: cards.map((c: any) => c.id), labels: cards.map((c: any) => c.name) }
-
-    // used: cartões com lançamento no alvo nos últimos 6 meses.
-    const since = new Date(Date.now() - 183 * 86_400_000).toISOString().slice(0, 10)
-    const txType = target.categoryType === 'income' ? 'income' : 'expense'
-    let used: string[] = []
-    if (target.category_id) {
-      const { data } = await supabase.from('transactions').select('credit_card_id')
-        .eq('workspace_id', workspaceId).eq('category_id', target.category_id).eq('type', txType)
-        .not('credit_card_id', 'is', null).gte('date', since).limit(2000)
-      used = (data || []).map((t: any) => t.credit_card_id)
-    } else if (target.tag_id) {
-      const { data } = await supabase.from('transaction_tags').select('transactions!inner(credit_card_id, workspace_id, date, type)')
-        .eq('tag_id', target.tag_id).eq('transactions.workspace_id', workspaceId).eq('transactions.type', 'expense')
-        .not('transactions.credit_card_id', 'is', null).gte('transactions.date', since).limit(2000)
-      used = (data || []).map((r: any) => r.transactions?.credit_card_id).filter(Boolean)
-    }
-    const set = new Set(used)
-    const chosen = cards.filter((c: any) => set.has(c.id))
-    return { ids: chosen.map((c: any) => c.id), labels: chosen.map((c: any) => c.name) }
+  // Categoria + subcategorias diretas sem orçamento próprio — mesma regra de
+  // budget_category_ids no banco (pra média bater com o que o orçamento vai contar).
+  const budgetCategoryIds = async (categoryId: string): Promise<string[]> => {
+    const [{ data: children }, { data: budgeted }] = await Promise.all([
+      supabase.from('categories_resolved').select('id').eq('workspace_id', workspaceId).eq('parent_id', categoryId),
+      supabase.from('budgets').select('category_id').eq('workspace_id', workspaceId).not('category_id', 'is', null),
+    ])
+    const hasBudget = new Set((budgeted || []).map((b: any) => b.category_id))
+    return [categoryId, ...(children || []).map((c: any) => c.id).filter((id: string) => !hasBudget.has(id))]
   }
 
-  // Média mensal gasta no alvo nos 3 meses fechados (conta + cartões escolhidos).
-  const recentAverage = async (target: { category_id: string | null; tag_id: string | null; categoryType: string }, cardIds: string[]) => {
+  // Média mensal gasta no alvo nos 3 meses fechados (qualquer conta/cartão).
+  const recentAverage = async (target: { category_id: string | null; tag_id: string | null; categoryType: string }) => {
     const { start, end } = lastFullMonths(today())
     const txType = target.categoryType === 'income' ? 'income' : 'expense'
     let rows: any[] = []
     if (target.category_id) {
-      const { data } = await supabase.from('transactions').select('amount, account_id, credit_card_id')
-        .eq('workspace_id', workspaceId).eq('category_id', target.category_id).eq('type', txType)
+      const ids = await budgetCategoryIds(target.category_id)
+      const { data } = await supabase.from('transactions').select('amount')
+        .eq('workspace_id', workspaceId).in('category_id', ids).eq('type', txType)
         .gte('date', start).lt('date', end).limit(5000)
       rows = data || []
     } else if (target.tag_id) {
-      const { data } = await supabase.from('transaction_tags').select('transactions!inner(amount, account_id, credit_card_id, workspace_id, date, type)')
+      const { data } = await supabase.from('transaction_tags').select('transactions!inner(amount, workspace_id, date, type)')
         .eq('tag_id', target.tag_id).eq('transactions.workspace_id', workspaceId).eq('transactions.type', 'expense')
         .gte('transactions.date', start).lt('transactions.date', end).limit(5000)
       rows = (data || []).map((r: any) => r.transactions).filter(Boolean)
     }
-    const cardSet = new Set(cardIds)
-    const total = rows.filter((t) => t.account_id || cardSet.has(t.credit_card_id)).reduce((s, t) => s + Number(t.amount || 0), 0)
+    const total = rows.reduce((s, t) => s + Number(t.amount || 0), 0)
     return Math.round((total / 3) * 100) / 100
   }
 
@@ -313,13 +276,8 @@ export function buildBudgetExecutors(supabase: any, workspaceId: string, today: 
       if (error) return { error: error.message }
       const ids = (status || []).map((s: any) => s.budget_id)
       if (!ids.length) return { budgets: [], note: 'Nenhum orçamento cadastrado.' }
-      const [{ data: raw }, { data: links }] = await Promise.all([
-        supabase.from('budgets').select('id, alert_threshold').in('id', ids).eq('workspace_id', workspaceId),
-        supabase.from('budget_credit_cards').select('budget_id, credit_cards(name)').in('budget_id', ids),
-      ])
+      const { data: raw } = await supabase.from('budgets').select('id, alert_threshold').in('id', ids).eq('workspace_id', workspaceId)
       const threshold = Object.fromEntries((raw || []).map((b: any) => [b.id, b.alert_threshold ?? 80]))
-      const cardsOf: Record<string, string[]> = {}
-      for (const l of links || []) (cardsOf[l.budget_id] ||= []).push(l.credit_cards?.name)
       const nameById = Object.fromEntries((status || []).map((s: any) => [s.budget_id, s.name]))
       const filter = args.name ? String(args.name).toLowerCase() : null
 
@@ -346,7 +304,6 @@ export function buildBudgetExecutors(supabase: any, workspaceId: string, today: 
             used_percent: pct,
             alert_threshold: alert,
             status: pct === null ? 'sem limite' : pct > 100 ? 'estourado' : pct >= alert ? 'alerta' : 'ok',
-            credit_cards: (cardsOf[s.budget_id] || []).filter(Boolean),
           }
         })
         .sort((a: any, b: any) => (b.used_percent ?? -1) - (a.used_percent ?? -1))
@@ -374,15 +331,10 @@ export function buildBudgetExecutors(supabase: any, workspaceId: string, today: 
         income = r
       }
 
-      const cards = await resolveCards(args, target, target.kind === 'category' && target.categoryType === 'income' ? null : 'used')
-      if (cards && 'error' in cards) return cards
-      const cardIds = cards?.ids ?? []
-      const cardLabels = cards?.labels ?? []
-      const average = period === 'monthly' ? await recentAverage(target, cardIds) : null
+      const average = period === 'monthly' ? await recentAverage(target) : null
 
       const limitLabel = limit.mode === 'amount' ? `${brl(Number(args.amount_limit))} ${PERIOD_LABELS[period]}` : `${Number(args.percentage_of_income)}% do orçamento de ${income!.label}`
-      const cardsLabel = cardLabels.length ? cardLabels.join(', ') : 'nenhum (só gasto em conta)'
-      const summary = `Criar orçamento de ${target.label}: ${limitLabel}, alerta em ${args.alert_threshold ?? 80}%, cartões: ${cardsLabel}.`
+      const summary = `Criar orçamento de ${target.label}: ${limitLabel}, alerta em ${args.alert_threshold ?? 80}%.`
         + (average !== null ? ` Média dos últimos 3 meses: ${brl(average)}.` : '')
 
       return {
@@ -396,7 +348,6 @@ export function buildBudgetExecutors(supabase: any, workspaceId: string, today: 
           income_budget_id: income?.id ?? null,
           alert_threshold: args.alert_threshold ?? 80,
           color: args.color || null,
-          credit_card_ids: cardIds,
           label: target.label,
         },
         card: {
@@ -405,7 +356,6 @@ export function buildBudgetExecutors(supabase: any, workspaceId: string, today: 
             { label: target.kind === 'category' ? 'Categoria' : 'Tag', value: target.label },
             { label: 'Limite', value: limitLabel },
             { label: 'Alerta', value: `${args.alert_threshold ?? 80}%` },
-            { label: 'Cartões', value: cardsLabel },
             ...(average !== null ? [{ label: 'Média 3 meses', value: brl(average) }] : []),
           ],
         },
@@ -454,17 +404,14 @@ export function buildBudgetExecutors(supabase: any, workspaceId: string, today: 
         changes.color = args.color
         lines.push(`cor ${args.color}`)
       }
-      const cards = await resolveCards(args, target, null)
-      if (cards && 'error' in cards) return cards
-      if (cards) lines.push(`cartões → ${cards.labels.length ? cards.labels.join(', ') : 'nenhum (só conta)'}`)
-      if (!lines.length) return { error: 'Nada pra alterar: informe amount_limit, percentage_of_income, period, alert_threshold, color ou cartões.' }
+      if (!lines.length) return { error: 'Nada pra alterar: informe amount_limit, percentage_of_income, period, alert_threshold ou color.' }
 
       const summary = `Alterar orçamento de ${target.label} (${PERIOD_LABELS[budget.period as BudgetPeriod] ?? budget.period}): ${lines.join('; ')}.`
       return {
         requires_confirmation: true,
         action: 'update_budget',
         summary,
-        payload: { budget_id: budget.id, changes, credit_card_ids: cards ? cards.ids : null, label: target.label },
+        payload: { budget_id: budget.id, changes, label: target.label },
         card: { title: 'Alterar orçamento', items: [{ label: target.kind === 'category' ? 'Categoria' : 'Tag', value: target.label }, ...lines.map((l) => ({ label: 'Muda', value: l }))] },
       }
     },
@@ -494,16 +441,6 @@ export function buildBudgetCommitHandlers(supabase: any, workspaceId: string): R
     if ((data || []).length !== new Set(ids).size) throw new Error('Item não encontrado neste espaço.')
   }
 
-  const replaceCards = async (budgetId: string, cardIds: string[]) => {
-    await assertOwned('credit_cards', cardIds)
-    const { error: delError } = await supabase.from('budget_credit_cards').delete().eq('budget_id', budgetId)
-    if (delError) throw new Error(delError.message)
-    if (cardIds.length) {
-      const { error } = await supabase.from('budget_credit_cards').insert(cardIds.map((id) => ({ budget_id: budgetId, credit_card_id: id })))
-      if (error) throw new Error(error.message)
-    }
-  }
-
   const link = (id: string) => `https://domus.fwahl.me/budgets/${id}`
 
   return {
@@ -521,7 +458,6 @@ export function buildBudgetCommitHandlers(supabase: any, workspaceId: string): R
         alert_threshold: payload.alert_threshold, color: payload.color,
       }).select('id').single()
       if (error) throw new Error(error.code === '23505' ? 'Já existe um orçamento pra essa categoria/tag nesse período.' : error.message)
-      await replaceCards(inserted.id, payload.credit_card_ids || [])
       return `Orçamento de ${payload.label} criado. ${link(inserted.id)}`
     },
 
@@ -532,7 +468,6 @@ export function buildBudgetCommitHandlers(supabase: any, workspaceId: string): R
         const { error } = await supabase.from('budgets').update(payload.changes).eq('id', payload.budget_id).eq('workspace_id', workspaceId)
         if (error) throw new Error(error.code === '23505' ? 'Já existe um orçamento pra essa categoria/tag nesse período.' : error.message)
       }
-      if (Array.isArray(payload.credit_card_ids)) await replaceCards(payload.budget_id, payload.credit_card_ids)
       return `Orçamento de ${payload.label} atualizado. ${link(payload.budget_id)}`
     },
 

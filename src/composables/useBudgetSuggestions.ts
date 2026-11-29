@@ -41,10 +41,9 @@ export async function fetchBudgetSuggestions(workspaceId: string): Promise<Budge
   };
 }
 
-// Cria o orçamento mensal (ou atualiza o limite do que já existe). Cartões
-// usados na categoria entram em budget_credit_cards — sem isso o gasto no
-// cartão não conta no orçamento (budget_current_spent). No update os vínculos
-// de cartão existentes ficam como o usuário deixou.
+// Cria o orçamento mensal (ou atualiza o limite do que já existe). Não há
+// vínculo de cartão: o orçamento conta qualquer conta/cartão
+// (budget_current_spent, migration 20261128220000).
 export async function saveBudgetSuggestion(workspaceId: string, s: BudgetSuggestion, amount: number): Promise<void> {
   if (!(amount > 0)) throw new Error(`Valor inválido para ${s.category_name}.`);
 
@@ -54,16 +53,8 @@ export async function saveBudgetSuggestion(workspaceId: string, s: BudgetSuggest
     return;
   }
 
-  const { data: inserted, error } = await supabase
+  const { error } = await supabase
     .from('budgets')
-    .insert({ workspace_id: workspaceId, category_id: s.category_id, period: 'monthly', amount_limit: amount })
-    .select('id')
-    .single();
+    .insert({ workspace_id: workspaceId, category_id: s.category_id, period: 'monthly', amount_limit: amount });
   if (error) throw error;
-
-  if (s.credit_card_ids.length > 0) {
-    const rows = s.credit_card_ids.map((ccId) => ({ budget_id: inserted.id, credit_card_id: ccId }));
-    const { error: ccErr } = await supabase.from('budget_credit_cards').insert(rows);
-    if (ccErr) throw ccErr;
-  }
 }
