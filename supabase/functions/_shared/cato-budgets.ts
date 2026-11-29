@@ -176,7 +176,12 @@ const todayBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Americ
 export function buildBudgetExecutors(supabase: any, workspaceId: string, today: () => string = todayBR): Record<string, (args: any) => Promise<any>> {
   // Categoria pelo nome exato (sem diferenciar maiúsculas); "Pai > Filha" desempata.
   const resolveCategory = async (raw: string): Promise<{ error: string } | { id: string; label: string; type: string; color: string | null }> => {
-    const { parent, name } = parseCategoryPath(raw)
+    // Nome com "/" ou ">" que existe inteiro (ex.: "Software/Apps") vale como
+    // está; só se não existir é lido como "Pai > Filha".
+    const whole = String(raw || '').trim()
+    const { data: wholeMatch } = await supabase.from('categories_resolved')
+      .select('id').eq('workspace_id', workspaceId).eq('is_hidden', false).ilike('name', whole).limit(1)
+    const { parent, name } = wholeMatch?.length ? { parent: null, name: whole } : parseCategoryPath(raw)
     if (!name) return { error: 'Informe category_name.' }
     const { data: cats } = await supabase.from('categories_resolved')
       .select('id, name, type, parent_id, color').eq('workspace_id', workspaceId).eq('is_hidden', false).ilike('name', name)
