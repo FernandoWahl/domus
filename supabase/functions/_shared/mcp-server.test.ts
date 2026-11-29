@@ -219,3 +219,16 @@ Deno.test('mapeamento: transferência, fechamento e pagamento de fatura são esc
   }
   assertEquals(byName.get('set_invoice_closing')!.inputSchema.properties.action.enum, ['close_now', 'set_date', 'reset'])
 })
+
+Deno.test('mapeamento: orçamentos (list leitura; create/update escrita; delete destrutivo)', () => {
+  assertEquals(routes.get('list_budgets'), { catoName: 'list_budgets', kind: 'read' })
+  assertEquals(byName.get('list_budgets')!.annotations.readOnlyHint, true)
+  assertEquals(routes.get('create_budget'), { catoName: 'propose_create_budget', kind: 'write' })
+  assertEquals(routes.get('update_budget'), { catoName: 'propose_update_budget', kind: 'write' })
+  assertEquals(routes.get('delete_budget'), { catoName: 'propose_delete_budget', kind: 'write' })
+  assertEquals(byName.get('delete_budget')!.annotations.destructiveHint, true)
+  assertEquals(byName.get('create_budget')!.annotations.destructiveHint, false)
+  for (const field of ['category_name', 'tag_name', 'amount_limit', 'percentage_of_income', 'income_budget_category', 'period', 'alert_threshold', 'color', 'credit_card_names', 'include_cards']) {
+    assert(field in byName.get('create_budget')!.inputSchema.properties, `create_budget sem ${field}`)
+  }
+})

@@ -27,6 +27,7 @@ export const MCP_INSTRUCTIONS = [
   'Arquivo (nota fiscal, protocolo): attach_finance_file com o conteúdo em content_base64 (PDF ou imagem, até 5 MB); list_finance_attachments devolve links temporários.',
   'Lançamento vai em uma conta OU um cartão, nunca os dois. Para editar ou apagar, ache antes o lançamento/evento com query_transactions/query_events.',
   'Dinheiro entre duas contas do espaço (caixinha, outro banco): create_transfer (origem, destino, valor, data/hora, descrição, observação, efetivada, tags, repetição) — nunca duas create_transaction. Pagar/adiantar fatura de cartão: pay_invoice.',
+  'Orçamentos: list_budgets (limite, gasto no período, % usado); create_budget, update_budget, delete_budget por categoria (nome exato; "Pai > Filha" quando repetido) ou tag. Orçamento conta só a categoria exata e gasto no cartão só entra com o cartão no orçamento (padrão: cartões já usados na categoria).',
   'Fechamento de UMA fatura sem mexer no padrão do cartão: set_invoice_closing (close_now, set_date com o último dia de compras, reset). get_credit_card_invoices mostra last_purchase_day e closing_changed.',
   'Ferramentas que gravam executam na hora, sem confirmação do Domus: confirme com o usuário antes quando o pedido for ambíguo.',
 ].join('\n')

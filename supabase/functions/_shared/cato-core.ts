@@ -11,6 +11,7 @@ import { canWriteFinance, VIEWER_PROMPT } from './cato-roles.ts'
 import { buildShoppingCommitHandlers, buildShoppingContext, buildShoppingExecutors, SHOPPING_PROMPT, SHOPPING_TOOL_DEFINITIONS, type ShoppingSource } from './cato-shopping.ts'
 import { buildRecipeCommitHandlers, buildRecipeExecutors, RECIPE_TOOL_DEFINITIONS, RECIPES_PROMPT } from './cato-recipes.ts'
 import { ACCOUNT_TOOL_DEFINITIONS, ACCOUNTS_PROMPT, buildAccountExecutors } from './cato-accounts.ts'
+import { BUDGET_TOOL_DEFINITIONS, BUDGETS_PROMPT, buildBudgetCommitHandlers, buildBudgetExecutors } from './cato-budgets.ts'
 import { buildReimbursementCommitHandlers, buildReimbursementExecutors, REIMBURSEMENT_TOOL_DEFINITIONS, REIMBURSEMENTS_PROMPT } from './cato-reimbursements.ts'
 
 // Core do Cato (prompt/tools/executors/commit handlers/loop de tool-calling)
@@ -320,6 +321,7 @@ ${SHOPPING_PROMPT}
 ${RECIPES_PROMPT}
 ${REIMBURSEMENTS_PROMPT}
 ${ACCOUNTS_PROMPT}
+${BUDGETS_PROMPT}
 
     ANEXO DE IMAGEM (comprovante de maquininha, nota fiscal, recibo): quando a
     mensagem do usuário incluir uma imagem sem instrução clara em texto,
@@ -1011,6 +1013,7 @@ export function buildToolDefinitions() {
     ...RECIPE_TOOL_DEFINITIONS,
     ...REIMBURSEMENT_TOOL_DEFINITIONS,
     ...ACCOUNT_TOOL_DEFINITIONS,
+    ...BUDGET_TOOL_DEFINITIONS,
   ];
 }
 
@@ -2375,6 +2378,7 @@ export function buildToolExecutors(
     ...buildRecipeExecutors(supabase, workspaceId, ai),
     ...buildReimbursementExecutors(supabase, workspaceId, memory.source === 'mcp' ? 'mcp' : 'cato'),
     ...buildAccountExecutors(supabase, workspaceId),
+    ...buildBudgetExecutors(supabase, workspaceId),
   };
 }
 
@@ -2823,6 +2827,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
     ...buildShoppingCommitHandlers(supabase, workspaceId, userId, origin),
     ...buildRecipeCommitHandlers(supabase, workspaceId, userId, origin),
     ...buildReimbursementCommitHandlers(supabase, workspaceId, userId),
+    ...buildBudgetCommitHandlers(supabase, workspaceId),
   };
 }
 
