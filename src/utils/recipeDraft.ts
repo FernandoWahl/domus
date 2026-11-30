@@ -28,7 +28,7 @@ export const emptyDraft = (): RecipeDraft => ({
   main_ingredients: '', tags: '', equipment: '', rating: null, notes: '', source_url: '', ingredientsText: '', stepsText: '',
 });
 
-interface IngredientLike { qty?: number | null; unit?: string | null; name: string; note?: string | null }
+interface IngredientLike { qty?: number | null; qty_max?: number | null; unit?: string | null; name: string; note?: string | null }
 interface StepLike { instruction?: string; text?: string }
 
 type RecipeLike = Partial<Omit<RecipeInput, 'ingredients' | 'steps'>> & {
@@ -37,7 +37,7 @@ type RecipeLike = Partial<Omit<RecipeInput, 'ingredients' | 'steps'>> & {
 };
 
 const ingredientLine = (i: IngredientLike | string) =>
-  typeof i === 'string' ? i : `${formatIngredient({ qty: i.qty ?? null, unit: i.unit ?? null, name: i.name })}${i.note ? ` (${i.note})` : ''}`;
+  typeof i === 'string' ? i : `${formatIngredient({ qty: i.qty ?? null, qty_max: i.qty_max ?? null, unit: i.unit ?? null, name: i.name })}${i.note ? ` (${i.note})` : ''}`;
 
 const stepLine = (s: StepLike | string) => (typeof s === 'string' ? s : s.instruction ?? s.text ?? '');
 

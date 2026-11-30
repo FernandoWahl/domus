@@ -82,7 +82,7 @@ Deno.test('propose_save_recipe: normaliza, avisa duplicata, monta card; sem IA n
   const ex = buildRecipeExecutors(db, WS, null)
   const res = await ex.propose_save_recipe({
     title: 'Frango xadrez', protein: 'Frango', rating: 5,
-    ingredients: [{ qty: '600', unit: 'g', name: 'peito de frango' }, '1 pimentão'],
+    ingredients: [{ qty: '600', qty_max: null, unit: 'g', name: 'peito de frango' }, '1 pimentão'],
     steps: ['1. Doure', '2. Sirva'],
   })
   assertEquals(res.requires_confirmation, true)

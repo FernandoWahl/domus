@@ -7,11 +7,11 @@ Deno.test('receita → formulário → receita preserva ingredientes e passos', 
   const original = normalizeRecipeInput({
     title: 'Frango xadrez', servings: 4, total_minutes: 35, protein: 'frango', meal_type: 'prato_principal',
     main_ingredients: ['frango', 'pimentão'], tags: ['Chinesa'], rating: 5,
-    ingredients: [{ qty: 600, unit: 'g', name: 'peito de frango', note: 'em cubos' }, { qty: 1.5, unit: 'xícara', name: 'amendoim' }, 'sal a gosto'],
+    ingredients: [{ qty: 600, qty_max: null, unit: 'g', name: 'peito de frango', note: 'em cubos' }, { qty: 1.5, qty_max: null, unit: 'xícara', name: 'amendoim' }, 'sal a gosto'],
     steps: ['Doure o frango', 'Junte o molho'],
   }).recipe
   const draft = draftFromRecipe(original)
-  assertEquals(draft.ingredientsText, '600 g peito de frango (em cubos)\n1,5 xícara amendoim\nsal a gosto')
+  assertEquals(draft.ingredientsText, '600 g peito de frango (em cubos)\n1½ xícara amendoim\nsal a gosto')
   assertEquals(draft.stepsText, 'Doure o frango\nJunte o molho')
   assertEquals(draft.main_ingredients, 'frango, pimentão')
   const back = normalizeRecipeInput(draftToRaw(draft))

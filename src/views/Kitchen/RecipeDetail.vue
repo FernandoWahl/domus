@@ -150,7 +150,7 @@
                 <li v-for="i in recipe.ingredients" :key="i.id">
                   <label class="flex min-h-[44px] cursor-pointer items-center gap-3 py-2">
                     <input v-model="selectedIds" type="checkbox" :value="i.id" class="h-5 w-5 shrink-0 rounded border-gray-400 text-brand-500 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-900" />
-                    <span v-if="qtyLabel(i)" class="min-w-[96px] shrink-0 text-[15px] font-semibold text-gray-800 dark:text-white/90">{{ qtyLabel(i) }}</span>
+                    <span class="w-28 shrink-0 text-[15px] font-semibold text-gray-800 dark:text-white/90" :class="{ 'font-normal text-gray-400 dark:text-gray-500': !qtyLabel(i) || i.unit === TO_TASTE_UNIT }">{{ qtyLabel(i) || '—' }}</span>
                     <span class="min-w-0 flex-1 text-[15px] text-gray-800 dark:text-white/90">
                       {{ i.name }}<span v-if="i.note" class="text-gray-500 dark:text-gray-400"> ({{ i.note }})</span>
                     </span>
@@ -280,7 +280,7 @@ import {
   uploadRecipePhoto, validateRecipePhoto, type RecipeDetail, type RecipeIngredientRow,
 } from '@/composables/useRecipes';
 import { createList, listShoppingLists, type ShoppingListWithCounts } from '@/composables/useShopping';
-import { DIFFICULTY_LABELS, MEAL_TYPE_LABELS, PROTEIN_LABELS, unitLabel } from '@/utils/recipes';
+import { DIFFICULTY_LABELS, formatQuantity, MEAL_TYPE_LABELS, PROTEIN_LABELS, TO_TASTE_UNIT } from '@/utils/recipes';
 import { scaleQty } from '@/utils/recipeFilters';
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -315,11 +315,10 @@ const stepperBtn = 'flex h-11 w-11 items-center justify-center rounded-xl border
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' });
 const fmtMinutes = (m: number | null) => (!m ? '—' : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`);
-const fmtQty = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
 const qtyLabel = (i: RecipeIngredientRow) => {
-  const qty = scaleQty(i.qty, recipe.value?.servings ?? null, servings.value);
-  return [qty != null ? fmtQty(qty) : '', unitLabel(i.unit, qty)].filter(Boolean).join(' ');
+  const base = recipe.value?.servings ?? null;
+  return formatQuantity({ qty: scaleQty(i.qty, base, servings.value), qty_max: scaleQty(i.qty_max, base, servings.value), unit: i.unit });
 };
 
 const metaCells = computed(() => {

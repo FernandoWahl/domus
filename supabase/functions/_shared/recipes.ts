@@ -111,90 +111,312 @@ export function parseQuantity(value: unknown): number | null {
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 
-// Alias (sem acento, minúsculas) → unidade gravada. Ordem: mais longo primeiro.
-const UNIT_ALIASES: [string, string][] = ([
-  ['colheres de sobremesa', 'col. sobremesa'], ['colher de sobremesa', 'col. sobremesa'],
-  ['colheres (sobremesa)', 'col. sobremesa'], ['colher (sobremesa)', 'col. sobremesa'],
-  ['colheres (sopa)', 'col. sopa'], ['colher (sopa)', 'col. sopa'], ['colheres (cha)', 'col. chá'], ['colher (cha)', 'col. chá'],
-  ['colheres de sopa', 'col. sopa'], ['colher de sopa', 'col. sopa'], ['colheres sopa', 'col. sopa'], ['colher sopa', 'col. sopa'],
-  ['col. de sopa', 'col. sopa'], ['col. sopa', 'col. sopa'], ['col sopa', 'col. sopa'],
-  ['colheres de cha', 'col. chá'], ['colher de cha', 'col. chá'], ['colheres cha', 'col. chá'], ['colher cha', 'col. chá'],
-  ['col. de cha', 'col. chá'], ['col. cha', 'col. chá'], ['col cha', 'col. chá'],
-  ['colheres', 'colher'], ['colher', 'colher'],
-  ['xicaras', 'xícara'], ['xicara', 'xícara'], ['xic.', 'xícara'], ['xic', 'xícara'],
-  ['copos', 'copo'], ['copo', 'copo'],
-  ['quilos', 'kg'], ['quilo', 'kg'], ['kg', 'kg'],
-  ['gramas', 'g'], ['grama', 'g'], ['gr', 'g'], ['g', 'g'],
-  ['mg', 'mg'],
-  ['litros', 'L'], ['litro', 'L'], ['ml', 'ml'], ['l', 'L'],
-  ['dentes', 'dente'], ['dente', 'dente'],
-  ['pitadas', 'pitada'], ['pitada', 'pitada'],
-  ['latas', 'lata'], ['lata', 'lata'],
-  ['caixinhas', 'caixa'], ['caixinha', 'caixa'], ['caixas', 'caixa'], ['caixa', 'caixa'],
-  ['pacotes', 'pacote'], ['pacote', 'pacote'], ['pct', 'pacote'],
-  ['macos', 'maço'], ['maco', 'maço'],
-  ['fatias', 'fatia'], ['fatia', 'fatia'],
-  ['unidades', 'un'], ['unidade', 'un'], ['un.', 'un'], ['un', 'un'],
-  ['ramos', 'ramo'], ['ramo', 'ramo'],
-  ['folhas', 'folha'], ['folha', 'folha'],
-] as [string, string][]).sort((a, b) => b[0].length - a[0].length)
-
 const stripAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+// Unidade gravada quando não há quantidade: "Sal a gosto", "pimenta (q.b.)".
+export const TO_TASTE_UNIT = 'a gosto'
+const TO_TASTE_RE = /^(?:a\s+gosto|q\.?\s*b\.?|quanto\s+baste)$/i
+const TO_TASTE_TAIL_RE = /[\s,;–-]*\(?\b(?:a\s+gosto|q\.?\s*b\.?|quanto\s+baste)\)?\s*$/i
+
+// "uma xícara", "meia lata", "duas e meia" → dígitos, só no começo da linha.
+const NUMBER_WORDS: Record<string, string> = {
+  um: '1', uma: '1', dois: '2', duas: '2', tres: '3', quatro: '4', cinco: '5', seis: '6', sete: '7', oito: '8',
+  nove: '9', dez: '10', onze: '11', doze: '12', meio: '½', meia: '½',
+}
+const NUMBER_WORD_RE = /^(um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|meio|meia)(\s+e\s+mei[ao])?(?=\s)/i
+
+function wordsToDigits(s: string): string {
+  const m = s.match(NUMBER_WORD_RE)
+  // "um pouco de sal" não é quantidade.
+  if (!m || /^\s+pouc/i.test(s.slice(m[0].length))) return s
+  const n = NUMBER_WORDS[stripAccents(m[1].toLowerCase())]
+  const half = m[2] && n !== '½' ? '½' : ''
+  return n + half + s.slice(m[0].length)
+}
+
+// Medidas com variação ("de chá", "(chá)", "chá") e abreviações.
+const SPOON_KINDS: [string, string][] = [['sopa', 'sopa'], ['cha', 'chá'], ['sobremesa', 'sobremesa'], ['cafe', 'café']]
+const CUP_KINDS: [string, string][] = [['cha', 'chá'], ['cafe', 'café']]
+
+function kindAliases(heads: string[], kind: string): string[] {
+  return heads.flatMap((h) => [`${h} de ${kind}`, `${h} (${kind})`, `${h} (de ${kind})`, `${h} ${kind}`])
+}
+
+// [unidade gravada, aliases sem acento e minúsculas, mede sem quantidade?]
+const UNIT_DEFS: [string, string[], boolean][] = [
+  ...SPOON_KINDS.map(([k, label]): [string, string[], boolean] => [
+    `col. ${label}`, kindAliases(['colher', 'colheres', 'colherzinha', 'col.', 'col', 'c.'], k), true,
+  ]),
+  ...CUP_KINDS.map(([k, label]): [string, string[], boolean] => [
+    `xícara (${label})`, kindAliases(['xicara', 'xicaras', 'xic.', 'xic'], k), true,
+  ]),
+  ['colher', ['colher', 'colheres'], true],
+  ['xícara', ['xicara', 'xicaras', 'xic.', 'xic'], true],
+  ['copo americano', ['copo americano', 'copos americanos', 'copo (americano)', 'copos (americano)', 'copo tipo americano', 'copo de americano'], true],
+  ['copo de requeijão', ['copo de requeijao', 'copos de requeijao', 'copo (requeijao)', 'copos (requeijao)'], true],
+  ['copo', ['copo', 'copos'], true],
+  ['concha', ['concha', 'conchas'], true],
+  ['escumadeira', ['escumadeira', 'escumadeiras'], true],
+  ['pires', ['pires'], true],
+  ['cálice', ['calice', 'calices'], true],
+  ['taça', ['taca', 'tacas'], true],
+  ['dose', ['dose', 'doses'], true],
+  ['punhado', ['punhado', 'punhados', 'punhadinho'], true],
+  ['fio', ['fio', 'fios', 'fiozinho'], true],
+  ['gota', ['gota', 'gotas', 'gotinha', 'gotinhas'], true],
+  ['pitada', ['pitada', 'pitadas', 'pitadinha'], true],
+  ['kg', ['quilos', 'quilo', 'quilogramas', 'quilograma', 'kg', 'kgs'], false],
+  ['g', ['gramas', 'grama', 'gr', 'grs', 'g'], false],
+  ['mg', ['miligramas', 'miligrama', 'mg'], false],
+  ['L', ['litros', 'litro', 'lt', 'l'], false],
+  ['ml', ['mililitros', 'mililitro', 'ml'], false],
+  ['cm', ['centimetros', 'centimetro', 'cm'], false],
+  ['dente', ['dentes', 'dente'], false],
+  ['lata', ['latas', 'lata', 'latinha', 'latinhas'], false],
+  ['caixa', ['caixinhas', 'caixinha', 'caixas', 'caixa', 'cx'], false],
+  ['pacote', ['pacotes', 'pacote', 'pacotinho', 'pacotinhos', 'pct', 'pcte'], false],
+  ['tablete', ['tabletes', 'tablete'], false],
+  ['envelope', ['envelopes', 'envelope'], false],
+  ['sachê', ['saches', 'sache', 'sachezinho'], false],
+  ['pote', ['potes', 'pote', 'potinho', 'potinhos'], false],
+  ['vidro', ['vidros', 'vidro', 'vidrinho'], false],
+  ['garrafa', ['garrafas', 'garrafa'], false],
+  ['bandeja', ['bandejas', 'bandeja'], false],
+  ['embalagem', ['embalagens', 'embalagem'], false],
+  ['saco', ['sacos', 'saco', 'saquinho', 'saquinhos'], false],
+  ['cubo', ['cubos', 'cubo', 'cubinho', 'cubinhos'], false],
+  ['barra', ['barras', 'barra'], false],
+  ['maço', ['macos', 'maco', 'macinho'], false],
+  ['fatia', ['fatias', 'fatia'], false],
+  ['ramo', ['ramos', 'ramo', 'raminho', 'raminhos'], false],
+  ['galho', ['galhos', 'galho', 'galhinho', 'galhinhos'], false],
+  ['folha', ['folhas', 'folha'], false],
+  ['talo', ['talos', 'talo'], false],
+  ['cabeça', ['cabecas', 'cabeca'], false],
+  ['pé', ['pes', 'pe'], false],
+  ['cacho', ['cachos', 'cacho'], false],
+  ['pedaço', ['pedacos', 'pedaco', 'pedacinho', 'pedacinhos'], false],
+  ['posta', ['postas', 'posta'], false],
+  ['filé', ['files', 'file'], false],
+  ['bife', ['bifes', 'bife'], false],
+  ['rodela', ['rodelas', 'rodela'], false],
+  ['tira', ['tiras', 'tira'], false],
+  ['lasca', ['lascas', 'lasca'], false],
+  ['dúzia', ['duzias', 'duzia'], false],
+  ['un', ['unidades', 'unidade', 'un.', 'un', 'und'], false],
+]
+
+// Pra quem manda a unidade em campo próprio (Cato, MCP, recipe-ai).
+export const INGREDIENT_UNIT_HINT =
+  'g, kg, ml, L, xícara (chá), xícara (café), col. sopa, col. chá, col. sobremesa, col. café, copo americano, concha, ' +
+  'pitada, fio, punhado, dente, lata, caixa, pacote, tablete, envelope, maço, fatia, ramo, cabeça, pé, talo, un… ' +
+  '— com "rasa", "cheia" ou "pequena/média/grande" quando a receita disser'
+
+const UNIT_ALIASES: { alias: string; unit: string; noQty: boolean }[] = UNIT_DEFS
+  .flatMap(([unit, aliases, noQty]) => aliases.map((alias) => ({ alias, unit, noQty })))
+  .sort((a, b) => b.alias.length - a.alias.length)
+
+const METRIC_UNITS = new Set(['kg', 'g', 'mg', 'L', 'ml', 'cm', 'un', 'dúzia'])
+
+// Modificador depois da unidade: "1 colher (sopa) cheia", "1 lata pequena".
+const UNIT_MODIFIERS: Record<string, string> = {
+  rasa: 'rasa', rasas: 'rasa', raso: 'raso', rasos: 'raso',
+  cheia: 'cheia', cheias: 'cheia', cheio: 'cheio', cheios: 'cheio',
+  'bem cheia': 'cheia', 'bem cheias': 'cheia', 'bem cheio': 'cheio', 'bem cheios': 'cheio',
+  nivelada: 'nivelada', niveladas: 'nivelada', nivelado: 'nivelado', nivelados: 'nivelado',
+  pequena: 'pequena', pequenas: 'pequena', pequeno: 'pequeno', pequenos: 'pequeno',
+  media: 'média', medias: 'média', medio: 'médio', medios: 'médio',
+  grande: 'grande', grandes: 'grande',
+}
+const MODIFIER_RE = /^\s+(bem\s+chei[ao]s?|rasas?|rasos?|chei[ao]s?|niveladas?|nivelados?|pequen[ao]s?|medi[ao]s?|grandes?)(?=[\s,.;)]|$)/
+
+const isBoundary = (ch: string | undefined) => ch === undefined || /[\s,.;:)]/.test(ch)
+
+interface UnitMatch { unit: string; length: number; noQty: boolean }
+
+// Unidade no começo do texto (com modificador, se houver).
+function matchUnit(text: string): UnitMatch | null {
+  const lower = stripAccents(text.toLowerCase())
+  const hit = UNIT_ALIASES.find(({ alias }) => lower.startsWith(alias) && (alias.endsWith('.') || alias.endsWith(')') || isBoundary(lower[alias.length])))
+  if (!hit) return null
+  let unit = hit.unit
+  let length = hit.alias.length
+  if (!METRIC_UNITS.has(unit)) {
+    const mod = lower.slice(length).match(MODIFIER_RE)
+    const label = mod ? UNIT_MODIFIERS[mod[1].replace(/\s+/g, ' ')] : null
+    if (mod && label && unit.length + 1 + label.length <= 20) {
+      unit = `${unit} ${label}`
+      length += mod[0].length
+    }
+  }
+  return { unit, length, noQty: hit.noQty }
+}
 
 export function normalizeUnit(value: unknown): string | null {
   if (typeof value !== 'string') return null
-  const raw = value.trim()
+  const raw = value.replace(/\s+/g, ' ').trim()
   if (!raw) return null
-  const key = stripAccents(raw.toLowerCase())
-  const hit = UNIT_ALIASES.find(([alias]) => alias === key)
-  return (hit ? hit[1] : raw).slice(0, 20)
+  if (TO_TASTE_RE.test(raw)) return TO_TASTE_UNIT
+  const hit = matchUnit(raw)
+  return (hit && hit.length >= raw.length ? hit.unit : raw).slice(0, 20)
 }
 
 export interface RecipeIngredient {
   qty: number | null
+  // Faixa "6 a 8 dentes": qty 6, qty_max 8. Sem faixa: null.
+  qty_max: number | null
   unit: string | null
   name: string
   note: string | null
 }
 
 const QTY_RE = /^(\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+\s+(?:e\s+)?\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*/
-// "6 a 8 dentes", "150 ml a 200 ml", "1-2 colheres": faixa não vira número.
-const RANGE_RE = /^(a|ou|-|–|até)\s*\d/i
+// "6 a 8", "2 ou 3", "1-2", "até 3": segunda ponta da faixa.
+const RANGE_SEP_RE = /^(?:(?:a|ou|at[eé])\s+|[-–]\s*)(?=[\d½¼¾⅓⅔⅛])/i
+const AND_HALF_RE = /^\s*e\s+(?:mei[ao]|½|1\/2)(?=[\s,.;]|$)\s*/i
 
-// "600 g de peito de frango (em cubos)" → {qty 600, unit g, name "peito de frango", note "em cubos"}.
-export function parseIngredientLine(line: string): RecipeIngredient | null {
-  let rest = line.replace(/\s+/g, ' ').trim().replace(/^[-•*–·]\s*/, '').replace(/^\d+[.)]\s+(?=\D)/, '').trim()
-  if (!rest) return null
+function matchQty(text: string): { value: number; length: number } | null {
+  const m = text.match(QTY_RE)
+  if (!m) return null
+  const value = parseQuantity(m[1])
+  return value === null ? null : { value, length: m[0].length }
+}
 
-  let note: string | null = null
-  const paren = rest.match(/^(.*?)\s*\(([^)]*)\)\s*$/)
-  if (paren && paren[1].trim()) {
-    rest = paren[1].trim()
-    note = paren[2].trim() || null
+// Segunda ponta da faixa, logo depois da primeira (ou da unidade).
+function matchRangeEnd(text: string, unit: string | null): { value: number; length: number } | null {
+  const sep = text.match(RANGE_SEP_RE)
+  if (!sep) return null
+  const q = matchQty(text.slice(sep[0].length))
+  if (!q) return null
+  let length = sep[0].length + q.length
+  // "150 ml a 200 ml": a unidade repetida também sai.
+  if (unit) {
+    const again = matchUnit(text.slice(length))
+    if (again && again.unit === unit) length += again.length
   }
+  return { value: q.value, length }
+}
 
-  let qty: number | null = null
-  let unit: string | null = null
-  const q = rest.match(QTY_RE)
-  if (q) {
-    const parsed = parseQuantity(q[1])
-    const after = rest.slice(q[0].length)
-    const afterUnit = after.replace(/^[a-zà-ú.]{1,6}\s+/i, '')
-    if (parsed !== null && !RANGE_RE.test(after) && !RANGE_RE.test(afterUnit)) {
-      qty = parsed
-      rest = after
-      const lower = stripAccents(rest.toLowerCase())
-      const hit = UNIT_ALIASES.find(([alias]) => lower.startsWith(alias) && (lower.length === alias.length || /[\s.,]/.test(lower[alias.length])))
-      if (hit) {
-        unit = hit[1]
-        rest = rest.slice(hit[0].length).replace(/^[.,]?\s*/, '')
-      }
-      rest = rest.replace(/^(de|do|da|dos|das)\s+/i, '')
+// "(em cubos)" no fim, aceitando parênteses dentro: "(inteiros (a gosto))".
+function splitTrailingParen(s: string): { head: string; inner: string } | null {
+  if (!s.endsWith(')')) return null
+  let depth = 0
+  for (let i = s.length - 1; i >= 0; i--) {
+    if (s[i] === ')') depth++
+    else if (s[i] === '(' && --depth === 0) {
+      const head = s.slice(0, i).trim()
+      return head ? { head, inner: s.slice(i + 1, -1).trim() } : null
     }
   }
-  const name = rest.trim().slice(0, 160)
+  return null
+}
+
+const stripOf = (s: string) => s.replace(/^[.,]?\s*/, '').replace(/^(de|do|da|dos|das)\s+/i, '')
+
+interface ParsedHead { qty: number | null; qty_max: number | null; unit: string | null; name: string }
+
+// Quantidade, faixa e unidade no começo; o resto é o nome.
+function parseHead(text: string): ParsedHead {
+  let rest = wordsToDigits(text)
+  const q = matchQty(rest)
+  if (!q) {
+    // Sem número: "Fio de azeite", "Pitada de sal", "col. sopa azeite".
+    const u = matchUnit(rest)
+    const after = u ? stripOf(rest.slice(u.length)).trim() : ''
+    if (u && u.noQty && after) return { qty: null, qty_max: null, unit: u.unit, name: after }
+    return { qty: null, qty_max: null, unit: null, name: rest }
+  }
+  let qty = q.value
+  let qtyMax: number | null = null
+  rest = rest.slice(q.length)
+  const range = matchRangeEnd(rest, null)
+  if (range) {
+    qtyMax = range.value
+    rest = rest.slice(range.length).trimStart()
+  }
+  let unit: string | null = null
+  const u = matchUnit(rest)
+  if (u) {
+    unit = u.unit
+    rest = rest.slice(u.length).trimStart()
+    if (qtyMax === null) {
+      const r2 = matchRangeEnd(rest, unit)
+      if (r2) {
+        qtyMax = r2.value
+        rest = rest.slice(r2.length).trimStart()
+      }
+    }
+  }
+  // "1 xícara e meia de açúcar"
+  const half = qtyMax === null ? rest.match(AND_HALF_RE) : null
+  if (half) {
+    qty = round3(qty + 0.5)
+    rest = rest.slice(half[0].length)
+  }
+  if (qtyMax !== null && qtyMax <= qty) qtyMax = null
+  return { qty, qty_max: qtyMax, unit, name: stripOf(rest).trim() }
+}
+
+// "600 g de peito de frango (em cubos)" → {qty 600, unit g, name "peito de frango", note "em cubos"}.
+// "6 a 8 dentes de alho" → {qty 6, qty_max 8, unit dente, name "alho"}. "Sal a gosto" → {unit "a gosto", name "Sal"}.
+export function parseIngredientLine(line: string): RecipeIngredient | null {
+  const clean = line.replace(/\s+/g, ' ').trim().replace(/^[-•*–·]\s*/, '').replace(/^\d+[.)]\s+(?=\D)/, '').trim()
+  if (!clean) return null
+
+  let rest = clean
+  let note: string | null = null
+  const paren = splitTrailingParen(rest)
+  if (paren) {
+    rest = paren.head
+    note = paren.inner || null
+  }
+
+  let toTaste = false
+  const tail = rest.match(TO_TASTE_TAIL_RE)
+  if (tail && tail.index && rest.slice(0, tail.index).trim()) {
+    rest = rest.slice(0, tail.index).trim()
+    toTaste = true
+  }
+  if (note) {
+    if (TO_TASTE_RE.test(note)) {
+      note = null
+      toTaste = true
+    } else {
+      const noteTail = note.match(TO_TASTE_TAIL_RE)
+      if (noteTail && noteTail.index) {
+        note = note.slice(0, noteTail.index).trim() || null
+        toTaste = true
+      }
+    }
+  }
+
+  let head = parseHead(rest)
+  // "2 colheres (sopa)" sem nome: os parênteses eram da unidade.
+  if (!head.name && paren) {
+    head = parseHead(clean)
+    note = null
+  }
+  const name = head.name.trim().slice(0, 160)
   if (!name) return null
-  return { qty, unit, name, note: note ? note.slice(0, 200) : null }
+  let unit = head.unit
+  if (toTaste) {
+    if (head.qty === null && !unit) unit = TO_TASTE_UNIT
+    else note = note ? `${note}, a gosto` : 'a gosto'
+  }
+  return { qty: head.qty, qty_max: head.qty_max, unit, name, note: note ? note.slice(0, 200) : null }
+}
+
+// Quantidade vinda em campo próprio (Cato, MCP, IA): "6 a 8", "a gosto", "meia".
+export function parseQuantityRange(value: unknown): { qty: number | null; qty_max: number | null; toTaste: boolean } {
+  const none = { qty: null, qty_max: null, toTaste: false }
+  if (typeof value === 'number') return { ...none, qty: parseQuantity(value) }
+  if (typeof value !== 'string') return none
+  const s = value.replace(/\s+/g, ' ').trim()
+  if (!s) return none
+  if (TO_TASTE_RE.test(s)) return { ...none, toTaste: true }
+  const head = parseHead(`${s} x`)
+  if (head.qty === null || head.unit || head.name !== 'x') return none
+  return { qty: head.qty, qty_max: head.qty_max, toTaste: false }
 }
 
 // ---------------------------------------------------------------------------
@@ -280,25 +502,46 @@ function normalizeIngredients(v: unknown): RecipeIngredient[] {
       const parsed = parseIngredientLine(raw)
       if (parsed) out.push(parsed)
     } else if (raw && typeof raw === 'object') {
-      const o = raw as Record<string, unknown>
-      const name = cleanText(o.name, 160)
-      if (!name) continue
-      const qty = parseQuantity(o.qty ?? o.quantity)
-      const unit = normalizeUnit(o.unit)
-      const note = cleanText(o.note, 200)
-      // Modelo mandou a linha inteira em "name" ("2 xícaras de arroz").
-      if (qty === null && !unit) {
-        const parsed = parseIngredientLine(name)
-        if (parsed) {
-          out.push({ ...parsed, note: note ?? parsed.note })
-          continue
-        }
-      }
-      out.push({ qty, unit, name, note })
+      const item = normalizeIngredientObject(raw as Record<string, unknown>)
+      if (item) out.push(item)
     }
     if (out.length >= 80) break
   }
   return out
+}
+
+// {qty, unit, name, note} do Cato/MCP/IA. O nome também passa pelo leitor de
+// linha: o modelo às vezes manda "col. sopa azeite" ou a linha inteira em name.
+function normalizeIngredientObject(o: Record<string, unknown>): RecipeIngredient | null {
+  const name = cleanText(o.name, 160)
+  if (!name) return null
+  const q = parseQuantityRange(o.qty ?? o.quantity)
+  const qtyMax = parseQuantity(o.qty_max)
+  const unit = normalizeUnit(o.unit)
+  const note = cleanText(o.note, 200)
+  const parsed = parseIngredientLine(name)
+  if (!parsed) return null
+  const fromFields = q.qty !== null || q.toTaste || !!unit
+  if (!fromFields) return { ...parsed, note: joinNotes(note, parsed.note) }
+
+  const qty = q.qty ?? parsed.qty
+  let max = q.qty !== null ? q.qty_max ?? qtyMax : parsed.qty_max
+  if (qty === null || (max !== null && max <= qty)) max = null
+  // "1" + "sal a gosto": a quantidade manda; "a gosto" vira observação.
+  const tasteInName = parsed.unit === TO_TASTE_UNIT && qty !== null
+  return {
+    qty,
+    qty_max: max,
+    unit: unit ?? (tasteInName ? null : parsed.unit) ?? (q.toTaste && qty === null ? TO_TASTE_UNIT : null),
+    name: parsed.name,
+    note: joinNotes(joinNotes(note, parsed.note), tasteInName ? TO_TASTE_UNIT : null),
+  }
+}
+
+const joinNotes = (a: string | null, b: string | null): string | null => {
+  if (!a) return b
+  if (!b || stripAccents(a.toLowerCase()).includes(stripAccents(b.toLowerCase()))) return a
+  return `${a}, ${b}`.slice(0, 200)
 }
 
 function normalizeSteps(v: unknown): RecipeStep[] {
@@ -390,7 +633,7 @@ Tags: (até 5, separadas por vírgula)
 
 Ingredientes:
 (nome da parte, só se a receita tiver partes):
-- (quantidade) (unidade) de (ingrediente) (observação entre parênteses)
+- (quantidade ou faixa, ex.: 2 ou 6 a 8) (unidade, ex.: xícara (chá), col. sopa) de (ingrediente) (observação entre parênteses)
 
 Modo de preparo:
 (nome da parte, só se a receita tiver partes):
@@ -417,18 +660,56 @@ export function buildRecipeTemplatePrompt(request?: string | null): string {
 // ---------------------------------------------------------------------------
 // Apresentação
 // ---------------------------------------------------------------------------
-const UNIT_PLURALS: Record<string, string> = {
-  'xícara': 'xícaras', colher: 'colheres', dente: 'dentes', pitada: 'pitadas', lata: 'latas', caixa: 'caixas', pacote: 'pacotes',
-  'maço': 'maços', fatia: 'fatias', copo: 'copos', ramo: 'ramos', folha: 'folhas',
-}
+// Primeira palavra da unidade que vai pro plural ("xícara (chá)" → "xícaras (chá)").
+const UNIT_HEADS_PLURAL = new Set([
+  'xícara', 'colher', 'copo', 'concha', 'escumadeira', 'cálice', 'taça', 'dose', 'punhado', 'fio', 'gota', 'pitada',
+  'dente', 'lata', 'caixa', 'pacote', 'tablete', 'envelope', 'sachê', 'pote', 'vidro', 'garrafa', 'bandeja', 'embalagem',
+  'saco', 'cubo', 'barra', 'maço', 'fatia', 'ramo', 'galho', 'folha', 'talo', 'cabeça', 'pé', 'cacho', 'pedaço', 'posta',
+  'filé', 'bife', 'rodela', 'tira', 'lasca', 'dúzia',
+])
+const MODIFIERS_PLURAL = new Set(['rasa', 'raso', 'cheia', 'cheio', 'nivelada', 'nivelado', 'pequena', 'pequeno', 'média', 'médio', 'grande', 'americano'])
+
+const pluralWord = (w: string) => (w.endsWith('m') ? `${w.slice(0, -1)}ns` : w.endsWith('r') ? `${w}es` : w.endsWith('s') ? w : `${w}s`)
 
 // "2 dente" → "2 dentes" (a unidade é gravada no singular; parseIngredientLine lê os dois).
-export const unitLabel = (unit: string | null | undefined, qty: number | null | undefined): string =>
-  !unit ? '' : qty != null && qty >= 2 ? UNIT_PLURALS[unit] ?? unit : unit
+export const unitLabel = (unit: string | null | undefined, qty: number | null | undefined): string => {
+  if (!unit) return ''
+  if (qty == null || qty < 2) return unit
+  const words = unit.split(' ')
+  if (UNIT_HEADS_PLURAL.has(words[0])) words[0] = pluralWord(words[0])
+  const last = words.length - 1
+  if (last > 0 && MODIFIERS_PLURAL.has(words[last])) words[last] = pluralWord(words[last])
+  return words.join(' ')
+}
 
-export function formatIngredient(i: Pick<RecipeIngredient, 'qty' | 'unit' | 'name'>): string {
-  const qty = i.qty == null ? '' : Number(i.qty).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
-  return [qty, unitLabel(i.unit, i.qty), i.name].filter(Boolean).join(' ')
+const FRACTION_GLYPHS: [number, string][] = [[0.5, '½'], [0.25, '¼'], [0.75, '¾'], [1 / 3, '⅓'], [2 / 3, '⅔'], [0.125, '⅛']]
+
+// 0,5 → "½", 1,5 → "1½", 0,333 → "⅓"; o resto com vírgula ("1,2").
+export function formatNumber(value: number): string {
+  const n = Number(value)
+  const whole = Math.floor(n)
+  const frac = n - whole
+  const glyph = FRACTION_GLYPHS.find(([f]) => Math.abs(frac - f) < 0.01)
+  if (glyph) return `${whole || ''}${glyph[1]}`
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+}
+const fmtNumber = formatNumber
+
+type QtyParts = Pick<RecipeIngredient, 'qty' | 'unit'> & { qty_max?: number | null }
+
+// Coluna de quantidade: "600 g", "6 a 8 dentes", "a gosto", "" (sem nada).
+export function formatQuantity(i: QtyParts): string {
+  if (i.unit === TO_TASTE_UNIT && i.qty == null) return TO_TASTE_UNIT
+  const hasMax = i.qty != null && i.qty_max != null && Number(i.qty_max) > Number(i.qty)
+  const qty = i.qty == null ? '' : hasMax ? `${fmtNumber(i.qty)} a ${fmtNumber(i.qty_max as number)}` : fmtNumber(i.qty)
+  const unit = unitLabel(i.unit, hasMax ? Number(i.qty_max) : i.qty)
+  return [qty, unit].filter(Boolean).join(' ')
+}
+
+// Linha que parseIngredientLine lê de volta: "6 a 8 dentes alho", "Sal a gosto".
+export function formatIngredient(i: QtyParts & Pick<RecipeIngredient, 'name'>): string {
+  if (i.unit === TO_TASTE_UNIT && i.qty == null) return [i.name, TO_TASTE_UNIT].filter(Boolean).join(' ')
+  return [formatQuantity(i), i.name].filter(Boolean).join(' ')
 }
 
 export function recipeMeta(r: { protein?: string | null; meal_type?: string | null; total_minutes?: number | null; servings?: number | null; rating?: number | null }): string {
@@ -450,7 +731,7 @@ export function buildRecipeCard(r: RecipeInput) {
     items: [
       ...(r.main_ingredients.length ? [{ label: 'Ingredientes principais', value: r.main_ingredients.join(', ') }] : []),
       ...(r.tags.length ? [{ label: 'Tags', value: r.tags.join(', ') }] : []),
-      ...shown.map((i) => ({ label: i.name, value: i.qty == null && !i.unit ? '—' : formatIngredient({ ...i, name: '' }).trim() })),
+      ...shown.map((i) => ({ label: i.name, value: formatQuantity(i) || '—' })),
     ],
     footer: [
       r.ingredients.length > shown.length ? `+ ${r.ingredients.length - shown.length} ingredientes` : null,
@@ -463,7 +744,7 @@ export type RecipeTextSource = Parameters<typeof recipeMeta>[0] & {
   id?: string
   title: string
   notes?: string | null
-  ingredients?: Pick<RecipeIngredient, 'qty' | 'unit' | 'name' | 'note'>[]
+  ingredients?: (Pick<RecipeIngredient, 'qty' | 'unit' | 'name' | 'note'> & { qty_max?: number | null })[]
   steps?: Pick<RecipeStep, 'instruction'>[]
 }
 

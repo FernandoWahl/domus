@@ -57,9 +57,9 @@ Deno.test('applyCatalog só preenche o que falta', () => {
 })
 
 Deno.test('parseRecipeResponse e parseIdeasResponse normalizam e descartam incompletas', () => {
-  const r = parseRecipeResponse(JSON.stringify({ title: 'Bolo', ingredients: [{ qty: '2', unit: 'xícaras', name: 'farinha', note: null }], steps: ['Asse'] }))
+  const r = parseRecipeResponse(JSON.stringify({ title: 'Bolo', ingredients: [{ qty: '2', qty_max: null, unit: 'xícaras', name: 'farinha', note: null }], steps: ['Asse'] }))
   assertEquals(r?.errors, [])
-  assertEquals(r?.recipe.ingredients[0], { qty: 2, unit: 'xícara', name: 'farinha', note: null })
+  assertEquals(r?.recipe.ingredients[0], { qty: 2, qty_max: null, unit: 'xícara', name: 'farinha', note: null })
   assertEquals(parseRecipeResponse('não é json'), null)
 
   const ideas = parseIdeasResponse(JSON.stringify({ recipes: [

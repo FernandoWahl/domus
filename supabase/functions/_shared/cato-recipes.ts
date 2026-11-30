@@ -15,6 +15,8 @@ import { applyCatalog, catalogRecipe } from './ai-recipes.ts'
 import { activeLists, pickList, SHOPPING_APP_URL } from './cato-shopping.ts'
 import {
   DIFFICULTY_LABELS,
+  formatQuantity,
+  INGREDIENT_UNIT_HINT,
   MEAL_TYPE_LABELS,
   needsCatalog,
   normalizeDifficulty,
@@ -28,6 +30,7 @@ import {
   recipeUrl,
   buildRecipeCard,
   toRpcRecipe,
+  TO_TASTE_UNIT,
 } from './recipes.ts'
 
 export type RecipeOrigin = 'cato' | 'mcp'
@@ -65,10 +68,10 @@ const recipeRef = {
 const ingredientSchema = {
   type: 'object',
   properties: {
-    qty: { type: 'string', description: 'Quantidade (opcional): "600", "1,5", "1/2"' },
-    unit: { type: 'string', description: 'Unidade (opcional): g, kg, ml, L, xícara, col. sopa, col. chá, un, dente, lata…' },
-    name: { type: 'string', description: 'Ingrediente, sem quantidade (ex.: "peito de frango")' },
-    note: { type: 'string', description: 'Observação (opcional): "em cubos", "a gosto"' },
+    qty: { type: 'string', description: 'Quantidade (opcional): "600", "1,5", "1/2", faixa "6 a 8" ou "a gosto"' },
+    unit: { type: 'string', description: `Unidade (opcional), escrita como na receita: ${INGREDIENT_UNIT_HINT}` },
+    name: { type: 'string', description: 'Ingrediente, sem quantidade nem unidade (ex.: "peito de frango")' },
+    note: { type: 'string', description: 'Observação (opcional): "em cubos", "picado"' },
   },
   required: ['name'],
 }
@@ -371,9 +374,9 @@ export function buildRecipeExecutors(supabase: Db, workspaceId: string, ai: Work
       const found = await resolveRecipe(supabase, workspaceId, args)
       if (found.error || !found.recipe) return { error: found.error }
       const { data: ingredients, error } = await supabase
-        .from('recipe_ingredients').select('id, name, qty, unit').eq('recipe_id', found.recipe.id).eq('workspace_id', workspaceId).order('position')
+        .from('recipe_ingredients').select('id, name, qty, qty_max, unit').eq('recipe_id', found.recipe.id).eq('workspace_id', workspaceId).order('position')
       if (error) return { error: error.message }
-      const all = (ingredients ?? []) as { id: string; name: string; qty: number | null; unit: string | null }[]
+      const all = (ingredients ?? []) as { id: string; name: string; qty: number | null; qty_max: number | null; unit: string | null }[]
       if (!all.length) return { error: `"${found.recipe.title}" não tem ingredientes cadastrados.` }
 
       const wanted = Array.isArray(args?.ingredients) ? args.ingredients.filter((n: unknown): n is string => typeof n === 'string' && !!n.trim()) : []
@@ -413,7 +416,8 @@ export function buildRecipeExecutors(supabase: Db, workspaceId: string, ai: Work
         card: {
           title: `Lista "${listName}"`,
           subtitle: `Da receita ${found.recipe.title}`,
-          items: picked.slice(0, 20).map((i) => ({ label: i.name, value: i.qty == null ? (i.unit ?? '—') : `${Number(i.qty).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}${i.unit ? ` ${i.unit}` : ''}` })),
+          // Vai pra lista a ponta maior da faixa; "a gosto" entra sem quantidade.
+          items: picked.slice(0, 20).map((i) => ({ label: i.name, value: formatQuantity({ qty: i.qty_max ?? i.qty, unit: i.unit === TO_TASTE_UNIT ? null : i.unit }) || '—' })),
           footer: picked.length > 20 ? `+ ${picked.length - 20} ingredientes` : null,
         },
       }

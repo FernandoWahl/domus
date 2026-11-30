@@ -35,6 +35,7 @@ export interface RecipeIngredientRow {
   id: string;
   position: number;
   qty: number | null;
+  qty_max: number | null;
   unit: string | null;
   name: string;
   note: string | null;

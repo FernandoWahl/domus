@@ -1,6 +1,7 @@
 import { aiChat, aiMessageContent, type WorkspaceAi } from './ai-client.ts'
 import {
   DIFFICULTY_LABELS,
+  INGREDIENT_UNIT_HINT,
   MEAL_TYPE_LABELS,
   normalizeDifficulty,
   normalizeMealType,
@@ -191,7 +192,7 @@ export function buildParsePrompt(text: string): string {
   return [
     'Transforme o texto abaixo (uma receita copiada de outra IA ou de um site) em JSON estruturado.',
     'Regras: não invente ingredientes, quantidades nem passos que não estejam no texto; mantenha o português do texto.',
-    'Em cada ingrediente separe qty (número em texto, ex.: "1,5" ou "1/2"; null se não tiver), unit (ex.: "g", "xícara", "col. sopa"; null se não tiver), name (só o ingrediente) e note (ex.: "em cubos"; null).',
+    `Em cada ingrediente separe qty (número em texto, ex.: "1,5" ou "1/2"; faixa como "6 a 8"; "a gosto" quando o texto disser; null se não tiver), unit (a medida inteira como está no texto, sem cortar o complemento: ${INGREDIENT_UNIT_HINT}; null se não tiver), name (só o ingrediente, sem medida) e note (ex.: "em cubos"; null).`,
     'steps: um passo por item, sem numeração, com o texto completo do passo.',
     'Se a receita tiver partes (ex.: marinada, cozimento, montagem): no ingrediente ponha o nome da parte em note (ex.: "Marinada" ou "Marinada · em cubos"); no PRIMEIRO passo de cada parte ou subtítulo, comece com o nome seguido de dois-pontos (ex.: "Selagem: Aqueça a panela…").',
     'servings: número de porções (ou de unidades que a receita rende). total_minutes: tempo total em minutos, se o texto disser.',
