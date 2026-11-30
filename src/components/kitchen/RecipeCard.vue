@@ -4,8 +4,8 @@
     class="group flex flex-row overflow-hidden rounded-2xl sm:flex-col border border-gray-200 bg-white transition-colors hover:border-brand-500/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-800 dark:bg-white/[0.03]"
   >
     <div class="relative h-24 w-24 shrink-0 bg-gray-100 dark:bg-gray-900 sm:h-auto sm:w-auto sm:aspect-[16/10]">
-      <img v-if="photoUrl" :src="photoUrl" :alt="`Foto de ${recipe.title}`" class="h-full w-full object-cover" loading="lazy" />
-      <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1 text-gray-500">
+      <img v-if="photoUrl" :src="photoUrl" :alt="`Foto de ${recipe.title}`" class="absolute inset-0 h-full w-full object-cover object-center" loading="lazy" />
+      <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-gray-500">
         <VIcon name="md-restaurant" class="h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true" />
         <span class="hidden text-xs sm:inline">Sem foto</span>
       </div>
