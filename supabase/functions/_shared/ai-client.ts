@@ -13,7 +13,7 @@ import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from './openroute
 //     o prompt e quebram respostas JSON.
 // Com "plano B" ligado, falha no 9Router cai no OpenRouter.
 
-export type AiTask = 'classification' | 'short_text' | 'chat' | 'search' | 'transcription'
+export type AiTask = 'classification' | 'short_text' | 'chat' | 'search' | 'transcription' | 'monthly_report'
 export type AiProvider = 'openrouter' | '9router'
 
 // "Padrão do Domus" — escolhidos por preço + seguir json_schema/tool calling
@@ -31,6 +31,8 @@ export const DOMUS_DEFAULT_MODELS: Record<AiTask, string[]> = {
   chat: QWEN_GLM,
   search: QWEN_GLM,
   transcription: GEMINI_AUDIO,
+  // Relatório mensal de gastos fixos: texto longo em JSON.
+  monthly_report: QWEN_GLM,
 }
 
 const OPENROUTER_CHAT_URL = 'https://openrouter.ai/api/v1/chat/completions'

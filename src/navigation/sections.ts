@@ -56,6 +56,7 @@ export const PRIMARY_DESTINATIONS: NavDestination[] = [
     tabs: [
       { label: 'Orçamentos', icon: 'fa-chart-pie', path: '/budgets' },
       { label: 'Assinaturas', icon: 'fa-sync-alt', path: '/subscriptions' },
+      { label: 'Gastos fixos', icon: 'fa-file-invoice-dollar', path: '/planning/fixed-expenses' },
       { label: 'Objetivos', icon: 'fa-flag', path: '/goals' },
       { label: 'A conferir', icon: 'md-assignment', path: '/transactions/bank-feed', badge: 'review' },
       { label: 'A receber', icon: 'md-handshake', path: '/transactions/receivables' },

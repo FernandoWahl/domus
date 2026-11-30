@@ -25,3 +25,8 @@ Deno.test('outros destinos não mudam', () => {
   assertEquals(findDestination('/categories')?.name, 'Categorias, tags e regras')
   assertEquals(findDestination('/rota-que-nao-existe'), undefined)
 })
+
+Deno.test('Gastos fixos fica no Planejar', () => {
+  assertEquals(findDestination('/planning/fixed-expenses')?.name, 'Planejar')
+  assertEquals(findActiveTab(dest('Planejar').tabs!, '/planning/fixed-expenses')?.label, 'Gastos fixos')
+})

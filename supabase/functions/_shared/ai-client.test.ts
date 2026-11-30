@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { aiChat, headerSafe, parseCompletionBody } from './ai-client.ts'
+import { aiChat, DOMUS_DEFAULT_MODELS, headerSafe, parseCompletionBody } from './ai-client.ts'
 
 const completion = {
   id: 'gen-1',
@@ -74,4 +74,8 @@ Deno.test('aiChat com orçamento: não começa tentativa sem tempo útil', async
   } finally {
     globalThis.fetch = realFetch
   }
+})
+
+Deno.test('relatório mensal: padrão do Domus é qwen → glm', () => {
+  assertEquals(DOMUS_DEFAULT_MODELS.monthly_report, ['qwen/qwen3.5-9b', 'z-ai/glm-5.3-flash'])
 })

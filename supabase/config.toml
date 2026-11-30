@@ -426,6 +426,12 @@ verify_jwt = false
 # TELEGRAM_NOTIFY_WEBHOOK_SECRET checado dentro da function (ver index.ts).
 verify_jwt = false
 
+[functions.fixed-expenses-report]
+# Relatório mensal de gastos fixos: o pg_cron chama com o bearer
+# TELEGRAM_NOTIFY_WEBHOOK_SECRET (sem JWT de usuário); o "Gerar agora" da tela
+# manda o JWT, validado dentro da function (ver index.ts).
+verify_jwt = false
+
 [functions.google-calendar]
 # Retorno do OAuth do Google (redirect do navegador, sem JWT) e cron (bearer
 # GOOGLE_CALENDAR_CRON_SECRET). As ações de usuário validam o JWT e a

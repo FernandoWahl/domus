@@ -29,7 +29,7 @@ const corsHeaders = {
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
-const TASKS: AiTask[] = ['classification', 'short_text', 'chat', 'search', 'transcription']
+const TASKS: AiTask[] = ['classification', 'short_text', 'chat', 'search', 'transcription', 'monthly_report']
 const TEST_TIMEOUT_MS = 8_000
 
 // 16×16 vermelho — teste de leitura de imagem do Cato.
@@ -158,6 +158,40 @@ async function probeTask(workspaceId: string, route: AiRoute, task: AiTask) {
       ok,
       detail: r.ok ? (ok ? `"${text.slice(0, 80)}"` : (text ? `Entendeu "${text.slice(0, 80)}" — esperado "20 reais no mercado"` : 'Não transcreveu o áudio')) : r.error,
     })
+  }
+
+  if (task === 'monthly_report') {
+    // Mesmo formato do relatório de gastos fixos: resumo em JSON a partir de
+    // números prontos (a IA redige, não calcula).
+    const r = await chatWithRoute(workspaceId, route, {
+      messages: [
+        { role: 'system', content: 'Resuma em português, em até 3 linhas de markdown, usando só os números do JSON. Responda em JSON.' },
+        { role: 'user', content: JSON.stringify({ mes: 'dezembro/2026', comprometido: 9665.4, itens: [{ nome: 'Escola', valor: 2331 }, { nome: 'Financiamento', valor: 1926.96 }, { nome: 'Condomínio', valor: 1339.13 }], quando_cai: [{ mes: 'fev/2027', total: 9217.31, saem: ['Empréstimo'] }] }) },
+      ],
+      temperature: 0.2,
+      max_tokens: 1200,
+      reasoning: { effort: 'low' },
+      response_format: {
+        type: 'json_schema',
+        json_schema: {
+          name: 'test', strict: true,
+          schema: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'], additionalProperties: false },
+        },
+      },
+    }, { ...opts, timeoutMs: 60_000 })
+    let summary = ''
+    let detail = r.ok ? undefined : r.error
+    if (r.ok) {
+      const content = String(r.data?.choices?.[0]?.message?.content ?? '')
+      try {
+        const start = content.indexOf('{')
+        summary = String(JSON.parse(content.slice(start, content.lastIndexOf('}') + 1))?.summary ?? '').trim()
+        detail = summary ? summary.slice(0, 160) : 'JSON sem o resumo'
+      } catch {
+        detail = 'Respondeu texto em vez de JSON'
+      }
+    }
+    checks.push({ name: 'Resumo em JSON', ok: !!summary, detail })
   }
 
   return { ok: checks.every((c) => c.ok), checks, latencyMs: Date.now() - started }

@@ -377,6 +377,12 @@ const router = createRouter({
     },
 
     {
+      path: '/planning/fixed-expenses',
+      name: 'FixedExpenses',
+      component: () => import('../views/Financial/FixedExpenses.vue'),
+      meta: { title: 'Gastos fixos', requiresAuth: true }
+    },
+    {
       path: '/planning',
       name: 'Planning',
       component: () => import('../views/Financial/Planning.vue'),

@@ -82,6 +82,8 @@ DIRETRIZES:
 - **Auditoria de hábitos:** agrupa gastos recentes por tag/categoria, compara com médias anteriores.
 - **Áudio no Telegram:** mensagem de voz de até 40 s é transcrita (`_shared/audio-transcription.ts`, tarefa `transcription` do `ai-client`) e segue o fluxo como texto digitado — inclusive "sim"/"não" pra confirmar. O bot ecoa a transcrição (🎙️) antes de responder. Segue o provedor do espaço: modelo/combo do 9Router escolhido em Configurações › IA › "Transcrição de áudio" (com Plano B), ou o Padrão do Domus no OpenRouter (`google/gemini-3.5-flash-lite`, reserva `gemini-3.1-flash-lite`, ~US$ 0,0005 por áudio de 40 s). O "Testar" manda um áudio curto de verdade (`_shared/transcription-probe.ts`) — nem todo modelo do 9Router entende áudio. Uso aparece como `telegram-voice`.
 
+- **Relatório mensal de gastos fixos:** todo dia 2 (07:00 de Brasília) o pg_cron chama `fixed-expenses-report`, que monta o relatório de cada espaço a partir dos itens confirmados em Planejar › Gastos fixos (`get_fixed_expense_candidates` → `fixed_expense_items`), grava em `fixed_expense_reports` e avisa (`fixed_expenses_report`: sino, Telegram, push). O SQL calcula os números; a IA só redige o texto, com a tarefa própria **Relatórios mensais** (`monthly_report` do `ai-client`, padrão `qwen3.5-9b → glm-5.3-flash`, escolhível no 9Router em Configurações › IA). Sem IA, sai um texto padrão (`fallbackSummary`). Uma IA externa pode gravar o relatório pelo MCP (`save_fixed_expense_report`), e o cron não o sobrescreve.
+
 ## Edge Functions relacionadas (`supabase/functions/`)
 
 | Function | Papel |

@@ -17,7 +17,7 @@ export type NotificationType =
   | 'event_reminder' | 'agenda_daily'
   | 'cashflow_negative'
   | 'calendar_sync_error' | 'receivable_overdue'
-  | 'payable_due';
+  | 'payable_due' | 'fixed_expenses_report';
 
 export interface AppNotification {
   id: string;
@@ -55,6 +55,7 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'calendar_sync_error', label: 'Google Agenda desconectada', description: 'Avisa quando uma conta do Google Agenda para de sincronizar e precisa ser conectada de novo.' },
   { value: 'receivable_overdue', label: 'A receber vencido', description: 'Avisa quando uma parcela que alguém te deve vence sem ter sido recebida.' },
   { value: 'payable_due', label: 'A pagar vencendo', description: 'Avisa antes do vencimento de um item a pagar, e quando ele vence sem pagamento.', hasLeadDays: true },
+  { value: 'fixed_expenses_report', label: 'Relatório de gastos fixos', description: 'Todo dia 2, o resumo dos gastos fixos do mês: total comprometido, o que mudou e quando o total cai.' },
 ];
 
 const notifications = ref<AppNotification[]>([]);
@@ -190,6 +191,7 @@ const NOTIFICATION_ICONS: Record<NotificationType, string> = {
   calendar_sync_error: 'fa-calendar-day',
   receivable_overdue: 'fa-hand-holding-usd',
   payable_due: 'fa-receipt',
+  fixed_expenses_report: 'fa-file-invoice-dollar',
 };
 
 const SEVERITY_COLOR: Record<AppNotification['severity'], string> = {
@@ -244,6 +246,8 @@ const notificationLink = (n: AppNotification): string | null => {
       return '/transactions/receivables';
     case 'payable_due':
       return '/transactions/payables';
+    case 'fixed_expenses_report':
+      return '/planning/fixed-expenses';
     default:
       return null;
   }

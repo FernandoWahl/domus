@@ -50,6 +50,8 @@ export const notificationLink = (n: LinkableNotification): string | null => {
       return '/transactions/receivables'
     case 'payable_due':
       return '/transactions/payables'
+    case 'fixed_expenses_report':
+      return '/planning/fixed-expenses'
     default:
       return null
   }
