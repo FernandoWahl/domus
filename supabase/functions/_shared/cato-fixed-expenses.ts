@@ -9,8 +9,8 @@
 //   referência); "reset" apaga a decisão e o item volta a "a confirmar".
 // Roda como service_role: todo acesso filtra por workspace_id.
 
-import { buildReport, monthStart, type CandidateRow, type FixedKind } from './fixed-expenses.ts'
-import { loadCandidates, saveFixedExpenseReport, todayBR } from './fixed-expenses-service.ts'
+import { monthStart, type CandidateRow, type FixedKind } from './fixed-expenses.ts'
+import { computeReport, loadCandidates, saveFixedExpenseReport, todayBR } from './fixed-expenses-service.ts'
 
 export const FIXED_EXPENSES_PROMPT = `
     GASTOS FIXOS: "quanto tenho de fixo", "o que é fixo", "quando meus gastos
@@ -41,7 +41,7 @@ export const FIXED_EXPENSE_TOOL_DEFINITIONS = [
     function: {
       name: 'get_fixed_expenses',
       description:
-        'Gastos fixos do mês: candidatos detectados (assinaturas, recorrências, parcelamentos, A pagar e lojas que se repetem) com média dos últimos 6 meses fechados, valor atual, série mensal e estado (confirmed, dismissed ou null = a confirmar); o relatório calculado (totais, linha do tempo de quando o total cai) e o relatório gravado do mês, se houver. Só leitura.',
+        'Gastos fixos do mês: candidatos detectados (assinaturas, recorrências, parcelamentos, A pagar e lojas que se repetem) com média dos últimos 6 meses fechados, valor atual, série mensal e estado (confirmed, dismissed ou null = a confirmar); gastos que variam todo mês por categoria (média de 6 meses); o relatório calculado (totais, linha do tempo de quando o total cai) e o relatório gravado do mês, se houver. Só leitura.',
       parameters: {
         type: 'object',
         properties: {
@@ -175,13 +175,13 @@ export function buildFixedExpenseExecutors(supabase: any, workspaceId: string): 
     get_fixed_expenses: async (args: any) => {
       const m = resolveMonth(args.month)
       if ('error' in m) return m
-      const rows = await loadCandidates(supabase, workspaceId, m.month)
-      const report = buildReport(rows, m.month)
+      const { rows, report } = await computeReport(supabase, workspaceId, m.month)
       const { data: saved } = await supabase.from('fixed_expense_reports')
         .select('generated_by, model, totals, summary_md, updated_at').eq('workspace_id', workspaceId).eq('month', m.month).maybeSingle()
       return {
         month: m.month.slice(0, 7),
         calculated: { totals: report.totals, timeline: report.timeline },
+        variable_spending: report.variable,
         saved_report: saved ?? null,
         candidates: rows.filter((r) => args.include_dismissed || r.status !== 'dismissed').map(compactCandidate),
         hint: 'Totais contam só os itens confirmed. Itens com status null estão a confirmar.',
@@ -220,7 +220,7 @@ export function buildFixedExpenseExecutors(supabase: any, workspaceId: string): 
       const text = String(args.summary_md ?? '').trim()
       if (!text) return { error: 'Informe summary_md com o texto do relatório.' }
       if (text.length > 20_000) return { error: 'summary_md muito longo (máx. 20 mil caracteres).' }
-      const report = buildReport(await loadCandidates(supabase, workspaceId, m.month), m.month)
+      const { report } = await computeReport(supabase, workspaceId, m.month)
       if (report.totals.items_count === 0) return { error: 'Nenhum gasto fixo confirmado neste espaço: classifique antes com propose_classify_fixed_expenses.' }
       return {
         requires_confirmation: true,

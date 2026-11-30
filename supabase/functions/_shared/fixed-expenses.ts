@@ -47,6 +47,27 @@ export interface ReportItem {
   amount: number
   avg_amount: number | null
   ends_on: string | null
+  payment: string | null // conta ou cartão onde é pago
+}
+
+// Gasto que varia todo mês, por categoria (get_variable_spending).
+export interface VariableRow {
+  category_id: string
+  category_name: string
+  parent_name: string | null
+  avg_amount: number | string
+  current_amount: number | string | null
+  months_seen: number
+  series: Record<string, number> | null
+}
+
+export interface VariableItem {
+  category_id: string
+  label: string
+  parent: string | null
+  avg_amount: number // média mensal dos 6 meses fechados
+  amount: number // último mês fechado
+  months_seen: number
 }
 
 export interface ReportTotals {
@@ -56,6 +77,7 @@ export interface ReportTotals {
   to_confirm: number
   to_confirm_count: number
   items_count: number
+  variable: number // soma das médias dos gastos que variam
 }
 
 export interface TimelinePoint {
@@ -68,8 +90,14 @@ export interface FixedExpenseReport {
   month: string // YYYY-MM-01
   items: ReportItem[]
   to_confirm: ReportItem[]
+  variable: VariableItem[]
   totals: ReportTotals
   timeline: TimelinePoint[]
+}
+
+export interface BuildReportOptions {
+  paymentNames?: Record<string, string> // id da conta ou do cartão → nome
+  variable?: VariableRow[]
 }
 
 export interface ReportDiff {
@@ -110,7 +138,7 @@ export const brl = (value: number): string => {
 const keyOf = (i: { source: string; source_ref: string }) => `${i.source}|${i.source_ref}`
 
 /** Item com os ajustes do usuário aplicados (nome, tipo, valor e fim). */
-export function effectiveItem(r: CandidateRow): ReportItem {
+export function effectiveItem(r: CandidateRow, paymentNames: Record<string, string> = {}): ReportItem {
   const amount = num(r.expected_amount) ?? num(r.current_amount) ?? num(r.avg_amount) ?? 0
   return {
     source: r.source,
@@ -121,8 +149,18 @@ export function effectiveItem(r: CandidateRow): ReportItem {
     amount: round2(amount),
     avg_amount: num(r.avg_amount) === null ? null : round2(num(r.avg_amount)!),
     ends_on: r.item_ends_on ?? r.ends_on ?? null,
+    payment: (r.credit_card_id && paymentNames[r.credit_card_id]) || (r.account_id && paymentNames[r.account_id]) || null,
   }
 }
+
+const variableItem = (v: VariableRow): VariableItem => ({
+  category_id: v.category_id,
+  label: v.category_name,
+  parent: v.parent_name,
+  avg_amount: round2(num(v.avg_amount) ?? 0),
+  amount: round2(num(v.current_amount) ?? 0),
+  months_seen: v.months_seen,
+})
 
 const active = (refMonth: string) => (i: ReportItem) => i.kind === 'fixed' || !i.ends_on || monthKey(i.ends_on) >= monthKey(refMonth)
 const byAmount = (a: ReportItem, b: ReportItem) => b.amount - a.amount || a.label.localeCompare(b.label)
@@ -147,17 +185,20 @@ function buildTimeline(items: ReportItem[], refMonth: string): TimelinePoint[] {
 }
 
 /** Relatório do mês a partir dos candidatos (refMonth em YYYY-MM-DD). */
-export function buildReport(rows: CandidateRow[], refDate: string): FixedExpenseReport {
+export function buildReport(rows: CandidateRow[], refDate: string, opts: BuildReportOptions = {}): FixedExpenseReport {
   const month = monthStart(refDate)
   const isActive = active(month)
-  const items = rows.filter((r) => r.status === 'confirmed').map(effectiveItem).filter(isActive).sort(byAmount)
-  const toConfirm = rows.filter((r) => !r.status).map(effectiveItem).filter(isActive).sort(byAmount)
+  const toItem = (r: CandidateRow) => effectiveItem(r, opts.paymentNames)
+  const items = rows.filter((r) => r.status === 'confirmed').map(toItem).filter(isActive).sort(byAmount)
+  const toConfirm = rows.filter((r) => !r.status).map(toItem).filter(isActive).sort(byAmount)
+  const variable = (opts.variable ?? []).map(variableItem).sort((a, b) => b.avg_amount - a.avg_amount)
   const fixed = sum(items.filter((i) => i.kind === 'fixed'))
   const term = sum(items.filter((i) => i.kind === 'term'))
   return {
     month,
     items,
     to_confirm: toConfirm,
+    variable,
     totals: {
       fixed,
       term,
@@ -165,6 +206,7 @@ export function buildReport(rows: CandidateRow[], refDate: string): FixedExpense
       to_confirm: sum(toConfirm),
       to_confirm_count: toConfirm.length,
       items_count: items.length,
+      variable: round2(variable.reduce((s, v) => s + v.avg_amount, 0)),
     },
     timeline: buildTimeline(items, month),
   }
@@ -200,6 +242,7 @@ export function fallbackSummary(report: FixedExpenseReport, diff: ReportDiff): s
   ]
   const drop = nextDropLine(report)
   if (drop) lines.push(`- ${drop}`)
+  if (t.variable > 0) lines.push(`- Gastos que variam todo mês (média): ${brl(t.variable)}, somando ${brl(round2(t.committed + t.variable))} por mês.`)
   if (t.to_confirm_count) lines.push(`- A confirmar: ${t.to_confirm_count} ${t.to_confirm_count === 1 ? 'item' : 'itens'} (${brl(t.to_confirm)}).`)
   if (diff.delta_committed !== null) {
     const parts: string[] = []
@@ -244,6 +287,7 @@ export function buildSummaryMessages(report: FixedExpenseReport, diff: ReportDif
       mudaram: diff.changed.map((c) => ({ nome: c.item.label, de: c.from, para: c.to })),
     },
     a_confirmar: report.to_confirm.slice(0, 10).map((i) => ({ nome: i.label, valor: i.amount })),
+    variam_todo_mes: report.variable.map((v) => ({ categoria: v.label, media_6_meses: v.avg_amount, ultimo_mes: v.amount })),
   }
   return [
     {
@@ -252,6 +296,7 @@ export function buildSummaryMessages(report: FixedExpenseReport, diff: ReportDif
         'Você escreve o resumo mensal de gastos fixos de uma família, em português do Brasil. ' +
         'Use só os números do JSON, sem recalcular nem inventar. Valores no formato R$ 1.234,56. ' +
         'Markdown curto (até 8 linhas): total comprometido, o que mudou desde o mês passado, ' +
+        'quanto somam os gastos que variam todo mês (média), ' +
         'a próxima queda do total e, se houver, quantos itens faltam confirmar. Sem saudação nem conselhos genéricos.',
     },
     { role: 'user', content: JSON.stringify(facts) },

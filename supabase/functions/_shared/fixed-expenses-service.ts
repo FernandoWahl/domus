@@ -21,6 +21,7 @@ import {
   SUMMARY_SCHEMA,
   type CandidateRow,
   type FixedExpenseReport,
+  type VariableRow,
 } from './fixed-expenses.ts'
 
 export type ReportOrigin = 'cron' | 'user' | 'mcp'
@@ -51,6 +52,34 @@ export async function loadCandidates(supabase: any, workspaceId: string, month: 
   const { data, error } = await supabase.rpc('get_fixed_expense_candidates', { p_workspace_id: workspaceId, p_ref_date: month })
   if (error) throw new Error(`Falha ao ler os gastos fixos: ${error.message}`)
   return (data || []) as CandidateRow[]
+}
+
+export async function loadVariableSpending(supabase: any, workspaceId: string, month: string): Promise<VariableRow[]> {
+  const { data, error } = await supabase.rpc('get_variable_spending', { p_workspace_id: workspaceId, p_ref_date: month })
+  if (error) throw new Error(`Falha ao ler os gastos que variam: ${error.message}`)
+  return (data || []) as VariableRow[]
+}
+
+/** Nome de cada conta e cartão do espaço (coluna "onde paga"). */
+export async function loadPaymentNames(supabase: any, workspaceId: string): Promise<Record<string, string>> {
+  const [{ data: accounts }, { data: cards }] = await Promise.all([
+    supabase.from('accounts').select('id, name').eq('workspace_id', workspaceId),
+    supabase.from('credit_cards').select('id, name').eq('workspace_id', workspaceId),
+  ])
+  const names: Record<string, string> = {}
+  for (const a of accounts || []) names[a.id] = String(a.name).trim()
+  for (const c of cards || []) names[c.id] = String(c.name).trim()
+  return names
+}
+
+/** Candidatos + gastos variáveis + nomes → relatório do mês. */
+export async function computeReport(supabase: any, workspaceId: string, month: string): Promise<{ rows: CandidateRow[]; report: FixedExpenseReport }> {
+  const [rows, variable, paymentNames] = await Promise.all([
+    loadCandidates(supabase, workspaceId, month),
+    loadVariableSpending(supabase, workspaceId, month),
+    loadPaymentNames(supabase, workspaceId),
+  ])
+  return { rows, report: buildReport(rows, month, { variable, paymentNames }) }
 }
 
 async function writeSummary(workspaceId: string, report: FixedExpenseReport, fallback: string, diff: ReturnType<typeof diffReports>) {
@@ -113,8 +142,7 @@ export async function saveFixedExpenseReport(supabase: any, workspaceId: string,
     return { status: 'skipped', reason: 'mcp_report_exists', month }
   }
 
-  const rows = await loadCandidates(supabase, workspaceId, month)
-  const report = buildReport(rows, month)
+  const { report } = await computeReport(supabase, workspaceId, month)
   if (opts.skipIfEmpty && report.totals.items_count === 0 && report.totals.to_confirm_count === 0) {
     return { status: 'skipped', reason: 'empty', month }
   }
@@ -135,6 +163,7 @@ export async function saveFixedExpenseReport(supabase: any, workspaceId: string,
     model: written.model,
     items: report.items,
     to_confirm: report.to_confirm,
+    variable: report.variable,
     totals: report.totals,
     timeline: report.timeline,
     changes: diff,

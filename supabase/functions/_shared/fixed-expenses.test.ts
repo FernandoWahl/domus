@@ -7,6 +7,7 @@ import {
   monthStart,
   nextDropLine,
   type CandidateRow,
+  type VariableRow,
 } from './fixed-expenses.ts'
 
 const row = (over: Partial<CandidateRow>): CandidateRow => ({
@@ -59,7 +60,7 @@ Deno.test('buildReport soma só confirmados e separa os a confirmar', () => {
   const r = buildReport(rows, REF)
   assertEquals(r.items.map((i) => i.label), ['Escola', 'Caixa'])
   assertEquals(r.to_confirm.map((i) => i.label), ['Vivo'])
-  assertEquals(r.totals, { fixed: 2331, term: 1926.96, committed: 4257.96, to_confirm: 345.04, to_confirm_count: 1, items_count: 2 })
+  assertEquals(r.totals, { fixed: 2331, term: 1926.96, committed: 4257.96, to_confirm: 345.04, to_confirm_count: 1, items_count: 2, variable: 0 })
 })
 
 Deno.test('buildReport ignora item com prazo já vencido', () => {
@@ -137,4 +138,31 @@ Deno.test('parseSummary lê o JSON da IA e recusa resposta vazia ou quebrada', a
   assertEquals(parseSummary('{"summary":"  "}'), null)
   assertEquals(parseSummary('texto solto'), null)
   assertEquals(parseSummary(null), null)
+})
+
+const variable = (over: Partial<VariableRow>): VariableRow => ({
+  category_id: 'c1', category_name: 'Supermercado', parent_name: 'Alimentação',
+  avg_amount: 2083.4, current_amount: 1531, months_seen: 6, series: null, ...over,
+})
+
+Deno.test('buildReport: onde paga e gastos que variam', () => {
+  const rows = [
+    row({ source_ref: 'a', label: 'Vivo', current_amount: 345, status: 'confirmed', credit_card_id: 'card-1' }),
+    row({ source_ref: 'b', label: 'Escola', current_amount: 2331, status: 'confirmed', account_id: 'acc-1' }),
+    row({ source_ref: 'c', label: 'Sem meio', current_amount: 10, status: 'confirmed' }),
+  ]
+  const r = buildReport(rows, REF, {
+    paymentNames: { 'card-1': 'Cartão Mercado Pago', 'acc-1': 'Conta C6' },
+    variable: [variable({}), variable({ category_id: 'c2', category_name: 'Feira', avg_amount: '1121.2', current_amount: '811' })],
+  })
+  assertEquals(r.items.map((i) => i.payment), ['Conta C6', 'Cartão Mercado Pago', null])
+  assertEquals(r.variable.map((v) => [v.label, v.avg_amount, v.amount]), [['Supermercado', 2083.4, 1531], ['Feira', 1121.2, 811]])
+  assertEquals(r.totals.variable, 3204.6)
+  assertEquals(r.totals.committed, 2686)
+})
+
+Deno.test('buildReport sem gastos variáveis mantém total zero', () => {
+  const r = buildReport([], REF)
+  assertEquals(r.variable, [])
+  assertEquals(r.totals.variable, 0)
 })

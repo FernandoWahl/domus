@@ -62,22 +62,49 @@
               </ul>
             </section>
 
-            <section aria-label="Gastos fixos do mês" class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-              <div class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)] gap-3 border-b border-gray-200 px-4 py-2.5 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400 sm:grid">
-                <span>Gasto</span><span>Categoria</span><span class="text-right">Valor/mês</span><span>Tipo</span><span>Até quando</span>
-              </div>
-              <div
-                v-for="item in report.items"
-                :key="`${item.source}|${item.source_ref}`"
-                class="grid grid-cols-2 gap-x-3 gap-y-1 border-b border-gray-100 px-4 py-3 text-sm last:border-b-0 dark:border-gray-800/60 sm:grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1fr)] sm:gap-3"
-              >
-                <span class="col-span-2 truncate font-medium text-gray-900 dark:text-white sm:col-span-1">{{ item.label }}</span>
-                <span class="truncate text-gray-600 dark:text-gray-300">{{ item.category || '—' }}</span>
-                <span class="text-right tabular-nums text-gray-900 dark:text-white">{{ formatBRL(item.amount) }}</span>
-                <span class="text-gray-600 dark:text-gray-300">{{ item.kind === 'fixed' ? 'Fixo' : 'Com prazo' }}</span>
-                <span class="text-gray-600 dark:text-gray-300">{{ item.kind === 'term' && item.ends_on ? monthShort(item.ends_on) : '—' }}</span>
-              </div>
-              <p v-if="!report.items.length" class="px-4 py-6 text-sm text-gray-500 dark:text-gray-400">Nenhum item confirmado quando o relatório foi gerado.</p>
+            <section aria-label="Gastos do mês" class="overflow-x-auto rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+              <table class="w-full min-w-[44rem] text-sm">
+                <thead>
+                  <tr class="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+                    <th class="px-4 py-2.5 font-medium">Item</th>
+                    <th class="px-3 py-2.5 font-medium">Tipo</th>
+                    <th class="px-3 py-2.5 font-medium">Onde paga</th>
+                    <th class="px-3 py-2.5 text-right font-medium">Média 6 meses</th>
+                    <th class="px-3 py-2.5 text-right font-medium">Valor atual</th>
+                    <th class="px-4 py-2.5 font-medium">Até</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in tableRows" :key="row.key" class="border-b border-gray-100 last:border-b-0 dark:border-gray-800/60" :class="row.muted ? 'text-gray-500 dark:text-gray-400' : 'text-gray-800 dark:text-gray-200'">
+                    <td class="max-w-[18rem] px-4 py-2.5">
+                      <span class="block truncate font-medium" :class="row.muted ? '' : 'text-gray-900 dark:text-white'">{{ row.label }}</span>
+                      <span v-if="row.detail" class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ row.detail }}</span>
+                    </td>
+                    <td class="px-3 py-2.5"><span class="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="TYPE_STYLE[row.type]">{{ TYPE_LABEL[row.type] }}</span></td>
+                    <td class="px-3 py-2.5">{{ row.payment || '—' }}</td>
+                    <td class="px-3 py-2.5 text-right tabular-nums">{{ row.avg === null ? '—' : formatBRL(row.avg) }}</td>
+                    <td class="px-3 py-2.5 text-right tabular-nums" :class="row.muted ? '' : 'text-gray-900 dark:text-white'">{{ formatBRL(row.amount) }}</td>
+                    <td class="whitespace-nowrap px-4 py-2.5">{{ row.until || '—' }}</td>
+                  </tr>
+                </tbody>
+                <tfoot class="border-t border-gray-200 text-sm dark:border-gray-800">
+                  <tr>
+                    <td colspan="4" class="px-4 pt-3 text-gray-600 dark:text-gray-300">Comprometido (fixos + com prazo)</td>
+                    <td class="px-3 pt-3 text-right font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(report.totals.committed) }}</td>
+                    <td></td>
+                  </tr>
+                  <tr v-if="variableTotal > 0">
+                    <td colspan="4" class="px-4 pt-1 text-gray-600 dark:text-gray-300">Gastos que variam (média)</td>
+                    <td class="px-3 pt-1 text-right tabular-nums text-gray-900 dark:text-white">{{ formatBRL(variableTotal) }}</td>
+                    <td></td>
+                  </tr>
+                  <tr>
+                    <td colspan="4" class="px-4 pb-3 pt-1 font-semibold text-gray-900 dark:text-white">Total por mês</td>
+                    <td class="px-3 pb-3 pt-1 text-right font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(report.totals.committed + variableTotal) }}</td>
+                    <td class="px-4 pb-3 pt-1 text-xs text-gray-500 dark:text-gray-400">a confirmar fora</td>
+                  </tr>
+                </tfoot>
+              </table>
             </section>
           </template>
 
@@ -175,7 +202,10 @@ import { formatBRL } from '@/utils/currency';
 type Kind = 'fixed' | 'term';
 type Source = 'subscription' | 'recurrence' | 'installment' | 'payable' | 'merchant' | 'manual';
 
-interface ReportItem { source: Source; source_ref: string; label: string; kind: Kind; category: string | null; amount: number; ends_on: string | null }
+interface ReportItem { source: Source; source_ref: string; label: string; kind: Kind; category: string | null; amount: number; avg_amount: number | null; ends_on: string | null; payment?: string | null }
+interface VariableItem { category_id: string; label: string; parent: string | null; avg_amount: number; amount: number; months_seen: number }
+type RowType = 'fixed' | 'term' | 'pending' | 'variable';
+interface TableRow { key: string; type: RowType; label: string; detail: string | null; payment: string | null; avg: number | null; amount: number; until: string | null; muted: boolean }
 interface TimelinePoint { month: string; committed: number; ending: string[] }
 interface Report {
   id: string;
@@ -183,7 +213,9 @@ interface Report {
   generated_by: 'cron' | 'user' | 'mcp';
   model: string | null;
   items: ReportItem[];
-  totals: { fixed: number; term: number; committed: number; to_confirm: number; to_confirm_count: number; items_count: number };
+  to_confirm?: ReportItem[];
+  variable?: VariableItem[];
+  totals: { fixed: number; term: number; committed: number; to_confirm: number; to_confirm_count: number; items_count: number; variable?: number };
   timeline: TimelinePoint[];
   summary_md: string | null;
   updated_at: string;
@@ -194,6 +226,13 @@ interface Candidate {
   status: 'confirmed' | 'dismissed' | null; expected_amount: number | null; item_label: string | null;
 }
 
+const TYPE_LABEL: Record<RowType, string> = { fixed: 'Fixo', term: 'Com prazo', pending: 'A confirmar', variable: 'Varia todo mês' };
+const TYPE_STYLE: Record<RowType, string> = {
+  fixed: 'bg-brand-500/15 text-brand-700 dark:text-brand-300',
+  term: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
+  pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  variable: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
+};
 const SOURCE_LABEL: Record<Source, string> = {
   subscription: 'Assinatura', recurrence: 'Recorrência', installment: 'Parcelamento', payable: 'A pagar', merchant: 'Se repete todo mês', manual: 'Manual',
 };
@@ -245,6 +284,38 @@ const totalCards = computed(() => {
     { label: 'A confirmar', value: t.to_confirm, hint: `${t.to_confirm_count} itens fora do total`, accent: 'text-amber-600 dark:text-amber-400' },
   ];
 });
+// Parcelas que faltam do mês do relatório até o último pagamento (inclusive).
+const remaining = (month: string, endsOn: string) => {
+  const [y1, m1] = month.split('-').map(Number);
+  const [y2, m2] = endsOn.split('-').map(Number);
+  return (y2 * 12 + m2) - (y1 * 12 + m1) + 1;
+};
+const variableTotal = computed(() => report.value?.totals.variable ?? 0);
+// Tabela única: fixos, com prazo, a confirmar e o que varia todo mês.
+const tableRows = computed<TableRow[]>(() => {
+  const r = report.value;
+  if (!r) return [];
+  const fromItem = (i: ReportItem, type: RowType): TableRow => ({
+    key: `${type}|${i.source}|${i.source_ref}`,
+    type,
+    label: i.label,
+    detail: [i.category, type === 'term' && i.ends_on ? `faltam ${remaining(r.month, i.ends_on)}` : null].filter(Boolean).join(' · ') || null,
+    payment: i.payment ?? null,
+    avg: i.avg_amount ?? null,
+    amount: i.amount,
+    until: i.kind === 'term' && i.ends_on ? monthShort(i.ends_on) : null,
+    muted: type === 'pending',
+  });
+  return [
+    ...r.items.filter((i) => i.kind === 'fixed').map((i) => fromItem(i, 'fixed')),
+    ...r.items.filter((i) => i.kind === 'term').sort((a, b) => (a.ends_on ?? '').localeCompare(b.ends_on ?? '')).map((i) => fromItem(i, 'term')),
+    ...(r.to_confirm ?? []).map((i) => fromItem(i, 'pending')),
+    ...(r.variable ?? []).map((v) => ({
+      key: `variable|${v.category_id}`, type: 'variable' as const, label: v.label, detail: v.parent, payment: null,
+      avg: v.avg_amount, amount: v.amount, until: null, muted: false,
+    })),
+  ];
+});
 const pending = computed(() => candidates.value.filter((c) => !c.status));
 const decided = computed(() => candidates.value.filter((c) => !!c.status));
 
@@ -256,7 +327,7 @@ const shiftMonth = (delta: number) => {
 const loadReports = async () => {
   const { data, error } = await supabase
     .from('fixed_expense_reports')
-    .select('id, month, generated_by, model, items, totals, timeline, summary_md, updated_at')
+    .select('id, month, generated_by, model, items, to_confirm, variable, totals, timeline, summary_md, updated_at')
     .eq('workspace_id', currentWorkspace.value!.id)
     .order('month', { ascending: true });
   if (error) throw error;
