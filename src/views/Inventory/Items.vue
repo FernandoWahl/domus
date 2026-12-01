@@ -879,7 +879,7 @@ const handleItemSaved = () => { closeModal(); fetchItems(); };
 // scanner.
 const showScanner = ref(false);
 // Dentro do app nativo (WebView do Flutter), a câmera do scanner web nunca
-// funcionou de verdade — ver mobile/lib/screens/scanner_screen.dart. Nesse
+// funcionou de verdade — ver lib/screens/scanner_screen.dart no domus-app. Nesse
 // contexto, pede pro shell nativo abrir a tela de scanner dele em vez de
 // navegar pra rota web (`DomusNative` é o JavaScriptChannel registrado em
 // ShellScreen.initState). Fora do app (browser), comportamento de sempre.

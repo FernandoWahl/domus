@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 
 const showBalances = ref(true)
 
-// Bridge pro shell Flutter (mobile/): o header nativo grava a preferência no
+// Bridge pro shell Flutter (repositório domus-app): o header nativo grava a preferência no
 // banco e chama `window.__domusSetShowBalances(bool)` pra atualizar o ref
 // reativo sem recarregar o WebView. Sem isso o toggle do olho forçava reload.
 if (typeof window !== 'undefined') {

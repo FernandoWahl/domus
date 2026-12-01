@@ -61,7 +61,7 @@ zero.
   `notificationLink`): switch por `n.type` + `metadata`/`related_entity_id`
   → rota do web. Portar como função pura no Deno da edge function pra
   mandar a rota já resolvida no payload de dados do FCM.
-- **`SupabaseService.client`** (`mobile/lib/services/supabase_service.dart`)
+- **`SupabaseService.client`** (`domus-app/lib/services/supabase_service.dart`)
   — já autenticado nativamente, usa pra ler/escrever `fcm_tokens` sem
   passar pela WebView.
 
@@ -115,18 +115,18 @@ o JWT do FCM HTTP v1) vão como secret novo no Vault
 
 ## App Flutter (Android)
 
-### Dependências (`mobile/pubspec.yaml`)
+### Dependências (`domus-app/pubspec.yaml`)
 `firebase_core`, `firebase_messaging`, `flutter_local_notifications`
 (necessário pra exibir a notificação manualmente quando o app está em
 foreground — FCM não desenha nada sozinho nesse estado).
 
 ### Config Firebase
-- `mobile/android/app/google-services.json` (usuário baixa do console
+- `domus-app/android/app/google-services.json` (usuário baixa do console
   depois de criar o app Android com applicationId `me.fwahl.domus`).
-- `mobile/lib/firebase_options.dart` — como é Android-only, monta à mão a
+- `domus-app/lib/firebase_options.dart` — como é Android-only, monta à mão a
   partir dos valores do `google-services.json` (apiKey/appId/
   messagingSenderId/projectId), sem depender do FlutterFire CLI.
-- `mobile/android/app/build.gradle.kts` (ou `.gradle`): plugin
+- `domus-app/android/app/build.gradle.kts` (ou `.gradle`): plugin
   `com.google.gms.google-services`.
 
 ### Manifest (`AndroidManifest.xml`)
@@ -140,7 +140,7 @@ foreground — FCM não desenha nada sozinho nesse estado).
   `_LogoPainter`/`assets/images/logo-icon.svg`), já que o ícone colorido do
   launcher não serve pra status bar.
 
-### `mobile/lib/services/push_notification_service.dart` (novo)
+### `domus-app/lib/services/push_notification_service.dart` (novo)
 - `init()`: pede permissão (`FirebaseMessaging.requestPermission`), cria o
   canal `domus_notifications` via `flutter_local_notifications`, pega o
   token (`getToken()`) e faz upsert em `fcm_tokens` via

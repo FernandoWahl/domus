@@ -47,10 +47,10 @@ function lanSupabaseUrl(raw: string): string {
 
 export const supabaseUrl = resolveSupabaseUrl(supabaseUrlRaw)
 
-// Dentro do WebView do app Flutter (mobile/), o client nativo é o único
+// Dentro do WebView do app Flutter (repositório domus-app), o client nativo é o único
 // dono do ciclo de refresh do token (evita os dois lados brigarem pelo
 // mesmo refresh_token quando enable_refresh_token_rotation está ativo — ver
-// mobile/README.md) — o supabase-js aqui só lê a sessão que o nativo
+// README.md do domus-app) — o supabase-js aqui só lê a sessão que o nativo
 // reinjeta no localStorage, nunca tenta renovar sozinho. Fora do WebView
 // (site normal), comportamento padrão de sempre.
 // Papel sem permissão (docs/13): a RLS devolve "new row violates row-level

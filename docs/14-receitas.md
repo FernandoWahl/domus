@@ -156,7 +156,7 @@ Em `_shared/cato-core.ts` (+ prompt):
 > - Cato nativo mostra o bloco `recipes` (busca/abrir) como lista tocável que abre a receita na Cozinha (só aceita caminho `/kitchen/recipes/...`).
 > Testes: `flutter analyze` limpo, `flutter test` 36/36 (`test/nav_paths_test.dart`, `test/cato_recipes_block_test.dart`).
 
-- Sub-aba **Cozinha** em `mobile/lib/screens/shell_screen.dart` (Casa).
+- Sub-aba **Cozinha** em `lib/screens/shell_screen.dart` (repositório `domus-app`) (Casa).
 - Telas: lista, detalhe (botão "Fiz hoje" fixo), painel "Salvar receita" (foto pela câmera, catalogação, nota).
 - Cato nativo: card de receita com "Salvar receita".
 - Offline: leitura do que já foi aberto (cache), escrita exige conexão nesta fase.

@@ -315,7 +315,7 @@ Alto nível — não há CI/CD nem config de hosting específico versionado no r
 
 ## 12. App Android (Flutter)
 
-Existe um shell Android nativo em [`mobile/`](./mobile) — Flutter com header e menu
-próprios, carregando as telas do app web (esse mesmo projeto Vue) dentro de um
-WebView. Documentação completa, incluindo a limitação de login Google em WebView e
-os próximos passos, está em **[`mobile/README.md`](./mobile/README.md)**.
+O app Android (e, no futuro, iOS) fica no repositório separado **`domus-app`**:
+Flutter com header e menu próprios, carregando as telas do app web (este projeto
+Vue) dentro de um WebView. Documentação completa, incluindo a limitação de login
+Google em WebView e os próximos passos, está no `README.md` de lá.

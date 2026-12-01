@@ -28,7 +28,7 @@ usa o `wrangler.jsonc` da raiz e publica um worker vazio por cima do `domus`.
 ## Trocar o Domus para o proxy (uma coisa de cada vez)
 
 1. Testar com `curl` (acima) e com o app Android apontando para o proxy
-   (`SUPABASE_URL` no `mobile/.env`).
+   (`SUPABASE_URL` no `.env` do repositório `domus-app`).
 2. Web: `VITE_SUPABASE_URL` (build do Cloudflare Git integration).
 3. Supabase › Authentication › URL Configuration e provedor Google: continuam com
    as URLs do app; só mudar se algum redirect usar o endereço do Supabase.

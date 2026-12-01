@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 
 // "Modo embed" — quando o app roda dentro de um WebView de um app nativo
-// (ex: o shell Flutter em mobile/), o header/sidebar web ficam redundantes
+// (ex: o shell Flutter do repositório domus-app), o header/sidebar web ficam redundantes
 // porque o nativo já tem seu próprio app bar + menu. O nativo carrega
 // qualquer URL com `?embed=1` uma vez; a partir daí guardamos em
 // localStorage pra sobreviver a navegações internas do Vue Router, que não
@@ -14,7 +14,7 @@ const isEmbedded = ref(isEmbeddedNow());
 // separadamente pra `src/lib/supabase.ts` poder checar o mesmo estado no
 // module-scope, antes de qualquer componente existir (decide se o client
 // Supabase liga ou não o autoRefreshToken próprio: dentro do WebView do app
-// Flutter, o client nativo é o único dono do refresh — ver mobile/README.md).
+// Flutter, o client nativo é o único dono do refresh — ver o README.md do domus-app).
 export function isEmbeddedNow(): boolean {
   try {
     const params = new URLSearchParams(window.location.search);
