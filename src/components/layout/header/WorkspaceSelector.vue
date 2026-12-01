@@ -7,7 +7,7 @@
     :aria-label="`Trocar espaço (atual: ${workspaceName})`"
     @click="openWorkspaceModal"
   >
-    <span class="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-brand-500 text-[13px] font-bold text-gray-950">{{ initial }}</span>
+    <img src="/images/logo/logo-icon.svg" alt="" width="30" height="30" class="size-[30px] shrink-0" />
     <template v-if="!compact">
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-sm font-semibold">{{ workspaceName }}</span>
@@ -29,7 +29,6 @@ const workspaceStore = useWorkspaceStore()
 const { currentWorkspace } = storeToRefs(workspaceStore)
 
 const workspaceName = computed(() => currentWorkspace.value?.name || 'Selecionar Espaço')
-const initial = computed(() => (currentWorkspace.value?.name?.trim()?.[0] || 'D').toUpperCase())
 
 const openWorkspaceModal = () => {
   workspaceStore.openModal()
