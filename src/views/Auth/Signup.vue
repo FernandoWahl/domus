@@ -26,6 +26,11 @@
                 </p>
               </div>
               <div>
+                <!-- Cadastro fechado (app_settings.signups_enabled) -->
+                <div v-if="!signupsOpen" class="mb-5 p-3 text-sm text-amber-700 bg-amber-50 rounded-md dark:bg-amber-500/10 dark:text-amber-300">
+                  Novos cadastros estão fechados no momento. Se você recebeu um convite para um espaço, use o link do e-mail do convite.
+                </div>
+
                 <!-- Error Message -->
                 <div v-if="error" class="mb-5 p-3 text-sm text-red-600 bg-red-50 rounded-md dark:bg-red-900/20 dark:text-red-400">
                   {{ error }}
@@ -55,7 +60,7 @@
                 <div class="grid grid-cols-1 gap-3">
                   <button
                     type="button"
-                    :disabled="!agreeToTerms || googleLoading"
+                    :disabled="!signupsOpen || !agreeToTerms || googleLoading"
                     @click="handleGoogleSignIn"
                     class="inline-flex items-center justify-center gap-3 py-3 text-sm font-normal text-gray-700 transition-colors bg-gray-100 rounded-lg px-7 hover:bg-gray-200 hover:text-gray-800 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-white/5 dark:text-white/90 dark:hover:bg-white/10"
                   >
@@ -191,7 +196,7 @@
                     <!-- Botão Submit -->
                     <button
                       type="submit"
-                      :disabled="loading"
+                      :disabled="loading || !signupsOpen"
                       class="w-full py-3 text-sm font-medium text-white transition-colors rounded-lg bg-brand-500 hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed shadow-theme-xs"
                     >
                       {{ loading ? 'Criando conta...' : 'Criar Conta' }}
@@ -238,7 +243,8 @@
 <script setup lang="ts">
 import FullScreenLayout from '@/components/layout/FullScreenLayout.vue'
 import TermsModal from '@/components/common/TermsModal.vue'
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { fetchSignupsOpen } from '@/utils/signupGate'
 import { RouterLink, useRouter } from 'vue-router'
 import { useVanta } from '@/composables/useVanta'
 import { useAuth } from '@/composables/useAuth'
@@ -259,6 +265,8 @@ const vantaRef = ref(null)
 const loading = ref(false)
 const googleLoading = ref(false)
 const error = ref('')
+const signupsOpen = ref(true)
+onMounted(async () => { signupsOpen.value = await fetchSignupsOpen() })
 const success = ref('')
 const showTermsModal = ref(false)
 const showPrivacyModal = ref(false)

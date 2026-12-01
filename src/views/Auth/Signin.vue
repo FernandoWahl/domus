@@ -206,7 +206,7 @@
                     </div>
                   </div>
                 </form>
-                <div class="mt-5">
+                <div v-if="signupsOpen" class="mt-5">
                   <p
                     class="text-sm font-normal text-center text-gray-700 dark:text-gray-400 sm:text-start"
                   >
@@ -249,6 +249,7 @@ import { useSupabaseErrors } from '@/composables/useSupabaseErrors'
 import { useAuth } from '@/composables/useAuth'
 import { supabase } from '@/lib/supabase'
 import { saveAuthRedirect, takeAuthRedirect } from '@/utils/authRedirect'
+import { fetchSignupsOpen, oauthErrorFromUrl } from '@/utils/signupGate'
 
 const route = useRoute()
 const router = useRouter()
@@ -264,12 +265,17 @@ const successMessage = ref('')
 const errorMessage = ref('')
 const loading = ref(false)
 const googleLoading = ref(false)
+const signupsOpen = ref(true)
 
 useVanta(vantaRef)
 
 onMounted(async () => {
   // ?redirect=/x (ou o que o guard já guardou) — sobrevive ao login com Google.
   saveAuthRedirect(route.query.redirect)
+  // Volta do Google com erro (ex.: cadastro fechado barrou a conta nova).
+  const oauthError = oauthErrorFromUrl(window.location)
+  if (oauthError) errorMessage.value = oauthError
+  fetchSignupsOpen().then((open) => { signupsOpen.value = open })
   if (route.query.success === 'account-created') {
     successMessage.value = 'Conta criada com sucesso! Verifique seu email para confirmar.'
   } else if (route.query.success === 'password-updated') {

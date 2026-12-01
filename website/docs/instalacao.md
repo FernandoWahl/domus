@@ -326,6 +326,23 @@ Depois, no painel da Cloudflare: Email Routing › Routing rules › **Catch-all
 Em `cloudflare-proxy/` e `cloudflare-email/`, publique sempre com `npm run deploy`. Um `wrangler deploy` sem `--config wrangler.toml` usa o `wrangler.jsonc` da raiz e sobrescreve o app em produção.
 :::
 
+### 10.5 Fechar o cadastro de novos usuários
+
+O parâmetro `signups_enabled` da tabela `public.app_settings` abre ou fecha o cadastro. Fechado, ninguém cria conta nova (nem por e-mail nem pelo Google). Quem já tem conta continua entrando normalmente, e o **convite para um espaço** (Configurações › Membros) continua funcionando.
+
+Quem barra é o hook **Before User Created** do Supabase Auth (`public.hook_before_user_created`). Local, ele já vem ligado no `supabase/config.toml`. Em produção, ligue uma vez no painel: Authentication › Hooks › **Before User Created** › Postgres › schema `public`, função `hook_before_user_created`.
+
+No SQL Editor:
+
+```sql
+-- fechar
+update public.app_settings set value = 'false' where key = 'signups_enabled';
+-- abrir
+update public.app_settings set value = 'true' where key = 'signups_enabled';
+```
+
+Com o cadastro fechado, a tela de login esconde o "Cadastrar", a de cadastro mostra o aviso, e a API responde 403 "Novos cadastros estão fechados no momento." A tabela não é lida pelo app: o front só chama a função `signups_open()`, que devolve verdadeiro ou falso.
+
 ## 11. Troubleshooting
 
 - **App não sobe / erro "supabaseUrl is required"**: falta `.env.local` (seção 4) ou

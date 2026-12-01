@@ -200,6 +200,14 @@ serve(async (req) => {
         })
       } else {
         // Convidar novo usuário
+        // Com o cadastro fechado (app_settings.signups_enabled = false), o hook
+        // Before User Created só deixa passar e-mail que está em signup_invites.
+        // O hook apaga a linha ao usar; aqui ela é limpa de novo no finally.
+        const invitedEmail = String(email).trim().toLowerCase()
+        const { error: allowError } = await supabaseClient.from('signup_invites')
+          .upsert({ email: invitedEmail, workspace_id, invited_by: user.id }, { onConflict: 'email' })
+        if (allowError) console.error('signup_invites upsert error:', allowError)
+
         try {
           const { data: inviteData, error: inviteError } = await admin.inviteUserByEmail(email, {
             redirectTo: `${req.headers.get('origin')}/invite?workspace=${workspace_id}&role=${role}`
@@ -233,6 +241,8 @@ serve(async (req) => {
         } catch (error) {
           console.error('Full error:', error)
           throw error
+        } finally {
+          await supabaseClient.from('signup_invites').delete().eq('email', invitedEmail)
         }
       }
     }
