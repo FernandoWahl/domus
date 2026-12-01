@@ -194,6 +194,7 @@ automaticamente pelo runtime (local e produção) — não precisa configurar. O
 | `TELEGRAM_WEBHOOK_SECRET` / `TELEGRAM_NOTIFY_WEBHOOK_SECRET` | Opcional (junto com os do Telegram) | idem | Valida que o webhook recebido é mesmo do Telegram |
 | `EMBED_WEBHOOK_SECRET` | Opcional | `embed-data` | Protege o endpoint de indexação de embeddings |
 | `WEB_PUSH_NOTIFY_WEBHOOK_SECRET` | Opcional | `web-push-notify` | Protege o endpoint de disparo de push |
+| `STREAMING_INTAKE_SECRET` | Opcional | `streaming-code-intake` | Valida que o código de streaming veio do Worker `domus-streaming-email`; o mesmo valor vai como secret do Worker (seção 10.4) |
 
 Nenhum desses é exigido pro app funcionar (login, financeiro, estoque) — só
 desbloqueiam integrações específicas. Sem eles as funções correspondentes retornam
@@ -267,20 +268,63 @@ passo de instalação:
 
 ## 10. Deploy em produção
 
-Alto nível — não há CI/CD nem config de hosting específico versionado no repo:
+Produção usa **Supabase** (banco, Auth, Storage e Edge Functions) e **Cloudflare** (app web, proxy do Supabase e e-mail de streaming). Detalhes de cada Worker em [Cloudflare](./cloudflare.md).
 
-1. **Supabase**: cria um projeto em [supabase.com](https://supabase.com/dashboard),
-   `supabase link --project-ref <ref>`, depois `npm run db:push` e
-   `npm run functions:deploy` (ou `npm run deploy:prod` pra fazer os dois). Configura
-   os secrets da seção 7 que for usar e o provider Google da seção 5.3.
-2. **Frontend**: é uma SPA estática (Vite build) — `npm run build` gera `dist/`.
-   Serve em qualquer host estático (Vercel, Netlify, Cloudflare Pages, etc.) com
-   **rewrite de todas as rotas pra `index.html`** (o Vue Router usa history mode,
-   sem isso rotas diretas tipo `/chat` dão 404 no host). Define lá as env vars
-   `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`/`VITE_VAPID_PUBLIC_KEY` apontando
-   pro projeto de produção (não pro `127.0.0.1` local).
-3. Atualiza `site_url`/redirect URLs no Supabase (seção 5.3) e as Authorized
-   origins/redirect URIs no Google Cloud (seção 5.1) pra apontarem pro domínio real.
+### 10.1 Supabase
+
+1. Crie um projeto em [supabase.com](https://supabase.com/dashboard) e ligue o repositório:
+   ```bash
+   supabase link --project-ref <ref>
+   ```
+2. Aplique as migrations e publique as funções:
+   ```bash
+   npm run db:push            # supabase db push
+   npm run functions:deploy   # supabase functions deploy
+   # ou os dois: npm run deploy:prod
+   ```
+3. Configure os secrets da seção 7 que for usar e o provedor Google (seção 5.3).
+4. Atualize `site_url` e as redirect URLs (seção 5.3) e, no Google Cloud, as origens e redirect URIs (seção 5.1) para o domínio real.
+
+### 10.2 App web (Worker `domus`)
+
+O `wrangler.jsonc` da raiz publica o `dist/` como SPA (rotas desconhecidas voltam para o `index.html`).
+
+1. Na Cloudflare, crie o Worker `domus` com a **integração Git** apontando para este repositório e a branch `main`. Comando de build: `npm run build`.
+2. Nas variáveis de build do Worker, defina `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY` e, se usar o proxy, `VITE_SUPABASE_STORAGE_KEY`.
+3. Associe o domínio do app (ex.: `domus.fwahl.me`) em Workers › domus › Domains & Routes.
+
+Daí em diante, todo push na `main` publica o app.
+
+### 10.3 Proxy do Supabase (Worker `domus-proxy`, opcional)
+
+Dá ao Supabase um domínio próprio (`api-domus.fwahl.me`). Publicação manual:
+
+```bash
+cd cloudflare-proxy
+npm install && npm test
+npm run dry-run   # tem que listar "Vars: SUPABASE_HOST"
+npm run deploy
+```
+
+Ajuste `SUPABASE_HOST` e o `pattern` da rota em `cloudflare-proxy/wrangler.toml` para o seu projeto e domínio. Para o app passar a usar o proxy, siga [Cloudflare › Passar o app para o proxy](./cloudflare.md#passar-o-app-para-o-proxy).
+
+### 10.4 E-mail de streaming (Worker `domus-streaming-email`, opcional)
+
+Necessário só para a função de códigos de streaming.
+
+```bash
+supabase secrets set STREAMING_INTAKE_SECRET=<valor>
+cd cloudflare-email
+npm install && npm run test:parsers
+npx wrangler secret put STREAMING_INTAKE_SECRET --config wrangler.toml --name domus-streaming-email
+npm run deploy
+```
+
+Depois, no painel da Cloudflare: Email Routing › Routing rules › **Catch-all** › Send to a Worker › `domus-streaming-email`. Passo a passo e adaptação para outro domínio em [Cloudflare › domus-streaming-email](./cloudflare.md#domus-streaming-email-códigos-de-streaming).
+
+:::danger
+Em `cloudflare-proxy/` e `cloudflare-email/`, publique sempre com `npm run deploy`. Um `wrangler deploy` sem `--config wrangler.toml` usa o `wrangler.jsonc` da raiz e sobrescreve o app em produção.
+:::
 
 ## 11. Troubleshooting
 
