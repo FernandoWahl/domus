@@ -1,5 +1,6 @@
 import { aiChat, type WorkspaceAi } from './ai-client.ts'
 import { detectUnbackedReply, UNBACKED_CLAIM_FALLBACK, unbackedNudge } from './cato-claims.ts'
+import { pickCardInvoices } from './cato-card-invoices.ts'
 import { brandLabel, normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
 import { unitLabel } from './units.ts'
 import { hideGlobalCategory, saveCategoryChanges } from './category-writes.ts'
@@ -101,7 +102,8 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
       });
     }
 
-    // Fatura atual (status='open' mais recente) + próxima (se já existir —
+    // Fatura fechada a pagar + atual (aberta mais antiga, ver
+    // cato-card-invoices.ts) + próxima (se já existir —
     // parcelamento/assinatura já lançados; "estimativa" = o que já está
     // lançado, não previsão estatística).
     let totalOpenInvoices = 0;
@@ -138,17 +140,20 @@ export async function buildStaticContext(supabase: any, workspaceId: string, fin
         if (finals.length) contextText += `  Final: ${finals.map((d: string) => `****${d}`).join(', ')}\n`;
 
         const cardInvoices = (invoices || []).filter((i: any) => i.credit_card_id === card.id);
-        const current = cardInvoices.find((i: any) => i.status === 'open') || cardInvoices[0];
+        const { current, next, closedUnpaid } = pickCardInvoices(cardInvoices);
+        if (closedUnpaid && !isBenefit) {
+          const vencimento = closedUnpaid.due_date ? ` — vence ${formatDateTimeBR(closedUnpaid.due_date)}` : '';
+          contextText += `  Fatura fechada a pagar (${closedUnpaid.month}/${closedUnpaid.year}): ${brl(Number(closedUnpaid.total_amount) || 0)}${vencimento}\n`;
+        }
         if (current) {
-          const total = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(current.total_amount);
-          contextText += `  Fatura atual (${current.month}/${current.year}, ${current.status}): ${total}\n`;
+          contextText += `  Fatura atual (${current.month}/${current.year}, ${current.status}): ${brl(Number(current.total_amount) || 0)}\n`;
           if (current.status === 'open' && !isBenefit) totalOpenInvoices += Number(current.total_amount);
 
-          const nextMonth = current.month === 12 ? 1 : current.month + 1;
-          const nextYear = current.month === 12 ? current.year + 1 : current.year;
-          const next = cardInvoices.find((i: any) => i.month === nextMonth && i.year === nextYear);
-          const nextTotal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(next?.total_amount || 0);
-          contextText += `  Fatura de ${nextMonth}/${nextYear} (o que já está lançado, não é previsão): ${nextTotal}\n`;
+          if (current.status === 'open') {
+            const nextMonth = current.month === 12 ? 1 : current.month + 1;
+            const nextYear = current.month === 12 ? current.year + 1 : current.year;
+            contextText += `  Fatura de ${nextMonth}/${nextYear} (o que já está lançado, não é previsão): ${brl(Number(next?.total_amount) || 0)}\n`;
+          }
         }
       });
     }
@@ -1576,20 +1581,26 @@ export function buildToolExecutors(
       const nameById = Object.fromEntries(cards.map((c: any) => [c.id, c.name]));
       const isMainById = Object.fromEntries(cards.map((c: any) => [c.id, !!c.is_main]));
 
-      const { data: invoices, error } = await supabase
-        .from('invoices')
-        .select('id, credit_card_id, month, year, status, total_amount, due_date, closing_date')
-        .in('credit_card_id', cardIds)
-        .order('year', { ascending: false })
-        .order('month', { ascending: false })
-        .limit(36);
-      if (error) return { error: error.message };
-
       const now = new Date();
       const monthsBack = args.months_back ?? 3;
       const monthsForward = args.months_forward ?? 1;
       const minKey = (now.getFullYear() * 12 + now.getMonth()) - monthsBack;
       const maxKey = (now.getFullYear() * 12 + now.getMonth()) + monthsForward;
+
+      // Recorta o período já na consulta (por ano; o mês é filtrado abaixo).
+      // Antes: as 36 faturas mais FUTURAS de todos os cartões e só depois o
+      // filtro — parcelas lançadas até anos à frente empurravam as faturas
+      // atuais pra fora do limite.
+      const { data: invoices, error } = await supabase
+        .from('invoices')
+        .select('id, credit_card_id, month, year, status, total_amount, due_date, closing_date')
+        .in('credit_card_id', cardIds)
+        .gte('year', Math.floor(minKey / 12))
+        .lte('year', Math.floor(maxKey / 12))
+        .order('year', { ascending: false })
+        .order('month', { ascending: false })
+        .limit(500);
+      if (error) return { error: error.message };
       let filtered = (invoices || []).filter((i: any) => {
         const key = i.year * 12 + (i.month - 1);
         return key >= minKey && key <= maxKey;
