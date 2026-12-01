@@ -13,6 +13,7 @@ import { createClient } from '@supabase/supabase-js';
 import { fakerPT_BR as faker } from '@faker-js/faker';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { featureCounts, MEMBER_EMAIL, seedFeatures } from './seed-dev-features.mjs';
 
 const TEST_EMAIL = 'teste@domus.dev';
 const TEST_PASSWORD = 'Teste@123';
@@ -86,6 +87,7 @@ const counts = {
   estoqueItems: 0,
   goals: 0,
   goalDeposits: 0,
+  ...featureCounts(),
 };
 
 function fail(message) {
@@ -575,7 +577,7 @@ async function createInstallmentPurchase(workspaceId, accounts, categories) {
 async function createGoals(workspaceId, accounts) {
   const today = new Date();
 
-  const { data: accountGoal, error: accGoalErr } = await userClient
+  const { error: accGoalErr } = await userClient
     .from('goals')
     .insert({
       workspace_id: workspaceId,
@@ -882,7 +884,7 @@ async function createEstoqueItems(workspaceId, locations, estoqueCategories, est
 
 async function main() {
   console.log('Verificando/criando usuário de teste...');
-  const { workspace } = await ensureTestUser();
+  const { userId, workspace } = await ensureTestUser();
   console.log(`Workspace: ${workspace.name} (${workspace.id})`);
 
   const categories = await fetchCategories();
@@ -924,9 +926,18 @@ async function main() {
   const estoqueBrands = await createEstoqueBrands(workspace.id);
   await createEstoqueItems(workspace.id, estoqueLocations, estoqueCategories, estoqueBrands);
 
+  await seedFeatures(
+    {
+      userClient, adminClient, counts, userId, workspaceId: workspace.id, accounts, cardId, categories, tags,
+      supabaseUrl: SUPABASE_URL, serviceRoleKey: SERVICE_ROLE_KEY,
+    },
+    { memberPassword: TEST_PASSWORD },
+  );
+
   console.log('\n✔ Seed concluído!\n');
   console.log(`Login:     ${TEST_EMAIL}`);
   console.log(`Senha:     ${TEST_PASSWORD}`);
+  console.log(`Membro:    ${MEMBER_EMAIL} (Visualizador, mesma senha)`);
   console.log(`Workspace: ${workspace.name} (${workspace.id})`);
   console.log('Dados criados:');
   console.log(`  Contas: ${counts.accounts}`);
@@ -946,6 +957,20 @@ async function main() {
   console.log(`  Itens de estoque: ${counts.estoqueItems}`);
   console.log(`  Objetivos: ${counts.goals}`);
   console.log(`  Depósitos/saques de objetivo: ${counts.goalDeposits}`);
+  console.log(`  Membros extras: ${counts.members}`);
+  console.log(`  Chaves Pix: ${counts.pixKeys}`);
+  console.log(`  Regras de categorização: ${counts.rules}`);
+  console.log(`  Séries fixas: ${counts.recurrences}`);
+  console.log(`  A pagar: ${counts.payables} (pagamentos: ${counts.payablePayments})`);
+  console.log(`  A receber: ${counts.receivables}`);
+  console.log(`  Agendas extras: ${counts.calendars} / eventos: ${counts.events}`);
+  console.log(`  Receitas: ${counts.recipes}`);
+  console.log(`  Listas de compras: ${counts.shoppingLists}`);
+  console.log(`  Memórias do Cato: ${counts.memories}`);
+  console.log(`  Relatórios de gastos fixos: ${counts.fixedReports}`);
+  console.log(`  Insights: ${counts.insights}`);
+  console.log(`  Notificações: ${counts.notifications}`);
+  console.log(`  Avisos de banco: ${counts.bankNotifications}`);
 }
 
 main().catch((err) => {
