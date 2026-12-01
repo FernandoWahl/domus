@@ -1,9 +1,13 @@
-// Bloqueio por PIN (web): lógica pura + persistência local. Sem UI, sem Vue.
+// Bloqueio por PIN (web): validação e estado local de cada navegador. Sem UI, sem Vue.
 //
-// Modelo: o PIN é uma trava de tela deste navegador, não uma credencial da
-// conta. Fica só no aparelho (nunca vai pro servidor), guardado como hash
-// PBKDF2 com sal, separado por usuário. Sair da conta apaga tudo — é assim que
-// se "recupera" um PIN esquecido: sair, entrar com a senha e criar outro.
+// O PIN e as opções do bloqueio ficam no banco (tabela user_app_lock,
+// migration 20261201130000), conferidos no servidor — ver useAppLock. Aqui
+// ficam só:
+// - a validação do formato (o servidor repete a mesma regra);
+// - o que é deste navegador: tela bloqueada, última atividade e uma cópia das
+//   opções para abrir sem esperar a rede;
+// - o PIN antigo, que ficava só no localStorage como hash PBKDF2: é conferido
+//   uma última vez e levado para o servidor (migração), depois apagado.
 
 export const PIN_LENGTH = 6;
 
@@ -20,6 +24,7 @@ export interface LockConfig {
 
 export const DEFAULT_CONFIG: LockConfig = { enabled: true, timeoutMin: 5, lockOnOpen: false };
 
+/** PIN antigo (antes do servidor), guardado neste navegador. */
 interface StoredPin {
   v: 1;
   salt: string;
@@ -28,16 +33,7 @@ interface StoredPin {
   createdAt: number;
 }
 
-export interface FailState {
-  count: number;
-  /** Timestamp (ms) até quando o PIN fica indisponível; 0 = liberado. */
-  until: number;
-}
-
 const PBKDF2_ITERATIONS = 150_000;
-const MAX_FREE_ATTEMPTS = 5;
-const BASE_LOCKOUT_MS = 30_000;
-const MAX_LOCKOUT_MS = 5 * 60_000;
 
 const key = (name: string, userId: string) => `domus_${name}_${userId}`;
 
@@ -109,18 +105,16 @@ const safeEqual = (a: string, b: string): boolean => {
   return diff === 0;
 };
 
-// ─── PIN guardado ────────────────────────────────────────────────────────────
+// ─── PIN antigo (só neste navegador) ─────────────────────────────────────────
 
 export const hasStoredPin = (userId: string): boolean => read<StoredPin>('pin', userId) !== null;
 
-export const pinCreatedAt = (userId: string): number | null => read<StoredPin>('pin', userId)?.createdAt ?? null;
-
+/** Grava um PIN no formato antigo. Só os testes usam (o app grava no servidor). */
 export const savePin = async (userId: string, pin: string): Promise<void> => {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const hash = await derive(pin, salt, PBKDF2_ITERATIONS);
   const stored: StoredPin = { v: 1, salt: toHex(salt), hash, iterations: PBKDF2_ITERATIONS, createdAt: Date.now() };
   write('pin', userId, stored);
-  clearFailures(userId);
 };
 
 export const checkPin = async (userId: string, pin: string): Promise<boolean> => {
@@ -132,46 +126,13 @@ export const checkPin = async (userId: string, pin: string): Promise<boolean> =>
 
 export const removePin = (userId: string): void => {
   remove('pin', userId);
-  clearFailures(userId);
-};
-
-// ─── Tentativas erradas ──────────────────────────────────────────────────────
-
-export const readFailures = (userId: string): FailState => read<FailState>('pin_fail', userId) ?? { count: 0, until: 0 };
-
-export const clearFailures = (userId: string): void => remove('pin_fail', userId);
-
-/** Quanto falta (ms) pra liberar novas tentativas; 0 se já pode tentar. */
-export const lockoutRemainingMs = (userId: string, now = Date.now()): number =>
-  Math.max(0, readFailures(userId).until - now);
-
-/**
- * Registra uma tentativa errada. A cada 5 erros seguidos o PIN trava por 30 s,
- * e o tempo dobra a cada nova rodada (até 5 min). Devolve o estado novo.
- */
-export const registerFailure = (userId: string, now = Date.now()): FailState => {
-  const current = readFailures(userId);
-  const count = current.count + 1;
-  let until = 0;
-  if (count % MAX_FREE_ATTEMPTS === 0) {
-    const round = count / MAX_FREE_ATTEMPTS - 1;
-    until = now + Math.min(BASE_LOCKOUT_MS * 2 ** round, MAX_LOCKOUT_MS);
-  }
-  const next = { count, until };
-  write('pin_fail', userId, next);
-  return next;
-};
-
-/** Tentativas que sobram antes do próximo travamento. */
-export const attemptsLeft = (userId: string): number => {
-  const { count } = readFailures(userId);
-  return MAX_FREE_ATTEMPTS - (count % MAX_FREE_ATTEMPTS);
+  remove('pin_fail', userId);
 };
 
 // ─── Configuração, estado de bloqueio e atividade ───────────────────────────
 
-export const readConfig = (userId: string): LockConfig => {
-  const stored = read<Partial<LockConfig>>('lock_cfg', userId);
+/** Opções vindas do servidor (ou da cópia local), com valores inválidos no padrão. */
+export const normalizeConfig = (stored: Partial<LockConfig> | null | undefined): LockConfig => {
   const timeout = Number(stored?.timeoutMin);
   return {
     enabled: stored?.enabled ?? DEFAULT_CONFIG.enabled,
@@ -179,6 +140,9 @@ export const readConfig = (userId: string): LockConfig => {
     lockOnOpen: stored?.lockOnOpen ?? DEFAULT_CONFIG.lockOnOpen,
   };
 };
+
+/** Cópia local das opções (para abrir sem esperar o servidor). */
+export const readConfig = (userId: string): LockConfig => normalizeConfig(read<Partial<LockConfig>>('lock_cfg', userId));
 
 export const writeConfig = (userId: string, config: LockConfig): void => write('lock_cfg', userId, config);
 
@@ -190,9 +154,15 @@ export const readLastActivity = (userId: string): number => read<number>('last_a
 
 export const writeLastActivity = (userId: string, at: number): void => write('last_activity', userId, at);
 
+/** Avisa as outras abas que o PIN ou as opções mudaram no servidor. */
+export const writeSync = (userId: string): void => write('lock_sync', userId, Date.now());
+
 export const storageKeyFor = key;
 
-/** Apaga tudo do usuário neste navegador — chamado ao sair da conta. */
+/**
+ * Apaga o estado deste navegador ao sair da conta. O PIN e as opções
+ * continuam no servidor; só o PIN antigo local (se ainda houver) vai embora.
+ */
 export const wipeUser = (userId: string): void => {
-  for (const name of ['pin', 'pin_fail', 'lock_cfg', 'lock_state', 'last_activity']) remove(name, userId);
+  for (const name of ['pin', 'pin_fail', 'lock_cfg', 'lock_state', 'last_activity', 'lock_sync']) remove(name, userId);
 };

@@ -33,6 +33,7 @@ erDiagram
 | Tabela | Descrição |
 |---|---|
 | `profiles` | Espelho de `auth.users`. Criado automaticamente via trigger `on_auth_user_created` no signup. |
+| `user_app_lock` | Bloqueio de tela por PIN (web), um por usuário: hash bcrypt do PIN, tentativas erradas (trava 30 s a cada 5, dobrando até 5 min) e as opções (ligado, tempo parado, pedir ao abrir). RLS sem policies: só pelas RPCs `get_app_lock`, `verify_app_pin`, `set_app_pin`, `reset_app_pin` (até 15 min depois do login), `remove_app_pin` e `update_app_lock_config`. |
 | `workspaces` | Unidade de isolamento. Colunas `cato_mode` (`standard`/`sarcastic`/`mentor`) e `financial_goals` para contexto do Cato. Limite de 3 workspaces por owner (trigger). |
 | `workspace_members` | N:N usuário↔workspace. `role`: `owner`/`admin`/`member`/`viewer`. Escrita restrita a `service_role` — inserida automaticamente pelo trigger de criação de workspace. |
 

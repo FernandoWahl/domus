@@ -34,7 +34,8 @@ import { weakPinReason } from '@/lib/pinLock';
 
 const props = withDefaults(
   defineProps<{
-    mode: 'create' | 'change' | 'remove';
+    /** reset = esqueceu o PIN: cria outro sem o atual (só logo depois de entrar com a senha). */
+    mode: 'create' | 'change' | 'remove' | 'reset';
     large?: boolean;
     showCancel?: boolean;
     cancelLabel?: string;
@@ -47,7 +48,7 @@ const emit = defineEmits<{ done: []; cancel: [] }>();
 const lock = useAppLock();
 
 type Step = 'current' | 'new' | 'confirm';
-const step = ref<Step>(props.mode === 'create' ? 'new' : 'current');
+const step = ref<Step>(props.mode === 'create' || props.mode === 'reset' ? 'new' : 'current');
 const value = ref('');
 const error = ref('');
 const busy = ref(false);
@@ -56,7 +57,7 @@ let firstPin = '';
 
 const heading = computed(() => {
   if (step.value === 'current') return props.mode === 'remove' ? 'Digite seu PIN para remover' : 'Digite seu PIN atual';
-  if (step.value === 'new') return props.mode === 'create' ? 'Crie seu PIN' : 'Escolha o novo PIN';
+  if (step.value === 'new') return props.mode === 'change' ? 'Escolha o novo PIN' : 'Crie seu PIN';
   return 'Repita o PIN';
 });
 
@@ -67,6 +68,7 @@ const hint = computed(() => {
 });
 
 const failureMessage = (result: VerifyResult): string => {
+  if (result.reason === 'offline') return 'Sem conexão para conferir o PIN. Tente de novo.';
   if (result.reason === 'wait') {
     const seconds = Math.ceil((result.lockoutMs ?? 0) / 1000);
     return `Muitas tentativas. Tente de novo em ${seconds} s.`;
@@ -112,6 +114,8 @@ const onComplete = async (pin: string) => {
     if (pin !== firstPin) return fail('Os PINs não são iguais. Escolha de novo.', 'new');
     if (props.mode === 'create') {
       await lock.createPin(firstPin);
+    } else if (props.mode === 'reset') {
+      await lock.resetPin(firstPin);
     } else {
       const result = await lock.changePin(currentPin, firstPin);
       if (!result.ok) return fail(failureMessage(result), 'current');

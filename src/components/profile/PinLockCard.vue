@@ -8,15 +8,16 @@
       <div>
         <h4 id="pin-lock-title" class="text-lg font-semibold text-gray-800 dark:text-white/90">Bloqueio por PIN</h4>
         <p class="mt-1 max-w-xl text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-          Quando ficar um tempo sem usar, o Domus se esconde atrás de um PIN de 6 números. O PIN fica só neste
-          navegador; se esquecer, é só sair da conta, entrar de novo e criar outro aqui.
+          Quando ficar um tempo sem usar, o Domus se esconde atrás de um PIN de 6 números. O PIN e estas opções
+          ficam salvos na sua conta e valem em qualquer navegador. Esqueceu? Saia da conta, entre de novo com a
+          senha e use "Esqueci o PIN" aqui.
         </p>
       </div>
       <ToggleSwitch
         :model-value="lock.config.value.enabled"
         label="Ligado"
         class="shrink-0"
-        @update:model-value="(value: boolean) => lock.updateConfig({ enabled: value })"
+        @update:model-value="(value: boolean) => saveConfig({ enabled: value })"
       />
     </div>
 
@@ -39,7 +40,7 @@
             :class="lock.config.value.timeoutMin === option
               ? 'bg-brand-500 text-gray-900'
               : 'text-gray-700 hover:bg-gray-100 dark:text-white/90 dark:hover:bg-gray-800'"
-            @click="lock.updateConfig({ timeoutMin: option })"
+            @click="saveConfig({ timeoutMin: option })"
           >
             {{ timeoutLabel(option) }}
           </button>
@@ -58,6 +59,7 @@
           <template v-if="lock.hasPin.value">
             <Button variant="outline" size="sm" :on-click="() => openFlow('change')">Alterar PIN</Button>
             <Button variant="outline" size="sm" :on-click="() => openFlow('remove')">Remover PIN</Button>
+            <Button variant="outline" size="sm" :on-click="() => openFlow('reset')">Esqueci o PIN</Button>
           </template>
           <Button v-else variant="primary" size="sm" :on-click="() => openFlow('create')">Criar PIN</Button>
         </div>
@@ -73,7 +75,7 @@
           :model-value="lock.config.value.lockOnOpen"
           label="Ao abrir"
           :disabled="!lock.hasPin.value"
-          @update:model-value="(value: boolean) => lock.updateConfig({ lockOnOpen: value })"
+          @update:model-value="(value: boolean) => saveConfig({ lockOnOpen: value })"
         />
       </div>
 
@@ -114,19 +116,20 @@ import PinSetupFlow from '@/components/security/PinSetupFlow.vue';
 import { useAppLock } from '@/composables/useAppLock';
 import { useEmbedded } from '@/composables/useEmbedded';
 import { useToast } from '@/composables/useToast';
-import { TIMEOUT_OPTIONS_MIN } from '@/lib/pinLock';
+import { TIMEOUT_OPTIONS_MIN, type LockConfig } from '@/lib/pinLock';
 
 const lock = useAppLock();
 // No app Android o bloqueio é o nativo (digital), não este.
 const { isEmbedded } = useEmbedded();
-const { success } = useToast();
+const { success, error: toastError } = useToast();
 
-type Flow = 'create' | 'change' | 'remove';
+type Flow = 'create' | 'change' | 'remove' | 'reset';
 const flow = ref<Flow | null>(null);
 
 const flowTitle = computed(() => {
   if (flow.value === 'create') return 'Criar PIN';
   if (flow.value === 'change') return 'Alterar PIN';
+  if (flow.value === 'reset') return 'Criar um PIN novo';
   return 'Remover PIN';
 });
 
@@ -136,6 +139,15 @@ const createdLabel = computed(() =>
 
 const timeoutLabel = (minutes: number) => (minutes === 60 ? '1 h' : `${minutes} min`);
 
+// As opções vão para o servidor; se falhar, a tela volta ao que era e avisa.
+const saveConfig = async (patch: Partial<LockConfig>) => {
+  try {
+    await lock.updateConfig(patch);
+  } catch (err) {
+    toastError(err instanceof Error ? err.message : 'Não foi possível salvar.');
+  }
+};
+
 const openFlow = (mode: Flow) => {
   flow.value = mode;
 };
@@ -144,7 +156,7 @@ const onFlowDone = () => {
   const done = flow.value;
   flow.value = null;
   if (done === 'create') success('PIN criado.');
-  else if (done === 'change') success('PIN alterado.');
+  else if (done === 'change' || done === 'reset') success('PIN alterado.');
   else success('PIN removido.');
 };
 </script>

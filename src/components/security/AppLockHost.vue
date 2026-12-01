@@ -86,8 +86,8 @@
       >
         <h1 id="lock-forgot-title" class="text-2xl font-semibold text-gray-800 dark:text-white/90">Esqueceu o PIN?</h1>
         <p class="mt-3 text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-          Sem problema. Vamos sair da sua conta. Entre de novo com a sua senha e crie um PIN novo em
-          <span class="font-medium text-gray-700 dark:text-gray-200">Perfil › Bloqueio por PIN</span>.
+          Sem problema. Vamos sair da sua conta. Entre de novo com a sua senha e, nos 15 minutos seguintes, crie um
+          PIN novo em <span class="font-medium text-gray-700 dark:text-gray-200">Perfil › Bloqueio por PIN › Esqueci o PIN</span>.
         </p>
         <button
           type="button"
@@ -189,7 +189,7 @@ const { user, signOut } = useAuth();
 const { isEmbedded } = useEmbedded();
 const { currentWorkspace } = storeToRefs(useWorkspaceStore());
 const router = useRouter();
-const { success } = useToast();
+const { success, error: toastError } = useToast();
 
 // Atividade que conta como "estou usando".
 const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const;
@@ -236,7 +236,9 @@ const onComplete = async (value: string) => {
     message.value =
       result.reason === 'wait'
         ? 'Muitas tentativas. Aguarde para tentar de novo.'
-        : `PIN incorreto. ${result.attemptsLeft === 1 ? 'Resta 1 tentativa' : `Restam ${result.attemptsLeft} tentativas`}.`;
+        : result.reason === 'offline'
+          ? 'Sem conexão para conferir o PIN. Tente de novo.'
+          : `PIN incorreto. ${result.attemptsLeft === 1 ? 'Resta 1 tentativa' : `Restam ${result.attemptsLeft} tentativas`}.`;
     // Deixa o PIN errado (em vermelho) visível um instante antes de limpar.
     setTimeout(() => {
       pin.value = '';
@@ -256,13 +258,17 @@ const onCreated = () => {
   success('PIN criado. Agora o Domus bloqueia sozinho quando ficar parado.');
 };
 
-const disableLock = () => {
-  lock.updateConfig({ enabled: false });
-  success('Bloqueio por PIN desligado. Dá para ligar de novo no seu Perfil.');
+const disableLock = async () => {
+  try {
+    await lock.updateConfig({ enabled: false });
+    success('Bloqueio por PIN desligado. Dá para ligar de novo no seu Perfil.');
+  } catch (err) {
+    toastError(err instanceof Error ? err.message : 'Não foi possível desligar o bloqueio.');
+  }
 };
 
-// Esqueceu o PIN (ou travou por tentativas): sair apaga o PIN daqui; ao entrar
-// de novo é só criar outro no Perfil.
+// Esqueceu o PIN (ou travou por tentativas): sair e entrar de novo com a senha;
+// nos 15 min seguintes o Perfil deixa criar outro PIN sem o atual.
 const leave = async () => {
   signingOut.value = true;
   try {
