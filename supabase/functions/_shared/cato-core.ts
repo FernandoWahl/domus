@@ -1,4 +1,5 @@
 import { aiChat, type WorkspaceAi } from './ai-client.ts'
+import { detectUnbackedReply, UNBACKED_CLAIM_FALLBACK, unbackedNudge } from './cato-claims.ts'
 import { brandLabel, normalize as normalizeName, suggestEstoqueCategoriesForBatch } from './ai-estoque.ts'
 import { unitLabel } from './units.ts'
 import { hideGlobalCategory, saveCategoryChanges } from './category-writes.ts'
@@ -291,6 +292,11 @@ export function buildSystemPrompt(mode: string, workspaceName: string, staticCon
     usuário, resumindo exatamente o que vai acontecer (valor, data, categoria,
     conta/cartão, ou item/quantidade no caso do estoque) — o app mostra um
     botão de Confirmar/Cancelar pra ele, você não executa nada, só pergunta.
+    NUNCA escreva que registrou/lançou/criou/apagou algo nem peça "confirma?"
+    sem ter chamado a propose_* neste turno: sem ela não existe botão e nada é
+    gravado. Se o usuário disser "sim"/"pode lançar" e a proposta anterior já
+    não estiver valendo (expirou ou nunca foi criada), chame a propose_* de
+    novo com os dados que já estão na conversa.
     O campo "summary" que a propose_* devolve já vem com data/validade/
     vencimento formatados em pt-BR (DD/MM/AAAA) e, quando tem fatura
     envolvida, como link em markdown "[nov/2026](https://...)" — repita
@@ -2870,12 +2876,24 @@ interface CatoResult {
   uiBlocks: any[];
 }
 
+const AI_UNAVAILABLE_TEXT = "Estou temporariamente incapaz de acessar a rede neural. Tente novamente em instantes.";
+export const CATO_TIMEOUT_TEXT = "⏱️ Demorei demais pra pensar nessa e precisei parar — nada foi gravado. Tenta de novo, de preferência mais direto?";
+// Abaixo disso não vale começar outra rodada de IA (ver aiChat MIN_ATTEMPT_MS).
+const MIN_ROUND_MS = 10_000;
+
+export interface CatoRunOptions {
+  // Instante (Date.now()) em que a resposta precisa estar pronta. Sem ele,
+  // cada rodada usa só o timeout próprio (comportamento antigo do chat web).
+  deadline?: number;
+}
+
 export async function generateCatoResponseAI(
   systemPrompt: string,
   userMessage: any,
   tools: any[],
   toolExecutors: Record<string, (args: any) => Promise<any>>,
   ai: WorkspaceAi,
+  runOptions: CatoRunOptions = {},
 ): Promise<CatoResult> {
   const messages: any[] = [
     { role: 'system', content: systemPrompt },
@@ -2889,8 +2907,17 @@ export async function generateCatoResponseAI(
   const MAX_TOOL_ROUNDS = 4;
   let pendingAction: CatoResult['pendingAction'] = null;
   const uiBlocks: any[] = [];
+  // Ferramentas chamadas neste turno — base da guarda contra resposta sem
+  // respaldo (ver cato-claims.ts). Só um aviso por turno.
+  const calledTools: string[] = [];
+  let nudged = false;
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const remainingMs = runOptions.deadline ? runOptions.deadline - Date.now() : null;
+    if (remainingMs !== null && remainingMs < MIN_ROUND_MS) {
+      console.error(`Cato: sem tempo para a rodada ${round} (${remainingMs}ms restantes).`);
+      return { text: CATO_TIMEOUT_TEXT, pendingAction: null, uiBlocks: [] };
+    }
     try {
       const aiResult = await aiChat(ai, 'chat', {
         messages,
@@ -2904,11 +2931,12 @@ export async function generateCatoResponseAI(
         // sobra "content" vazio. effort:'low' garante espaço pro texto final.
         // (Campo exclusivo do OpenRouter — o ai-client tira no 9Router.)
         reasoning: { effort: 'low' },
-      }, { source: 'chat', title: 'Cato AI', timeoutMs: 90_000 });
+      }, { source: 'chat', title: 'Cato AI', timeoutMs: 90_000, ...(remainingMs !== null ? { budgetMs: remainingMs } : {}) });
 
       if (!aiResult.ok) {
         console.error(`Erro IA Chat (${aiResult.status}):`, aiResult.error);
-        return { text: "Estou temporariamente incapaz de acessar a rede neural. Tente novamente em instantes.", pendingAction: null, uiBlocks: [] };
+        const outOfTime = runOptions.deadline !== undefined && runOptions.deadline - Date.now() < MIN_ROUND_MS;
+        return { text: outOfTime ? CATO_TIMEOUT_TEXT : AI_UNAVAILABLE_TEXT, pendingAction: null, uiBlocks: [] };
       }
 
       const data = aiResult.data;
@@ -2947,6 +2975,7 @@ export async function generateCatoResponseAI(
         });
 
         for (const call of normalizedCalls) {
+          if (call.name) calledTools.push(call.name);
           const fn = toolExecutors[call.name];
           let result: any;
           try {
@@ -2971,10 +3000,29 @@ export async function generateCatoResponseAI(
         return { text: "Não consegui montar a resposta dessa vez — pode reformular a pergunta?", pendingAction, uiBlocks };
       }
 
+      // Guarda contra resposta sem respaldo: diz que gravou (ou pede
+      // confirmação) sem ter chamado a ferramenta de escrita. Uma rodada extra
+      // com aviso, desde que a próxima ainda possa chamar ferramenta.
+      const unbacked = detectUnbackedReply(msg.content || '', { calledTools, hasPendingAction: !!pendingAction });
+      if (unbacked) {
+        console.warn(`Cato: resposta sem respaldo (${unbacked}), ferramentas no turno: [${calledTools.join(', ')}]`);
+        if (!nudged && round + 1 < MAX_TOOL_ROUNDS) {
+          nudged = true;
+          messages.push({ role: 'assistant', content: msg.content });
+          messages.push({ role: 'user', content: unbackedNudge(unbacked) });
+          continue;
+        }
+        // Afirmar que gravou sem ter gravado nunca chega ao usuário. Pedido de
+        // confirmação sem botão passa (o "sim" seguinte cai de novo nesta guarda).
+        if (unbacked === 'claim') {
+          return { text: UNBACKED_CLAIM_FALLBACK, pendingAction, uiBlocks };
+        }
+      }
+
       return { text: msg.content || "Não consegui gerar uma resposta.", pendingAction, uiBlocks };
     } catch (error) {
       console.error('Erro na API de Chat:', error);
-      return { text: "Estou temporariamente incapaz de acessar a rede neural. Tente novamente em instantes.", pendingAction: null, uiBlocks: [] };
+      return { text: AI_UNAVAILABLE_TEXT, pendingAction: null, uiBlocks: [] };
     }
   }
 

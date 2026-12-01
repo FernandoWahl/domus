@@ -9,6 +9,7 @@ import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { parseCommand, COMMAND_HANDLERS, HELP_TEXT, escapeHtml } from "../_shared/telegram-commands.ts"
 import { splitForTelegram } from "../_shared/telegram-digest.ts"
 import { audioFormatFromMime, MAX_VOICE_SECONDS, transcribeAudio } from "../_shared/audio-transcription.ts"
+import { claimTelegramUpdate, isAffirmative, isNegative } from "../_shared/telegram-updates.ts"
 import decodeJpeg from "https://esm.sh/@jsquash/jpeg@1.4.0/decode"
 import encodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/encode"
 
@@ -26,9 +27,22 @@ import encodeWebp from "https://esm.sh/@jsquash/webp@1.4.0/encode"
 // TELEGRAM_WEBHOOK_SECRET (mesmo padrão do embed-data — webhook não-JWT
 // validado por secret compartilhado), configurado 1x no `setWebhook`.
 
-const PENDING_TTL_MS = 5 * 60 * 1000
-const AFFIRMATIVE = /^\/?(sim|s|confirma|confirmar|confirmado|ok|okay|yes|y)$/i
-const NEGATIVE = /^\/?(não|nao|n|cancela|cancelar|cancelado|no)$/i
+// Quanto tempo o botão Confirmar/a escolha fica valendo. 5 min era pouco: no
+// celular é comum responder 10-15 min depois (caso real: proposta 13:23,
+// "pode lançar" 13:34 — já expirada).
+const PENDING_TTL_MS = 30 * 60 * 1000
+
+// Tempo máximo pra responder uma mensagem (IA + ferramentas), contado da
+// chegada do update. A Edge Function no plano Free morre em 150s de relógio;
+// sobra margem pra mandar a resposta. No plano pago (400s) dá pra subir via
+// secret CATO_TELEGRAM_BUDGET_MS (ex: 360000).
+const DEFAULT_BUDGET_MS = 130_000
+const budgetMs = () => {
+  const fromEnv = Number(Deno.env.get('CATO_TELEGRAM_BUDGET_MS'))
+  return Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : DEFAULT_BUDGET_MS
+}
+
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined
 
 type InlineKeyboard = { inline_keyboard: { text: string; callback_data: string }[][] }
 
@@ -193,6 +207,24 @@ const clearPending = (supabase: any, linkId: string) =>
 // Compartilhado entre o fluxo de texto e o callback do botão.
 const resolvePendingConfirm = async (supabase: any, link: ChannelLink, userText: string): Promise<string> => {
   const pending = link.pending_action as { action: string; payload: any; telegramPhotoFileId?: string }
+
+  // Reivindica a pendência antes de gravar: só quem conseguir limpar ESTA
+  // pendência (mesmo expires_at) executa. Dois cliques/"sim" quase juntos não
+  // gravam duas vezes.
+  const { data: claimed, error: claimError } = await supabase
+    .from('channel_links')
+    .update({ pending_action: null, pending_action_expires_at: null, pending_choices: null, pending_choices_expires_at: null })
+    .eq('id', link.id)
+    .eq('pending_action_expires_at', link.pending_action_expires_at)
+    .select('id')
+  if (claimError) {
+    console.error('telegram-webhook: não consegui reivindicar a ação pendente:', claimError.message)
+    return '⚠️ <b>Não consegui confirmar agora</b>\n\nNada foi gravado. Tenta de novo em instantes.'
+  }
+  if (!claimed?.length) {
+    return '⚠️ Essa ação já foi processada (ou expirou) — nada novo foi gravado.'
+  }
+
   const role = await memberRole(supabase, link.workspace_id, link.user_id)
   const commitHandlers = commitHandlersForRole(buildCommitHandlers(supabase, link.workspace_id, link.user_id), role ?? 'viewer')
   const handler = commitHandlers[pending.action] as ((payload: any) => Promise<string>) | undefined
@@ -222,7 +254,6 @@ const resolvePendingConfirm = async (supabase: any, link: ChannelLink, userText:
     resultText = `Erro ao confirmar: ${err.message || 'erro desconhecido'}.`
     cardText = `⚠️ <b>Erro ao confirmar</b>\n\n${escapeHtml(err.message || 'erro desconhecido')}`
   }
-  await clearPending(supabase, link.id)
   if (link.conversation_id) {
     await supabase.from('chat_messages').insert([
       { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: userText, is_user: true },
@@ -296,7 +327,7 @@ const attachReceiptToTransaction = async (supabase: any, workspaceId: string, tr
 // aplicável). Usado tanto por mensagem de texto/foto quanto pelo clique num
 // botão de "escolha" (que reenvia o value da opção como se fosse texto
 // digitado).
-const runCatoFlow = async (supabase: any, chatId: number | string, link: ChannelLink, userContent: any, savedText: string, photoFileId?: string) => {
+const runCatoFlow = async (supabase: any, chatId: number | string, link: ChannelLink, userContent: any, savedText: string, deadline: number, photoFileId?: string) => {
   const stopTyping = startTyping(chatId)
   try {
     // Papel no espaço (Visualizador só consulta finanças). Quem saiu do espaço
@@ -334,7 +365,7 @@ const runCatoFlow = async (supabase: any, chatId: number | string, link: Channel
     const tools = toolsForRole(buildToolDefinitions(), role)
     const toolExecutors = executorsForRole(buildToolExecutors(supabase, link.workspace_id, ai, { userId: link.user_id, channel: 'telegram' }), role)
 
-    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai)
+    const { text: catoResponse, pendingAction, uiBlocks } = await generateCatoResponseAI(systemPrompt, userContent, tools, toolExecutors, ai, { deadline })
     const choicesBlock = uiBlocks?.find((b: any) => b?.type === 'choices' && Array.isArray(b.options) && b.options.length)
 
     if (link.conversation_id) {
@@ -370,9 +401,341 @@ const runCatoFlow = async (supabase: any, chatId: number | string, link: Channel
       replyMarkup = choiceButtons(choicesBlock.options)
     }
     await sendTelegramMessage(chatId, replyText, replyMarkup)
+  } catch (err) {
+    // Processamento roda em segundo plano: sem isso o usuário ficaria sem
+    // resposta nenhuma.
+    console.error('telegram-webhook: erro no turno do Cato:', err)
+    await sendTelegramMessage(chatId, '⚠️ Deu um erro aqui do meu lado — nada foi gravado. Tenta de novo?')
   } finally {
     stopTyping()
   }
+}
+
+// Processa um update já validado e deduplicado. Roda em segundo plano
+// (EdgeRuntime.waitUntil): o Telegram recebe 200 na hora e não reenvia a
+// mensagem enquanto a IA pensa.
+const handleUpdate = async (supabase: any, update: any, deadline: number): Promise<void> => {
+  // ---- clique em botão inline (confirmar/cancelar/escolha) ----
+  const callbackQuery = update.callback_query
+  if (callbackQuery) {
+    const chatId: number | undefined = callbackQuery.message?.chat?.id
+    const messageId: number | undefined = callbackQuery.message?.message_id
+    const data: string = callbackQuery.data || ''
+    if (!chatId) {
+      await answerCallbackQuery(callbackQuery.id)
+      return
+    }
+
+    const { data: linkRow } = await supabase
+      .from('channel_links')
+      .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
+      .eq('channel', 'telegram')
+      .eq('external_id', String(chatId))
+      .maybeSingle()
+
+    await answerCallbackQuery(callbackQuery.id)
+    if (messageId) await clearInlineKeyboard(chatId, messageId)
+
+    if (!linkRow) {
+      await sendTelegramMessage(chatId, NOT_LINKED_TEXT)
+      return
+    }
+    const link = await ensureConversation<ChannelLink>(supabase, linkRow)
+
+    if (data === 'confirm' || data === 'cancel') {
+      const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
+      if (!pendingStillValid) {
+        await sendTelegramMessage(chatId, '⚠️ Essa confirmação expirou — peça de novo.')
+        return
+      }
+      const cardText = data === 'confirm'
+        ? await resolvePendingConfirm(supabase, link, 'SIM')
+        : await resolvePendingCancel(supabase, link)
+      await sendTelegramMessage(chatId, cardText)
+      return
+    }
+
+    const choiceMatch = data.match(/^choice:(\d+)$/)
+    if (choiceMatch) {
+      const choicesStillValid = link.pending_choices?.options?.length && link.pending_choices_expires_at && new Date(link.pending_choices_expires_at) > new Date()
+      const option = choicesStillValid ? link.pending_choices!.options[Number(choiceMatch[1])] : null
+      if (!option) {
+        await sendTelegramMessage(chatId, '⚠️ Essas opções expiraram — pergunta de novo.')
+        return
+      }
+      // Clique já consumiu o botão (removido acima) — limpa aqui mesmo,
+      // independente do que o turno seguinte decidir persistir (ex: IA não
+      // configurada faz o runCatoFlow voltar antes de chegar nisso).
+      await supabase.from('channel_links').update({ pending_choices: null, pending_choices_expires_at: null }).eq('id', link.id)
+      await runCatoFlow(supabase, chatId, link, option.value, option.value, deadline)
+      return
+    }
+
+    return
+  }
+
+  // ---- mensagem normal ----
+  const message = update.message
+  const chatId: number | undefined = message?.chat?.id
+  let text: string = (message?.text ?? '').trim()
+  // Mensagem de voz (ou arquivo de áudio): transcrita depois de achar o
+  // vínculo e tratada como se o texto tivesse sido digitado.
+  const voice = !text ? (message?.voice ?? message?.audio ?? null) : null
+
+  if (!chatId) {
+    return
+  }
+  const externalId = String(chatId)
+
+  // ---- grupo: só responde se a mensagem for endereçada ao Cato (comando,
+  // @menção ou reply direto a uma mensagem do próprio bot) — em DM (chat
+  // privado) continua respondendo a tudo, como sempre. Isso só faz
+  // diferença com o Privacy Mode desligado no BotFather: com ele ligado
+  // (padrão), o Telegram já nem entrega mensagem solta (sem "/") pro
+  // webhook, então nada aqui muda; desligado, entrega tudo, e sem esse
+  // filtro o Cato passaria a comentar cada mensagem do grupo.
+  const chatType: string = message?.chat?.type || 'private'
+  const isGroupChat = chatType === 'group' || chatType === 'supergroup'
+  if (isGroupChat) {
+    const botUsername = Deno.env.get('TELEGRAM_BOT_USERNAME')
+    const botId = Number((Deno.env.get('TELEGRAM_BOT_TOKEN') || '').split(':')[0]) || null
+    const repliedToBot = !!(botId && message?.reply_to_message?.from?.id === botId)
+    const mentionsBot = (raw: string, entities: any[] | undefined): boolean =>
+      !!botUsername && (entities || []).some((e: any) => e.type === 'mention' && raw.slice(e.offset, e.offset + e.length).toLowerCase() === `@${botUsername.toLowerCase()}`)
+    const addressed = text.startsWith('/') || repliedToBot || mentionsBot(text, message?.entities) || mentionsBot(message?.caption || '', message?.caption_entities)
+    if (!addressed) {
+      // Janela de continuidade: quem acabou de ser atendido continua sendo, sem
+      // repetir o @ (ver telegram-context.ts). Só consulta o banco se o remetente
+      // é uma pessoa e a mensagem não foi dirigida ao bot.
+      const sender = message?.from
+      let continued = false
+      if (sender?.id && !sender.is_bot) {
+        const { data: marker } = await supabase
+          .from('channel_links')
+          .select('last_turn_telegram_user_id, last_turn_at')
+          .eq('channel', 'telegram')
+          .eq('external_id', externalId)
+          .maybeSingle()
+        continued = isContinuation(marker, sender.id)
+      }
+      if (!continued) {
+        return
+      }
+    }
+    // Tira o "@bot" do texto antes de processar — "@domus_cato_bot oi"
+    // vira só "oi", tanto pro Cato quanto pro histórico em chat_messages.
+    if (botUsername) {
+      text = text.replace(new RegExp(`@${botUsername}\\b`, 'i'), '').trim()
+    }
+  }
+
+  // ---- bloqueio explícito (nunca silencioso) de álbum/formato não suportado ----
+  // Telegram não deixa "impedir" o usuário de anexar isso do lado do cliente
+  // — o bloqueio só existe respondendo em vez de processar. Só foto é
+  // aceita como comprovante — documento/PDF não (mesmo um PDF é recusado).
+  if (message?.media_group_id) {
+    await sendTelegramMessage(chatId, '🚫 Manda 1 comprovante por vez, por favor.')
+    return
+  }
+  if (message?.document) {
+    await sendTelegramMessage(chatId, '🚫 Só aceito <b>foto</b> de comprovante/nota — arquivo/documento (incluindo PDF) não é suportado.')
+    return
+  }
+  if (!text && !voice && !message?.photo?.length && (message?.video || message?.sticker || message?.video_note || message?.animation || message?.location || message?.contact)) {
+    await sendTelegramMessage(chatId, '🚫 Esse tipo de mensagem não é suportado — manda texto, áudio ou foto do comprovante.')
+    return
+  }
+
+  const photo = message?.photo?.length ? message.photo[message.photo.length - 1] : null // último = maior resolução
+  const hasMedia = !!photo
+
+  if (!hasMedia && !text && !voice) {
+    // Update sem texto nem mídia suportada (ex: mensagem só com emoji de
+    // reação, edição de mensagem antiga etc) — silencioso mesmo.
+    return
+  }
+
+  // ---- /start (pareamento) ----
+  if (text === '/start' || text === '/start@') {
+    await sendTelegramMessage(chatId, WELCOME_TEXT)
+    return
+  }
+
+  const startMatch = text.match(/^\/start\s+(\d{6})$/)
+  if (startMatch) {
+    const code = startMatch[1]
+    const { data: pairing } = await supabase
+      .from('channel_pairing_codes')
+      .select('id, workspace_id, user_id, expires_at, used_at')
+      .eq('channel', 'telegram')
+      .eq('code', code)
+      .maybeSingle()
+
+    if (!pairing || pairing.used_at || new Date(pairing.expires_at) < new Date()) {
+      await sendTelegramMessage(chatId, '⚠️ <b>Código inválido ou expirado.</b>\nGere um novo em Configurações → Telegram no app.')
+      return
+    }
+
+    const { data: conversation, error: convErr } = await supabase
+      .from('chat_conversations')
+      .insert({ workspace_id: pairing.workspace_id, title: 'Telegram' })
+      .select('id')
+      .single()
+    if (convErr) throw convErr
+
+    const from = message?.from
+    const displayName = from?.username
+      ? `@${from.username}`
+      : [from?.first_name, from?.last_name].filter(Boolean).join(' ') || null
+
+    const { error: linkErr } = await supabase.from('channel_links').upsert({
+      workspace_id: pairing.workspace_id,
+      user_id: pairing.user_id,
+      channel: 'telegram',
+      external_id: externalId,
+      conversation_id: conversation.id,
+      display_name: displayName,
+      chat_type: chatType,
+      chat_title: message?.chat?.title ?? null,
+    }, { onConflict: 'channel,external_id' })
+    if (linkErr) throw linkErr
+
+    await supabase.from('channel_pairing_codes').update({ used_at: new Date().toISOString() }).eq('id', pairing.id)
+
+    await sendTelegramMessage(chatId, `✅ <b>Vinculado!</b> Pode falar comigo por aqui.\n\n${HELP_TEXT}`)
+    return
+  }
+
+  // ---- resolve vínculo ----
+  const { data: linkRow } = await supabase
+    .from('channel_links')
+    .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at, chat_type, chat_title')
+    .eq('channel', 'telegram')
+    .eq('external_id', externalId)
+    .maybeSingle()
+
+  if (!linkRow) {
+    await sendTelegramMessage(chatId, NOT_LINKED_TEXT)
+    return
+  }
+  const link = await ensureConversation<ChannelLink>(supabase, linkRow)
+
+  // Mantém tipo/título do chat em dia (vínculos antigos nascem sem isso; grupo pode ser renomeado).
+  const chatTitle: string | null = message?.chat?.title ?? null
+  if (link.chat_type !== chatType || (link.chat_title ?? null) !== chatTitle) {
+    const { error: infoError } = await supabase
+      .from('channel_links')
+      .update({ chat_type: chatType, chat_title: chatTitle })
+      .eq('id', link.id)
+    if (infoError) console.error('telegram-webhook: não consegui atualizar dados do chat:', infoError.message)
+  }
+
+  // Grupo: marca quem está sendo atendido agora. Renova a janela de continuidade
+  // a cada atendimento (mensagem dirigida ao Cato ou continuação).
+  if (isGroupChat && message?.from?.id && !message.from.is_bot) {
+    const { error: turnError } = await supabase
+      .from('channel_links')
+      .update({ last_turn_telegram_user_id: message.from.id, last_turn_at: new Date().toISOString() })
+      .eq('id', link.id)
+    if (turnError) console.error('telegram-webhook: não consegui marcar o último atendimento:', turnError.message)
+  }
+
+  // ---- áudio → texto (até MAX_VOICE_SECONDS) ----
+  if (voice) {
+    const seconds = Number(voice.duration) || 0
+    if (seconds > MAX_VOICE_SECONDS) {
+      await sendTelegramMessage(chatId, `🎙️ Áudio de ${seconds}s — mande até ${MAX_VOICE_SECONDS} segundos, por favor.`)
+      return
+    }
+    const mime = voice.mime_type || 'audio/ogg'
+    const format = audioFormatFromMime(mime)
+    if (!format) {
+      await sendTelegramMessage(chatId, '🚫 Formato de áudio não suportado — grave uma mensagem de voz pelo próprio Telegram.')
+      return
+    }
+    const stopTyping = startTyping(chatId)
+    try {
+      const file = await downloadTelegramFile(voice.file_id, mime)
+      if (!file) {
+        await sendTelegramMessage(chatId, '⚠️ Não consegui baixar o áudio. Tenta mandar de novo?')
+        return
+      }
+      const transcription = await transcribeAudio(link.workspace_id, file.base64, format)
+      if (!transcription.ok) {
+        const reply = {
+          not_configured: '⚠️ Pra entender áudio, cadastre a chave do OpenRouter em Configurações › Inteligência Artificial.',
+          empty: '🎙️ Não consegui entender nada no áudio — tenta de novo falando mais perto, ou manda por texto.',
+          failed: '⚠️ Não consegui transcrever o áudio agora. Tenta de novo ou manda por texto.',
+        }[transcription.reason]
+        await sendTelegramMessage(chatId, reply)
+        return
+      }
+      text = transcription.text
+      await sendTelegramMessage(chatId, `🎙️ <i>${escapeHtml(text)}</i>`)
+    } finally {
+      stopTyping()
+    }
+  }
+
+  // ---- comandos fixos (sem IA, sem OpenRouter) — só faz sentido pra texto ----
+  if (!hasMedia) {
+    const parsedCommand = parseCommand(text)
+    if (parsedCommand && COMMAND_HANDLERS[parsedCommand.command]) {
+      let resultText: string
+      try {
+        resultText = await COMMAND_HANDLERS[parsedCommand.command]({ supabase, workspaceId: link.workspace_id, argsText: parsedCommand.argsText })
+      } catch (err: any) {
+        resultText = `⚠️ Erro ao executar comando: ${escapeHtml(err.message || 'erro desconhecido')}.`
+      }
+      if (link.conversation_id) {
+        await supabase.from('chat_messages').insert([
+          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
+          { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
+        ])
+      }
+      // O Telegram recusa mensagem > 4096 caracteres (o /resumo da agenda do mês passa fácil).
+      for (const chunk of splitForTelegram(resultText)) await sendTelegramMessage(chatId, chunk)
+      return
+    }
+  }
+
+  // ---- confirmação/escolha pendente por texto — fallback de quem digitar
+  // "sim"/"não" ou o texto exato de uma opção em vez de clicar no botão ----
+  if (!hasMedia) {
+    const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
+    if (pendingStillValid && isAffirmative(text)) {
+      await sendTelegramMessage(chatId, await resolvePendingConfirm(supabase, link, text))
+      return
+    }
+    if (pendingStillValid && isNegative(text)) {
+      await sendTelegramMessage(chatId, await resolvePendingCancel(supabase, link))
+      return
+    }
+  }
+
+  // ---- fluxo normal do Cato ----
+  // Foto de comprovante/nota — baixa do Telegram e monta o mesmo conteúdo
+  // multimodal que o chat web já manda pro modelo (vision), em vez do
+  // texto puro. Nunca grava o base64 em chat_messages, só um placeholder.
+  // No grupo, prefixa quem falou (senão todo mundo vira "Usuário" no histórico) e,
+  // se a pessoa respondeu a uma mensagem, anexa o texto citado ("sim", "esse"...).
+  const botIdForContext = Number((Deno.env.get('TELEGRAM_BOT_TOKEN') || '').split(':')[0]) || null
+  const contextual = (raw: string) => withReplyContext(labelSpeaker(raw, isGroupChat, message?.from), message?.reply_to_message, botIdForContext)
+
+  let userContent: any = contextual(text)
+  let savedText = contextual(text)
+  if (hasMedia) {
+    const file = await downloadTelegramFile(photo.file_id, 'image/jpeg')
+    if (!file) {
+      await sendTelegramMessage(chatId, '⚠️ Não consegui processar essa foto — manda de novo ou descreve a compra em texto.')
+      return
+    }
+    const caption = (message.caption || '').trim() || 'Registre essa transação a partir do comprovante/nota em anexo.'
+    userContent = [{ type: 'text', text: contextual(caption) }, { type: 'image_url', image_url: { url: `data:${file.mime};base64,${file.base64}` } }]
+    savedText = labelSpeaker('[Usuário enviou uma foto de comprovante/nota]', isGroupChat, message?.from)
+  }
+
+  await runCatoFlow(supabase, chatId, link, userContent, savedText, deadline, hasMedia ? photo.file_id : undefined)
 }
 
 serve(async (req) => {
@@ -394,328 +757,19 @@ serve(async (req) => {
 
     const update = await req.json().catch(() => ({}))
 
-    // ---- clique em botão inline (confirmar/cancelar/escolha) ----
-    const callbackQuery = update.callback_query
-    if (callbackQuery) {
-      const chatId: number | undefined = callbackQuery.message?.chat?.id
-      const messageId: number | undefined = callbackQuery.message?.message_id
-      const data: string = callbackQuery.data || ''
-      if (!chatId) {
-        await answerCallbackQuery(callbackQuery.id)
-        return new Response('ok')
-      }
-
-      const { data: linkRow } = await supabase
-        .from('channel_links')
-        .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at')
-        .eq('channel', 'telegram')
-        .eq('external_id', String(chatId))
-        .maybeSingle()
-
-      await answerCallbackQuery(callbackQuery.id)
-      if (messageId) await clearInlineKeyboard(chatId, messageId)
-
-      if (!linkRow) {
-        await sendTelegramMessage(chatId, NOT_LINKED_TEXT)
-        return new Response('ok')
-      }
-      const link = await ensureConversation<ChannelLink>(supabase, linkRow)
-
-      if (data === 'confirm' || data === 'cancel') {
-        const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
-        if (!pendingStillValid) {
-          await sendTelegramMessage(chatId, '⚠️ Essa confirmação expirou — peça de novo.')
-          return new Response('ok')
-        }
-        const cardText = data === 'confirm'
-          ? await resolvePendingConfirm(supabase, link, 'SIM')
-          : await resolvePendingCancel(supabase, link)
-        await sendTelegramMessage(chatId, cardText)
-        return new Response('ok')
-      }
-
-      const choiceMatch = data.match(/^choice:(\d+)$/)
-      if (choiceMatch) {
-        const choicesStillValid = link.pending_choices?.options?.length && link.pending_choices_expires_at && new Date(link.pending_choices_expires_at) > new Date()
-        const option = choicesStillValid ? link.pending_choices!.options[Number(choiceMatch[1])] : null
-        if (!option) {
-          await sendTelegramMessage(chatId, '⚠️ Essas opções expiraram — pergunta de novo.')
-          return new Response('ok')
-        }
-        // Clique já consumiu o botão (removido acima) — limpa aqui mesmo,
-        // independente do que o turno seguinte decidir persistir (ex: IA não
-        // configurada faz o runCatoFlow voltar antes de chegar nisso).
-        await supabase.from('channel_links').update({ pending_choices: null, pending_choices_expires_at: null }).eq('id', link.id)
-        await runCatoFlow(supabase, chatId, link, option.value, option.value)
-        return new Response('ok')
-      }
-
+    // Reenvio do Telegram (mesmo update_id) — já foi ou está sendo processado.
+    if (!(await claimTelegramUpdate(supabase, update?.update_id))) {
+      console.warn(`telegram-webhook: update ${update?.update_id} repetido, ignorado.`)
       return new Response('ok')
     }
 
-    // ---- mensagem normal ----
-    const message = update.message
-    const chatId: number | undefined = message?.chat?.id
-    let text: string = (message?.text ?? '').trim()
-    // Mensagem de voz (ou arquivo de áudio): transcrita depois de achar o
-    // vínculo e tratada como se o texto tivesse sido digitado.
-    const voice = !text ? (message?.voice ?? message?.audio ?? null) : null
-
-    if (!chatId) {
-      return new Response('ok')
+    const deadline = Date.now() + budgetMs()
+    const work = handleUpdate(supabase, update, deadline).catch((err) => console.error('Erro em telegram-webhook (processamento):', err))
+    if (typeof EdgeRuntime !== 'undefined') {
+      EdgeRuntime.waitUntil(work)
+    } else {
+      await work
     }
-    const externalId = String(chatId)
-
-    // ---- grupo: só responde se a mensagem for endereçada ao Cato (comando,
-    // @menção ou reply direto a uma mensagem do próprio bot) — em DM (chat
-    // privado) continua respondendo a tudo, como sempre. Isso só faz
-    // diferença com o Privacy Mode desligado no BotFather: com ele ligado
-    // (padrão), o Telegram já nem entrega mensagem solta (sem "/") pro
-    // webhook, então nada aqui muda; desligado, entrega tudo, e sem esse
-    // filtro o Cato passaria a comentar cada mensagem do grupo.
-    const chatType: string = message?.chat?.type || 'private'
-    const isGroupChat = chatType === 'group' || chatType === 'supergroup'
-    if (isGroupChat) {
-      const botUsername = Deno.env.get('TELEGRAM_BOT_USERNAME')
-      const botId = Number((Deno.env.get('TELEGRAM_BOT_TOKEN') || '').split(':')[0]) || null
-      const repliedToBot = !!(botId && message?.reply_to_message?.from?.id === botId)
-      const mentionsBot = (raw: string, entities: any[] | undefined): boolean =>
-        !!botUsername && (entities || []).some((e: any) => e.type === 'mention' && raw.slice(e.offset, e.offset + e.length).toLowerCase() === `@${botUsername.toLowerCase()}`)
-      const addressed = text.startsWith('/') || repliedToBot || mentionsBot(text, message?.entities) || mentionsBot(message?.caption || '', message?.caption_entities)
-      if (!addressed) {
-        // Janela de continuidade: quem acabou de ser atendido continua sendo, sem
-        // repetir o @ (ver telegram-context.ts). Só consulta o banco se o remetente
-        // é uma pessoa e a mensagem não foi dirigida ao bot.
-        const sender = message?.from
-        let continued = false
-        if (sender?.id && !sender.is_bot) {
-          const { data: marker } = await supabase
-            .from('channel_links')
-            .select('last_turn_telegram_user_id, last_turn_at')
-            .eq('channel', 'telegram')
-            .eq('external_id', externalId)
-            .maybeSingle()
-          continued = isContinuation(marker, sender.id)
-        }
-        if (!continued) {
-          return new Response('ok')
-        }
-      }
-      // Tira o "@bot" do texto antes de processar — "@domus_cato_bot oi"
-      // vira só "oi", tanto pro Cato quanto pro histórico em chat_messages.
-      if (botUsername) {
-        text = text.replace(new RegExp(`@${botUsername}\\b`, 'i'), '').trim()
-      }
-    }
-
-    // ---- bloqueio explícito (nunca silencioso) de álbum/formato não suportado ----
-    // Telegram não deixa "impedir" o usuário de anexar isso do lado do cliente
-    // — o bloqueio só existe respondendo em vez de processar. Só foto é
-    // aceita como comprovante — documento/PDF não (mesmo um PDF é recusado).
-    if (message?.media_group_id) {
-      await sendTelegramMessage(chatId, '🚫 Manda 1 comprovante por vez, por favor.')
-      return new Response('ok')
-    }
-    if (message?.document) {
-      await sendTelegramMessage(chatId, '🚫 Só aceito <b>foto</b> de comprovante/nota — arquivo/documento (incluindo PDF) não é suportado.')
-      return new Response('ok')
-    }
-    if (!text && !voice && !message?.photo?.length && (message?.video || message?.sticker || message?.video_note || message?.animation || message?.location || message?.contact)) {
-      await sendTelegramMessage(chatId, '🚫 Esse tipo de mensagem não é suportado — manda texto, áudio ou foto do comprovante.')
-      return new Response('ok')
-    }
-
-    const photo = message?.photo?.length ? message.photo[message.photo.length - 1] : null // último = maior resolução
-    const hasMedia = !!photo
-
-    if (!hasMedia && !text && !voice) {
-      // Update sem texto nem mídia suportada (ex: mensagem só com emoji de
-      // reação, edição de mensagem antiga etc) — silencioso mesmo.
-      return new Response('ok')
-    }
-
-    // ---- /start (pareamento) ----
-    if (text === '/start' || text === '/start@') {
-      await sendTelegramMessage(chatId, WELCOME_TEXT)
-      return new Response('ok')
-    }
-
-    const startMatch = text.match(/^\/start\s+(\d{6})$/)
-    if (startMatch) {
-      const code = startMatch[1]
-      const { data: pairing } = await supabase
-        .from('channel_pairing_codes')
-        .select('id, workspace_id, user_id, expires_at, used_at')
-        .eq('channel', 'telegram')
-        .eq('code', code)
-        .maybeSingle()
-
-      if (!pairing || pairing.used_at || new Date(pairing.expires_at) < new Date()) {
-        await sendTelegramMessage(chatId, '⚠️ <b>Código inválido ou expirado.</b>\nGere um novo em Configurações → Telegram no app.')
-        return new Response('ok')
-      }
-
-      const { data: conversation, error: convErr } = await supabase
-        .from('chat_conversations')
-        .insert({ workspace_id: pairing.workspace_id, title: 'Telegram' })
-        .select('id')
-        .single()
-      if (convErr) throw convErr
-
-      const from = message?.from
-      const displayName = from?.username
-        ? `@${from.username}`
-        : [from?.first_name, from?.last_name].filter(Boolean).join(' ') || null
-
-      const { error: linkErr } = await supabase.from('channel_links').upsert({
-        workspace_id: pairing.workspace_id,
-        user_id: pairing.user_id,
-        channel: 'telegram',
-        external_id: externalId,
-        conversation_id: conversation.id,
-        display_name: displayName,
-        chat_type: chatType,
-        chat_title: message?.chat?.title ?? null,
-      }, { onConflict: 'channel,external_id' })
-      if (linkErr) throw linkErr
-
-      await supabase.from('channel_pairing_codes').update({ used_at: new Date().toISOString() }).eq('id', pairing.id)
-
-      await sendTelegramMessage(chatId, `✅ <b>Vinculado!</b> Pode falar comigo por aqui.\n\n${HELP_TEXT}`)
-      return new Response('ok')
-    }
-
-    // ---- resolve vínculo ----
-    const { data: linkRow } = await supabase
-      .from('channel_links')
-      .select('id, workspace_id, user_id, conversation_id, pending_action, pending_action_expires_at, pending_choices, pending_choices_expires_at, chat_type, chat_title')
-      .eq('channel', 'telegram')
-      .eq('external_id', externalId)
-      .maybeSingle()
-
-    if (!linkRow) {
-      await sendTelegramMessage(chatId, NOT_LINKED_TEXT)
-      return new Response('ok')
-    }
-    const link = await ensureConversation<ChannelLink>(supabase, linkRow)
-
-    // Mantém tipo/título do chat em dia (vínculos antigos nascem sem isso; grupo pode ser renomeado).
-    const chatTitle: string | null = message?.chat?.title ?? null
-    if (link.chat_type !== chatType || (link.chat_title ?? null) !== chatTitle) {
-      const { error: infoError } = await supabase
-        .from('channel_links')
-        .update({ chat_type: chatType, chat_title: chatTitle })
-        .eq('id', link.id)
-      if (infoError) console.error('telegram-webhook: não consegui atualizar dados do chat:', infoError.message)
-    }
-
-    // Grupo: marca quem está sendo atendido agora. Renova a janela de continuidade
-    // a cada atendimento (mensagem dirigida ao Cato ou continuação).
-    if (isGroupChat && message?.from?.id && !message.from.is_bot) {
-      const { error: turnError } = await supabase
-        .from('channel_links')
-        .update({ last_turn_telegram_user_id: message.from.id, last_turn_at: new Date().toISOString() })
-        .eq('id', link.id)
-      if (turnError) console.error('telegram-webhook: não consegui marcar o último atendimento:', turnError.message)
-    }
-
-    // ---- áudio → texto (até MAX_VOICE_SECONDS) ----
-    if (voice) {
-      const seconds = Number(voice.duration) || 0
-      if (seconds > MAX_VOICE_SECONDS) {
-        await sendTelegramMessage(chatId, `🎙️ Áudio de ${seconds}s — mande até ${MAX_VOICE_SECONDS} segundos, por favor.`)
-        return new Response('ok')
-      }
-      const mime = voice.mime_type || 'audio/ogg'
-      const format = audioFormatFromMime(mime)
-      if (!format) {
-        await sendTelegramMessage(chatId, '🚫 Formato de áudio não suportado — grave uma mensagem de voz pelo próprio Telegram.')
-        return new Response('ok')
-      }
-      const stopTyping = startTyping(chatId)
-      try {
-        const file = await downloadTelegramFile(voice.file_id, mime)
-        if (!file) {
-          await sendTelegramMessage(chatId, '⚠️ Não consegui baixar o áudio. Tenta mandar de novo?')
-          return new Response('ok')
-        }
-        const transcription = await transcribeAudio(link.workspace_id, file.base64, format)
-        if (!transcription.ok) {
-          const reply = {
-            not_configured: '⚠️ Pra entender áudio, cadastre a chave do OpenRouter em Configurações › Inteligência Artificial.',
-            empty: '🎙️ Não consegui entender nada no áudio — tenta de novo falando mais perto, ou manda por texto.',
-            failed: '⚠️ Não consegui transcrever o áudio agora. Tenta de novo ou manda por texto.',
-          }[transcription.reason]
-          await sendTelegramMessage(chatId, reply)
-          return new Response('ok')
-        }
-        text = transcription.text
-        await sendTelegramMessage(chatId, `🎙️ <i>${escapeHtml(text)}</i>`)
-      } finally {
-        stopTyping()
-      }
-    }
-
-    // ---- comandos fixos (sem IA, sem OpenRouter) — só faz sentido pra texto ----
-    if (!hasMedia) {
-      const parsedCommand = parseCommand(text)
-      if (parsedCommand && COMMAND_HANDLERS[parsedCommand.command]) {
-        let resultText: string
-        try {
-          resultText = await COMMAND_HANDLERS[parsedCommand.command]({ supabase, workspaceId: link.workspace_id, argsText: parsedCommand.argsText })
-        } catch (err: any) {
-          resultText = `⚠️ Erro ao executar comando: ${escapeHtml(err.message || 'erro desconhecido')}.`
-        }
-        if (link.conversation_id) {
-          await supabase.from('chat_messages').insert([
-            { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: text, is_user: true },
-            { conversation_id: link.conversation_id, workspace_id: link.workspace_id, content: resultText, is_user: false },
-          ])
-        }
-        // O Telegram recusa mensagem > 4096 caracteres (o /resumo da agenda do mês passa fácil).
-        for (const chunk of splitForTelegram(resultText)) await sendTelegramMessage(chatId, chunk)
-        return new Response('ok')
-      }
-    }
-
-    // ---- confirmação/escolha pendente por texto — fallback de quem digitar
-    // "sim"/"não" ou o texto exato de uma opção em vez de clicar no botão ----
-    if (!hasMedia) {
-      const pendingStillValid = link.pending_action && link.pending_action_expires_at && new Date(link.pending_action_expires_at) > new Date()
-      const answer = text.replace(/[\s.!…]+$/, '')
-      if (pendingStillValid && AFFIRMATIVE.test(answer)) {
-        await sendTelegramMessage(chatId, await resolvePendingConfirm(supabase, link, answer))
-        return new Response('ok')
-      }
-      if (pendingStillValid && NEGATIVE.test(answer)) {
-        await sendTelegramMessage(chatId, await resolvePendingCancel(supabase, link))
-        return new Response('ok')
-      }
-    }
-
-    // ---- fluxo normal do Cato ----
-    // Foto de comprovante/nota — baixa do Telegram e monta o mesmo conteúdo
-    // multimodal que o chat web já manda pro modelo (vision), em vez do
-    // texto puro. Nunca grava o base64 em chat_messages, só um placeholder.
-    // No grupo, prefixa quem falou (senão todo mundo vira "Usuário" no histórico) e,
-    // se a pessoa respondeu a uma mensagem, anexa o texto citado ("sim", "esse"...).
-    const botIdForContext = Number((Deno.env.get('TELEGRAM_BOT_TOKEN') || '').split(':')[0]) || null
-    const contextual = (raw: string) => withReplyContext(labelSpeaker(raw, isGroupChat, message?.from), message?.reply_to_message, botIdForContext)
-
-    let userContent: any = contextual(text)
-    let savedText = contextual(text)
-    if (hasMedia) {
-      const file = await downloadTelegramFile(photo.file_id, 'image/jpeg')
-      if (!file) {
-        await sendTelegramMessage(chatId, '⚠️ Não consegui processar essa foto — manda de novo ou descreve a compra em texto.')
-        return new Response('ok')
-      }
-      const caption = (message.caption || '').trim() || 'Registre essa transação a partir do comprovante/nota em anexo.'
-      userContent = [{ type: 'text', text: contextual(caption) }, { type: 'image_url', image_url: { url: `data:${file.mime};base64,${file.base64}` } }]
-      savedText = labelSpeaker('[Usuário enviou uma foto de comprovante/nota]', isGroupChat, message?.from)
-    }
-
-    await runCatoFlow(supabase, chatId, link, userContent, savedText, hasMedia ? photo.file_id : undefined)
     return new Response('ok')
   } catch (err) {
     console.error('Erro em telegram-webhook:', err)
