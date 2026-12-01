@@ -1,11 +1,11 @@
 <template>
   <AdminLayout>
-    <div class="mx-auto flex max-w-[1180px] flex-col gap-5 font-sans text-gray-900 dark:text-gray-50">
+    <div class="flex flex-col gap-5 font-sans text-gray-900 dark:text-gray-50">
       <!-- Cabeçalho -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h1 class="font-outfit text-2xl font-semibold sm:text-[26px]">Gastos fixos</h1>
         <div class="flex flex-wrap items-center gap-2.5">
-          <div class="flex h-11 items-center rounded-full border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+          <div class="flex h-11 items-center rounded-full border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
             <button type="button" aria-label="Mês anterior" class="h-11 w-11 text-lg text-gray-600 disabled:text-gray-300 dark:text-gray-300 dark:disabled:text-gray-600" :disabled="!canGoPrev" @click="shiftSelected(-1)">‹</button>
             <span class="min-w-[8.5rem] text-center text-sm font-semibold">{{ monthTitle }}</span>
             <button type="button" aria-label="Próximo mês" class="h-11 w-11 text-lg text-gray-600 disabled:text-gray-300 dark:text-gray-300 dark:disabled:text-gray-600" :disabled="!canGoNext" @click="shiftSelected(1)">›</button>
@@ -27,7 +27,7 @@
 
       <template v-else>
         <!-- Sem relatório -->
-        <section v-if="!report" class="flex flex-col items-start gap-3 rounded-[20px] border border-gray-200 bg-white p-7 dark:border-gray-800 dark:bg-gray-900">
+        <section v-if="!report" class="flex flex-col items-start gap-3 rounded-[20px] border border-gray-200 bg-white p-7 dark:border-gray-800 dark:bg-white/[0.03]">
           <h2 class="text-lg font-semibold">{{ isPreviewMonth ? `Sem prévia de ${monthTitle}` : `Sem relatório de ${monthTitle}` }}</h2>
           <p class="max-w-xl text-sm text-gray-500 dark:text-gray-400">
             <template v-if="isPreviewMonth">A prévia usa os gastos fixos de hoje para mostrar como fica o mês que vem. Ela é substituída pelo relatório de verdade no dia 15.</template>
@@ -37,7 +37,7 @@
         </section>
 
         <!-- Destaque -->
-        <section v-else aria-label="Total comprometido" class="flex flex-col gap-6 rounded-[20px] border border-gray-200 bg-white p-5 sm:p-7 dark:border-gray-800 dark:bg-gray-900">
+        <section v-else aria-label="Total comprometido" class="flex flex-col gap-6 rounded-[20px] border border-gray-200 bg-white p-5 sm:p-7 dark:border-gray-800 dark:bg-white/[0.03]">
           <div class="flex flex-wrap items-end justify-between gap-5">
             <div class="flex flex-col gap-1.5">
               <span class="text-sm text-gray-500 dark:text-gray-400">Comprometido por mês</span>
@@ -49,7 +49,7 @@
             </div>
             <div v-if="nextDrop" class="flex max-w-[380px] items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 dark:border-emerald-900 dark:bg-emerald-950/60">
               <svg class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8" /><path d="M21 11v6h-6" /></svg>
-              <span class="text-sm leading-snug text-emerald-900 dark:text-emerald-100">
+              <span class="min-w-0 text-sm leading-snug text-emerald-900 [overflow-wrap:anywhere] dark:text-emerald-100">
                 Em <strong>{{ monthShort(nextDrop.month) }}</strong> cai para <strong>{{ brl0(nextDrop.committed) }}</strong>: sai {{ nextDrop.ending.join(', ') }}.
               </span>
             </div>
@@ -96,7 +96,7 @@
         </section>
 
         <!-- Classificados -->
-        <section v-if="showClassification && showDecided" aria-label="Já classificados" class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+        <section v-if="showClassification && showDecided" aria-label="Já classificados" class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
           <h2 class="mb-2 text-sm font-semibold">Já classificados ({{ decided.length }})</h2>
           <ul class="divide-y divide-gray-100 dark:divide-gray-800">
             <li v-for="c in decided" :key="keyOf(c)" class="flex items-center justify-between gap-2 py-2 text-sm">
@@ -113,17 +113,17 @@
           <section v-if="steps.length" aria-label="Quando o valor cai" class="flex flex-col gap-3">
             <h2 class="text-[15px] font-semibold text-gray-800 dark:text-gray-200">Quando o valor cai</h2>
             <div class="flex gap-2.5 overflow-x-auto pb-1">
-              <div v-for="s in steps" :key="s.month" class="flex w-[140px] shrink-0 flex-col gap-1.5 rounded-2xl border border-gray-200 bg-white p-3 sm:w-[168px] sm:px-4 sm:py-3.5 dark:border-gray-800 dark:bg-gray-900">
+              <div v-for="s in steps" :key="s.month" class="flex min-w-[140px] max-w-[240px] shrink-0 flex-col gap-1.5 rounded-2xl border border-gray-200 bg-white p-3 sm:min-w-[168px] sm:px-4 sm:py-3.5 dark:border-gray-800 dark:bg-white/[0.03]">
                 <span class="text-xs text-gray-500 dark:text-gray-400">{{ monthShort(s.month) }}</span>
                 <span class="font-outfit text-lg font-semibold tabular-nums sm:text-xl">{{ brl0(s.committed) }}</span>
                 <span class="text-xs tabular-nums text-emerald-600 dark:text-emerald-400">−{{ brl0(s.delta) }}</span>
-                <span class="hidden text-xs leading-snug text-gray-500 sm:block dark:text-gray-400">{{ s.ending.join(', ') }}</span>
+                <span class="hidden text-xs leading-snug text-gray-500 [overflow-wrap:anywhere] line-clamp-3 sm:block dark:text-gray-400" :title="s.ending.join(', ')">{{ s.ending.join(', ') }}</span>
               </div>
             </div>
           </section>
 
           <!-- Lista com abas -->
-          <section aria-label="Gastos do mês" class="overflow-hidden rounded-[20px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+          <section aria-label="Gastos do mês" class="overflow-hidden rounded-[20px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-1.5 py-1.5 sm:px-5 sm:py-4 dark:border-gray-800">
               <div role="tablist" aria-label="Filtrar" class="flex gap-1.5 overflow-x-auto rounded-xl p-1 sm:bg-gray-50 dark:sm:bg-gray-950">
                 <button
@@ -214,7 +214,7 @@
           </section>
 
           <!-- Resumo da IA -->
-          <details v-if="report.summary_md" class="rounded-2xl border border-gray-200 bg-white px-[18px] py-3.5 dark:border-gray-800 dark:bg-gray-900">
+          <details v-if="report.summary_md" class="rounded-2xl border border-gray-200 bg-white px-[18px] py-3.5 dark:border-gray-800 dark:bg-white/[0.03]">
             <summary class="cursor-pointer text-sm font-semibold text-gray-800 dark:text-gray-200">
               {{ report.model ? 'Resumo escrito pela IA' : 'Resumo' }}
               <span class="font-normal text-gray-500 dark:text-gray-400">· {{ originLabel }}</span>
