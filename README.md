@@ -22,7 +22,7 @@ O passo a passo completo está em [INSTALL.md](INSTALL.md).
 
 ## Documentação
 
-A documentação completa está em construção. Por enquanto, as notas técnicas ficam em [`docs/`](docs/).
+O site de documentação (Docusaurus) fica em [`website/`](website/) e é publicado no GitHub Pages a cada push na `main`. Para ver localmente: `cd website && npm install && npm start`.
 
 ## Contribuindo
 
