@@ -47,6 +47,6 @@ Convenções de banco (ver detalhe em [04-database.md](./04-database.md)):
 
 Arquitetura completa do Cato: [05-cato-ia.md](./05-cato-ia.md).
 
-## Mobile (futuro, fora do escopo atual)
+## Mobile
 
-Planejado em Flutter, reaproveitando o mesmo backend Supabase. Regra de design: toda lógica de negócio relevante deve estar no backend/Edge Functions, não presa ao Vue, para ser reutilizável entre plataformas quando isso avançar.
+App Android em Flutter, no repositório separado `domus-app`: casco nativo (header, menu, push, leitura de notificações do banco) carregando as telas deste projeto Vue num WebView, com o mesmo backend Supabase. Regra de design: toda lógica de negócio relevante fica no backend/Edge Functions, não presa ao Vue.
