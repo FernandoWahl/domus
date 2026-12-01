@@ -550,6 +550,7 @@
 
 <script setup lang="ts">
 import { LIMIT_BLOCKING_STATUSES, limitUsed } from '@/utils/cardLimit';
+import { useQuickCreate } from '@/composables/useQuickCreate';
 import { cardDigitsSuffix, formatCardDigits } from '@/utils/cardDigits';
 import InstitutionLogo from '@/components/financial/InstitutionLogo.vue';
 import ActionIcon from '@/components/ui/ActionIcon.vue';
@@ -2085,6 +2086,12 @@ watch(selectedCategories, (ids) => {
 
 onMounted(() => {
     // Initial fetch handled by watch immediate
+});
+
+// "+" do menu (Extrato › Novo lançamento): ?novo=expense|income|transfer.
+useQuickCreate((value) => {
+  const type = value === 'income' || value === 'transfer' ? value : 'expense';
+  openNewTransaction(type);
 });
 </script>
 

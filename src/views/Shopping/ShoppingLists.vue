@@ -114,6 +114,7 @@
 <script setup lang="ts">
 // Casa › Compras: listas ativas, modelos e histórico de compras por loja.
 import { ref, watch } from 'vue';
+import { useQuickCreate } from '@/composables/useQuickCreate';
 import { storeToRefs } from 'pinia';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
@@ -206,4 +207,7 @@ const openNew = (preset: { template?: string; repeat?: string } = {}) => {
 
 watch(storeFilter, () => void loadCompleted());
 watch(() => currentWorkspace.value?.id, load, { immediate: true });
+
+// "+" do menu (Nova lista de compras).
+useQuickCreate(() => openNew());
 </script>

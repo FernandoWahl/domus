@@ -356,6 +356,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
+import { useQuickCreate } from '@/composables/useQuickCreate';
 import { useRoute, useRouter } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
@@ -952,6 +953,9 @@ onMounted(() => {
     fetchCategories();
   }
 });
+
+// "+" do menu (Nova assinatura).
+useQuickCreate(() => openCreateModal());
 </script>
 
 <style scoped>

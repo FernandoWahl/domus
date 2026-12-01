@@ -349,6 +349,7 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
+import { useQuickCreate } from '@/composables/useQuickCreate';
 // Calendário: eventos do Domus + linha do tempo financeira em quatro visões
 // (Agenda, Semana, Mês e Calor). Visão, camadas, agendas ocultas e escala do
 // calor ficam guardadas no navegador.
@@ -846,4 +847,7 @@ const deleteCalendar = async (id: string) => {
   hiddenCalendars.value = hiddenCalendars.value.filter((c) => c !== id);
   reloadEvents();
 };
+
+// "+" do menu (Novo evento): evento para hoje.
+useQuickCreate(() => openNewEvent(new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })));
 </script>

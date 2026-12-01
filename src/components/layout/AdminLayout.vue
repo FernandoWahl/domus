@@ -23,6 +23,7 @@
     <NotificationContainer />
     <WorkspaceSelector />
     <CatoSpotlight v-if="!isEmbedded" />
+    <CommandPalette v-if="!isEmbedded" />
     <ToastContainer />
     <RulePrompt />
   </div>
@@ -36,6 +37,7 @@ import NotificationContainer from '../common/NotificationContainer.vue'
 import WorkspaceSelector from '../common/WorkspaceSelector.vue'
 import ToastContainer from '../common/ToastContainer.vue'
 import CatoSpotlight from '../chat/CatoSpotlight.vue'
+import CommandPalette from './CommandPalette.vue'
 import RulePrompt from '../rules/RulePrompt.vue'
 import { useSidebar } from '@/composables/useSidebar'
 import { useEmbedded } from '@/composables/useEmbedded'

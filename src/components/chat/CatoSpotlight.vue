@@ -165,7 +165,6 @@ const {
   cancelAction,
   startNew,
   close,
-  toggle,
 } = useCatoConversation()
 
 const draft = ref('')
@@ -214,15 +213,9 @@ watch(() => [messages.value.length, isTyping.value], () => {
 // Links dos blocos do Cato navegam: fecha para mostrar a tela de destino.
 watch(() => route.fullPath, () => close())
 
+// ⌘K / Ctrl+K agora abre a busca rápida (CommandPalette), que também pergunta
+// ao Cato; aqui fica só o Esc para fechar.
 const handleKeydown = (event: KeyboardEvent) => {
-  const isMac = navigator.platform.toUpperCase().includes('MAC')
-  const modifier = isMac ? event.metaKey : event.ctrlKey
-  if (modifier && event.key.toLowerCase() === 'k') {
-    if (isChatPage.value) return
-    event.preventDefault()
-    toggle()
-    return
-  }
   if (event.key === 'Escape' && isOpen.value) close()
 }
 

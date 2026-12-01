@@ -536,6 +536,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
+import { useQuickCreate } from '@/composables/useQuickCreate';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { useEmbedded } from '@/composables/useEmbedded';
@@ -1104,4 +1105,7 @@ const confirmDeleteItem = async () => {
 };
 
 watch(currentWorkspace, () => { fetchCategories(); fetchLocations(); fetchBrands(); fetchTags(); fetchItems(); }, { immediate: true });
+
+// "+" do menu (Novo item no estoque).
+useQuickCreate(() => openNewItem());
 </script>

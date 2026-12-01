@@ -301,6 +301,7 @@
 
 <script setup lang="ts">
 import ActionIcon from '@/components/ui/ActionIcon.vue';
+import { useQuickCreate } from '@/composables/useQuickCreate';
 import { ref, computed, watch, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { supabase } from "@/lib/supabase";
@@ -1149,4 +1150,7 @@ onMounted(() => {
         openNewTransaction(transactionType.value === 'all' ? 'expense' : transactionType.value);
     }
 });
+
+// "+" do menu (Nova despesa/receita/transferência): abre o formulário do tipo da tela.
+useQuickCreate(() => openNewTransaction(transactionType.value as 'income' | 'expense' | 'transfer'));
 </script>
