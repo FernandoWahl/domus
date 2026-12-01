@@ -1,168 +1,229 @@
 <template>
   <AdminLayout>
-    <PageBreadcrumb pageTitle="Gastos fixos" />
-    <PageCard bare>
-      <div class="space-y-5">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-center gap-2">
-            <button type="button" class="h-9 w-9 rounded-full border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800" :disabled="!canGoPrev" aria-label="Mês anterior" @click="shiftMonth(-1)">‹</button>
-            <span class="min-w-[9rem] text-center text-base font-semibold capitalize text-gray-900 dark:text-white">{{ monthTitle }}</span>
-            <button type="button" class="h-9 w-9 rounded-full border border-gray-300 text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800" :disabled="!canGoNext" aria-label="Próximo mês" @click="shiftMonth(1)">›</button>
-            <span v-if="report" class="ml-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">{{ originLabel }}</span>
+    <div class="mx-auto flex max-w-[1180px] flex-col gap-5 font-sans text-gray-900 dark:text-gray-50">
+      <!-- Cabeçalho -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h1 class="font-outfit text-2xl font-semibold sm:text-[26px]">Gastos fixos</h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex h-11 items-center rounded-full border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+            <button type="button" aria-label="Mês anterior" class="h-11 w-11 text-lg text-gray-600 disabled:text-gray-300 dark:text-gray-300 dark:disabled:text-gray-600" :disabled="!canGoPrev" @click="shiftSelected(-1)">‹</button>
+            <span class="min-w-[8.5rem] text-center text-sm font-semibold">{{ monthTitle }}</span>
+            <button type="button" aria-label="Próximo mês" class="h-11 w-11 text-lg text-gray-600 disabled:text-gray-300 dark:text-gray-300 dark:disabled:text-gray-600" :disabled="!canGoNext" @click="shiftSelected(1)">›</button>
           </div>
+          <span v-if="isPreviewMonth" class="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">Prévia</span>
           <button
-            v-if="canWrite && selectedMonth === currentMonth"
+            v-if="canWrite"
             type="button"
-            class="h-9 rounded-full bg-brand-500 px-4 text-sm font-semibold text-gray-900 hover:bg-brand-600 disabled:opacity-60"
+            class="h-11 rounded-full border border-gray-300 px-[18px] text-sm font-semibold hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:hover:bg-gray-800"
             :disabled="generating"
             @click="generate(false)"
           >
-            {{ generating ? 'Gerando…' : report ? 'Gerar de novo' : 'Gerar agora' }}
+            {{ generating ? 'Gerando…' : generateLabel }}
           </button>
         </div>
+      </div>
 
-        <LoadingSpinner v-if="loading" />
+      <LoadingSpinner v-if="loading" />
 
-        <template v-else>
-          <EmptyState
-            v-if="!report"
-            title="Sem relatório neste mês"
-            :description="selectedMonth === currentMonth
-              ? 'O relatório sai sozinho todo dia 2. Confirme os itens abaixo e use Gerar agora para ver o deste mês.'
-              : 'Nenhum relatório foi gerado neste mês.'"
-          />
+      <template v-else>
+        <!-- Sem relatório -->
+        <section v-if="!report" class="flex flex-col items-start gap-3 rounded-[20px] border border-gray-200 bg-white p-7 dark:border-gray-800 dark:bg-gray-900">
+          <h2 class="text-lg font-semibold">{{ isPreviewMonth ? `Sem prévia de ${monthTitle}` : `Sem relatório de ${monthTitle}` }}</h2>
+          <p class="max-w-xl text-sm text-gray-500 dark:text-gray-400">
+            <template v-if="isPreviewMonth">A prévia usa os gastos fixos de hoje para mostrar como fica o mês que vem. Ela é substituída pelo relatório de verdade no dia 15.</template>
+            <template v-else-if="selectedMonth === currentMonth">O relatório sai sozinho todo dia 15. Confirme os itens abaixo e gere agora para ver o deste mês.</template>
+            <template v-else>Gere o relatório deste mês para analisar. Ele usa os lançamentos daquele mês e a classificação de gastos fixos de hoje.</template>
+          </p>
+        </section>
 
-          <template v-else>
-            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div v-for="card in totalCards" :key="card.label" class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-                <p class="text-sm text-gray-500 dark:text-gray-400">{{ card.label }}</p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums" :class="card.accent">{{ formatBRL(card.value) }}</p>
-                <p class="text-xs text-gray-500 dark:text-gray-400">{{ card.hint }}</p>
+        <!-- Destaque -->
+        <section v-else aria-label="Total comprometido" class="flex flex-col gap-6 rounded-[20px] border border-gray-200 bg-white p-5 sm:p-7 dark:border-gray-800 dark:bg-gray-900">
+          <div class="flex flex-wrap items-end justify-between gap-5">
+            <div class="flex flex-col gap-1.5">
+              <span class="text-sm text-gray-500 dark:text-gray-400">Comprometido por mês</span>
+              <span class="font-outfit text-[42px] font-semibold leading-none tracking-tight tabular-nums sm:text-[56px]">{{ brl0(totals.committed) }}</span>
+              <span v-if="totals.variable" class="text-sm text-gray-500 dark:text-gray-400">
+                + <strong class="font-semibold text-gray-700 dark:text-gray-200">{{ brl0(totals.variable) }}</strong> que variam todo mês ≈
+                <strong class="font-semibold text-gray-700 dark:text-gray-200">{{ brl0(totals.committed + totals.variable) }}</strong>
+              </span>
+            </div>
+            <div v-if="nextDrop" class="flex max-w-[380px] items-start gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 dark:border-emerald-900 dark:bg-emerald-950/60">
+              <svg class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8" /><path d="M21 11v6h-6" /></svg>
+              <span class="text-sm leading-snug text-emerald-900 dark:text-emerald-100">
+                Em <strong>{{ monthShort(nextDrop.month) }}</strong> cai para <strong>{{ brl0(nextDrop.committed) }}</strong>: sai {{ nextDrop.ending.join(', ') }}.
+              </span>
+            </div>
+          </div>
+          <div class="flex flex-col gap-2.5">
+            <div class="flex h-3 overflow-hidden rounded-full bg-gray-100 sm:h-3.5 dark:bg-gray-800">
+              <div class="bg-brand-500" :style="{ width: `${share.fixed}%` }"></div>
+              <div class="bg-sky-400" :style="{ width: `${share.term}%` }"></div>
+              <div class="bg-gray-400 dark:bg-gray-600" :style="{ width: `${share.variable}%` }"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs text-gray-500 sm:flex sm:flex-wrap sm:gap-5 sm:text-[13px] dark:text-gray-400">
+              <span class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2"><span class="hidden h-2.5 w-2.5 rounded-sm bg-brand-500 sm:inline-block"></span>Fixos <strong class="text-sm tabular-nums text-gray-900 sm:text-[13px] dark:text-gray-100">{{ brl0(totals.fixed) }}</strong></span>
+              <span class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2"><span class="hidden h-2.5 w-2.5 rounded-sm bg-sky-400 sm:inline-block"></span>Com prazo <strong class="text-sm tabular-nums text-gray-900 sm:text-[13px] dark:text-gray-100">{{ brl0(totals.term) }}</strong></span>
+              <span class="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2"><span class="hidden h-2.5 w-2.5 rounded-sm bg-gray-400 sm:inline-block dark:bg-gray-600"></span>Varia todo mês <strong class="text-sm tabular-nums text-gray-900 sm:text-[13px] dark:text-gray-100">{{ brl0(totals.variable) }}</strong></span>
+            </div>
+          </div>
+          <p v-if="report.is_preview" class="-mt-2 text-xs text-sky-700 dark:text-sky-300">
+            Prévia feita com os dados de {{ monthLong(currentMonth) }}. Ela é substituída pelo relatório de verdade no dia 15 de {{ monthLong(selectedMonth) }}.
+          </p>
+        </section>
+
+        <!-- A confirmar -->
+        <section
+          v-if="showClassification && (pending.length || changedSinceReport)"
+          aria-label="A confirmar"
+          class="flex flex-wrap items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3.5 dark:border-brand-500/25 dark:bg-brand-500/10"
+        >
+          <span class="text-sm font-semibold text-brand-700 dark:text-brand-300">
+            {{ pending.length ? `${pending.length} para confirmar` : 'Nada para confirmar' }}
+          </span>
+          <span
+            v-for="c in pending"
+            :key="keyOf(c)"
+            class="inline-flex max-w-full items-center gap-2.5 rounded-full border border-gray-300 bg-white py-1.5 pl-3.5 pr-1.5 text-[13px] dark:border-gray-700 dark:bg-gray-900"
+          >
+            <span class="truncate">{{ c.label }}</span>
+            <span class="shrink-0 tabular-nums text-gray-500 dark:text-gray-400">{{ brl0(Number(c.current_amount ?? 0)) }}</span>
+            <template v-if="canWrite">
+              <button type="button" :disabled="saving" class="h-8 shrink-0 rounded-full bg-emerald-100 px-3 text-xs font-semibold text-emerald-800 disabled:opacity-50 dark:bg-emerald-950 dark:text-emerald-300" @click="decide(c, 'confirmed')">É fixo</button>
+              <button type="button" :disabled="saving" class="h-8 shrink-0 rounded-full bg-gray-100 px-3 text-xs text-gray-700 disabled:opacity-50 dark:bg-gray-800 dark:text-gray-300" @click="decide(c, 'dismissed')">Não é</button>
+            </template>
+          </span>
+          <span v-if="changedSinceReport" class="basis-full text-xs text-brand-700 dark:text-brand-300">Você mudou a classificação. Gere de novo para atualizar os números.</span>
+        </section>
+
+        <!-- Classificados -->
+        <section v-if="showClassification && showDecided" aria-label="Já classificados" class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+          <h2 class="mb-2 text-sm font-semibold">Já classificados ({{ decided.length }})</h2>
+          <ul class="divide-y divide-gray-100 dark:divide-gray-800">
+            <li v-for="c in decided" :key="keyOf(c)" class="flex items-center justify-between gap-2 py-2 text-sm">
+              <span class="min-w-0 truncate" :class="c.status === 'dismissed' ? 'text-gray-400 line-through dark:text-gray-500' : ''">
+                {{ c.item_label || c.label }} · {{ brl0(Number(c.expected_amount ?? c.current_amount ?? 0)) }}
+              </span>
+              <button v-if="canWrite" type="button" :disabled="saving" class="h-9 shrink-0 px-2 text-xs font-semibold text-brand-600 disabled:opacity-50 dark:text-brand-400" @click="reset(c)">Desfazer</button>
+            </li>
+          </ul>
+        </section>
+
+        <template v-if="report">
+          <!-- Escada -->
+          <section v-if="steps.length" aria-label="Quando o valor cai" class="flex flex-col gap-3">
+            <h2 class="text-[15px] font-semibold text-gray-800 dark:text-gray-200">Quando o valor cai</h2>
+            <div class="flex gap-2.5 overflow-x-auto pb-1">
+              <div v-for="s in steps" :key="s.month" class="flex w-[140px] shrink-0 flex-col gap-1.5 rounded-2xl border border-gray-200 bg-white p-3 sm:w-[168px] sm:px-4 sm:py-3.5 dark:border-gray-800 dark:bg-gray-900">
+                <span class="text-xs text-gray-500 dark:text-gray-400">{{ monthShort(s.month) }}</span>
+                <span class="font-outfit text-lg font-semibold tabular-nums sm:text-xl">{{ brl0(s.committed) }}</span>
+                <span class="text-xs tabular-nums text-emerald-600 dark:text-emerald-400">−{{ brl0(s.delta) }}</span>
+                <span class="hidden text-xs leading-snug text-gray-500 sm:block dark:text-gray-400">{{ s.ending.join(', ') }}</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Lista com abas -->
+          <section aria-label="Gastos do mês" class="overflow-hidden rounded-[20px] border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-1.5 py-1.5 sm:px-5 sm:py-4 dark:border-gray-800">
+              <div role="tablist" aria-label="Filtrar" class="flex gap-1.5 overflow-x-auto rounded-xl p-1 sm:bg-gray-50 dark:sm:bg-gray-950">
+                <button
+                  v-for="t in tabs"
+                  :key="t.id"
+                  type="button"
+                  role="tab"
+                  :aria-selected="tab === t.id"
+                  class="h-10 shrink-0 rounded-[9px] px-3.5 text-[13px] font-semibold sm:h-9"
+                  :class="tab === t.id ? 'bg-gray-100 text-gray-900 dark:bg-gray-800 dark:text-gray-50' : 'text-gray-500 dark:text-gray-400'"
+                  @click="tab = t.id"
+                >
+                  {{ t.label }} <span class="hidden opacity-70 tabular-nums sm:inline">{{ t.count }}</span>
+                </button>
+              </div>
+              <div v-if="showClassification && canWrite" class="flex items-center gap-1 px-2 sm:px-0">
+                <button type="button" class="h-10 px-2 text-[13px] font-semibold text-gray-500 dark:text-gray-400" @click="showDecided = !showDecided">Classificados ({{ decided.length }})</button>
+                <button type="button" class="h-10 px-2 text-[13px] font-semibold text-brand-600 dark:text-brand-400" @click="showManual = !showManual">{{ showManual ? 'Cancelar' : '+ Adicionar item' }}</button>
               </div>
             </div>
 
-            <section v-if="report.summary_md" aria-label="Resumo" class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-              <div class="summary-md text-sm text-gray-700 dark:text-gray-200" v-html="summaryHtml"></div>
-            </section>
-
-            <section v-if="timeline.length > 1" aria-label="Quando o valor cai" class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-              <h2 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">Quando o valor cai</h2>
-              <div class="flex h-44 items-end gap-1.5 overflow-x-auto pb-1 sm:gap-2">
-                <div v-for="p in timeline" :key="p.month" class="flex min-w-[2.75rem] flex-1 flex-col items-center gap-1" :title="`${monthShort(p.month)}: ${formatBRL(p.committed)}${p.ending.length ? ` (sai: ${p.ending.join(', ')})` : ''}`">
-                  <span class="text-[10px] tabular-nums text-gray-500 dark:text-gray-400">{{ shortMoney(p.committed) }}</span>
-                  <div class="w-full rounded-t-md bg-brand-500" :style="{ height: `${Math.max(3, (p.committed / maxCommitted) * 120)}px`, opacity: 0.45 + 0.55 * (p.committed / maxCommitted) }"></div>
-                  <span class="text-[11px] text-gray-500 dark:text-gray-400">{{ monthShort(p.month) }}</span>
-                </div>
-              </div>
-              <ul class="mt-3 space-y-1 text-sm text-gray-600 dark:text-gray-300">
-                <li v-for="p in timeline.slice(1)" :key="p.month">
-                  <span class="font-medium text-gray-900 dark:text-white">{{ monthShort(p.month) }}</span> → {{ formatBRL(p.committed) }}
-                  <span class="text-gray-500 dark:text-gray-400">· sai {{ p.ending.join(', ') }}</span>
-                </li>
-              </ul>
-            </section>
-
-            <section aria-label="Gastos do mês" class="overflow-x-auto rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-              <table class="w-full min-w-[44rem] text-sm">
-                <thead>
-                  <tr class="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-                    <th class="px-4 py-2.5 font-medium">Item</th>
-                    <th class="px-3 py-2.5 font-medium">Tipo</th>
-                    <th class="px-3 py-2.5 font-medium">Onde paga</th>
-                    <th class="px-3 py-2.5 text-right font-medium">Média 6 meses</th>
-                    <th class="px-3 py-2.5 text-right font-medium">Valor atual</th>
-                    <th class="px-4 py-2.5 font-medium">Até</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in tableRows" :key="row.key" class="border-b border-gray-100 last:border-b-0 dark:border-gray-800/60" :class="row.muted ? 'text-gray-500 dark:text-gray-400' : 'text-gray-800 dark:text-gray-200'">
-                    <td class="max-w-[18rem] px-4 py-2.5">
-                      <span class="block truncate font-medium" :class="row.muted ? '' : 'text-gray-900 dark:text-white'">{{ row.label }}</span>
-                      <span v-if="row.detail" class="block truncate text-xs text-gray-500 dark:text-gray-400">{{ row.detail }}</span>
-                    </td>
-                    <td class="px-3 py-2.5"><span class="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="TYPE_STYLE[row.type]">{{ TYPE_LABEL[row.type] }}</span></td>
-                    <td class="px-3 py-2.5">{{ row.payment || '—' }}</td>
-                    <td class="px-3 py-2.5 text-right tabular-nums">{{ row.avg === null ? '—' : formatBRL(row.avg) }}</td>
-                    <td class="px-3 py-2.5 text-right tabular-nums" :class="row.muted ? '' : 'text-gray-900 dark:text-white'">{{ formatBRL(row.amount) }}</td>
-                    <td class="whitespace-nowrap px-4 py-2.5">{{ row.until || '—' }}</td>
-                  </tr>
-                </tbody>
-                <tfoot class="border-t border-gray-200 text-sm dark:border-gray-800">
-                  <tr>
-                    <td colspan="4" class="px-4 pt-3 text-gray-600 dark:text-gray-300">Comprometido (fixos + com prazo)</td>
-                    <td class="px-3 pt-3 text-right font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(report.totals.committed) }}</td>
-                    <td></td>
-                  </tr>
-                  <tr v-if="variableTotal > 0">
-                    <td colspan="4" class="px-4 pt-1 text-gray-600 dark:text-gray-300">Gastos que variam (média)</td>
-                    <td class="px-3 pt-1 text-right tabular-nums text-gray-900 dark:text-white">{{ formatBRL(variableTotal) }}</td>
-                    <td></td>
-                  </tr>
-                  <tr>
-                    <td colspan="4" class="px-4 pb-3 pt-1 font-semibold text-gray-900 dark:text-white">Total por mês</td>
-                    <td class="px-3 pb-3 pt-1 text-right font-semibold tabular-nums text-gray-900 dark:text-white">{{ formatBRL(report.totals.committed + variableTotal) }}</td>
-                    <td class="px-4 pb-3 pt-1 text-xs text-gray-500 dark:text-gray-400">a confirmar fora</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </section>
-          </template>
-
-          <!-- ─── Classificação (sempre do estado atual, não do relatório) ─── -->
-          <section v-if="selectedMonth === currentMonth" aria-label="A confirmar" class="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 class="text-sm font-semibold text-gray-900 dark:text-white">A confirmar <span class="font-normal text-gray-500">({{ pending.length }})</span></h2>
-              <button v-if="canWrite" type="button" class="text-sm font-medium text-brand-600 hover:underline dark:text-brand-400" @click="showManual = !showManual">
-                {{ showManual ? 'Cancelar' : '+ Adicionar item' }}
-              </button>
-            </div>
-
-            <form v-if="showManual && canWrite" class="mb-4 grid grid-cols-1 gap-2 rounded-xl bg-gray-50 p-3 dark:bg-gray-800/50 sm:grid-cols-[2fr_1fr_1fr_1fr_auto]" @submit.prevent="addManual">
-              <input v-model="manual.label" required placeholder="Nome (ex.: Energia)" class="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" />
-              <input v-model.number="manual.amount" required type="number" min="0" step="0.01" placeholder="Valor/mês" class="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white" />
-              <select v-model="manual.kind" class="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+            <form v-if="showManual && canWrite" class="grid grid-cols-1 gap-2 border-b border-gray-200 bg-gray-50 p-4 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] dark:border-gray-800 dark:bg-gray-950" @submit.prevent="addManual">
+              <label class="sr-only" for="fx-label">Nome</label>
+              <input id="fx-label" v-model="manual.label" required placeholder="Nome (ex.: Energia)" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900" />
+              <label class="sr-only" for="fx-amount">Valor por mês</label>
+              <input id="fx-amount" v-model.number="manual.amount" required type="number" min="0" step="0.01" placeholder="Valor/mês" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900" />
+              <label class="sr-only" for="fx-kind">Tipo</label>
+              <select id="fx-kind" v-model="manual.kind" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-900">
                 <option value="fixed">Fixo</option>
                 <option value="term">Com prazo</option>
               </select>
-              <input v-model="manual.endsOn" :required="manual.kind === 'term'" :disabled="manual.kind !== 'term'" type="month" aria-label="Último pagamento" class="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm disabled:opacity-40 dark:border-gray-600 dark:bg-gray-800 dark:text-white" />
-              <button type="submit" :disabled="saving" class="h-10 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 disabled:opacity-60">Salvar</button>
+              <label class="sr-only" for="fx-end">Último pagamento</label>
+              <input id="fx-end" v-model="manual.endsOn" :required="manual.kind === 'term'" :disabled="manual.kind !== 'term'" type="month" class="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm disabled:opacity-40 dark:border-gray-700 dark:bg-gray-900" />
+              <button type="submit" :disabled="saving" class="h-11 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-gray-900 disabled:opacity-60">Salvar</button>
             </form>
 
-            <p v-if="!pending.length" class="text-sm text-gray-500 dark:text-gray-400">Nada pendente. Itens novos aparecem aqui quando o Domus detecta um gasto que se repete.</p>
-            <ul v-else class="divide-y divide-gray-100 dark:divide-gray-800">
-              <li v-for="c in pending" :key="keyOf(c)" class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div class="min-w-0">
-                  <p class="truncate text-sm font-medium text-gray-900 dark:text-white">{{ c.label }}</p>
-                  <p class="text-xs text-gray-500 dark:text-gray-400">
-                    {{ SOURCE_LABEL[c.source] }}<template v-if="c.category_name"> · {{ c.category_name }}</template>
-                    · {{ formatBRL(Number(c.current_amount ?? 0)) }}<template v-if="c.avg_amount !== null && c.source === 'merchant'"> (média {{ formatBRL(Number(c.avg_amount)) }})</template>
-                    <template v-if="c.kind === 'term' && c.ends_on"> · até {{ monthShort(c.ends_on) }}</template>
-                  </p>
+            <!-- Computador: grade -->
+            <div class="hidden overflow-x-auto sm:block">
+              <div class="min-w-[760px]">
+                <div class="grid grid-cols-[minmax(0,2.4fr)_120px_minmax(0,1.3fr)_110px_110px_minmax(0,1.5fr)] gap-x-4 px-5 py-2.5 text-xs text-gray-500 dark:text-gray-400">
+                  <span>Item</span><span>Tipo</span><span>Onde paga</span><span class="text-right">Média 6m</span><span class="text-right">Atual</span><span>Até</span>
                 </div>
-                <div v-if="canWrite" class="flex shrink-0 gap-2">
-                  <button type="button" :disabled="saving" class="h-8 rounded-full border border-emerald-500/60 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10" @click="decide(c, 'confirmed')">É fixo</button>
-                  <button type="button" :disabled="saving" class="h-8 rounded-full border border-gray-300 px-3 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800" @click="decide(c, 'dismissed')">Não é</button>
-                </div>
-              </li>
-            </ul>
-
-            <details v-if="decided.length" class="mt-4">
-              <summary class="cursor-pointer text-sm text-gray-500 dark:text-gray-400">Já classificados ({{ decided.length }})</summary>
-              <ul class="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
-                <li v-for="c in decided" :key="keyOf(c)" class="flex items-center justify-between gap-2 py-2 text-sm">
-                  <span class="min-w-0 truncate" :class="c.status === 'dismissed' ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-gray-200'">
-                    {{ c.item_label || c.label }} · {{ formatBRL(Number(c.expected_amount ?? c.current_amount ?? 0)) }}
+                <div
+                  v-for="r in visibleRows"
+                  :key="r.key"
+                  class="grid grid-cols-[minmax(0,2.4fr)_120px_minmax(0,1.3fr)_110px_110px_minmax(0,1.5fr)] items-center gap-x-4 border-t border-gray-100 px-5 py-3 text-sm dark:border-gray-800/70"
+                >
+                  <span class="flex min-w-0 flex-col">
+                    <span class="truncate font-medium">{{ r.label }}</span>
+                    <span class="truncate text-xs text-gray-500 dark:text-gray-400">{{ r.category || '—' }}</span>
                   </span>
-                  <button v-if="canWrite" type="button" :disabled="saving" class="shrink-0 text-xs text-brand-600 hover:underline disabled:opacity-50 dark:text-brand-400" @click="reset(c)">Desfazer</button>
-                </li>
-              </ul>
-            </details>
+                  <span><span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="PILL[r.type].css">{{ PILL[r.type].label }}</span></span>
+                  <span class="truncate text-gray-600 dark:text-gray-300">{{ r.payment || '—' }}</span>
+                  <span class="text-right tabular-nums text-gray-500 dark:text-gray-400">{{ r.avg === null ? '—' : num0(r.avg) }}</span>
+                  <span class="text-right font-semibold tabular-nums">{{ num0(r.amount) }}</span>
+                  <span class="flex flex-col gap-1.5">
+                    <span class="text-[13px] text-gray-600 dark:text-gray-300">{{ r.until || '—' }}</span>
+                    <span v-if="r.done !== null" class="block h-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
+                      <span class="block h-full bg-sky-400" :style="{ width: `${r.done}%` }"></span>
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
 
-            <p v-if="changedSinceReport" class="mt-3 text-xs text-amber-600 dark:text-amber-400">Você mudou a classificação. Use “Gerar de novo” para atualizar os números do relatório.</p>
+            <!-- Celular: lista -->
+            <div class="sm:hidden">
+              <div v-for="r in visibleRows" :key="r.key" class="flex justify-between gap-3 border-t border-gray-100 px-4 py-3 dark:border-gray-800/70">
+                <div class="flex min-w-0 flex-col gap-1">
+                  <span class="truncate text-sm font-medium">{{ r.label }}</span>
+                  <span class="flex min-w-0 items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" :class="PILL[r.type].css">{{ PILL[r.type].label }}</span>
+                    <span class="truncate">{{ r.type === 'variable' ? r.category : r.payment || r.category }}</span>
+                  </span>
+                </div>
+                <div class="flex shrink-0 flex-col items-end gap-1">
+                  <span class="text-[15px] font-semibold tabular-nums">{{ brl0(r.amount) }}</span>
+                  <span class="text-xs text-gray-500 dark:text-gray-400">{{ r.mobileSide }}</span>
+                </div>
+              </div>
+            </div>
+
+            <p v-if="!visibleRows.length" class="border-t border-gray-100 px-5 py-6 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">Nada nesta lista.</p>
+
+            <div class="flex justify-between gap-7 border-t border-gray-200 px-4 py-3.5 text-sm sm:justify-end sm:px-5 sm:py-4 dark:border-gray-800">
+              <span class="text-gray-500 dark:text-gray-400">Nesta lista <strong class="ml-1 tabular-nums text-gray-900 dark:text-gray-50">{{ brl0(listTotal) }}</strong></span>
+            </div>
           </section>
+
+          <!-- Resumo da IA -->
+          <details v-if="report.summary_md" class="rounded-2xl border border-gray-200 bg-white px-[18px] py-3.5 dark:border-gray-800 dark:bg-gray-900">
+            <summary class="cursor-pointer text-sm font-semibold text-gray-800 dark:text-gray-200">
+              {{ report.model ? 'Resumo escrito pela IA' : 'Resumo' }}
+              <span class="font-normal text-gray-500 dark:text-gray-400">· {{ originLabel }}</span>
+            </summary>
+            <div class="summary-md mt-3 text-sm leading-relaxed text-gray-700 dark:text-gray-300" v-html="summaryHtml"></div>
+          </details>
         </template>
-      </div>
-    </PageCard>
+      </template>
+    </div>
 
     <ConfirmModal
       :show="confirmReplace"
@@ -178,40 +239,41 @@
 </template>
 
 <script setup lang="ts">
-// Gastos fixos (Planejar): o relatório do mês gravado em
-// fixed_expense_reports (cron do dia 2, "Gerar agora" ou IA externa via MCP) e
-// a classificação dos candidatos (get_fixed_expense_candidates →
-// fixed_expense_items). Os números do relatório são uma foto do dia em que foi
-// gerado; a lista "A confirmar" é sempre o estado atual.
+// Gastos fixos (Planejar), layout "Resumo em destaque": o comprometido em
+// grande, a próxima queda, a escada de quando o valor cai e uma lista única com
+// abas (fixos, com prazo, a confirmar e o que varia todo mês).
+//
+// - O relatório de cada mês vem de fixed_expense_reports: cron do dia 15,
+//   "Gerar" (também meses passados) ou IA externa via MCP. O mês seguinte tem
+//   uma prévia (is_preview), substituída pelo relatório de verdade no dia 15.
+// - A classificação (A confirmar / Classificados) é sempre o estado atual
+//   (get_fixed_expense_candidates → fixed_expense_items).
 import { computed, reactive, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
-import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue';
-import PageCard from '@/components/ui/PageCard.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
-import EmptyState from '@/components/ui/EmptyState.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import { supabase } from '@/lib/supabase';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useToast } from '@/composables/useToast';
-import { formatBRL } from '@/utils/currency';
 
 type Kind = 'fixed' | 'term';
 type Source = 'subscription' | 'recurrence' | 'installment' | 'payable' | 'merchant' | 'manual';
+type RowType = 'fixed' | 'term' | 'pending' | 'variable';
+type Tab = 'all' | 'fixed' | 'term' | 'variable';
 
 interface ReportItem { source: Source; source_ref: string; label: string; kind: Kind; category: string | null; amount: number; avg_amount: number | null; ends_on: string | null; payment?: string | null }
 interface VariableItem { category_id: string; label: string; parent: string | null; avg_amount: number; amount: number; months_seen: number }
-type RowType = 'fixed' | 'term' | 'pending' | 'variable';
-interface TableRow { key: string; type: RowType; label: string; detail: string | null; payment: string | null; avg: number | null; amount: number; until: string | null; muted: boolean }
 interface TimelinePoint { month: string; committed: number; ending: string[] }
 interface Report {
   id: string;
   month: string;
   generated_by: 'cron' | 'user' | 'mcp';
   model: string | null;
+  is_preview: boolean;
   items: ReportItem[];
   to_confirm?: ReportItem[];
   variable?: VariableItem[];
@@ -225,25 +287,37 @@ interface Candidate {
   current_amount: number | null; avg_amount: number | null; ends_on: string | null;
   status: 'confirmed' | 'dismissed' | null; expected_amount: number | null; item_label: string | null;
 }
+interface Row { key: string; type: RowType; label: string; category: string | null; payment: string | null; avg: number | null; amount: number; until: string | null; done: number | null; mobileSide: string }
 
-const TYPE_LABEL: Record<RowType, string> = { fixed: 'Fixo', term: 'Com prazo', pending: 'A confirmar', variable: 'Varia todo mês' };
-const TYPE_STYLE: Record<RowType, string> = {
-  fixed: 'bg-brand-500/15 text-brand-700 dark:text-brand-300',
-  term: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
-  pending: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  variable: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300',
-};
-const SOURCE_LABEL: Record<Source, string> = {
-  subscription: 'Assinatura', recurrence: 'Recorrência', installment: 'Parcelamento', payable: 'A pagar', merchant: 'Se repete todo mês', manual: 'Manual',
+const PILL: Record<RowType, { label: string; css: string }> = {
+  fixed: { label: 'Fixo', css: 'bg-brand-500/15 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
+  term: { label: 'Com prazo', css: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  pending: { label: 'A confirmar', css: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
+  variable: { label: 'Varia', css: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300' },
 };
 const MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 const todayBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const shiftMonth = (month: string, delta: number) => {
+  const [y, m] = month.split('-').map(Number);
+  const idx = y * 12 + (m - 1) + delta;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-01`;
+};
 const currentMonth = `${todayBR().slice(0, 7)}-01`;
+const minMonth = shiftMonth(currentMonth, -24);
+const maxMonth = shiftMonth(currentMonth, 1);
 const monthShort = (date: string) => { const [y, m] = date.split('-').map(Number); return `${MONTHS_SHORT[m - 1]}/${y}`; };
-const shortMoney = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace('.', ',')}k` : String(Math.round(v)));
+const monthLong = (date: string) => { const [y, m] = date.split('-').map(Number); return `${MONTHS_LONG[m - 1]} de ${y}`; };
+const num0 = (v: number) => Math.round(v).toLocaleString('pt-BR');
+const brl0 = (v: number) => `R$ ${num0(v)}`;
 const keyOf = (c: { source: string; source_ref: string }) => `${c.source}|${c.source_ref}`;
+// Parcelas que faltam, do mês do relatório até o último pagamento (inclusive).
+const remaining = (month: string, endsOn: string) => {
+  const [y1, m1] = month.split('-').map(Number);
+  const [y2, m2] = endsOn.split('-').map(Number);
+  return (y2 * 12 + m2) - (y1 * 12 + m1) + 1;
+};
 
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace, currentRole } = storeToRefs(workspaceStore);
@@ -255,79 +329,102 @@ const saving = ref(false);
 const reports = ref<Report[]>([]);
 const candidates = ref<Candidate[]>([]);
 const selectedMonth = ref(currentMonth);
+const tab = ref<Tab>('all');
 const changedSinceReport = ref(false);
 const showManual = ref(false);
+const showDecided = ref(false);
 const confirmReplace = ref(false);
 const manual = reactive({ label: '', amount: null as number | null, kind: 'fixed' as Kind, endsOn: '' });
 
 const canWrite = computed(() => !!currentRole.value && currentRole.value !== 'viewer');
 const report = computed(() => reports.value.find((r) => r.month === selectedMonth.value) ?? null);
-const months = computed(() => [...new Set([currentMonth, ...reports.value.map((r) => r.month)])].sort());
-const canGoPrev = computed(() => months.value.indexOf(selectedMonth.value) > 0);
-const canGoNext = computed(() => months.value.indexOf(selectedMonth.value) < months.value.length - 1);
-const monthTitle = computed(() => { const [y, m] = selectedMonth.value.split('-').map(Number); return `${MONTHS_LONG[m - 1]} de ${y}`; });
+const isPreviewMonth = computed(() => selectedMonth.value > currentMonth);
+const showClassification = computed(() => selectedMonth.value >= currentMonth);
+const canGoPrev = computed(() => selectedMonth.value > minMonth);
+const canGoNext = computed(() => selectedMonth.value < maxMonth);
+const monthTitle = computed(() => { const [y, m] = selectedMonth.value.split('-').map(Number); return `${MONTHS_LONG[m - 1]} ${y}`; });
+const generateLabel = computed(() => {
+  if (isPreviewMonth.value) return report.value ? 'Gerar prévia de novo' : 'Gerar prévia';
+  return report.value ? 'Gerar de novo' : 'Gerar relatório';
+});
+const totals = computed(() => {
+  const t = report.value?.totals;
+  return { fixed: t?.fixed ?? 0, term: t?.term ?? 0, committed: t?.committed ?? 0, variable: t?.variable ?? 0 };
+});
+const share = computed(() => {
+  const all = totals.value.fixed + totals.value.term + totals.value.variable || 1;
+  const pct = (v: number) => Math.round((v / all) * 1000) / 10;
+  return { fixed: pct(totals.value.fixed), term: pct(totals.value.term), variable: pct(totals.value.variable) };
+});
+const steps = computed(() => {
+  const t = report.value?.timeline ?? [];
+  return t.slice(1).map((p, i) => ({ ...p, delta: t[i].committed - p.committed }));
+});
+const nextDrop = computed(() => steps.value[0] ?? null);
 const originLabel = computed(() => {
   const r = report.value;
   if (!r) return '';
-  if (r.generated_by === 'mcp') return `IA externa${r.model ? ` · ${r.model}` : ''}`;
-  return `${r.generated_by === 'cron' ? 'Automático' : 'Gerado por você'}${r.model ? ` · ${r.model.split('/').pop()}` : ''}`;
+  const when = new Date(r.updated_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
+  const who = r.generated_by === 'mcp' ? 'IA externa' : r.generated_by === 'cron' ? 'automático' : 'gerado por você';
+  return [r.is_preview ? 'prévia' : null, who, when, r.model ? r.model.split('/').pop() : null].filter(Boolean).join(', ');
 });
-const timeline = computed(() => report.value?.timeline ?? []);
-const maxCommitted = computed(() => Math.max(1, ...timeline.value.map((p) => p.committed)));
 const summaryHtml = computed(() => DOMPurify.sanitize(marked.parse(report.value?.summary_md || '', { async: false, breaks: true }) as string));
-const totalCards = computed(() => {
-  const t = report.value!.totals;
-  return [
-    { label: 'Comprometido', value: t.committed, hint: `${t.items_count} itens`, accent: 'text-gray-900 dark:text-white' },
-    { label: 'Fixos', value: t.fixed, hint: 'sem data para acabar', accent: 'text-gray-900 dark:text-white' },
-    { label: 'Com prazo', value: t.term, hint: timeline.value[1] ? `cai em ${monthShort(timeline.value[1].month)}` : 'parcelas e dívidas', accent: 'text-gray-900 dark:text-white' },
-    { label: 'A confirmar', value: t.to_confirm, hint: `${t.to_confirm_count} itens fora do total`, accent: 'text-amber-600 dark:text-amber-400' },
-  ];
-});
-// Parcelas que faltam do mês do relatório até o último pagamento (inclusive).
-const remaining = (month: string, endsOn: string) => {
-  const [y1, m1] = month.split('-').map(Number);
-  const [y2, m2] = endsOn.split('-').map(Number);
-  return (y2 * 12 + m2) - (y1 * 12 + m1) + 1;
-};
-const variableTotal = computed(() => report.value?.totals.variable ?? 0);
-// Tabela única: fixos, com prazo, a confirmar e o que varia todo mês.
-const tableRows = computed<TableRow[]>(() => {
+
+const rows = computed<Row[]>(() => {
   const r = report.value;
   if (!r) return [];
-  const fromItem = (i: ReportItem, type: RowType): TableRow => ({
-    key: `${type}|${i.source}|${i.source_ref}`,
-    type,
-    label: i.label,
-    detail: [i.category, type === 'term' && i.ends_on ? `faltam ${remaining(r.month, i.ends_on)}` : null].filter(Boolean).join(' · ') || null,
-    payment: i.payment ?? null,
-    avg: i.avg_amount ?? null,
-    amount: i.amount,
-    until: i.kind === 'term' && i.ends_on ? monthShort(i.ends_on) : null,
-    muted: type === 'pending',
-  });
+  const fromItem = (i: ReportItem, type: RowType): Row => {
+    const left = type === 'term' && i.ends_on ? remaining(r.month, i.ends_on) : null;
+    // Total de parcelas do nome do parcelamento ("(12x)"), para a barra de progresso.
+    const total = Number((i.label.match(/\((\d+)x\)/) || [])[1]) || null;
+    const until = type === 'term' && i.ends_on ? `${monthShort(i.ends_on)}${left ? ` · faltam ${left}` : ''}` : null;
+    return {
+      key: `${type}|${keyOf(i)}`,
+      type,
+      label: i.label,
+      category: i.category,
+      payment: i.payment ?? null,
+      avg: i.avg_amount ?? null,
+      amount: i.amount,
+      until,
+      done: total && left && left <= total ? Math.round(((total - left) / total) * 100) : null,
+      mobileSide: until ?? (i.avg_amount !== null && i.avg_amount !== undefined ? `média ${num0(i.avg_amount)}` : ''),
+    };
+  };
   return [
     ...r.items.filter((i) => i.kind === 'fixed').map((i) => fromItem(i, 'fixed')),
     ...r.items.filter((i) => i.kind === 'term').sort((a, b) => (a.ends_on ?? '').localeCompare(b.ends_on ?? '')).map((i) => fromItem(i, 'term')),
     ...(r.to_confirm ?? []).map((i) => fromItem(i, 'pending')),
     ...(r.variable ?? []).map((v) => ({
-      key: `variable|${v.category_id}`, type: 'variable' as const, label: v.label, detail: v.parent, payment: null,
-      avg: v.avg_amount, amount: v.amount, until: null, muted: false,
+      key: `variable|${v.category_id}`, type: 'variable' as const, label: v.label, category: v.parent, payment: 'Vários',
+      avg: v.avg_amount, amount: v.amount, until: null, done: null, mobileSide: `média ${num0(v.avg_amount)}`,
     })),
   ];
 });
+const visibleRows = computed(() => (tab.value === 'all' ? rows.value : rows.value.filter((r) => r.type === tab.value)));
+// Gastos que variam entram pela média (o que conta no total do mês); "a confirmar" fica fora.
+const listTotal = computed(() => visibleRows.value
+  .filter((r) => r.type !== 'pending')
+  .reduce((sum, r) => sum + (r.type === 'variable' ? (r.avg ?? 0) : r.amount), 0));
+const tabs = computed(() => ([
+  { id: 'all', label: 'Todos' },
+  { id: 'fixed', label: 'Fixos' },
+  { id: 'term', label: 'Com prazo' },
+  { id: 'variable', label: 'Varia todo mês' },
+] as { id: Tab; label: string }[]).map((t) => ({ ...t, count: t.id === 'all' ? rows.value.length : rows.value.filter((r) => r.type === t.id).length })));
+
 const pending = computed(() => candidates.value.filter((c) => !c.status));
 const decided = computed(() => candidates.value.filter((c) => !!c.status));
 
-const shiftMonth = (delta: number) => {
-  const i = months.value.indexOf(selectedMonth.value) + delta;
-  if (i >= 0 && i < months.value.length) selectedMonth.value = months.value[i];
+const shiftSelected = (delta: number) => {
+  const next = shiftMonth(selectedMonth.value, delta);
+  if (next >= minMonth && next <= maxMonth) selectedMonth.value = next;
 };
 
 const loadReports = async () => {
   const { data, error } = await supabase
     .from('fixed_expense_reports')
-    .select('id, month, generated_by, model, items, to_confirm, variable, totals, timeline, summary_md, updated_at')
+    .select('id, month, generated_by, model, is_preview, items, to_confirm, variable, totals, timeline, summary_md, updated_at')
     .eq('workspace_id', currentWorkspace.value!.id)
     .order('month', { ascending: true });
   if (error) throw error;
@@ -362,25 +459,21 @@ const generate = async (force: boolean) => {
     changedSinceReport.value = false;
     confirmReplace.value = false;
     await loadReports();
-    success('Relatório gerado.');
+    success(isPreviewMonth.value ? 'Prévia gerada.' : 'Relatório gerado.');
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
-    // Relatório feito por IA externa: só substitui com confirmação.
-    if (/IA externa|MCP/i.test(message) && !force) {
-      confirmReplace.value = true;
-    } else {
-      showError(message || 'Não foi possível gerar o relatório.');
-    }
+    if (/IA externa|MCP/i.test(message) && !force) confirmReplace.value = true;
+    else showError(message || 'Não foi possível gerar o relatório.');
   } finally {
     generating.value = false;
   }
 };
 
-const save = async (rows: Record<string, unknown>[]) => {
+const save = async (rowsToSave: Record<string, unknown>[]) => {
   saving.value = true;
   try {
     const { error } = await supabase.from('fixed_expense_items').upsert(
-      rows.map((r) => ({ ...r, workspace_id: currentWorkspace.value!.id, decided_by: 'user', updated_at: new Date().toISOString() })),
+      rowsToSave.map((r) => ({ ...r, workspace_id: currentWorkspace.value!.id, decided_by: 'user', updated_at: new Date().toISOString() })),
       { onConflict: 'workspace_id,source,source_ref' },
     );
     if (error) throw error;

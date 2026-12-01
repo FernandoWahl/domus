@@ -115,6 +115,12 @@ const num = (v: number | string | null | undefined): number | null => {
 }
 
 export const monthStart = (date: string): string => `${date.slice(0, 7)}-01`
+/** Mês (YYYY-MM-01) deslocado em delta meses; aceita qualquer dia do mês. */
+export const shiftMonth = (date: string, delta: number): string => {
+  const [y, m] = date.split('-').map(Number)
+  const idx = y * 12 + (m - 1) + delta
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-01`
+}
 const monthKey = (date: string) => date.slice(0, 7)
 const addMonths = (ym: string, delta: number): string => {
   const [y, m] = ym.split('-').map(Number)

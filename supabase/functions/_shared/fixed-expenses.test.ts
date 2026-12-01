@@ -166,3 +166,21 @@ Deno.test('buildReport sem gastos variáveis mantém total zero', () => {
   assertEquals(r.variable, [])
   assertEquals(r.totals.variable, 0)
 })
+
+Deno.test('shiftMonth anda meses e vira o ano', async () => {
+  const { shiftMonth } = await import('./fixed-expenses.ts')
+  assertEquals(shiftMonth('2026-12-01', 1), '2027-01-01')
+  assertEquals(shiftMonth('2026-12-15', -12), '2025-12-01')
+  assertEquals(shiftMonth('2027-01-01', -1), '2026-12-01')
+  assertEquals(shiftMonth('2026-03-01', 0), '2026-03-01')
+})
+
+Deno.test('prévia: itens que acabam no mês atual saem do mês seguinte', () => {
+  const rows = [
+    row({ source_ref: 'a', label: 'Escola', current_amount: 2331, status: 'confirmed' }),
+    row({ source_ref: 'b', label: 'Acaba em dezembro', kind: 'term', current_amount: 100, ends_on: '2026-12-01', status: 'confirmed' }),
+  ]
+  const r = buildReport(rows, '2027-01-01')
+  assertEquals(r.items.map((i) => i.label), ['Escola'])
+  assertEquals(r.totals.committed, 2331)
+})

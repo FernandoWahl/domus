@@ -18,6 +18,7 @@ import {
   monthLabel,
   monthStart,
   parseSummary,
+  shiftMonth,
   SUMMARY_SCHEMA,
   type CandidateRow,
   type FixedExpenseReport,
@@ -34,19 +35,16 @@ export interface SaveReportOptions {
   notify?: boolean
   force?: boolean // sobrescreve relatório gravado pelo MCP
   skipIfEmpty?: boolean // cron: espaço sem nada para relatar não ganha relatório
+  preview?: boolean // prévia de um mês futuro, com os dados do mês atual
 }
 
 export type SaveReportResult =
   | { status: 'saved'; reportId: string; month: string; report: FixedExpenseReport; summaryMd: string; model: string | null; notified: boolean }
-  | { status: 'skipped'; reason: 'mcp_report_exists' | 'empty'; month: string }
+  | { status: 'skipped'; reason: 'mcp_report_exists' | 'real_report_exists' | 'empty'; month: string }
 
 export const todayBR = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
 
-const previousMonth = (month: string) => {
-  const [y, m] = month.split('-').map(Number)
-  const idx = y * 12 + (m - 1) - 1
-  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}-01`
-}
+const previousMonth = (month: string) => shiftMonth(month, -1)
 
 export async function loadCandidates(supabase: any, workspaceId: string, month: string): Promise<CandidateRow[]> {
   const { data, error } = await supabase.rpc('get_fixed_expense_candidates', { p_workspace_id: workspaceId, p_ref_date: month })
@@ -72,11 +70,15 @@ export async function loadPaymentNames(supabase: any, workspaceId: string): Prom
   return names
 }
 
-/** Candidatos + gastos variáveis + nomes → relatório do mês. */
-export async function computeReport(supabase: any, workspaceId: string, month: string): Promise<{ rows: CandidateRow[]; report: FixedExpenseReport }> {
+/**
+ * Candidatos + gastos variáveis + nomes → relatório do mês.
+ * dataMonth: mês cujos dados alimentam o cálculo (padrão: o próprio mês). Na
+ * prévia é o mês atual: o mês futuro ainda não tem histórico.
+ */
+export async function computeReport(supabase: any, workspaceId: string, month: string, dataMonth: string = month): Promise<{ rows: CandidateRow[]; report: FixedExpenseReport }> {
   const [rows, variable, paymentNames] = await Promise.all([
-    loadCandidates(supabase, workspaceId, month),
-    loadVariableSpending(supabase, workspaceId, month),
+    loadCandidates(supabase, workspaceId, dataMonth),
+    loadVariableSpending(supabase, workspaceId, dataMonth),
     loadPaymentNames(supabase, workspaceId),
   ])
   return { rows, report: buildReport(rows, month, { variable, paymentNames }) }
@@ -136,13 +138,19 @@ async function notify(supabase: any, workspaceId: string, reportId: string, repo
 export async function saveFixedExpenseReport(supabase: any, workspaceId: string, opts: SaveReportOptions): Promise<SaveReportResult> {
   const month = monthStart(opts.month ?? todayBR())
 
+  const preview = !!opts.preview
+
   const { data: existing } = await supabase.from('fixed_expense_reports')
-    .select('id, generated_by').eq('workspace_id', workspaceId).eq('month', month).maybeSingle()
-  if (existing?.generated_by === 'mcp' && opts.generatedBy !== 'mcp' && !opts.force) {
+    .select('id, generated_by, is_preview').eq('workspace_id', workspaceId).eq('month', month).maybeSingle()
+  // Prévia nunca sobrescreve o relatório de verdade do mês.
+  if (preview && existing && !existing.is_preview) {
+    return { status: 'skipped', reason: 'real_report_exists', month }
+  }
+  if (existing?.generated_by === 'mcp' && !existing.is_preview && opts.generatedBy !== 'mcp' && !opts.force) {
     return { status: 'skipped', reason: 'mcp_report_exists', month }
   }
 
-  const { report } = await computeReport(supabase, workspaceId, month)
+  const { report } = await computeReport(supabase, workspaceId, month, preview ? monthStart(todayBR()) : month)
   if (opts.skipIfEmpty && report.totals.items_count === 0 && report.totals.to_confirm_count === 0) {
     return { status: 'skipped', reason: 'empty', month }
   }
@@ -168,10 +176,11 @@ export async function saveFixedExpenseReport(supabase: any, workspaceId: string,
     timeline: report.timeline,
     changes: diff,
     summary_md: written.text,
+    is_preview: preview,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'workspace_id,month' }).select('id').single()
   if (error) throw new Error(`Falha ao gravar o relatório: ${error.message}`)
 
-  const notified = opts.notify ? await notify(supabase, workspaceId, saved.id, report) : false
+  const notified = opts.notify && !preview ? await notify(supabase, workspaceId, saved.id, report) : false
   return { status: 'saved', reportId: saved.id, month, report, summaryMd: written.text, model: written.model, notified }
 }

@@ -55,7 +55,7 @@ export const NOTIFICATION_TYPES: { value: NotificationType; label: string; descr
   { value: 'calendar_sync_error', label: 'Google Agenda desconectada', description: 'Avisa quando uma conta do Google Agenda para de sincronizar e precisa ser conectada de novo.' },
   { value: 'receivable_overdue', label: 'A receber vencido', description: 'Avisa quando uma parcela que alguém te deve vence sem ter sido recebida.' },
   { value: 'payable_due', label: 'A pagar vencendo', description: 'Avisa antes do vencimento de um item a pagar, e quando ele vence sem pagamento.', hasLeadDays: true },
-  { value: 'fixed_expenses_report', label: 'Relatório de gastos fixos', description: 'Todo dia 2, o resumo dos gastos fixos do mês: total comprometido, o que mudou e quando o total cai.' },
+  { value: 'fixed_expenses_report', label: 'Relatório de gastos fixos', description: 'Todo dia 15, o resumo dos gastos fixos do mês: total comprometido, o que mudou e quando o total cai.' },
 ];
 
 const notifications = ref<AppNotification[]>([]);
