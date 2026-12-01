@@ -1,52 +1,70 @@
 ---
 slug: /
+title: Visão geral
 ---
 
-# Visão Geral
+# Domus
 
-> "O seu lar, organizado."
+> O seu lar, organizado.
 
-## O que é
+O Domus é um gestor financeiro e doméstico para famílias. Junta num só lugar o dinheiro da casa (contas, cartões, faturas, orçamentos, contas a pagar) e a rotina dela (agenda, estoque, lista de compras e receitas), com um assistente de IA, o **Cato**, que conversa pelo app e pelo Telegram.
 
-**Domus** é um gestor financeiro pessoal/familiar multi-tenant (organizado em *workspaces*), com foco em eliminar entrada manual de dados e oferecer consultoria financeira ativa através de uma IA com personalidade própria — o **Cato**.
+O objetivo é abrir qualquer tela e entender a situação em segundos, lançar um gasto em poucos toques e confiar nos números.
 
-Cada usuário pode pertencer a múltiplos workspaces (ex: "Pessoal", "Casa de Praia", "Empresa"), cada um com seus próprios dados financeiros isolados (contas, cartões, transações, orçamentos).
+![Painel do Domus](/img/painel-desktop-claro.png#gh-light-mode-only)
+![Painel do Domus](/img/painel-desktop.png#gh-dark-mode-only)
 
-## A persona: Cato
+## Espaços e pessoas
 
-A interface não é passiva — o Cato é um assistente com personalidade distinta, inspirado em Marco Pórcio Catão (o Velho), estadista romano conhecido pela austeridade e rigidez moral.
+Tudo no Domus vive dentro de um **espaço** (por exemplo "Casa", "Pessoal" ou "Empresa"). Cada espaço tem seus próprios dados, isolados dos outros, e uma mesma pessoa pode participar de vários. Os membros têm papéis (proprietário, administrador, membro e visualizador) que definem o que cada um pode ver e alterar. Detalhes em [Papéis e permissões](./13-papeis-e-permissoes.md).
 
-O tom de voz muda dinamicamente conforme o **`cato_mode`** configurado no workspace:
+## Finanças
 
-| Modo | Tom | Quando usar |
-|---|---|---|
-| **standard** | Formal, eficiente, objetivo | Processamento de rotina, relatórios |
-| **sarcastic** | Sarcasmo elegante ("mordomo britânico") | Gastos supérfluos, estouro de orçamento |
-| **mentor** | Paciente, didático, acolhedor | Dúvidas do usuário, educação financeira |
+| Área | O que faz |
+|---|---|
+| **Contas** | Saldo do dia, projeção até o fim do mês, dados bancários e chaves Pix. |
+| **Cartões e faturas** | Ciclo de fechamento e vencimento de cada cartão, faturas geradas automaticamente, compras parceladas e pagamento de fatura. |
+| **Lançamentos** | Receitas, despesas e transferências, com parcelamento, recorrência, anexos (nota fiscal, comprovante) e extrato por conta ou cartão. |
+| **Categorias, tags e regras** | Categorias em hierarquia, tags livres e regras que classificam os lançamentos sozinhas. |
+| **A pagar e a receber** | Financiamentos, empréstimos, impostos e reembolsos (como os do plano de saúde), dentro ou fora do fluxo de caixa. |
+| **Planejamento** | Orçamentos por categoria ou tag, metas com depósitos, assinaturas e o relatório de gastos fixos do mês. |
+| **Importação** | Importa extratos e faturas a partir de planilhas e, no Android, lê as notificações do banco para sugerir lançamentos. |
+| **Gráficos e linha do tempo** | Para onde foi o dinheiro e como o saldo evolui no mês. |
 
-Exemplos de resposta por modo:
+## Casa
 
-> **standard:** "Identifiquei uma despesa de R$ 65,00 em 'Restaurante Central'. Categorizado como 'Alimentação Diária'."
+- **Agenda:** eventos da família, com visões de agenda, semana, mês e mapa de calor, e integração com o Google Agenda.
+- **Estoque:** o que tem em casa, onde está e quando vence, com leitura de código de barras.
+- **Lista de compras:** várias listas, modo mercado e entrada dos itens comprados no estoque.
+- **Receitas:** receitas da família, com os ingredientes enviados direto para a lista de compras.
 
-> **sarcastic:** "Esplêndido. Um drone de R$ 3.000. Suponho que ele pague dividendos mensais, ou devo classificá-lo em 'Caprichos que atrasam a aposentadoria'?"
+## Cato, o assistente
 
-> **mentor:** "Liquidez diária é a facilidade de resgatar seu dinheiro rapidamente — ideal pra reserva de emergência."
+O Cato é a IA do Domus. Ele responde perguntas sobre os dados do espaço ("quanto gastei com mercado este mês?"), registra lançamentos a partir de texto ou foto e cuida da lista de compras. Toda gravação passa por confirmação: o Cato propõe e a pessoa confirma ou cancela.
 
-Detalhes de arquitetura de IA/RAG por trás do Cato: [05-cato-ia.md](./05-cato-ia.md).
+O tom muda conforme o modo escolhido no espaço:
 
-## Domínio financeiro
+| Modo | Tom |
+|---|---|
+| **Padrão** | Formal, eficiente e objetivo. |
+| **Sarcástico** | Sarcasmo elegante, de mordomo britânico, para os gastos supérfluos. |
+| **Mentor** | Paciente e didático, para quem está aprendendo a cuidar do dinheiro. |
 
-- **Contas** (`accounts`): corrente, investimento, dinheiro físico.
-- **Cartões de crédito** (`credit_cards`): ciclo de fechamento/vencimento próprio, gera **faturas** (`invoices`) automaticamente.
-- **Transações** (`transactions`): receita, despesa ou transferência; suportam parcelamento e vínculo com fatura.
-- **Categorias** (`categories`) hierárquicas e **tags** (`tags`) transversais.
-- **Orçamentos** (`budgets`): por categoria ou por tag, com alerta de estouro.
-- **Assinaturas** (`subscriptions`): recorrência que gera transações automaticamente.
+O Cato está disponível:
 
-Schema completo: [04-database.md](./04-database.md).
+- no chat do app;
+- no **Telegram**, que também manda um resumo diário com os avisos da casa;
+- em outros assistentes, como o Claude e o n8n, pelo [servidor MCP](./ia/mcp.md).
 
-## Roadmap macro
+A arquitetura por trás dele está em [Cato](./ia/cato.md).
 
-1. **Fundação** — auth, workspaces, membros, schema financeiro base (contas/cartões/transações). *(estado atual, ver 06-status-e-pendencias.md)*
-2. **Cato** — chat com IA, OCR de recibos, categorização automática, memória de longo prazo.
-3. **Orçamentos e assinaturas** — alertas de estouro, projeção de fluxo de caixa.
+## Onde roda
+
+- **Web:** app em Vue, instalável como PWA, com notificações push.
+- **Android:** app em Flutter, no repositório separado `domus-app`, que carrega as telas da web e acrescenta push nativo e leitura das notificações do banco.
+- **Back-end:** Supabase (Postgres, autenticação e Edge Functions). O modelo de dados está em [Banco de dados](./04-database.md).
+
+## Próximos passos
+
+- Rodar o projeto na sua máquina: [Instalação](./instalacao.md).
+- Entender a stack e as convenções: [Stack](./02-stack.md).

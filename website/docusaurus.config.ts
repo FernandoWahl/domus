@@ -7,7 +7,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 const config: Config = {
   title: 'Domus',
   tagline: 'O seu lar, organizado.',
-  favicon: 'img/favicon.ico',
+  favicon: 'img/favicon.svg',
 
   future: {
     v4: true,
@@ -44,7 +44,18 @@ const config: Config = {
           sidebarPath: './sidebars.ts',
           editUrl: 'https://github.com/FernandoWahl/domus/tree/main/website/',
         },
-        blog: false,
+        // Changelog: um post por entrega, em blog/AAAA-MM-DD-<slug>.md
+        blog: {
+          routeBasePath: 'changelog',
+          path: 'blog',
+          blogTitle: 'Novidades do Domus',
+          blogDescription: 'O que mudou em cada versão do Domus',
+          blogSidebarTitle: 'Todas as versões',
+          blogSidebarCount: 'ALL',
+          showReadingTime: false,
+          onUntruncatedBlogPosts: 'ignore',
+          feedOptions: {type: ['rss', 'atom'], title: 'Novidades do Domus', xslt: true},
+        },
         theme: {
           customCss: './src/css/custom.css',
         },
@@ -62,6 +73,7 @@ const config: Config = {
       logo: {alt: 'Domus', src: 'img/logo.svg'},
       items: [
         {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Documentação'},
+        {to: '/changelog', label: 'Novidades', position: 'left'},
         {href: 'https://github.com/FernandoWahl/domus', label: 'GitHub', position: 'right'},
       ],
     },

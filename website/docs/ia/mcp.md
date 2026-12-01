@@ -1,3 +1,8 @@
+---
+title: Servidor MCP
+sidebar_label: MCP
+---
+
 # Servidor MCP do Domus
 
 Expõe as ferramentas do Cato para clientes [MCP](https://modelcontextprotocol.io): Claude Code, Claude Desktop, n8n e qualquer cliente MCP por HTTP. O cliente consulta e grava no Domus direto da conversa, num espaço e em nome de uma pessoa.

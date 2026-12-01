@@ -45,7 +45,7 @@ Convenções de banco (ver detalhe em [04-database.md](./04-database.md)):
 | Categorização (import) / Insights (dashboard) | `nex-agi/nex-n2.5-mini:free`, fallback `deepseek/deepseek-v4-flash-0731` |
 | Chave OpenRouter | Por workspace (Vault, não env global) — Configurações → Chave de IA. Ver [03-ambiente-local.md](./03-ambiente-local.md). |
 
-Arquitetura completa do Cato: [05-cato-ia.md](./05-cato-ia.md).
+Arquitetura completa do Cato: [Cato](./ia/cato.md).
 
 ## Mobile
 

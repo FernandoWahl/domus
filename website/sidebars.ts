@@ -8,12 +8,17 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Começando',
       collapsed: false,
-      items: ['instalacao', 'ambiente-local', 'stack'],
+      items: ['instalacao', 'ambiente-local', 'dados-de-teste', 'stack'],
     },
     {
       type: 'category',
       label: 'Arquitetura',
-      items: ['database', 'papeis-e-permissoes', 'cato-ia', 'mcp'],
+      items: ['database', 'papeis-e-permissoes'],
+    },
+    {
+      type: 'category',
+      label: 'Inteligência artificial',
+      items: ['ia/visao-geral', 'ia/provedores', 'ia/cato', 'ia/telegram', 'ia/mcp'],
     },
   ],
 };

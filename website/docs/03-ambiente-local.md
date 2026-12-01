@@ -56,26 +56,13 @@ Servidor sobe na porta padrão do Vite (`5173`, a menos que já esteja em uso).
 
 ## Popular dados de teste
 
-Depois de um `supabase db reset` a base fica vazia (só categorias/instituições globais). Pra ter um usuário pronto pra logar e dados realistas em todas as telas:
+Para ter usuários prontos para entrar e dados em todas as telas:
 
 ```bash
 npm run db:reset-seed
 ```
 
-Cria o usuário `teste@domus.dev` / `Teste@123` (já confirmado, com workspace próprio) e um segundo usuário, `membro@domus.dev` (mesma senha), como Visualizador do mesmo espaço, para testar os papéis.
-
-O seed fica em dois arquivos:
-
-- `scripts/seed-dev.mjs`: núcleo financeiro. Contas, cartão de crédito, tags, orçamentos, assinaturas, ~4 meses de transações (faturas pagas, adiantadas e parceladas, compra parcelada, transferência), objetivos e o cadastro básico do estoque.
-- `scripts/seed-dev-features.mjs`: o resto, pelo mesmo caminho do app (as funções do banco que as telas chamam):
-  - cartão benefício, orçamentos ligados ao cartão, dados bancários e chaves Pix, regras de categorização, categoria personalizada, conta fixa mensal (aluguel);
-  - A pagar (IPTU parcelado com 2 parcelas pagas, financiamento SAC, consulta) e A receber (reembolso do plano parcialmente pago, empréstimo);
-  - agenda extra com eventos (com custo, repetidos, passados), receitas com histórico de preparo, listas de compras (em andamento com ingredientes de receita, concluída que entra no estoque, modelo) e tags no estoque;
-  - memórias e uma conversa do Cato, códigos de streaming, avisos de banco do app Android, classificação e relatório de gastos fixos, insights do painel e notificações (os mesmos jobs do pg_cron).
-
-O relatório de gastos fixos sai da edge function `fixed-expenses-report`. Se o edge runtime local estiver parado, o seed roda o mesmo código pelo Deno (`scripts/seed-fixed-expenses-report.ts`). Fica de fora o que depende de conta ou chave externa: IA, Telegram, Google Agenda, push, MCP e anexos no Storage.
-
-O seed não é reentrante: rodar `npm run db:seed` sozinho de novo sem resetar a base falha de propósito (evita duplicar dados) — por isso `db:reset` sempre faz `supabase db reset && npm run db:seed` junto.
+Usuários, o que é criado e problemas comuns: [Dados de teste (seed)](./dados-de-teste.md).
 
 ## 5. (Opcional) Edge Functions
 

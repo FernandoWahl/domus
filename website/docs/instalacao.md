@@ -162,48 +162,15 @@ direto no **dashboard do Supabase**, não por env var:
 
 ## 6. Banco de dados: migrations e seed
 
-Local, `supabase start`/`supabase db reset` já aplicam as migrations e o
-`seed.sql` (categorias e bancos padrão) automaticamente. Pra popular um espaço de
-teste com dados realistas em todas as telas, rodando por cima do seed base:
-
-```bash
-npm run db:seed
-```
-
-Cria (se ainda não existir) o usuário:
-
-```
-E-mail: teste@domus.dev
-Senha:  Teste@123
-Workspace: "Casa de Teste"
-
-E-mail: membro@domus.dev   (Visualizador do mesmo espaço, mesma senha)
-```
-
-O que entra, por área (detalhes em [`docs/03-ambiente-local.md`](./03-ambiente-local.md)):
-
-- **Dinheiro:** contas (com dados bancários e Pix), cartão de crédito e cartão
-  benefício (VR), ~4 meses de lançamentos, faturas pagas/adiantadas/parceladas,
-  compra parcelada, conta fixa mensal, transferência, orçamentos (com o cartão),
-  assinaturas, objetivos, regras de categorização e uma categoria personalizada.
-- **A pagar / A receber:** IPTU parcelado (2 parcelas pagas), financiamento
-  imobiliário SAC, consulta com pedido de reembolso parcialmente pago e um
-  empréstimo a receber.
-- **Casa:** agenda com eventos (com custo, repetidos, passados), receitas com
-  histórico de preparo, listas de compras (em andamento, concluída e modelo),
-  estoque com lotes, validades, movimentos e histórico de preço.
-- **Cato e avisos:** memórias, uma conversa de exemplo, insights do painel,
-  notificações, relatório de gastos fixos (mês atual e prévia), códigos de
-  streaming e avisos de banco do app Android esperando conferência.
-
-Fica de fora o que depende de conta ou chave externa: IA, Telegram, Google
-Agenda, push, MCP e anexos.
-
-Atalho pra resetar e semear numa tacada só:
+Local, `supabase start` e `supabase db reset` já aplicam as migrations e o
+`seed.sql` (categorias e bancos padrão). Para criar os usuários de teste e popular
+todas as telas:
 
 ```bash
 npm run db:reset-seed
 ```
+
+Usuários, senhas e o que entra em cada tela: [Dados de teste (seed)](./dados-de-teste.md).
 
 Em produção (projeto já linkado — `supabase link --project-ref <ref>`):
 
@@ -211,7 +178,7 @@ Em produção (projeto já linkado — `supabase link --project-ref <ref>`):
 npm run db:push   # supabase db push — aplica migrations pendentes
 ```
 
-`npm run db:seed` não deve rodar em produção (é dado de teste fake).
+O seed nunca deve rodar em produção.
 
 ## 7. Secrets das Edge Functions
 
