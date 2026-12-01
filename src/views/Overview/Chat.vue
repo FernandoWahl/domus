@@ -34,19 +34,19 @@
          (16px / md 24px em cima e embaixo) - linha do título (40px + mb-6). -->
     <div
       v-else
-      class="flex bg-gray-900 overflow-hidden"
+      class="flex bg-white dark:bg-gray-900 overflow-hidden"
       :class="isEmbedded
         ? 'h-dvh -m-4 md:-m-6'
-        : 'h-[calc(100dvh-var(--app-header-offset)-var(--app-bottom-nav)-96px)] md:h-[calc(100dvh-var(--app-header-offset)-var(--app-bottom-nav)-112px)] lg:h-[calc(100dvh-112px)] rounded-2xl border border-gray-800'"
+        : 'h-[calc(100dvh-var(--app-header-offset)-var(--app-bottom-nav)-96px)] md:h-[calc(100dvh-var(--app-header-offset)-var(--app-bottom-nav)-112px)] lg:h-[calc(100dvh-112px)] rounded-2xl border border-gray-200 dark:border-gray-800'"
     >
 
       <!-- Rail de conversas (desktop) — colapsa pra tira de ícones de 56px -->
-      <div v-if="sidebarCollapsed" class="hidden md:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-gray-800 py-4">
+      <div v-if="sidebarCollapsed" class="hidden md:flex w-14 shrink-0 flex-col items-center gap-2 border-r border-gray-200 dark:border-gray-800 py-4">
         <button
           type="button"
           @click="sidebarCollapsed = false"
           title="Expandir conversas"
-          class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-800 text-gray-500 transition-colors hover:border-gray-700 hover:text-brand-400"
+          class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 dark:border-gray-800 text-gray-500 transition-colors hover:border-gray-200 dark:hover:border-gray-700 hover:text-brand-400"
         >
           <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -56,7 +56,7 @@
           type="button"
           @click="sidebarCollapsed = false"
           title="Ver histórico"
-          class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:text-gray-300"
+          class="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:text-gray-700 dark:hover:text-gray-300"
         >
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="8.25" stroke-width="1.8" />
@@ -76,13 +76,13 @@
       </div>
 
       <!-- Rail de conversas (desktop) — expandido -->
-      <div v-else class="hidden md:flex w-72 shrink-0 flex-col border-r border-gray-800">
+      <div v-else class="hidden md:flex w-72 shrink-0 flex-col border-r border-gray-200 dark:border-gray-800">
         <div class="flex items-center gap-2 px-4 pt-4 pb-3">
-          <span class="flex-1 text-[15px] font-semibold text-white">Conversas</span>
+          <span class="flex-1 text-[15px] font-semibold text-gray-900 dark:text-white">Conversas</span>
           <button
             type="button"
             @click="startNewConversation"
-            class="flex h-8 items-center gap-1.5 rounded-full border border-gray-700 px-3 text-[13px] font-medium text-brand-400 transition-colors hover:border-gray-600"
+            class="flex h-8 items-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-700 px-3 text-[13px] font-medium text-brand-400 transition-colors hover:border-gray-300 dark:hover:border-gray-600"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -93,7 +93,7 @@
             type="button"
             @click="sidebarCollapsed = true"
             title="Colapsar conversas"
-            class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-600 hover:text-gray-300"
+            class="flex h-8 w-8 items-center justify-center rounded-lg text-gray-600 hover:text-gray-700 dark:hover:text-gray-300"
           >
             <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -101,11 +101,11 @@
           </button>
         </div>
         <div class="px-4 pb-3">
-          <div class="flex h-10 items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3">
+          <div class="flex h-10 items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3">
             <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input v-model="historySearch" type="text" placeholder="Buscar" class="w-full min-w-0 bg-transparent text-sm text-white placeholder-gray-600 focus:outline-none" />
+            <input v-model="historySearch" type="text" placeholder="Buscar" class="w-full min-w-0 bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-600 focus:outline-none" />
           </div>
         </div>
         <div class="flex-1 min-h-0 overflow-y-auto">
@@ -118,7 +118,7 @@
             @delete="confirmDeleteConversation"
           />
         </div>
-        <div v-if="conversations.length > 0" class="border-t border-gray-800 px-4 py-3">
+        <div v-if="conversations.length > 0" class="border-t border-gray-200 dark:border-gray-800 px-4 py-3">
           <button type="button" @click="confirmClearAllConversations" class="flex items-center gap-2 text-[13px] text-gray-600 hover:text-rose-500">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -131,17 +131,17 @@
       <!-- Painel de chat -->
       <div class="flex flex-1 flex-col min-w-0">
         <!-- Header -->
-        <div class="flex shrink-0 items-center gap-3 border-b border-gray-800 px-4 py-3 md:px-6">
+        <div class="flex shrink-0 items-center gap-3 border-b border-gray-200 dark:border-gray-800 px-4 py-3 md:px-6">
           <img src="/images/cato.png" alt="Cato" class="h-10 w-10 rounded-full shrink-0" />
           <div class="min-w-0 flex-1">
-            <h3 class="truncate text-[15px] font-semibold text-white">Cato</h3>
+            <h3 class="truncate text-[15px] font-semibold text-gray-900 dark:text-white">Cato</h3>
             <p class="truncate text-xs text-gray-500">{{ catoModeLabel }} · Seu assistente financeiro</p>
           </div>
           <button
             type="button"
             @click="showSidebar = true"
             title="Histórico"
-            class="md:hidden flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-300"
+            class="md:hidden flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
           >
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="8.25" stroke-width="1.8" />
@@ -165,24 +165,24 @@
           <!-- Welcome / Sugestões -->
           <div v-if="messages.length === 0" class="flex h-full flex-col justify-end px-5 pb-3 md:items-center md:justify-start md:px-6 md:pt-14">
             <div class="w-full md:max-w-[640px]">
-              <h3 class="mb-2 text-[28px] font-semibold leading-tight text-white md:text-[34px]">Olá, {{ firstName }}.</h3>
+              <h3 class="mb-2 text-[28px] font-semibold leading-tight text-gray-900 dark:text-white md:text-[34px]">Olá, {{ firstName }}.</h3>
               <p class="mb-7 max-w-sm text-[15px] leading-relaxed text-gray-500 md:max-w-md md:text-base">
                 Pergunte sobre um período, categoria, conta ou cartão — quanto mais específico, melhor eu respondo.
               </p>
 
               <div class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-600">Comece por aqui</div>
-              <div class="flex flex-col border-t border-gray-800 md:grid md:grid-cols-2 md:gap-x-8">
+              <div class="flex flex-col border-t border-gray-200 dark:border-gray-800 md:grid md:grid-cols-2 md:gap-x-8">
                 <button
                   v-for="suggestion in suggestions"
                   :key="suggestion.text"
                   type="button"
                   @click="sendSuggestion(suggestion.text)"
-                  class="group flex h-14 items-center gap-3.5 border-b border-gray-800 text-left"
+                  class="group flex h-14 items-center gap-3.5 border-b border-gray-200 dark:border-gray-800 text-left"
                 >
                   <svg class="h-5 w-5 shrink-0 text-brand-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" :d="suggestion.icon" />
                   </svg>
-                  <span class="min-w-0 flex-1 text-[15px] text-gray-200 group-hover:text-white">{{ suggestion.label }}</span>
+                  <span class="min-w-0 flex-1 text-[15px] text-gray-800 dark:text-gray-200 group-hover:text-gray-900 dark:group-hover:text-white">{{ suggestion.label }}</span>
                   <svg class="h-4.5 w-4.5 shrink-0 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17L17 7M9 7h8v8" />
                   </svg>
@@ -195,7 +195,7 @@
             <!-- Grupos de mensagens por data -->
             <template v-for="group in groupedMessages" :key="group.dateKey">
               <div class="flex items-center justify-center">
-                <span class="rounded-full bg-gray-800 px-3 py-1 text-xs font-medium text-gray-500">
+                <span class="rounded-full bg-gray-100 dark:bg-gray-800 px-3 py-1 text-xs font-medium text-gray-500">
                   {{ group.label }}
                 </span>
               </div>
@@ -205,8 +205,8 @@
                   <div v-if="!message.isUser" class="flex items-start gap-2.5">
                     <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0 mt-0.5" />
                     <div>
-                      <div class="rounded-2xl rounded-tl-md border border-gray-700 bg-gray-800 px-4 py-2.5">
-                        <div class="text-sm text-gray-100 chat-markdown" v-html="renderMarkdown(message.content)"></div>
+                      <div class="rounded-2xl rounded-tl-md border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-4 py-2.5">
+                        <div class="text-sm text-gray-900 dark:text-gray-100 chat-markdown" v-html="renderMarkdown(message.content)"></div>
                       </div>
                       <span class="mt-1 block text-[11px] text-gray-600">{{ formatTime(message.timestamp) }}</span>
 
@@ -226,7 +226,7 @@
                             type="button"
                             :disabled="confirmingAction"
                             @click="cancelPendingAction(message)"
-                            class="flex h-9 items-center gap-1.5 rounded-lg border border-gray-700 px-3.5 text-sm text-gray-300 transition-colors hover:bg-gray-700 disabled:opacity-50"
+                            class="flex h-9 items-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 px-3.5 text-sm text-gray-700 dark:text-gray-300 transition-colors hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
                           >
                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -260,7 +260,7 @@
             <div v-if="isTyping" class="flex justify-start">
               <div class="flex items-start gap-2.5">
                 <img src="/images/cato.png" alt="Cato" class="h-7 w-7 rounded-full flex-shrink-0" />
-                <div class="flex gap-1.5 rounded-2xl rounded-tl-md border border-gray-700 bg-gray-800 px-4 py-3.5">
+                <div class="flex gap-1.5 rounded-2xl rounded-tl-md border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-4 py-3.5">
                   <div class="h-1.5 w-1.5 rounded-full bg-gray-600 animate-bounce"></div>
                   <div class="h-1.5 w-1.5 rounded-full bg-gray-500 animate-bounce" style="animation-delay: 0.1s"></div>
                   <div class="h-1.5 w-1.5 rounded-full bg-gray-400 animate-bounce" style="animation-delay: 0.2s"></div>
@@ -273,26 +273,26 @@
         <!-- Input Area -->
         <div class="shrink-0 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] md:flex md:justify-center md:px-6 md:pb-5">
           <div class="w-full md:max-w-[720px]">
-            <div v-if="pendingAttachment" class="mb-2.5 flex w-fit max-w-full items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2">
+            <div v-if="pendingAttachment" class="mb-2.5 flex w-fit max-w-full items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3 py-2">
               <img v-if="pendingAttachment.previewUrl" :src="pendingAttachment.previewUrl" class="w-8 h-8 rounded object-cover shrink-0" />
               <svg v-else class="w-5 h-5 text-gray-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
-              <span class="text-xs text-gray-300 truncate max-w-[160px]">{{ pendingAttachment.file.name }}</span>
-              <button @click="pendingAttachment = null" type="button" class="text-gray-500 hover:text-gray-300 shrink-0">
+              <span class="text-xs text-gray-700 dark:text-gray-300 truncate max-w-[160px]">{{ pendingAttachment.file.name }}</span>
+              <button @click="pendingAttachment = null" type="button" class="text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
 
-            <form @submit.prevent="sendMessage" class="flex items-end gap-1 rounded-[28px] border border-gray-700 bg-gray-800 py-1.5 pl-2 pr-1.5">
+            <form @submit.prevent="sendMessage" class="flex items-end gap-1 rounded-[28px] border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 py-1.5 pl-2 pr-1.5">
               <input ref="fileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileSelected" />
               <button
                 type="button"
                 @click="fileInput?.click()"
                 :disabled="isTyping"
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:text-gray-300 disabled:opacity-40"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:text-gray-700 dark:hover:text-gray-300 disabled:opacity-40"
                 title="Anexar arquivo"
               >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -303,7 +303,7 @@
                 type="button"
                 @click="showCommands = true"
                 :disabled="isTyping"
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-gray-500 transition-colors hover:text-gray-300 disabled:opacity-40"
+                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-semibold text-gray-500 transition-colors hover:text-gray-700 dark:hover:text-gray-300 disabled:opacity-40"
                 title="Comandos"
                 aria-label="Comandos"
               >
@@ -314,7 +314,7 @@
                 v-model="newMessage"
                 rows="1"
                 placeholder="Como posso ajudar?"
-                class="min-h-11 max-h-48 flex-1 resize-none overflow-hidden bg-transparent px-1 py-2.5 text-[16px] leading-normal text-white placeholder-gray-600 focus:outline-none"
+                class="min-h-11 max-h-48 flex-1 resize-none overflow-hidden bg-transparent px-1 py-2.5 text-[16px] leading-normal text-gray-900 dark:text-white placeholder-gray-600 focus:outline-none"
                 :disabled="isTyping"
                 @keydown="handleTextareaKeydown"
                 @input="autoResizeTextarea"
@@ -338,12 +338,12 @@
       <!-- Sheet de conversas (mobile) -->
       <div v-if="showSidebar" class="fixed inset-0 z-99998 bg-black/60 md:hidden" @click="showSidebar = false"></div>
       <div
-        class="fixed inset-x-0 bottom-0 z-99999 flex max-h-[82vh] flex-col rounded-t-3xl border-t border-gray-800 bg-gray-900 transition-transform duration-200 md:hidden"
+        class="fixed inset-x-0 bottom-0 z-99999 flex max-h-[82vh] flex-col rounded-t-3xl border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 transition-transform duration-200 md:hidden"
         :class="showSidebar ? 'translate-y-0' : 'translate-y-full'"
       >
-        <div class="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-gray-700"></div>
+        <div class="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-gray-200 dark:bg-gray-700"></div>
         <div class="flex shrink-0 items-center gap-2 px-5 pt-3 pb-3">
-          <span class="flex-1 text-lg font-semibold text-white">Conversas</span>
+          <span class="flex-1 text-lg font-semibold text-gray-900 dark:text-white">Conversas</span>
           <button
             type="button"
             @click="startNewConversation"
@@ -354,18 +354,18 @@
             </svg>
             Nova
           </button>
-          <button type="button" @click="showSidebar = false" title="Fechar" class="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-300">
+          <button type="button" @click="showSidebar = false" title="Fechar" class="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
             <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
         <div class="shrink-0 px-5 pb-3">
-          <div class="flex h-11 items-center gap-2 rounded-xl border border-gray-700 bg-gray-800 px-3.5">
+          <div class="flex h-11 items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3.5">
             <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input v-model="historySearch" type="text" placeholder="Buscar nas conversas" class="w-full min-w-0 bg-transparent text-[15px] text-white placeholder-gray-600 focus:outline-none" />
+            <input v-model="historySearch" type="text" placeholder="Buscar nas conversas" class="w-full min-w-0 bg-transparent text-[15px] text-gray-900 dark:text-white placeholder-gray-600 focus:outline-none" />
           </div>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
@@ -378,7 +378,7 @@
             @delete="confirmDeleteConversation"
           />
         </div>
-        <div v-if="conversations.length > 0" class="shrink-0 border-t border-gray-800 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div v-if="conversations.length > 0" class="shrink-0 border-t border-gray-200 dark:border-gray-800 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button type="button" @click="confirmClearAllConversations" class="flex items-center gap-2 text-sm text-rose-500">
             <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -414,7 +414,7 @@
           <button
             @click="deleteConversation"
             :disabled="deleteModal.loading"
-            class="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
+            class="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-900 dark:text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -443,7 +443,7 @@
           <button
             @click="clearAllConversations"
             :disabled="clearAllModal.loading"
-            class="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
+            class="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-900 dark:text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -616,14 +616,14 @@ const AttachmentPreview = defineComponent({
       href: signedUrl.value || undefined,
       target: '_blank',
       rel: 'noopener',
-      class: 'flex items-center gap-2 px-3 py-2 bg-gray-800 border border-gray-700 rounded-xl max-w-[220px]',
+      class: 'flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl max-w-[220px]',
     }, isImage && signedUrl.value
-      ? [h('img', { src: signedUrl.value, class: 'w-10 h-10 rounded-lg object-cover shrink-0' }), h('span', { class: 'text-xs text-gray-300 truncate' }, props.name || 'Anexo')]
+      ? [h('img', { src: signedUrl.value, class: 'w-10 h-10 rounded-lg object-cover shrink-0' }), h('span', { class: 'text-xs text-gray-700 dark:text-gray-300 truncate' }, props.name || 'Anexo')]
       : [
           h('svg', { class: 'w-5 h-5 text-brand-400 shrink-0', fill: 'none', stroke: 'currentColor', viewBox: '0 0 24 24' }, [
             h('path', { 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-width': '2', d: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' }),
           ]),
-          h('span', { class: 'text-xs text-gray-300 truncate' }, props.name || 'Anexo'),
+          h('span', { class: 'text-xs text-gray-700 dark:text-gray-300 truncate' }, props.name || 'Anexo'),
         ]
     );
   },

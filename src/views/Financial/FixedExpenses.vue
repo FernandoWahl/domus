@@ -20,6 +20,8 @@
           >
             {{ generating ? 'Gerando…' : generateLabel }}
           </button>
+          <ThemeToggle />
+          <BalanceVisibilityToggle />
         </div>
       </div>
 
@@ -254,6 +256,8 @@ import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import LoadingSpinner from '@/components/ui/LoadingSpinner.vue';
+import ThemeToggle from '@/components/layout/header/ThemeToggle.vue';
+import BalanceVisibilityToggle from '@/components/layout/header/BalanceVisibilityToggle.vue';
 import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 import { supabase } from '@/lib/supabase';
 import { callEdgeFunction } from '@/composables/useEdgeFunction';

@@ -14,10 +14,10 @@
         role="dialog"
         aria-modal="true"
         aria-label="Conversa com o Cato"
-        class="fixed inset-x-0 top-[var(--app-header-offset)] z-[100001] flex max-h-[calc(100dvh-var(--app-header-offset)-1rem)] flex-col overflow-hidden rounded-b-2xl border-b border-gray-800 bg-gray-900 shadow-theme-xl lg:inset-x-auto lg:left-1/2 lg:top-20 lg:max-h-[min(640px,calc(100dvh-8rem))] lg:w-[640px] lg:-translate-x-1/2 lg:rounded-2xl lg:border"
+        class="fixed inset-x-0 top-[var(--app-header-offset)] z-[100001] flex max-h-[calc(100dvh-var(--app-header-offset)-1rem)] flex-col overflow-hidden rounded-b-2xl border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-theme-xl lg:inset-x-auto lg:left-1/2 lg:top-20 lg:max-h-[min(640px,calc(100dvh-8rem))] lg:w-[640px] lg:-translate-x-1/2 lg:rounded-2xl lg:border"
       >
         <!-- Campo no topo -->
-        <form class="m-3 flex h-13 shrink-0 items-center gap-2.5 rounded-xl border border-gray-700 bg-gray-950 pl-3.5 pr-1.5 lg:m-0 lg:h-15 lg:rounded-none lg:border-0 lg:border-b lg:border-gray-800 lg:bg-transparent lg:px-4" @submit.prevent="handleSubmit">
+        <form class="m-3 flex h-13 shrink-0 items-center gap-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 pl-3.5 pr-1.5 lg:m-0 lg:h-15 lg:rounded-none lg:border-0 lg:border-b lg:border-gray-200 dark:lg:border-gray-800 lg:bg-transparent lg:px-4" @submit.prevent="handleSubmit">
           <img src="/images/cato.png" alt="" class="size-7 shrink-0 rounded-full" />
           <label for="cato-spotlight-input" class="sr-only">Mensagem para o Cato</label>
           <input
@@ -28,9 +28,9 @@
             autocomplete="off"
             :placeholder="hasOpenRouterKey === false ? 'Configure a chave de IA para conversar' : 'Pergunte ao Cato…'"
             :disabled="hasOpenRouterKey === false"
-            class="h-11 min-w-0 flex-1 bg-transparent text-base text-white placeholder:text-gray-500 focus:outline-none disabled:cursor-not-allowed lg:text-[17px]"
+            class="h-11 min-w-0 flex-1 bg-transparent text-base text-gray-900 dark:text-white placeholder:text-gray-500 focus:outline-none disabled:cursor-not-allowed lg:text-[17px]"
           />
-          <span class="hidden rounded-md border border-gray-700 px-1.5 py-0.5 text-xs text-gray-500 lg:inline">esc</span>
+          <span class="hidden rounded-md border border-gray-200 dark:border-gray-700 px-1.5 py-0.5 text-xs text-gray-500 lg:inline">esc</span>
           <button
             type="submit"
             :disabled="!draft.trim() || isTyping || hasOpenRouterKey === false"
@@ -65,7 +65,7 @@
             >
               Nova conversa
             </button>
-            <button type="button" class="h-8 rounded-md px-2 text-gray-400 hover:bg-white/5 hover:text-gray-200" @click="openFullScreen">
+            <button type="button" class="h-8 rounded-md px-2 text-gray-400 hover:bg-white/5 hover:text-gray-800 dark:hover:text-gray-200" @click="openFullScreen">
               Tela cheia ↗
             </button>
           </div>
@@ -84,8 +84,8 @@
                 </div>
 
                 <div v-else class="max-w-[90%]">
-                  <div class="rounded-2xl rounded-tl-md border border-gray-700 bg-gray-800 px-3.5 py-2">
-                    <div class="chat-markdown text-sm text-gray-100" v-html="renderMarkdown(message.content)"></div>
+                  <div class="rounded-2xl rounded-tl-md border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3.5 py-2">
+                    <div class="chat-markdown text-sm text-gray-900 dark:text-gray-100" v-html="renderMarkdown(message.content)"></div>
                   </div>
 
                   <div v-if="message.pendingAction" class="mt-2 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3">
@@ -103,7 +103,7 @@
                       <button
                         type="button"
                         :disabled="confirmingAction"
-                        class="flex h-9 items-center rounded-lg border border-gray-700 px-3.5 text-sm text-gray-300 hover:bg-gray-700 disabled:opacity-50"
+                        class="flex h-9 items-center rounded-lg border border-gray-200 dark:border-gray-700 px-3.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
                         @click="cancelAction(message)"
                       >
                         Cancelar
@@ -122,7 +122,7 @@
               </div>
 
               <div v-if="isTyping" class="flex justify-start" aria-live="polite" aria-label="Cato está digitando">
-                <div class="flex gap-1.5 rounded-2xl rounded-tl-md border border-gray-700 bg-gray-800 px-3.5 py-3">
+                <div class="flex gap-1.5 rounded-2xl rounded-tl-md border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 px-3.5 py-3">
                   <span class="size-1.5 rounded-full bg-gray-600 motion-safe:animate-bounce"></span>
                   <span class="size-1.5 rounded-full bg-gray-500 motion-safe:animate-bounce" style="animation-delay: 0.1s"></span>
                   <span class="size-1.5 rounded-full bg-gray-400 motion-safe:animate-bounce" style="animation-delay: 0.2s"></span>

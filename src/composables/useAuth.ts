@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useBalanceVisibility } from './useBalanceVisibility'
+import { useThemePreference } from '@/composables/useThemePreference'
 import { useAppLock } from './useAppLock'
 import { clearPrivateCaches } from '@/lib/pwa'
 import { dropBrowserSubscription, releaseDevicePush, syncPushSubscription } from '@/lib/pushDevice'
@@ -99,6 +100,7 @@ export const useAuth = () => {
   const initialize = async () => {
     loading.value = true
     const { loadBalanceVisibility } = useBalanceVisibility()
+    const { loadTheme } = useThemePreference()
 
     // Get initial session
     const { data: { session: initialSession } } = await supabase.auth.getSession()
@@ -106,6 +108,7 @@ export const useAuth = () => {
     user.value = initialSession?.user ?? null
     if (user.value) {
       loadBalanceVisibility(user.value.id)
+      void loadTheme(user.value.id)
       syncDevicePush(user.value.id)
     }
 
@@ -115,6 +118,7 @@ export const useAuth = () => {
       user.value = newSession?.user ?? null
       if (user.value) {
         loadBalanceVisibility(user.value.id)
+        void loadTheme(user.value.id)
         syncDevicePush(user.value.id)
       }
       if (event === 'SIGNED_OUT') {

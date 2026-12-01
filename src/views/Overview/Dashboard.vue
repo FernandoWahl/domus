@@ -225,7 +225,7 @@ import { buildProjection, buildFlowSeries, dayKeysBetween, balanceEffect, cashBa
 import { loadCashflowPayables, type CashflowPayable } from '@/composables/usePayablesCashflow';
 import { projectFixedOccurrences, type FixedRecurrenceRow, type ProjectedOccurrence } from '@/utils/fixedRecurrenceProjection';
 import { formatBRL, formatSigned } from '@/utils/transactionDisplay';
-import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices } from '@/utils/chartTheme';
+import { lineOptions, formatCurrencyShort, SERIES_COLORS, OTHER_COLOR, foldSlices, chartColors } from '@/utils/chartTheme';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
 import MonthCarousel from '@/components/common/MonthCarousel.vue';
 import DashboardInsights from '@/components/common/DashboardInsights.vue';
@@ -402,8 +402,8 @@ const balanceChartOptions = computed(() => {
     : [{
         x: categories[p.min.index],
         y: p.min.value,
-        marker: { size: 5, fillColor: '#f59e0b', strokeColor: '#18181b', strokeWidth: 2 },
-        label: { text: minLabel, borderWidth: 0, offsetY: -6, style: { background: 'transparent', color: '#fcd34d', fontSize: '11px' } },
+        marker: { size: 5, fillColor: '#f59e0b', strokeColor: chartColors().surface, strokeWidth: 2 },
+        label: { text: minLabel, borderWidth: 0, offsetY: -6, style: { background: 'transparent', color: chartColors().accentText, fontSize: '11px' } },
       }];
   return {
     ...base,

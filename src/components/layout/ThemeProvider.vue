@@ -3,24 +3,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, provide, onMounted, computed } from 'vue'
+// Tema claro/escuro (useThemePreference): aplica no documento ao montar e a
+// cada troca. O index.html já aplicou a escolha guardada antes do Vue subir.
+import { computed, onMounted, provide, watch } from 'vue'
+import { applyTheme, currentTheme, useThemePreference } from '@/composables/useThemePreference'
+import { useAuth } from '@/composables/useAuth'
 
-type Theme = 'dark'
+const { toggleTheme: toggle } = useThemePreference()
+const { user } = useAuth()
 
-const theme = ref<Theme>('dark')
-const isInitialized = ref(false)
+const isDarkMode = computed(() => currentTheme.value === 'dark')
+const toggleTheme = () => toggle(user.value?.id)
 
-const isDarkMode = computed(() => true) // Sempre dark
-
-const toggleTheme = () => {
-  // Não faz nada - tema fixo em dark
-}
-
-onMounted(() => {
-  // Força dark mode sempre
-  document.documentElement.classList.add('dark')
-  isInitialized.value = true
-})
+onMounted(applyTheme)
+watch(currentTheme, applyTheme)
 
 provide('theme', {
   isDarkMode,

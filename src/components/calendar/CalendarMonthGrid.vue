@@ -62,7 +62,7 @@
 import { computed } from 'vue';
 import { monthGridWeeks, WEEKDAY_HEADERS, dayMonthLong } from '@/utils/calendarDates';
 import { formatBRL } from '@/utils/transactionDisplay';
-import { HEAT_RAMP } from '@/utils/chartTheme';
+import { heatRamp } from '@/utils/chartTheme';
 import type { TimelineItem, TimelineLayer } from '@/composables/useFinanceTimeline';
 import type { EventOccurrence } from '@/utils/calendarEvents';
 
@@ -132,7 +132,7 @@ const heatLevel = (day: string) => {
 
 const heatStyle = (day: string) => {
   const level = heatLevel(day);
-  return level >= 0 ? { background: HEAT_RAMP[level] } : undefined;
+  return level >= 0 ? { background: heatRamp()[level] } : undefined;
 };
 
 const cellClass = (day: string | null) => {

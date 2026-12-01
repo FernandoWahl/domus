@@ -10,8 +10,23 @@
 
   <!-- PWA: manifest, ícones e identidade em modo standalone (F1-F4 da auditoria mobile) -->
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#F9FAFB" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#18181b" />
+  <!-- Tema antes do Vue montar (sem piscar escuro no tema claro). Mesma regra
+       de src/composables/useThemePreference.ts: no app Android, sempre escuro. -->
+  <script>
+    (function () {
+      var root = document.documentElement;
+      try {
+        var embedded = new URLSearchParams(location.search).get('embed') === '1' || localStorage.getItem('domus_embedded') === '1';
+        var light = !embedded && localStorage.getItem('domus.theme') === 'light';
+        root.classList.toggle('dark', !light);
+        root.style.colorScheme = light ? 'light' : 'dark';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', light ? '#f9fafb' : '#18181b');
+      } catch (e) {
+        root.classList.add('dark');
+      }
+    })();
+  </script>
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />

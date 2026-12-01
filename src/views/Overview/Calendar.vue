@@ -222,7 +222,7 @@
               <div v-if="view === 'heat'" class="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-gray-500 dark:text-gray-400">
                 <span>{{ heatMetric === 'eventos' ? 'Eventos no dia' : 'Gasto no dia' }}</span>
                 <span class="flex gap-0.5" aria-hidden="true">
-                  <span v-for="color in HEAT_RAMP" :key="color" class="h-2.5 w-5 rounded-sm" :style="{ background: color }"></span>
+                  <span v-for="color in heatRampColors" :key="color" class="h-2.5 w-5 rounded-sm" :style="{ background: color }"></span>
                 </span>
                 <span class="tabular-nums">até {{ heatMaxLabel }}</span>
                 <span class="flex-1"></span>
@@ -378,7 +378,8 @@ import { supabase } from '@/lib/supabase';
 import { toDayKey } from '@/utils/dateRange';
 import { dayKeysBetween } from '@/utils/dashboardProjection';
 import { formatBRL } from '@/utils/transactionDisplay';
-import { HEAT_RAMP } from '@/utils/chartTheme';
+import { heatRamp } from '@/utils/chartTheme';
+const heatRampColors = computed(() => heatRamp());
 import { expandOccurrences, type CalendarEventRow, type CalendarRow, type EventOccurrence } from '@/utils/calendarEvents';
 import {
   addDays, addMonths, monthStartKey, monthEndKey, weekStartKey, monthGridWeeks, monthYearLabel,

@@ -21,6 +21,7 @@ import { computed, ref, watch } from 'vue';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/composables/useToast';
 import { formatBRL } from '@/utils/currency';
+import { chartColors } from '@/utils/chartTheme';
 import PriceStatsTiles from '@/components/inventory/PriceStatsTiles.vue';
 import type { PriceStats } from '@/components/inventory/priceStats';
 
@@ -59,24 +60,24 @@ const series = computed(() => [{
 
 const chartOptions = computed(() => ({
   chart: { toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'inherit', background: 'transparent' },
-  theme: { mode: 'dark' },
+  theme: { mode: chartColors().mode },
   stroke: { curve: 'smooth', width: 3 },
   colors: ['#f59e0b'],
-  markers: { size: 5, strokeWidth: 2, strokeColors: '#f59e0b', colors: ['#18181b'], hover: { size: 7 } },
+  markers: { size: 5, strokeWidth: 2, strokeColors: '#f59e0b', colors: [chartColors().surface], hover: { size: 7 } },
   dataLabels: { enabled: false },
-  grid: { borderColor: '#27272a', strokeDashArray: 4 },
+  grid: { borderColor: chartColors().grid, strokeDashArray: 4 },
   xaxis: { type: 'datetime', labels: { datetimeUTC: false, format: 'dd/MM' } },
   yaxis: { labels: { formatter: (v: number) => formatBRL(v) } },
   tooltip: { x: { format: 'dd/MM/yyyy' }, y: { formatter: (v: number) => `${formatBRL(v)} / un` } },
   annotations: {
     yaxis: [{
       y: Number(props.stats.median_price),
-      borderColor: '#a1a1aa',
+      borderColor: chartColors().text,
       strokeDashArray: 6,
       label: {
         text: `mediana ${formatBRL(props.stats.median_price)}`,
         position: 'right',
-        style: { background: '#27272a', color: '#e4e4e7' },
+        style: { background: chartColors().labelBg, color: chartColors().labelText },
       },
     }],
   },

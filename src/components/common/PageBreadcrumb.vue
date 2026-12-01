@@ -1,6 +1,6 @@
 <template>
   <!-- Cabeçalho padrão de tela: título + seletor de período (slot, ex.:
-       MonthCarousel) + "ocultar saldos" à direita. No celular o seletor
+       MonthCarousel) + "ocultar saldos" (com o botão de tema ao lado) à direita. No celular o seletor
        desce pra uma linha própria de largura total (order-3 + w-full). -->
   <div class="mb-6 flex flex-wrap items-center gap-3">
     <h2
@@ -29,6 +29,7 @@
     <div v-if="$slots.actions" class="order-2 flex items-center gap-2">
       <slot name="actions"></slot>
     </div>
+    <ThemeToggle class="order-2" />
     <BalanceVisibilityToggle class="order-2" />
   </div>
 </template>
@@ -37,6 +38,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import BalanceVisibilityToggle from '@/components/layout/header/BalanceVisibilityToggle.vue'
+import ThemeToggle from '@/components/layout/header/ThemeToggle.vue'
 import SectionTitleMenu from '@/components/layout/SectionTitleMenu.vue'
 import { useEmbedded } from '@/composables/useEmbedded'
 import { findActiveTab, findDestination } from '@/navigation/sections'

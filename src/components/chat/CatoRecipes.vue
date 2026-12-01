@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-xs rounded-2xl border border-gray-800 bg-gray-950/60 p-2 sm:max-w-sm">
+  <div class="max-w-xs rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 p-2 sm:max-w-sm">
     <p class="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
       {{ recipes.length === 1 && total === 1 ? 'Receita' : `Receitas · ${total}` }}
     </p>
@@ -13,7 +13,7 @@
         <VIcon name="md-restaurant" class="h-4 w-4" />
       </span>
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-sm font-semibold text-gray-100">{{ r.title }}</span>
+        <span class="block truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{{ r.title }}</span>
         <span class="block truncate text-xs text-gray-400">{{ [r.meta, r.cooked].filter(Boolean).join(' · ') }}</span>
       </span>
       <VIcon name="md-chevronright" class="h-4 w-4 shrink-0 text-gray-500" />
