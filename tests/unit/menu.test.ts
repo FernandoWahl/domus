@@ -36,3 +36,14 @@ Deno.test('busca: sem acento, telas e ações; vazio = sugestões', () => {
   assertEquals(empty.actions.length, 4)
   assertEquals(searchMenu('quanto gastei no mercado?').screens.length, 0)
 })
+
+Deno.test('valores escondidos: só os R$ viram ••••', async () => {
+  const { maskMoney } = await import('../../src/navigation/menu.ts')
+  assertEquals(maskMoney('R$ 9.723/mês'), 'R$ ••••/mês')
+  assertEquals(maskMoney('10/12 · R$ 1.927'), '10/12 · R$ ••••')
+  assertEquals(maskMoney('R$ 3.317 em aberto'), 'R$ •••• em aberto')
+  assertEquals(maskMoney('R$ -1.234'), 'R$ ••••')
+  assertEquals(maskMoney('até jun/28'), 'até jun/28')
+  assertEquals(maskMoney('1 estourado'), '1 estourado')
+  assertEquals(maskMoney(''), '')
+})

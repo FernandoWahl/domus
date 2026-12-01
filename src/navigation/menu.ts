@@ -14,7 +14,9 @@ export type MenuIconName =
   | 'box' | 'chef' | 'cart' | 'tv'
   | 'folder' | 'tag' | 'sliders' | 'pin' | 'gear'
 
-export type MenuInfoKey = 'fixedExpenses' | 'payables' | 'receivables' | 'installments'
+export type MenuInfoKey =
+  | 'fixedExpenses' | 'payables' | 'receivables' | 'installments'
+  | 'accounts' | 'cards' | 'budgets' | 'subscriptions'
 
 export interface MenuQuickAction {
   /** Texto do botão (tooltip) e da ação na busca rápida. */
@@ -59,8 +61,8 @@ export const MENU_GROUPS: MenuGroup[] = [
       { label: 'Despesas', path: '/transactions/expense', icon: 'minus', quick: { label: 'Nova despesa', value: '1' } },
       { label: 'Receitas', path: '/transactions/income', icon: 'plus', quick: { label: 'Nova receita', value: '1' } },
       { label: 'Transferências', path: '/transactions/transfer', icon: 'transfer', quick: { label: 'Nova transferência', value: '1' } },
-      { label: 'Contas', path: '/accounts', icon: 'bank' },
-      { label: 'Cartões', path: '/credit-cards', icon: 'card' },
+      { label: 'Contas', path: '/accounts', icon: 'bank', info: 'accounts' },
+      { label: 'Cartões', path: '/credit-cards', icon: 'card', info: 'cards' },
       { label: 'Parcelas', path: '/credit-cards/installments', icon: 'layers', info: 'installments' },
     ],
   },
@@ -68,9 +70,9 @@ export const MENU_GROUPS: MenuGroup[] = [
     id: 'planejar',
     title: 'Planejar',
     items: [
-      { label: 'Orçamentos', path: '/budgets', icon: 'pie' },
+      { label: 'Orçamentos', path: '/budgets', icon: 'pie', info: 'budgets' },
       { label: 'Gastos fixos', path: '/planning/fixed-expenses', icon: 'receipt', info: 'fixedExpenses' },
-      { label: 'Assinaturas', path: '/subscriptions', icon: 'repeat', quick: { label: 'Nova assinatura', value: '1' } },
+      { label: 'Assinaturas', path: '/subscriptions', icon: 'repeat', info: 'subscriptions', quick: { label: 'Nova assinatura', value: '1' } },
       { label: 'Objetivos', path: '/goals', icon: 'flag' },
       { label: 'A pagar', path: '/transactions/payables', icon: 'up', info: 'payables' },
       { label: 'A receber', path: '/transactions/receivables', icon: 'down', info: 'receivables' },
@@ -122,6 +124,9 @@ export function findActiveMenuPath(routePath: string): string | null {
   }
   return best
 }
+
+/** Com os valores escondidos (botão de ocultar saldos): "R$ 1.234" vira "R$ ••••". */
+export const maskMoney = (text: string): string => text.replace(/R\$\s?-?[\d.,]+/g, 'R$ ••••')
 
 /** Rota que o "+" abre. */
 export function quickActionRoute(item: MenuItem): string | null {

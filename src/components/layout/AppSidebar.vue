@@ -110,7 +110,7 @@
                 >
                   <MenuIcon :name="item.icon" class="shrink-0" />
                   <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-                  <span v-if="info(item.info)" class="whitespace-nowrap text-xs font-normal tabular-nums text-gray-500 dark:text-gray-400">{{ info(item.info) }}</span>
+                  <span v-if="shownInfo(item)" class="whitespace-nowrap text-xs font-normal tabular-nums text-gray-500 dark:text-gray-400">{{ shownInfo(item) }}</span>
                 </router-link>
                 <router-link
                   v-if="item.quick"
@@ -172,7 +172,8 @@ import { useSidebar } from '@/composables/useSidebar';
 import { useCommandPalette } from '@/composables/useCommandPalette';
 import { useCatoConversation } from '@/composables/useCatoConversation';
 import { useMenuSummary } from '@/composables/useMenuSummary';
-import { MENU_GROUPS, findActiveMenuPath, quickActionRoute, type MenuItem } from '@/navigation/menu';
+import { useBalanceVisibility } from '@/composables/useBalanceVisibility';
+import { MENU_GROUPS, findActiveMenuPath, maskMoney, quickActionRoute, type MenuItem } from '@/navigation/menu';
 import MenuIcon from './menu/MenuIcon.vue';
 import WorkspaceSwitcher from './header/WorkspaceSelector.vue';
 import UserMenu from './header/UserMenu.vue';
@@ -186,6 +187,12 @@ const { isExpanded, isMobileOpen, isHovered, navScrollTop, toggleSidebar } = use
 const { open: openPalette } = useCommandPalette();
 const { hasUnread: catoUnread } = useCatoConversation();
 const { info } = useMenuSummary(computed(() => currentWorkspace.value?.id));
+const { showBalances } = useBalanceVisibility();
+// Respeita o botão de ocultar valores: os R$ do menu viram "R$ ••••".
+const shownInfo = (item: MenuItem) => {
+  const text = info(item.info);
+  return showBalances.value ? text : maskMoney(text);
+};
 
 const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
 
