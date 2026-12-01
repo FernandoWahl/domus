@@ -26,6 +26,24 @@ const DIVIDER = '──────────'
 const card = (emoji: string, title: string, lines: string[]) =>
   `${emoji} <b>${title}</b>\n${DIVIDER}\n${lines.join('\n')}`
 
+// Linha "IA" do /status. A conversa livre usa a tarefa 'chat': vale o 9Router
+// com modelo de chat ou a chave do OpenRouter (mesma regra do getWorkspaceAi).
+export interface AiStatusSettings {
+  provider: string | null
+  router_base_url: string | null
+  router_secret_id: string | null
+  task_models: Record<string, string | null> | null
+}
+
+export const aiStatusLine = ({ hasOpenRouterKey, settings }: { hasOpenRouterKey: boolean; settings: AiStatusSettings | null }): string => {
+  const routerChat = settings?.provider === '9router' && settings.router_base_url && settings.router_secret_id
+    ? settings.task_models?.chat ?? null
+    : null
+  if (routerChat) return `🤖 IA: 9Router ✅${hasOpenRouterKey ? ' (plano B: OpenRouter)' : ''}`
+  if (hasOpenRouterKey) return '🤖 IA: OpenRouter ✅'
+  return '🤖 IA: não configurada ❌ (o Cato só responde comandos, não conversa livre)'
+}
+
 export interface CommandContext {
   supabase: any
   workspaceId: string
@@ -365,10 +383,13 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
 
   status: async ({ supabase, workspaceId }) => {
     const { data: workspace } = await supabase.from('workspaces').select('name, cato_mode').eq('id', workspaceId).single()
-    const { data: credentials } = await supabase.from('openrouter_credentials').select('workspace_id').eq('workspace_id', workspaceId).maybeSingle()
+    const [{ data: credentials }, { data: settings }] = await Promise.all([
+      supabase.from('openrouter_credentials').select('workspace_id').eq('workspace_id', workspaceId).maybeSingle(),
+      supabase.from('ai_provider_settings').select('provider, router_base_url, router_secret_id, task_models').eq('workspace_id', workspaceId).maybeSingle(),
+    ])
     return card('⚙️', 'Status', [
       `🏠 Casa: <b>${escapeHtml(workspace?.name || '—')}</b>`,
-      credentials ? '🔑 Chave de IA: configurada ✅' : '🔑 Chave de IA: não configurada ❌ (Cato só responde comandos, não conversa livre)',
+      aiStatusLine({ hasOpenRouterKey: !!credentials, settings: settings ?? null }),
     ])
   },
 }

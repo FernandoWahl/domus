@@ -76,8 +76,8 @@
       <PageCard title="O que dá pra fazer pelo Telegram">
         <p class="text-sm text-gray-500 dark:text-gray-400">
           Depois de vinculado, o mesmo Cato do app responde por lá — perguntar saldo, registrar transação, dar
-          baixa ou entrada de estoque etc. Ações que gravam alguma coisa pedem confirmação em texto
-          (responda "sim" ou "não") antes de executar.
+          baixa ou entrada de estoque etc. Ações que gravam alguma coisa chegam com os botões
+          Confirmar e Cancelar e só são executadas depois da sua confirmação (responder "sim" ou "não" também vale).
         </p>
       </PageCard>
     </div>
