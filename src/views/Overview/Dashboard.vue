@@ -10,7 +10,7 @@
             { label: 'Receita', tone: 'income', action: () => openNewTransaction('income') },
             { label: 'Despesa', tone: 'expense', action: () => openNewTransaction('expense') },
             { label: 'Transferência', tone: 'transfer', action: () => openNewTransaction('transfer') },
-            { label: 'Despesa de cartão', tone: 'expense', action: () => openNewCardTransaction('expense') },
+            { label: 'Despesa de cartão', tone: 'expense', separatorBefore: true, action: () => openNewCardTransaction('expense') },
             { label: 'Estorno de cartão', tone: 'income', action: () => openNewCardTransaction('income') },
           ]"
         />

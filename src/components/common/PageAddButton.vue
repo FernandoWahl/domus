@@ -38,35 +38,37 @@
       role="menu"
       class="absolute right-0 top-full z-50 mt-2 hidden w-60 flex-col rounded-xl border border-gray-200 bg-white p-1.5 shadow-theme-lg dark:border-gray-700 dark:bg-gray-900 sm:flex"
     >
-      <button
-        v-for="item in items"
-        :key="item.label"
-        type="button"
-        role="menuitem"
-        class="flex h-10 items-center gap-3 rounded-lg px-2.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/5"
-        @click="select(item)"
-      >
-        <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-bold" :class="TONE_CLASS[item.tone ?? 'neutral']" aria-hidden="true">
-          {{ TONE_GLYPH[item.tone ?? 'neutral'] }}
-        </span>
-        {{ item.label }}
-      </button>
+      <template v-for="item in items" :key="item.label">
+        <div v-if="item.separatorBefore" role="separator" class="mx-2.5 my-1 h-px bg-gray-200 dark:bg-gray-700"></div>
+        <button
+          type="button"
+          role="menuitem"
+          class="flex h-10 items-center gap-3 rounded-lg px-2.5 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/5"
+          @click="select(item)"
+        >
+          <span class="flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-bold" :class="TONE_CLASS[item.tone ?? 'neutral']" aria-hidden="true">
+            {{ TONE_GLYPH[item.tone ?? 'neutral'] }}
+          </span>
+          {{ item.label }}
+        </button>
+      </template>
     </div>
 
     <!-- Celular: folha inferior (o ActionSheet já é sm:hidden) -->
     <ActionSheet :show="open && hasMenu" :title="sheetTitle ?? label" @close="open = false">
-      <button
-        v-for="item in items"
-        :key="item.label"
-        type="button"
-        class="flex h-14 items-center gap-4 rounded-xl px-3 text-left text-base text-gray-800 hover:bg-gray-100 dark:text-white/90 dark:hover:bg-white/5"
-        @click="select(item)"
-      >
-        <span class="flex size-9 shrink-0 items-center justify-center rounded-full text-lg font-bold" :class="TONE_CLASS[item.tone ?? 'neutral']" aria-hidden="true">
-          {{ TONE_GLYPH[item.tone ?? 'neutral'] }}
-        </span>
-        {{ item.label }}
-      </button>
+      <template v-for="item in items" :key="item.label">
+        <div v-if="item.separatorBefore" role="separator" class="mx-3 my-1.5 h-px bg-gray-200 dark:bg-white/10"></div>
+        <button
+          type="button"
+          class="flex h-14 items-center gap-4 rounded-xl px-3 text-left text-base text-gray-800 hover:bg-gray-100 dark:text-white/90 dark:hover:bg-white/5"
+          @click="select(item)"
+        >
+          <span class="flex size-9 shrink-0 items-center justify-center rounded-full text-lg font-bold" :class="TONE_CLASS[item.tone ?? 'neutral']" aria-hidden="true">
+            {{ TONE_GLYPH[item.tone ?? 'neutral'] }}
+          </span>
+          {{ item.label }}
+        </button>
+      </template>
     </ActionSheet>
   </div>
 </template>
@@ -83,6 +85,8 @@ export type PageAddTone = 'income' | 'expense' | 'transfer' | 'neutral'
 export interface PageAddItem {
   label: string
   tone?: PageAddTone
+  /** Linha separadora antes do item (ex.: entre lançamentos de conta e de cartão). */
+  separatorBefore?: boolean
   action: () => void
 }
 
