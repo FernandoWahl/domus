@@ -593,7 +593,7 @@ const openEditModal = (g: Goal) => {
 };
 
 const closeModal = () => {
-  if (route.path.includes('/edit') || route.path === '/goals/new') router.push('/goals');
+  if (route.path.includes('/edit') || route.path === '/goals/new') void router.push('/goals');
   modal.value.show = false;
 };
 
@@ -756,7 +756,7 @@ const confirmDelete = (g: Goal) => { deleteModal.value = { show: true, loading: 
 const deleteFromDetail = () => {
   const g = goalDetailModal.value.goal;
   if (!g) return;
-  router.push('/goals');
+  void router.push('/goals');
   confirmDelete(g);
 };
 

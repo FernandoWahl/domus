@@ -608,7 +608,7 @@ const AttachmentPreview = defineComponent({
     const signedUrl = ref<string | null>(null);
     const isImage = /\.(png|jpe?g|gif|webp)$/i.test(props.name || props.url);
 
-    supabase.storage.from('chat-attachments').createSignedUrl(props.url, 3600).then(({ data }) => {
+    void supabase.storage.from('chat-attachments').createSignedUrl(props.url, 3600).then(({ data }) => {
       if (data?.signedUrl) signedUrl.value = data.signedUrl;
     });
 
@@ -1099,7 +1099,7 @@ async function loadSharedContent() {
   const shared = await takeSharedPayload();
   const query = { ...route.query };
   delete query.shared;
-  router.replace({ query });
+  void router.replace({ query });
   if (!shared) return;
   if (!(await aiKeyChecked())) {
     showError('Configure a chave de IA do Cato pra enviar o que você compartilhou.');

@@ -129,7 +129,7 @@ const handleItemClick = (notification: AppNotification) => {
   void markAsRead(notification.id)
   const link = notificationLink(notification)
   closeDropdown()
-  if (link) router.push(link)
+  if (link) void router.push(link)
 }
 
 watch(currentWorkspace, (ws) => {

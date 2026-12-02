@@ -826,7 +826,7 @@ onMounted(() => {
     view.value = 'agenda';
     const query = { ...route.query };
     delete query.day;
-    router.replace({ query });
+    void router.replace({ query });
   }
 });
 
@@ -839,7 +839,7 @@ onMounted(() => {
   else toast.error('Não foi possível conectar a conta Google. Tente de novo.');
   const query = { ...route.query };
   delete query.google;
-  router.replace({ query });
+  void router.replace({ query });
 });
 
 const deleteCalendar = async (id: string) => {

@@ -459,7 +459,7 @@ const removeList = async () => {
 };
 
 const menuItems = computed(() => [
-  ...(canShop.value ? [{ label: 'Modo mercado', onClick: () => router.push(`/shopping/${listId.value}/market`) }] : []),
+  ...(canShop.value ? [{ label: 'Modo mercado', onClick: () => void router.push(`/shopping/${listId.value}/market`) }] : []),
   ...(list.value?.is_template ? [] : [{ label: readOnly.value || list.value?.is_template ? 'Repetir esta lista' : 'Salvar como modelo', onClick: () => (readOnly.value ? repeatList() : saveAsTemplate()) }]),
   ...(list.value?.is_template ? [{ label: 'Usar este modelo', onClick: () => repeatList() }] : []),
   { label: 'Excluir lista', onClick: () => { confirmDelete.value = true; } },

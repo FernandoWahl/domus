@@ -558,7 +558,7 @@ const items = computed(() => {
     const lastReceivedAt = r.receivable_payments
       .map((p) => p.received_at?.slice(0, 10))
       .filter((d): d is string => !!d)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .pop() ?? null;
     return {
       id: r.id,

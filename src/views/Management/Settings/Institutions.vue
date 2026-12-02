@@ -513,7 +513,7 @@ const openEditModal = (institution: any) => {
 const closeModal = () => {
   modal.value.show = false;
   if (route.name === 'InstitutionsNew' || route.name === 'InstitutionsEdit') {
-    router.push('/settings/institutions');
+    void router.push('/settings/institutions');
   }
 };
 
@@ -523,7 +523,7 @@ type ViewTab = 'detalhes' | 'contas';
 const ACCOUNT_TYPE_LABELS: Record<string, string> = { checking: 'Corrente', investment: 'Investimento', cash: 'Dinheiro' };
 const viewTab = computed<ViewTab>(() => (route.query.tab === 'contas' ? 'contas' : 'detalhes'));
 const setViewTab = (tab: string) => {
-  router.replace({ query: { ...route.query, tab: tab === 'contas' ? 'contas' : undefined } });
+  void router.replace({ query: { ...route.query, tab: tab === 'contas' ? 'contas' : undefined } });
 };
 
 interface LinkedAccount { id: string; name: string; type: string; archived: boolean }
@@ -644,13 +644,13 @@ const formatDate = (isoDate: string): string => {
 };
 
 const openViewModal = (institution: { id: string }) => {
-  router.push(`/settings/institutions/${institution.id}/view`);
+  void router.push(`/settings/institutions/${institution.id}/view`);
 };
 
 const closeViewModal = () => {
   viewModal.value = { show: false, institution: null };
   linked.value = { institutionId: null, loading: false, accounts: [], cards: [] };
-  if (route.name === 'InstitutionsView') router.push('/settings/institutions');
+  if (route.name === 'InstitutionsView') void router.push('/settings/institutions');
 };
 
 const confirmDelete = (institution: any) => {

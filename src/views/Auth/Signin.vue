@@ -313,7 +313,7 @@ const handleSubmit = async () => {
     
     if (error) throw error
     
-    router.push(takeAuthRedirect() ?? '/')
+    void router.push(takeAuthRedirect() ?? '/')
   } catch (error: any) {
     errorMessage.value = translateError(error)
   } finally {

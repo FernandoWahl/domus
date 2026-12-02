@@ -128,7 +128,7 @@ const fetchWorkspaces = async () => {
 
 const selectWorkspace = (workspace: any) => {
   workspaceStore.setWorkspace(workspace)
-  router.push('/')
+  void router.push('/')
 }
 
 onMounted(async () => {

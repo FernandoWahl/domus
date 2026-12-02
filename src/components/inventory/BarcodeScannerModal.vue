@@ -276,7 +276,7 @@ const foundBalance = computed(() => foundLotes.value.reduce((sum, l) => sum + Nu
 const soonestLoteId = computed(() => {
   const withExpiry = foundLotes.value.filter((l) => l.expiration_date);
   if (!withExpiry.length) return null;
-  return withExpiry.reduce((min, l) => (l.expiration_date < min.expiration_date ? l : min)).id;
+  return withExpiry.reduce((min, l) => (l.expiration_date < min.expiration_date ? l : min), withExpiry[0]).id;
 });
 
 // Só EAN-13/EAN-8/UPC (código de produto) — não precisa ler QR/Datamatrix,

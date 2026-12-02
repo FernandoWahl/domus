@@ -302,7 +302,7 @@ const openEditModal = (row: Row) => {
 const closeModal = () => {
   modal.value.show = false;
   if (route.name === 'InventoryCatalogsNew' || route.name === 'InventoryCatalogsEdit') {
-    router.push('/inventory/catalogs');
+    void router.push('/inventory/catalogs');
   }
 };
 

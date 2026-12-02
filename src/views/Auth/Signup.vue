@@ -321,7 +321,7 @@ const handleSubmit = async () => {
     agreeToTerms.value = false
     
     // Redirect to login with success message
-    router.push('/signin?success=account-created')
+    void router.push('/signin?success=account-created')
     
   } catch (err: any) {
     error.value = translateError(err)

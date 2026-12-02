@@ -368,7 +368,7 @@ const selectWorkspace = (workspace: any) => {
   showSuccess(`Workspace "${workspace.name}" selecionado!`);
   console.log('Workspace selecionado:', workspace.name);
   // 3. Redireciona para o resumo
-  router.push('/dashboard');
+  void router.push('/dashboard');
 };
 
 const openEditModal = (workspace: any) => {
@@ -389,7 +389,7 @@ const closeEditModal = () => {
     cato_mode: 'standard',
     financial_goals: ''
   };
-  if (route.name === 'MySpacesEdit') router.push('/settings/my-spaces');
+  if (route.name === 'MySpacesEdit') void router.push('/settings/my-spaces');
 };
 
 const saveWorkspace = async () => {
@@ -430,7 +430,7 @@ const saveWorkspace = async () => {
     
     // Se editou o workspace atual, vai para home
     if (isCurrentWorkspace) {
-      router.push('/');
+      void router.push('/');
     }
   } catch (err) {
     console.error('Erro ao salvar workspace:', err);
@@ -442,7 +442,7 @@ const saveWorkspace = async () => {
 const openCreateModal = () => {
   if (workspaces.value.length >= 3) {
     showWarning('Você já atingiu o limite de 3 workspaces.');
-    if (route.name === 'MySpacesNew') router.push('/settings/my-spaces');
+    if (route.name === 'MySpacesNew') void router.push('/settings/my-spaces');
     return;
   }
   createModal.value.show = true;
@@ -455,7 +455,7 @@ const closeCreateModal = () => {
     cato_mode: 'standard',
     financial_goals: ''
   };
-  if (route.name === 'MySpacesNew') router.push('/settings/my-spaces');
+  if (route.name === 'MySpacesNew') void router.push('/settings/my-spaces');
 };
 
 // Abre o modal certo com base na rota — cobre link direto (a lista já
@@ -543,7 +543,7 @@ const deleteWorkspace = async () => {
     // Se o workspace excluído era o atual, limpa da store e vai para home
     if (isCurrentWorkspace) {
       workspaceStore.clearWorkspace();
-      router.push('/');
+      void router.push('/');
       return;
     }
 

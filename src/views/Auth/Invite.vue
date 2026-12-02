@@ -206,7 +206,7 @@ const completeInvite = async () => {
     successMessage.value = 'Convite aceito com sucesso! Redirecionando...'
     
     setTimeout(() => {
-      router.push('/dashboard')
+      void router.push('/dashboard')
     }, 2000)
 
   } catch (err: any) {
@@ -221,7 +221,7 @@ onMounted(async () => {
   const { data: { user } } = await supabase.auth.getUser()
   
   if (!user) {
-    router.push('/signin')
+    void router.push('/signin')
     return
   }
 

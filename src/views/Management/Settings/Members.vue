@@ -562,7 +562,7 @@ const closeInviteModal = () => {
     email: '',
     role: 'viewer'
   };
-  if (route.name === 'MembersInvite') router.push('/settings/members');
+  if (route.name === 'MembersInvite') void router.push('/settings/members');
 };
 
 const openRoleModal = (member: any) => {
@@ -575,7 +575,7 @@ const closeRoleModal = () => {
   isRoleModalOpen.value = false;
   editingMember.value = null;
   roleForm.value.role = 'viewer';
-  if (route.name === 'MembersRole') router.push('/settings/members');
+  if (route.name === 'MembersRole') void router.push('/settings/members');
 };
 
 const confirmRemove = (member: any) => {
@@ -606,7 +606,7 @@ const closeBanModal = () => {
   isBanModalOpen.value = false;
   memberToBan.value = null;
   banHours.value = '24';
-  if (route.name === 'MembersBan') router.push('/settings/members');
+  if (route.name === 'MembersBan') void router.push('/settings/members');
 };
 
 // Abre o modal certo com base na rota — cobre link direto (a lista já
@@ -785,7 +785,7 @@ const leaveWorkspace = async () => {
     closeLeaveModal();
     
     // Redirecionar para seleção de workspace
-    router.push('/settings/my-spaces');
+    void router.push('/settings/my-spaces');
   } catch (err) {
     console.error('Erro ao sair do workspace:', err);
     error('Erro ao sair do workspace');

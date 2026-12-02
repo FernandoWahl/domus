@@ -712,6 +712,6 @@ const transactionPath = computed(() => {
   return `/transactions/${tx.type}/${tx.id}`;
 });
 const goToTransaction = () => {
-  if (transactionPath.value) router.push(transactionPath.value);
+  if (transactionPath.value) void router.push(transactionPath.value);
 };
 </script>

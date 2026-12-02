@@ -138,12 +138,12 @@ const closeDropdown = () => {
 const handleSignOut = async () => {
   try {
     await signOut()
-    router.push('/signin')
+    void router.push('/signin')
   } catch (error: any) {
     console.error('Erro ao fazer logout:', error)
     if (error?.code === 'session_not_found' || error?.status === 403) {
       localStorage.clear()
-      router.push('/signin')
+      void router.push('/signin')
     }
   }
   closeAll()

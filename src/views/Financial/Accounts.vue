@@ -720,17 +720,17 @@ const adjustBalanceMonthLabel = computed(() => {
 
 
 const openNewExpense = () => {
-  router.push('/accounts/transactions/statement/expense');
+  void router.push('/accounts/transactions/statement/expense');
 };
 
 const openNewTransfer = () => {
-  router.push('/accounts/transactions/statement/transfer');
+  void router.push('/accounts/transactions/statement/transfer');
 };
 
 
 
 const openNewIncome = () => {
-    router.push('/accounts/transactions/statement/income');
+    void router.push('/accounts/transactions/statement/income');
 };
 
 const handleCloseTransactionModal = () => {
@@ -742,12 +742,12 @@ const handleCloseTransactionModal = () => {
     // rota. Se já estivermos em /accounts (ex: aberto via Reajustar Saldo),
     // não há navegação real a fazer.
     if (route.path !== '/accounts') {
-        router.push('/accounts');
+        void router.push('/accounts');
     }
 };
 
 const handleTransactionTypeChange = (type: 'income' | 'expense') => {
-    router.push(`/accounts/transactions/statement/${type}`);
+    void router.push(`/accounts/transactions/statement/${type}`);
 };
 
 const handleTransactionSaved = () => {
@@ -957,7 +957,7 @@ const viewModal = ref({
 });
 
 const openStatementModal = (account: any) => {
-  router.push(`/transactions/statement?account=${account.id}`);
+  void router.push(`/transactions/statement?account=${account.id}`);
 };
 
 const updateAccountFlag = async (field: 'is_default' | 'exclude_from_totals', value: boolean) => {
@@ -983,7 +983,7 @@ const updateAccountFlag = async (field: 'is_default' | 'exclude_from_totals', va
 
 const goToAccountTransactions = (account: any, path: string) => {
   activeActionsDropdown.value = null;
-  router.push(`${path}?account=${account.id}`);
+  void router.push(`${path}?account=${account.id}`);
 };
 
 const openAdjustBalanceModal = (account: any) => {
@@ -1112,7 +1112,7 @@ const syncModalsWithRoute = () => {
     // Link/favorito antigo pro extrato embutido — redireciona pra tela de
     // Extrato de verdade, já filtrada por essa conta.
     if (name === 'AccountStatement' && id) {
-        router.replace(`/transactions/statement?account=${id}`);
+        void router.replace(`/transactions/statement?account=${id}`);
         return;
     }
 
@@ -1139,11 +1139,11 @@ const syncModalsWithRoute = () => {
 
 watch(accounts, syncModalsWithRoute);
 const openViewModal = (account: any) => {
-  router.push(`/accounts/${account.id}/view`);
+  void router.push(`/accounts/${account.id}/view`);
 };
 
 const closeViewModal = () => {
-    router.push('/accounts');
+    void router.push('/accounts');
 };
 
 const editFromViewModal = () => {
@@ -1260,7 +1260,7 @@ const resetModal = () => {
 
 
 const openEditModal = (account: any) => {
-  router.push(`/accounts/${account.id}/edit`);
+  void router.push(`/accounts/${account.id}/edit`);
 };
 
 const handleFillEditModal = (account: any) => {
@@ -1418,12 +1418,12 @@ const getSelectedInstitution = () => {
 };
 
 const openCreateModal = () => {
-  router.push('/accounts/new');
+  void router.push('/accounts/new');
 };
 
 const closeModal = () => {
   modal.value.show = false;
-  router.push('/accounts');
+  void router.push('/accounts');
 };
 
 const saveAccount = async () => {

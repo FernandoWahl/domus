@@ -66,6 +66,6 @@ const create = async () => {
 const adjust = () => {
   const d = draft();
   dismissRulePrompt(false);
-  router.push({ path: '/rules', query: { draft: JSON.stringify({ match_type: d.match_type, terms: d.terms, tx_type: d.tx_type, category_id: d.category_id }) } });
+  void router.push({ path: '/rules', query: { draft: JSON.stringify({ match_type: d.match_type, terms: d.terms, tx_type: d.tx_type, category_id: d.category_id }) } });
 };
 </script>

@@ -82,7 +82,7 @@ const { notifications, loading, unreadCount, fetchNotifications, markAsRead, dis
 const handleItemClick = (n: AppNotification) => {
   void markAsRead(n.id);
   const link = notificationLink(n);
-  if (link) router.push(link);
+  if (link) void router.push(link);
 };
 
 const activeFilter = ref<'all' | 'unread'>('all');
