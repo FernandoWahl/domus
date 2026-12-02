@@ -97,6 +97,11 @@ const sidebars: SidebarsConfig = {
     },
     {
       type: 'category',
+      label: 'App Android',
+      items: ['app/visao-geral', 'app/login-e-sessao', 'app/recursos-nativos', 'app/desenvolvimento'],
+    },
+    {
+      type: 'category',
       label: 'Inteligência artificial',
       items: ['ia/visao-geral', 'ia/provedores', 'ia/cato', 'ia/telegram', 'ia/mcp'],
     },
