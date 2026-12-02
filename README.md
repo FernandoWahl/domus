@@ -26,7 +26,7 @@ O passo a passo completo está em [INSTALL.md](INSTALL.md).
 
 ## Documentação
 
-A documentação completa está em **[fernandowahl.github.io/domus](https://fernandowahl.github.io/domus/)**. O código do site (Docusaurus) fica em [`website/`](website/) e é publicado no GitHub Pages a cada push na `main`. Para ver localmente: `cd website && npm install && npm start`.
+A documentação completa está em **[docs.usedomus.app](https://docs.usedomus.app/)**. O código do site (Docusaurus) fica em [`website/`](website/) e é publicado no GitHub Pages a cada push na `main`. Para ver localmente: `cd website && npm install && npm start`.
 
 ## Contribuindo
 

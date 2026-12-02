@@ -363,4 +363,4 @@ Com o cadastro fechado, a tela de login esconde o "Cadastrar", a de cadastro mos
 
 ## 12. App Android (Flutter)
 
-O app Android fica no repositório separado [`domus-app`](https://github.com/FernandoWahl/domus-app): Flutter com cabeçalho, navegação e login nativos, carregando as telas deste app web dentro de um WebView. Como funciona, os recursos nativos e como rodar e distribuir estão na seção [App Android](./app/visao-geral.md).
+O app Android fica no repositório separado [`domus-app`](https://github.com/usedomus/domus-app): Flutter com cabeçalho, navegação e login nativos, carregando as telas deste app web dentro de um WebView. Como funciona, os recursos nativos e como rodar e distribuir estão na seção [App Android](./app/visao-geral.md).

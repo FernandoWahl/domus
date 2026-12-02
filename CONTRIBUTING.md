@@ -40,5 +40,5 @@ Sem esse aceite o pull request não pode ser aceito.
 ## Segurança
 
 Encontrou uma falha de segurança? Não abra uma issue pública: use
-[Security › Report a vulnerability](https://github.com/FernandoWahl/domus/security/advisories/new)
+[Security › Report a vulnerability](https://github.com/usedomus/domus/security/advisories/new)
 no GitHub.

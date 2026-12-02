@@ -5,7 +5,7 @@ sidebar_label: Visão geral
 
 # App Android
 
-O Domus tem um app Android feito em **Flutter**, no repositório [`domus-app`](https://github.com/FernandoWahl/domus-app). Ele não reescreve as telas: carrega o próprio app web dentro de um **WebView** e põe em volta uma moldura nativa, com cabeçalho, barra de navegação, login e alguns recursos que só funcionam bem no celular.
+O Domus tem um app Android feito em **Flutter**, no repositório [`domus-app`](https://github.com/usedomus/domus-app). Ele não reescreve as telas: carrega o próprio app web dentro de um **WebView** e põe em volta uma moldura nativa, com cabeçalho, barra de navegação, login e alguns recursos que só funcionam bem no celular.
 
 ## O que é nativo e o que é web
 

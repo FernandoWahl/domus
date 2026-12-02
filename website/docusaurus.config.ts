@@ -3,7 +3,7 @@ import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 
 // Publicado no GitHub Pages pelo workflow .github/workflows/docs.yml.
-// Com domínio próprio (ex.: docs.fwahl.me): url = 'https://docs.fwahl.me', baseUrl = '/'.
+// Domínio próprio docs.usedomus.app (website/static/CNAME + CNAME docs -> usedomus.github.io no DNS).
 const config: Config = {
   title: 'Domus',
   tagline: 'O seu lar, organizado.',
@@ -13,9 +13,9 @@ const config: Config = {
     v4: true,
   },
 
-  url: 'https://fernandowahl.github.io',
-  baseUrl: '/domus/',
-  organizationName: 'FernandoWahl',
+  url: 'https://docs.usedomus.app',
+  baseUrl: '/',
+  organizationName: 'usedomus',
   projectName: 'domus',
   trailingSlash: false,
 
@@ -42,7 +42,7 @@ const config: Config = {
         docs: {
           routeBasePath: '/',
           sidebarPath: './sidebars.ts',
-          editUrl: 'https://github.com/FernandoWahl/domus/tree/main/website/',
+          editUrl: 'https://github.com/usedomus/domus/tree/main/website/',
         },
         // Changelog: um post por entrega, em blog/AAAA-MM-DD-<slug>.md
         blog: {
@@ -74,7 +74,7 @@ const config: Config = {
       items: [
         {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Documentação'},
         {to: '/changelog', label: 'Novidades', position: 'left'},
-        {href: 'https://github.com/FernandoWahl/domus', label: 'GitHub', position: 'right'},
+        {href: 'https://github.com/usedomus/domus', label: 'GitHub', position: 'right'},
       ],
     },
     footer: {

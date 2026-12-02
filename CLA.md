@@ -3,7 +3,7 @@
 Versão 1.0, de 1º de dezembro de 2026.
 
 Este termo vale para toda contribuição enviada ao repositório
-[FernandoWahl/domus](https://github.com/FernandoWahl/domus). Ele existe porque o
+[usedomus/domus](https://github.com/usedomus/domus). Ele existe porque o
 Domus é distribuído sob a [PolyForm Noncommercial 1.0.0](LICENSE.md), que
 proíbe o uso comercial por terceiros, e o mantenedor precisa poder usar todo o
 código do projeto, inclusive o que você enviar, sem essa restrição.

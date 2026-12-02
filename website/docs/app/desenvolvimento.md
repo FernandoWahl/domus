@@ -13,7 +13,7 @@ sidebar_label: Desenvolvimento e publicação
 ## Rodar
 
 ```bash
-git clone https://github.com/FernandoWahl/domus-app.git
+git clone https://github.com/usedomus/domus-app.git
 cd domus-app
 cp .env.example .env   # preencha as variáveis abaixo
 flutter pub get
