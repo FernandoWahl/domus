@@ -22,4 +22,4 @@ Para os códigos chegarem ao Domus, o dono da assinatura encaminha os e-mails do
 
 ## Por baixo
 
-Os e-mails chegam pelo **Email Routing** da Cloudflare ao Worker `domus-streaming-email` (pasta `cloudflare-email/`), que extrai o código e o envia à edge function `streaming-code-intake`. A tela lê os códigos recebidos nos últimos 30 minutos. Instalação e funcionamento em [Cloudflare › domus-streaming-email](../../cloudflare.md#domus-streaming-email-códigos-de-streaming).
+Os e-mails chegam pelo **Email Routing** da Cloudflare ao Worker `domus-streaming-email` (repositório [`usedomus/domus-email`](https://github.com/usedomus/domus-email)), que extrai o código e o envia à edge function `streaming-code-intake`. A tela lê os códigos recebidos nos últimos 30 minutos. Instalação e funcionamento em [Cloudflare › domus-streaming-email](../../cloudflare.md#domus-streaming-email-códigos-de-streaming).

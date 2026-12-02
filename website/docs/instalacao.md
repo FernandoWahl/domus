@@ -297,34 +297,21 @@ Daí em diante, todo push na `main` publica o app.
 
 ### 10.3 Proxy do Supabase (Worker `domus-proxy`, opcional)
 
-Dá ao Supabase um domínio próprio (`api-domus.fwahl.me`). Publicação manual:
-
-```bash
-cd cloudflare-proxy
-npm install && npm test
-npm run dry-run   # tem que listar "Vars: SUPABASE_HOST"
-npm run deploy
-```
-
-Ajuste `SUPABASE_HOST` e o `pattern` da rota em `cloudflare-proxy/wrangler.toml` para o seu projeto e domínio. Para o app passar a usar o proxy, siga [Cloudflare › Passar o app para o proxy](./cloudflare.md#passar-o-app-para-o-proxy).
+Dá ao Supabase um domínio próprio (ex.: `api.seudominio.com`). Não faz parte deste repositório: o app funciona falando direto com `https://<ref>.supabase.co`. O que o proxy faz e como passar o app para ele está em [Cloudflare › domus-proxy](./cloudflare.md#domus-proxy-o-supabase-com-domínio-próprio).
 
 ### 10.4 E-mail de streaming (Worker `domus-streaming-email`, opcional)
 
-Necessário só para a função de códigos de streaming.
+Necessário só para a função de códigos de streaming. O código fica no repositório [`usedomus/domus-email`](https://github.com/usedomus/domus-email).
 
 ```bash
 supabase secrets set STREAMING_INTAKE_SECRET=<valor>
-cd cloudflare-email
+git clone https://github.com/usedomus/domus-email.git && cd domus-email
 npm install && npm run test:parsers
 npx wrangler secret put STREAMING_INTAKE_SECRET --config wrangler.toml --name domus-streaming-email
 npm run deploy
 ```
 
 Depois, no painel da Cloudflare: Email Routing › Routing rules › **Catch-all** › Send to a Worker › `domus-streaming-email`. Passo a passo e adaptação para outro domínio em [Cloudflare › domus-streaming-email](./cloudflare.md#domus-streaming-email-códigos-de-streaming).
-
-:::danger
-Em `cloudflare-proxy/` e `cloudflare-email/`, publique sempre com `npm run deploy`. Um `wrangler deploy` sem `--config wrangler.toml` usa o `wrangler.jsonc` da raiz e sobrescreve o app em produção.
-:::
 
 ### 10.5 Fechar o cadastro de novos usuários
 
