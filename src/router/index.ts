@@ -15,6 +15,32 @@ const page = (
   meta: RouteMeta = {},
 ): RouteRecordRaw => ({ path, name, component, meta: { ...meta, requiresAuth: true } })
 
+// Rota pública (sem login): login, cadastro, convite, páginas legais etc.
+const publicPage = (
+  path: string,
+  name: string,
+  component: RouteRecordSingleView['component'],
+  title: string,
+): RouteRecordRaw => ({ path, name, component, meta: { title } })
+
+// Lista + detalhe (/:id) + edição (/:id/edit) da mesma tela: o modal abre
+// pela rota. Editar exige permissão de finanças.
+const listWithDetail = (
+  base: string,
+  name: string,
+  component: RouteRecordSingleView['component'],
+  title: string,
+  editTitle: string,
+  param = 'id',
+): RouteRecordRaw[] => [
+  page(base, name, component, { title }),
+  page(`${base}/:${param}`, `${name}Detail`, component, { title }),
+  page(`${base}/:${param}/edit`, `${name}Edit`, component, { requires: 'finance', title: editTitle }),
+]
+
+const transactionsView = () => import('../views/Financial/Transactions.vue')
+const statementView = () => import('../views/Financial/Statement.vue')
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -30,18 +56,10 @@ const router = createRouter({
     page('/calendar', 'Calendar', () => import('../views/Overview/Calendar.vue'), { title: 'Calendário' }),
     page('/graphs', 'Graphs', () => import('../views/Overview/Graphs.vue'), { title: 'Gráficos' }),
     // Domus Routes - FINANCEIRO
-    page('/transactions/income', 'TransactionsIncome', () => import('../views/Financial/Transactions.vue'), { title: 'Receitas' }),
-    page('/transactions/income/:id', 'TransactionsIncomeDetail', () => import('../views/Financial/Transactions.vue'), { title: 'Receitas' }),
-    page('/transactions/income/:id/edit', 'TransactionsIncomeEdit', () => import('../views/Financial/Transactions.vue'), { requires: 'finance', title: 'Editar Receita' }),
-    page('/transactions/expense', 'TransactionsExpense', () => import('../views/Financial/Transactions.vue'), { title: 'Despesas' }),
-    page('/transactions/expense/:id', 'TransactionsExpenseDetail', () => import('../views/Financial/Transactions.vue'), { title: 'Despesas' }),
-    page('/transactions/expense/:id/edit', 'TransactionsExpenseEdit', () => import('../views/Financial/Transactions.vue'), { requires: 'finance', title: 'Editar Despesa' }),
-    page('/transactions/transfer', 'TransactionsTransfer', () => import('../views/Financial/Transactions.vue'), { title: 'Transferências' }),
-    page('/transactions/transfer/:id', 'TransactionsTransferDetail', () => import('../views/Financial/Transactions.vue'), { title: 'Transferências' }),
-    page('/transactions/transfer/:id/edit', 'TransactionsTransferEdit', () => import('../views/Financial/Transactions.vue'), { requires: 'finance', title: 'Editar Transferência' }),
-    page('/transactions/statement', 'TransactionsStatement', () => import('../views/Financial/Statement.vue'), { title: 'Extrato' }),
-    page('/transactions/statement/:txId', 'TransactionsStatementDetail', () => import('../views/Financial/Statement.vue'), { title: 'Extrato' }),
-    page('/transactions/statement/:txId/edit', 'TransactionsStatementEdit', () => import('../views/Financial/Statement.vue'), { requires: 'finance', title: 'Editar Transação' }),
+    ...listWithDetail('/transactions/income', 'TransactionsIncome', transactionsView, 'Receitas', 'Editar Receita'),
+    ...listWithDetail('/transactions/expense', 'TransactionsExpense', transactionsView, 'Despesas', 'Editar Despesa'),
+    ...listWithDetail('/transactions/transfer', 'TransactionsTransfer', transactionsView, 'Transferências', 'Editar Transferência'),
+    ...listWithDetail('/transactions/statement', 'TransactionsStatement', statementView, 'Extrato', 'Editar Transação', 'txId'),
     page('/transactions/bank-feed', 'BankFeed', () => import('../views/Financial/BankFeed.vue'), { title: 'A conferir' }),
     page('/transactions/receivables', 'Receivables', () => import('../views/Financial/ReceivablesOverview.vue'), { title: 'A receber' }),
     page('/transactions/payables', 'Payables', () => import('../views/Financial/PayablesOverview.vue'), { title: 'A pagar' }),
@@ -128,71 +146,21 @@ const router = createRouter({
     page('/settings/notifications', 'SettingsNotifications', () => import('../views/Management/Settings/NotificationsConfig.vue'), { title: 'Notificações', parent: 'Configurações' }),
     page('/settings/streaming-share', 'SettingsStreamingShare', () => import('../views/Management/Settings/StreamingShare.vue'), { title: 'Compartilhar streaming', parent: 'Configurações' }),
     page('/notifications', 'Notifications', () => import('../views/Management/Notifications.vue'), { title: 'Notificações' }),
-    {
-      path: '/signin',
-      name: 'Signin',
-      component: () => import('../views/Auth/Signin.vue'),
-      meta: { title: 'Signin' }
-    },
-    {
-      // Consentimento do OAuth 2.1 do Supabase Auth (conector MCP do claude.ai).
-      // Exige login; sem sessão vai pro /signin e volta (utils/authRedirect.ts).
-      path: '/oauth/consent',
-      name: 'OAuthConsent',
-      component: () => import('../views/Auth/OAuthConsent.vue'),
-      meta: { title: 'Autorizar app' }
-    },
-    {
-      path: '/invite',
-      name: 'Invite',
-      component: () => import('../views/Auth/Invite.vue'),
-      meta: { title: 'Aceitar Convite' }
-    },
-    {
-      path: '/signup',
-      name: 'Signup',
-      component: () => import('../views/Auth/Signup.vue'),
-      meta: { title: 'Signup' }
-    },
-    {
-      path: '/reset-password',
-      name: 'ResetPassword',
-      component: () => import('../views/Auth/ResetPassword.vue'),
-      meta: { title: 'Reset Password' }
-    },
-    {
-      path: '/update-password',
-      name: 'UpdatePassword',
-      component: () => import('../views/Auth/UpdatePassword.vue'),
-      meta: { title: 'Update Password' }
-    },
-    {
-      path: '/terms',
-      name: 'Terms',
-      component: () => import('../views/Legal/Terms.vue'),
-      meta: { title: 'Termos de Uso' }
-    },
-    {
-      path: '/privacy',
-      name: 'Privacy',
-      component: () => import('../views/Legal/Privacy.vue'),
-      meta: { title: 'Política de Privacidade' }
-    },
-    {
-      // Pública de propósito — amigo sem conta no Domus vê só o código atual
-      // de streaming (token na URL é a autenticação). Sem AdminLayout, sem
-      // sidebar, sem link pra mais nada do app (ver router.beforeEach).
-      path: '/streaming/:token',
-      name: 'StreamingCodesPublic',
-      component: () => import('../views/Public/StreamingCodes.vue'),
-      meta: { title: 'Códigos de streaming' }
-    },
-    {
-      path: '/error-404',
-      name: 'Error404',
-      component: () => import('../views/Errors/FourZeroFour.vue'),
-      meta: { title: 'Error 404' }
-    },
+    publicPage('/signin', 'Signin', () => import('../views/Auth/Signin.vue'), 'Signin'),
+    // Consentimento do OAuth 2.1 do Supabase Auth (conector MCP do claude.ai).
+    // Exige login; sem sessão vai pro /signin e volta (utils/authRedirect.ts).
+    publicPage('/oauth/consent', 'OAuthConsent', () => import('../views/Auth/OAuthConsent.vue'), 'Autorizar app'),
+    publicPage('/invite', 'Invite', () => import('../views/Auth/Invite.vue'), 'Aceitar Convite'),
+    publicPage('/signup', 'Signup', () => import('../views/Auth/Signup.vue'), 'Signup'),
+    publicPage('/reset-password', 'ResetPassword', () => import('../views/Auth/ResetPassword.vue'), 'Reset Password'),
+    publicPage('/update-password', 'UpdatePassword', () => import('../views/Auth/UpdatePassword.vue'), 'Update Password'),
+    publicPage('/terms', 'Terms', () => import('../views/Legal/Terms.vue'), 'Termos de Uso'),
+    publicPage('/privacy', 'Privacy', () => import('../views/Legal/Privacy.vue'), 'Política de Privacidade'),
+    // Pública de propósito — amigo sem conta no Domus vê só o código atual
+    // de streaming (token na URL é a autenticação). Sem AdminLayout, sem
+    // sidebar, sem link pra mais nada do app (ver router.beforeEach).
+    publicPage('/streaming/:token', 'StreamingCodesPublic', () => import('../views/Public/StreamingCodes.vue'), 'Códigos de streaming'),
+    publicPage('/error-404', 'Error404', () => import('../views/Errors/FourZeroFour.vue'), 'Error 404'),
     {
       path: '/:pathMatch(.*)*',
       redirect: '/error-404'
