@@ -50,21 +50,30 @@ export async function resolveWorkspaceMember(req: Request, supabase: SupabaseCli
   return { supabase, user, workspaceId, body }
 }
 
-export function serveWorkspaceMember(name: string, handler: Handler) {
-  serve(async (req) => {
+// Handler HTTP sem o serve(), para testar sem abrir porta. O client é criado
+// por requisição (service role); o teste injeta um falso.
+export function workspaceMemberHandler(
+  name: string,
+  handler: Handler,
+  makeClient: () => SupabaseClient = () => createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+  ),
+) {
+  return async (req: Request): Promise<Response> => {
     if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
     try {
-      const supabase = createClient(
-        Deno.env.get('SUPABASE_URL') ?? '',
-        Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-      )
-      const ctx = await resolveWorkspaceMember(req, supabase)
+      const ctx = await resolveWorkspaceMember(req, makeClient())
       if (ctx instanceof Response) return ctx
       return await handler(ctx)
     } catch (err) {
       console.error(`Erro em ${name}:`, err)
       return jsonResponse({ error: err instanceof Error ? err.message : 'Erro interno' }, 500)
     }
-  })
+  }
+}
+
+export function serveWorkspaceMember(name: string, handler: Handler) {
+  serve(workspaceMemberHandler(name, handler))
 }

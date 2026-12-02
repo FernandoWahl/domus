@@ -41,9 +41,11 @@ jobs:
         run: |
           deno test --allow-read --allow-env --allow-net --coverage=coverage/functions \
             --ignore=supabase/functions/_shared/fcm.test.ts supabase/functions/_shared
-          # tests/unit roda sem checagem de tipos: invoicePeriodRule puxa o client do
-          # Supabase, que usa import.meta.env do Vite (ver o teste invoiceClosingFixed).
-          deno test --no-check --allow-read --allow-env --allow-net --coverage=coverage/unit tests/unit
+          # tests/unit roda sem checagem de tipos (código do app usa import.meta.env do
+          # Vite) e com import map: troca Supabase, router, store e toasts por versões
+          # falsas (tests/unit/fakes) para testar os composables.
+          deno test --no-check --allow-read --allow-env --allow-net \
+            --import-map=tests/unit/import_map.json --coverage=coverage/unit tests/unit
           deno coverage coverage/functions coverage/unit --lcov --output=coverage/lcov.info
 
       # Logo antes do scan: o token do Sonar expira em 30 minutos.
