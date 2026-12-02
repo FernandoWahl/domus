@@ -674,7 +674,7 @@ const onPhotoFileSelected = (event: Event) => {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  if (props.itemToEdit) uploadPhoto(file);
+  if (props.itemToEdit) void uploadPhoto(file);
   else setPendingPhotoFile(file);
 };
 
@@ -682,7 +682,7 @@ const onPhotoDrop = (event: DragEvent) => {
   isDraggingPhoto.value = false;
   const file = event.dataTransfer?.files?.[0];
   if (!file) return;
-  if (props.itemToEdit) uploadPhoto(file);
+  if (props.itemToEdit) void uploadPhoto(file);
   else setPendingPhotoFile(file);
 };
 

@@ -703,7 +703,7 @@ watch(() => route.path, (newPath) => {
     modal.value = { show: true, loading: false, isEdit: false, budget: null, form: defaultForm(type) };
   } else if (newPath.startsWith('/budgets/edit/')) {
     const id = newPath.split('/').pop();
-    if (id) populateEditForm(id);
+    if (id) void populateEditForm(id);
   } else if (newPath === '/budgets') {
     modal.value.show = false;
   } else {
@@ -711,7 +711,7 @@ watch(() => route.path, (newPath) => {
     const id = budgetDetailIdFromPath(newPath);
     if (id) {
       const b = activeBudgets.value.find((x: any) => x.budget_id === id) || rawBudgets.value.find((x: any) => x.id === id);
-      if (b) goToTransactions(b);
+      if (b) void goToTransactions(b);
     }
   }
 }, { immediate: true });
@@ -719,13 +719,13 @@ watch(() => route.path, (newPath) => {
 watch(rawBudgets, () => {
   if (route.path.startsWith('/budgets/edit/')) {
     const id = route.path.split('/').pop();
-    if (id) populateEditForm(id);
+    if (id) void populateEditForm(id);
     return;
   }
   const id = budgetDetailIdFromPath(route.path);
   if (id && !transactionsModal.value.show) {
     const b = activeBudgets.value.find((x: any) => x.budget_id === id) || rawBudgets.value.find((x: any) => x.id === id);
-    if (b) goToTransactions(b);
+    if (b) void goToTransactions(b);
   }
 });
 
@@ -793,7 +793,7 @@ const deleteFromDetail = () => {
   const b = transactionsModal.value.budget;
   if (!b) return;
   void router.push('/budgets');
-  confirmDelete(b);
+  void confirmDelete(b);
 };
 
 const closeDeleteModal = () => {
@@ -832,14 +832,14 @@ const budgetMonthlyChartOptions = computed(() => monthlyBarOptions(budgetIsIncom
 const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => error('Erro', message));
 
 watch(selectedMonth, () => {
-  fetchAll();
+  void fetchAll();
 });
 
 watch(currentWorkspace, (w) => {
-  if (w) fetchAll();
+  if (w) void fetchAll();
 });
 
 onMounted(() => {
-  if (currentWorkspace.value) fetchAll();
+  if (currentWorkspace.value) void fetchAll();
 });
 </script>

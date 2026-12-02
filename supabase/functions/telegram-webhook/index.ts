@@ -134,14 +134,15 @@ const startTyping = (chatId: number | string): (() => void) => {
 // recoloca o <a> já pronto. Escapa ANTES de aplicar negrito/lista (o
 // conteúdo do usuário pode ter "&"/"<"), então as tags que a gente insere
 // depois não são tocadas.
-const MD_LINK_REGEX = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g
+const MD_LINK_REGEX = /\[([^\][]+)\]\((https?:\/\/[^\s)]+)\)/g
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
 const formatCatoReplyForTelegram = (text: string): string => {
   const links: string[] = []
   const withPlaceholders = text.replace(MD_LINK_REGEX, (_match, label, url) => {
     links.push(`<a href="${escapeAttr(url)}">${escapeHtml(label)}</a>`)
-    return `\u0000${links.length - 1}\u0000`
+    // Marcador de link: caractere de uso privado (U+E000), que não aparece em texto comum.
+    return `\uE000${links.length - 1}\uE000`
   })
 
   return escapeHtml(withPlaceholders)
@@ -149,7 +150,7 @@ const formatCatoReplyForTelegram = (text: string): string => {
     .replace(/\n{3,}/g, '\n\n')
     .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
     .replace(/(^|\n)[-*]\s+/g, '$1• ')
-    .replace(/\u0000(\d+)\u0000/g, (_match, i) => links[Number(i)])
+    .replace(/\uE000(\d+)\uE000/g, (_match, i) => links[Number(i)])
 }
 
 const WELCOME_TEXT = '👋 <b>Oi! Ainda não encontrei seu vínculo.</b>\n\nAbra o Domus → Configurações → Telegram → Gerar código, e me manda <code>/start &lt;código&gt;</code> aqui (ou clica no link que a tela gera).'

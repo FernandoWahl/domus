@@ -545,10 +545,10 @@ const onChanged = () => {
   payment.value.show = false;
   parcelar.value.show = false;
   closing.value.show = false;
-  load();
+  void load();
 };
 const onExpenseSaved = () => {
   showExpenseModal.value = false;
-  load();
+  void load();
 };
 </script>

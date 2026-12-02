@@ -559,6 +559,6 @@ const deleteWorkspace = async () => {
 };
 
 onMounted(() => {
-  fetchWorkspaces();
+  void fetchWorkspaces();
 });
 </script>

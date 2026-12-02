@@ -846,7 +846,7 @@ const isInsufficientBalanceError = (message: string) => message.startsWith('Sald
 
 const handleCreditCardSelect = (cardId: string | null) => {
     form.value.credit_card_id = cardId;
-    loadInvoiceOptions(cardId);
+    void loadInvoiceOptions(cardId);
 };
 
 // Criação sem cartão pré-definido: já vem com o cartão principal (is_main).
@@ -906,7 +906,7 @@ const categoryDisplayName = (id: string) => {
 const maybeOfferRule = (previousCategoryId: string | null) => {
     const categoryId = form.value.category_id;
     if (!currentWorkspace.value || !categoryId || categoryId === previousCategoryId) return;
-    offerRuleFromCorrection({
+    void offerRuleFromCorrection({
         workspaceId: currentWorkspace.value.id,
         description: form.value.description,
         amount: Number(form.value.amount) || 0,
@@ -1345,12 +1345,12 @@ const handleSubmit = async () => {
 const confirmClosedInvoiceAndSubmit = () => {
     confirmedClosedInvoice.value = true;
     pendingConfirmClosedInvoice.value = false;
-    handleSubmit();
+    void handleSubmit();
 };
 
 onMounted(() => {
-    fetchDependencies();
-    fetchBenefitBalances();
+    void fetchDependencies();
+    void fetchBenefitBalances();
 });
 
 watch(() => [form.value.amount, form.value.fees, form.value.type, form.value.credit_card_id], () => {
@@ -1389,7 +1389,7 @@ const resetCreateForm = (opts: { type?: typeof props.initialType; cardId?: strin
     selectedReceiptFile.value = null;
     removeExistingReceipt.value = false;
 
-    loadInvoiceOptions(form.value.credit_card_id);
+    void loadInvoiceOptions(form.value.credit_card_id);
     applyDefaultCard();
 
     // Prefill vindo do "Reajustar Fatura" (Cartões): tenta achar uma
@@ -1437,7 +1437,7 @@ watch(() => props.isOpen, (newVal) => {
         resetRuleMatch();
         ruleCategoryApplied = null;
         balanceError.value = '';
-        fetchBenefitBalances();
+        void fetchBenefitBalances();
         recurrence.value = defaultRecurrence();
         editScope.value = null;
         editScopeOpen.value = false;
@@ -1471,9 +1471,9 @@ watch(() => props.isOpen, (newVal) => {
 
             // Vindo da conta não tem cartão: começa no cartão principal.
             if (props.convert) applyDefaultCard();
-            else loadInvoiceOptions(form.value.credit_card_id, tx.invoice_id);
+            else void loadInvoiceOptions(form.value.credit_card_id, tx.invoice_id);
 
-            (async () => {
+            void (async () => {
                 const { data } = await supabase
                     .from('transaction_tags')
                     .select('tag_id')

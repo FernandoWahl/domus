@@ -693,7 +693,7 @@ const deleteInstitution = async () => {
 };
 
 onMounted(() => {
-  fetchInstitutions();
+  void fetchInstitutions();
 });
 </script>
 

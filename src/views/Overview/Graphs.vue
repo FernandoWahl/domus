@@ -1422,30 +1422,30 @@ const receivedByMonthOptions = computed(() => monthColumnsOptions([SERIES_COLORS
 const loadSection = (section: Section) => {
   if (!currentWorkspace.value) return;
   if (section === "overview") {
-    fetchOverviewCharts();
-    fetchSixMonthTx();
+    void fetchOverviewCharts();
+    void fetchSixMonthTx();
   } else if (section === "income") {
-    fetchSixMonthTx();
+    void fetchSixMonthTx();
   } else if (section === "commitments") {
-    fetchCommitments();
+    void fetchCommitments();
   } else if (section === "goals") {
-    fetchGoals();
+    void fetchGoals();
   } else if (section === "cards") {
-    fetchSixMonthTx();
-    fetchCardsLimitUsage();
+    void fetchSixMonthTx();
+    void fetchCardsLimitUsage();
   } else if (section === "accounts") {
-    fetchAccountsCharts();
+    void fetchAccountsCharts();
   } else if (section === "subscriptions") {
-    fetchSixMonthTx();
-    fetchSubsRanking();
+    void fetchSixMonthTx();
+    void fetchSubsRanking();
   } else if (section === "budgets") {
-    fetchBudgetsCharts();
+    void fetchBudgetsCharts();
   } else if (section === "tags" || section === "categories") {
-    fetchSixMonthTx();
+    void fetchSixMonthTx();
   } else if (section === "debts") {
-    fetchDebts();
+    void fetchDebts();
   } else if (section === "receivables") {
-    fetchReceivables();
+    void fetchReceivables();
   }
 };
 

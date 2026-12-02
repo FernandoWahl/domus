@@ -159,7 +159,7 @@ watch(() => props.show, (isShown) => {
     accountId.value = props.card?.default_payment_account_id || '';
     keepAccount.value = false;
     rollRemainder.value = false;
-    fetchAccounts();
+    void fetchAccounts();
   }
 });
 

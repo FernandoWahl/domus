@@ -84,7 +84,8 @@ export const isValidCnpj = (raw: string): boolean => {
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// Domínio em partes separadas por ponto, sem partes vazias ("a@b.com.br").
+const EMAIL = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
 
 /** Tipo provável do que a pessoa colou (pra pré-selecionar). */
 export const guessPixKeyType = (raw: string): PixKeyType | null => {

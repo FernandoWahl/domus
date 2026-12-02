@@ -126,7 +126,7 @@ app.component('VIcon', OhVueIcon)
 
 // Initialize auth
 const { initialize } = useAuth()
-initialize()
+void initialize()
 
 // Chunk da versão antiga sumiu depois de um deploy (src/lib/pwa.ts).
 window.addEventListener('vite:preloadError', (event) => {

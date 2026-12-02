@@ -193,12 +193,12 @@ const startPolling = () => {
 };
 
 const forceRefresh = () => {
-  load();
+  void load();
   startPolling();
 };
 
 onMounted(() => {
-  load();
+  void load();
   startPolling();
   tickTimer = setInterval(() => {
     countdown.value = countdown.value > 0 ? countdown.value - 1 : 0;

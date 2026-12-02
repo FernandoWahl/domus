@@ -113,5 +113,5 @@ const load = async () => {
   }
 };
 
-watch([() => props.card, year], () => { if (props.card) load(); });
+watch([() => props.card, year], () => { if (props.card) void load(); });
 </script>

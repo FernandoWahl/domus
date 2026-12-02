@@ -567,7 +567,7 @@ watch(() => route.path, (newPath) => {
     const tagId = detailIdFromPath(newPath);
     if (tagId) {
       const tag = tags.value.find(t => t.id === tagId);
-      if (tag) goToTransactions(tag);
+      if (tag) void goToTransactions(tag);
     } else {
       transactionsModal.value.show = false;
     }
@@ -604,7 +604,7 @@ watch(tags, async () => {
   const tagId = detailIdFromPath(route.path);
   if (tagId && !transactionsModal.value.show) {
     const tag = tags.value.find(t => t.id === tagId);
-    if (tag) goToTransactions(tag);
+    if (tag) void goToTransactions(tag);
   }
 });
 
@@ -720,7 +720,7 @@ const deleteTag = async () => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchTags();
+    void fetchTags();
   }
 });
 </script>

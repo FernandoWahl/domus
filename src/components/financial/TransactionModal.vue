@@ -719,7 +719,7 @@ const maybeOfferRule = (previousCategoryId: string | null) => {
     const categoryId = form.value.category_id;
     if (!currentWorkspace.value || !categoryId || categoryId === previousCategoryId) return;
     if (form.value.type !== 'income' && form.value.type !== 'expense') return;
-    offerRuleFromCorrection({
+    void offerRuleFromCorrection({
         workspaceId: currentWorkspace.value.id,
         description: form.value.description,
         amount: Number(form.value.amount) || 0,
@@ -1243,7 +1243,7 @@ const handleSubmit = async () => {
 
 // Life Cycle & Watches
 onMounted(() => {
-    fetchDependencies();
+    void fetchDependencies();
 });
 
 // Formulário de criação limpo. Na abertura usa o que a tela passou (tipo,
@@ -1387,7 +1387,7 @@ watch(() => props.isOpen, (newVal) => {
             // Origem" mostrava a conta errada quando o usuário clicava editar
             // no lado de ENTRADA da transferência.
             if (tx.type === 'transfer') {
-                (async () => {
+                void (async () => {
                     const { data: transferRow } = await supabase
                         .from('transfers')
                         .select('id, origin_transaction_id, destination_transaction_id')
@@ -1416,7 +1416,7 @@ watch(() => props.isOpen, (newVal) => {
             }
 
             // Fetch Tags
-            (async () => {
+            void (async () => {
                 const { data } = await supabase
                     .from('transaction_tags')
                     .select('tag_id')

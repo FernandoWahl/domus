@@ -159,7 +159,7 @@ watch(() => props.show, (isShown) => {
     quantidade.value = 2;
     date.value = new Date().toISOString().split('T')[0];
     accountId.value = props.card?.default_payment_account_id || '';
-    fetchAccounts();
+    void fetchAccounts();
     suggestParcela();
   }
 });

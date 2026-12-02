@@ -232,9 +232,9 @@ let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 watch(rows, () => {
   if (!initialized) return;
   if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => { save(); }, 600);
+  saveTimeout = setTimeout(() => { void save(); }, 600);
 }, { deep: true });
 
 watch(currentWorkspace, () => fetchSettings(), { immediate: true });
-checkPushSubscription();
+void checkPushSubscription();
 </script>

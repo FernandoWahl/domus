@@ -133,7 +133,7 @@ const loadCandidates = async () => {
 };
 
 watch([source, date], () => {
-  if (source.value === 'linked') loadCandidates();
+  if (source.value === 'linked') void loadCandidates();
 });
 
 const save = async () => {

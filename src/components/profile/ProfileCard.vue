@@ -291,7 +291,7 @@ const changePassword = async () => {
 
 // Carregar dados do perfil ao montar o componente
 onMounted(() => {
-  fetchProfile()
+  void fetchProfile()
 })
 
 // Atualizar formulário quando profile mudar

@@ -684,7 +684,7 @@ const openConvert = (tx: any) => {
 
 const handleConverted = () => {
   convertingTransaction.value = null;
-  fetchTransactions();
+  void fetchTransactions();
 };
 
 const openDetailsModal = (tx: any) => {
@@ -806,7 +806,7 @@ const fetchTransactions = async () => {
 
     if (error) throw error;
     transactions.value = data || [];
-    fetchPreviousMonthTotal();
+    void fetchPreviousMonthTotal();
 
   } catch (err) {
     console.error('Erro ao buscar transações:', err);
@@ -837,12 +837,12 @@ const handleTransactionSaved = () => {
   editingTransaction.value = null;
   fabTransactionType.value = null;
   closeToList();
-  fetchTransactions();
+  void fetchTransactions();
 };
 
 // Watches
 watch([currentWorkspace, selectedMonth, transactionType, accountCardFilter], () => {
-    fetchTransactions();
+    void fetchTransactions();
 }, { immediate: true, deep: true });
 
 // Sincroniza os modais de detalhe/edição com a URL (/transactions/<tipo>/:id
@@ -861,7 +861,7 @@ const { forgetRouteModal } = useRouteDrivenModals({
 });
 
 watch(currentWorkspace, (w) => {
-    if (w) fetchFilterOptions();
+    if (w) void fetchFilterOptions();
 }, { immediate: true });
 
 // Reset filters when changing views (transaction type) — a menos que a
@@ -901,7 +901,8 @@ watch([() => route.query.category, categoriesInView], ([newCategoryQuery, curren
         const categoryIds = Array.isArray(newCategoryQuery) ? newCategoryQuery : [newCategoryQuery];
         const validIds: string[] = categoryIds.filter((id: any) => typeof id === 'string' && currentCategories.some(c => c.id === id)) as string[];
 
-        if (validIds.length > 0 && JSON.stringify(validIds.sort()) !== JSON.stringify(selectedCategories.value.sort())) {
+        const sortedIds = (ids: string[]) => [...ids].sort((a, b) => a.localeCompare(b));
+        if (validIds.length > 0 && JSON.stringify(sortedIds(validIds)) !== JSON.stringify(sortedIds(selectedCategories.value))) {
             selectedCategories.value = validIds;
         }
 

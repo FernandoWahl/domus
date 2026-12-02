@@ -275,7 +275,7 @@ onMounted(async () => {
   // Volta do Google com erro (ex.: cadastro fechado barrou a conta nova).
   const oauthError = oauthErrorFromUrl(window.location)
   if (oauthError) errorMessage.value = oauthError
-  fetchSignupsOpen().then((open) => { signupsOpen.value = open })
+  void fetchSignupsOpen().then((open) => { signupsOpen.value = open })
   if (route.query.success === 'account-created') {
     successMessage.value = 'Conta criada com sucesso! Verifique seu email para confirmar.'
   } else if (route.query.success === 'password-updated') {

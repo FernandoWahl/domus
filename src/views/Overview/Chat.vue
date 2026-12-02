@@ -682,7 +682,7 @@ const autoResizeTextarea = () => {
 const handleTextareaKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    sendMessage();
+    void sendMessage();
   }
 };
 
@@ -714,7 +714,7 @@ const onPickCommand = async (info: CatoCommand) => {
 
 const sendSuggestion = (text: string) => {
   newMessage.value = text;
-  sendMessage();
+  void sendMessage();
 };
 
 const sendMessage = async () => {

@@ -1,6 +1,7 @@
 // Partes puras da integração com o Google Agenda (testáveis sem rede):
 // assinatura do `state` do OAuth, conversão de evento do Google para
 // calendar_events e escolha de cor da paleta do app.
+import { stripTags, trimEndChars } from './text-utils.ts';
 
 // calendar.readonly: lista de agendas; calendar.events: ler e escrever eventos.
 export const GOOGLE_SCOPES = [
@@ -32,7 +33,7 @@ export interface OAuthState {
 const encoder = new TextEncoder();
 
 const base64url = (bytes: Uint8Array) =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  trimEndChars(btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_'), '=');
 
 const fromBase64url = (text: string) => {
   const padded = text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (text.length % 4)) % 4);
@@ -139,7 +140,7 @@ export interface MappedEvent {
 }
 
 const clip = (text: string | undefined, max: number) => {
-  const value = (text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const value = stripTags(text || '', ' ').replace(/\s+/g, ' ').trim();
   return value ? value.slice(0, max) : null;
 };
 
@@ -179,7 +180,7 @@ export const mapGoogleEvent = (event: GoogleEvent, timeZone = LOCAL_TIME_ZONE): 
 // ─── Cor ────────────────────────────────────────────────────────────────────
 const rgb = (hex: string) => {
   const clean = hex.replace('#', '');
-  return [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16));
+  return [0, 2, 4].map((i) => Number.parseInt(clean.slice(i, i + 2), 16));
 };
 
 /** Cor da paleta do app mais perto da cor da agenda no Google. */

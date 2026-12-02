@@ -372,13 +372,13 @@ const reset = () => {
   choosingScope.value = false;
   scope.value = 'one';
   deleteCost.value = true;
-  if (e?.transaction_id) loadCost(e.transaction_id);
+  if (e?.transaction_id) void loadCost(e.transaction_id);
 };
 
 watch(() => props.show, (open) => {
   if (!open) return;
   reset();
-  loadOptions();
+  void loadOptions();
 }, { immediate: true });
 
 watch(allDay, (value) => {
@@ -454,7 +454,7 @@ const submit = () => {
     choosingScope.value = true;
     return;
   }
-  save();
+  void save();
 };
 
 const save = async () => {

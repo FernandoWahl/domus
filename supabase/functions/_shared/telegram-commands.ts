@@ -1,6 +1,7 @@
 import { buildToolExecutors } from './cato-core.ts'
 import { unitLabel } from './units.ts'
 import { formatMonthSummary, loadMonthSummary, parseMonthArg, todayInBrasilia } from './telegram-month-summary.ts'
+import { stripTags } from './text-utils.ts'
 
 // Comandos fixos do Telegram — respondem na hora, sem passar pelo Cato/IA
 // (nenhuma chamada à OpenRouter, funciona mesmo sem chave configurada).
@@ -51,7 +52,7 @@ export interface CommandContext {
 }
 
 export const parseCommand = (text: string): { command: string; argsText: string } | null => {
-  const match = text.trim().match(/^\/(\w+)(?:@\w+)?(?:\s+([\s\S]*))?$/)
+  const match = text.trim().match(/^\/(\w+)(?:@\w+)?(?:\s([\s\S]*))?$/)
   if (!match) return null
   return { command: match[1].toLowerCase(), argsText: (match[2] || '').trim() }
 }
@@ -116,10 +117,9 @@ export const COMMAND_CATALOG: CommandInfo[] = [
 // itálico e código viram texto puro (o markdown "lite" do app não os trata e
 // os marcadores apareceriam soltos).
 export const telegramHtmlToMarkdown = (html: string): string =>
-  html
+  stripTags(html
     .replace(/<b>([\s\S]*?)<\/b>/g, '**$1**')
-    .replace(/<\/?(?:i|code)>/g, '')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<\/?(?:i|code)>/g, ''))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
@@ -163,7 +163,7 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
   },
 
   extrato: async ({ supabase, workspaceId, argsText }) => {
-    const limit = Math.min(Math.max(parseInt(argsText, 10) || 10, 1), 20)
+    const limit = Math.min(Math.max(Number.parseInt(argsText, 10) || 10, 1), 20)
     const executors = buildToolExecutors(supabase, workspaceId, null)
     const result = await executors.query_transactions({ limit, order_by: 'date_desc' })
     if (result.error) return `⚠️ Erro ao buscar extrato: ${escapeHtml(result.error)}`
@@ -245,7 +245,7 @@ export const COMMAND_HANDLERS: Record<string, (ctx: CommandContext) => Promise<s
   },
 
   vencendo: async ({ supabase, workspaceId, argsText }) => {
-    const days = Math.max(parseInt(argsText, 10) || 7, 1)
+    const days = Math.max(Number.parseInt(argsText, 10) || 7, 1)
     const { data, error } = await supabase.rpc('get_expiring_items', { p_workspace_id: workspaceId, p_days_ahead: days })
     if (error) return `⚠️ Erro ao buscar itens vencendo: ${escapeHtml(error.message)}`
     if (!data?.length) return `⏳ Nenhum item vencendo nos próximos ${days} dia(s). 🎉`

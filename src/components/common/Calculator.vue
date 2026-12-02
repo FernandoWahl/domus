@@ -209,7 +209,7 @@ const formatDisplay = (value: number) => {
 
 // Converter string brasileira para número
 const parseDisplayValue = (value: string) => {
-  return parseFloat(value.replace(/\./g, '').replace(',', '.')) || 0;
+  return Number.parseFloat(value.replace(/\./g, '').replace(',', '.')) || 0;
 };
 
 // Inicializar com valor inicial

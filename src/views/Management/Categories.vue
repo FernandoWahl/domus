@@ -693,7 +693,7 @@ const fetchCategorySpending = async () => {
 
 // Re-fetch spending when month changes
 watch(selectedMonth, () => {
-    fetchCategorySpending();
+    void fetchCategorySpending();
 });
 
 const openCreateModal = () => {
@@ -1054,7 +1054,7 @@ watch(() => route.path, async (newPath) => {
     const categoryId = route.params.id as string | undefined;
     if (categoryId) {
       const category = categories.value.find(c => c.id === categoryId);
-      if (category) goToTransactions(category);
+      if (category) void goToTransactions(category);
     } else {
       transactionsModal.value.show = false;
     }
@@ -1070,7 +1070,7 @@ watch(categories, () => {
     const categoryId = route.params.id as string | undefined;
     if (categoryId && !transactionsModal.value.show) {
       const category = categories.value.find(c => c.id === categoryId);
-      if (category) goToTransactions(category);
+      if (category) void goToTransactions(category);
     }
     return;
   }
@@ -1101,7 +1101,7 @@ watch(categories, () => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchCategories();
+    void fetchCategories();
   }
 });
 </script>

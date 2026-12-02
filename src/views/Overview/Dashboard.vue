@@ -263,7 +263,7 @@ const closeTransactionModal = () => {
 
 const handleTransactionSaved = () => {
   showTransactionModal.value = false;
-  fetchAll();
+  void fetchAll();
 };
 
 const openNewCardTransaction = (type: 'expense' | 'income') => {
@@ -277,7 +277,7 @@ const closeCardTransactionModal = () => {
 
 const handleCardTransactionSaved = () => {
   showCardTransactionModal.value = false;
-  fetchAll();
+  void fetchAll();
 };
 
 // ─── Valores ocultos ────────────────────────────────────────────────────────
@@ -851,14 +851,14 @@ const fetchAll = async () => {
 };
 
 onMounted(() => {
-  if (currentWorkspace.value) fetchAll();
+  if (currentWorkspace.value) void fetchAll();
 });
 
 watch(currentWorkspace, (newWorkspace) => {
-  if (newWorkspace) fetchAll();
+  if (newWorkspace) void fetchAll();
 });
 
 watch(selectedMonth, () => {
-  fetchAll();
+  void fetchAll();
 });
 </script>

@@ -670,7 +670,7 @@ watch(
   ([isShown]) => {
     insight.value = props.transaction?.cato_comment ?? null;
     insightError.value = null;
-    if (isShown) requestInsight();
+    if (isShown) void requestInsight();
   },
   { immediate: true },
 );

@@ -523,7 +523,7 @@ const applyDateMask = (event: Event) => {
   // Validar se a data é futura quando completa (dd/mm/yyyy)
   if (value.length === 10) {
     const [day, month, year] = value.split('/');
-    const inputDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+    const inputDate = new Date(Number.parseInt(year), Number.parseInt(month) - 1, Number.parseInt(day));
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     
@@ -688,7 +688,7 @@ watch(() => route.path, (newPath) => {
   } else if (detailMatch) {
     modal.value.show = false;
     const sub = subscriptions.value.find(s => s.id === detailMatch[1]);
-    if (sub) goToTransactions(sub);
+    if (sub) void goToTransactions(sub);
   } else {
     modal.value.show = false;
   }
@@ -702,7 +702,7 @@ watch(subscriptions, () => {
     if (sub) openEditModal(sub);
   } else if (detailMatch && !transactionsModal.value.show) {
     const sub = subscriptions.value.find(s => s.id === detailMatch[1]);
-    if (sub) goToTransactions(sub);
+    if (sub) void goToTransactions(sub);
   }
 });
 
@@ -897,10 +897,10 @@ const fetchCategories = async () => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchSubscriptions();
-    fetchAccounts();
-    fetchCreditCards();
-    fetchCategories();
+    void fetchSubscriptions();
+    void fetchAccounts();
+    void fetchCreditCards();
+    void fetchCategories();
   }
 });
 

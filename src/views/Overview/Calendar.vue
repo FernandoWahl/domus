@@ -527,7 +527,7 @@ const loadError = computed(() => timeline.error.value || eventsError.value);
 const reloadMoney = () => {
   if (!currentWorkspace.value) return;
   today.value = toDayKey(new Date());
-  timeline.load(currentWorkspace.value.id, range.value.start, range.value.end, today.value);
+  void timeline.load(currentWorkspace.value.id, range.value.start, range.value.end, today.value);
 };
 const reloadEvents = async () => {
   if (!currentWorkspace.value) return;
@@ -543,16 +543,16 @@ const loadCalendars = async () => {
   if (!currentWorkspace.value) return;
   try {
     await Promise.all([agenda.loadCalendars(currentWorkspace.value.id), agenda.loadLayerColors(currentWorkspace.value.id)]);
-    syncIfStale();
+    void syncIfStale();
   } catch (err: any) {
     console.error('Erro ao carregar agendas:', err);
     eventsError.value = err?.message || 'Não deu pra carregar as agendas.';
   }
 };
 const reloadAll = () => {
-  loadCalendars();
+  void loadCalendars();
   reloadMoney();
-  reloadEvents();
+  void reloadEvents();
 };
 
 watch([spanKey, () => currentWorkspace.value?.id], reloadMoney, { immediate: true });
@@ -756,7 +756,7 @@ const openEvent = (occurrence: EventOccurrence) => {
 };
 const onEventSaved = () => {
   showEventModal.value = false;
-  reloadEvents();
+  void reloadEvents();
   reloadMoney();
 };
 
@@ -846,7 +846,7 @@ const deleteCalendar = async (id: string) => {
   if (!currentWorkspace.value) return;
   await agenda.deleteCalendar(currentWorkspace.value.id, id);
   hiddenCalendars.value = hiddenCalendars.value.filter((c) => c !== id);
-  reloadEvents();
+  void reloadEvents();
 };
 
 // "+" do menu (Novo evento): evento para hoje.

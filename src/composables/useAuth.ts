@@ -107,7 +107,7 @@ export const useAuth = () => {
     session.value = initialSession
     user.value = initialSession?.user ?? null
     if (user.value) {
-      loadBalanceVisibility(user.value.id)
+      void loadBalanceVisibility(user.value.id)
       void loadTheme(user.value.id)
       syncDevicePush(user.value.id)
     }
@@ -117,7 +117,7 @@ export const useAuth = () => {
       session.value = newSession
       user.value = newSession?.user ?? null
       if (user.value) {
-        loadBalanceVisibility(user.value.id)
+        void loadBalanceVisibility(user.value.id)
         void loadTheme(user.value.id)
         syncDevicePush(user.value.id)
       }

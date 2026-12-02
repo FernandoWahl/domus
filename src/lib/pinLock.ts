@@ -83,7 +83,7 @@ const toHex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString
 
 const fromHex = (hex: string): Uint8Array => {
   const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  for (let i = 0; i < out.length; i++) out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   return out;
 };
 

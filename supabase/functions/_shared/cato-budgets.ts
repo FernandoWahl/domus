@@ -117,7 +117,7 @@ export const BUDGET_TOOL_DEFINITIONS = [
 
 // "Saúde > Consultas" → { parent: 'Saúde', name: 'Consultas' }.
 export function parseCategoryPath(raw: string): { parent: string | null; name: string } {
-  const parts = String(raw || '').split(/\s*[>›/]\s*/).map((p) => p.trim()).filter(Boolean)
+  const parts = String(raw || '').split(/[>›/]/).map((p) => p.trim()).filter(Boolean)
   if (parts.length >= 2) return { parent: parts[parts.length - 2], name: parts[parts.length - 1] }
   return { parent: null, name: parts[0] ?? '' }
 }

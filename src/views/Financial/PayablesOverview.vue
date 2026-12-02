@@ -389,7 +389,7 @@ const loadFormOptions = async () => {
   categories.value = (catRes.data ?? []) as CategoryRow[];
 };
 
-watch(currentWorkspace, () => { load(); loadFormOptions(); }, { immediate: true });
+watch(currentWorkspace, () => { void load(); void loadFormOptions(); }, { immediate: true });
 
 // "Pai › Filho" das categorias de despesa, em ordem alfabética.
 const categoryOptions = computed<Option[]>(() => {

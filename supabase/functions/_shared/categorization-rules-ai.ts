@@ -252,7 +252,7 @@ export function parseSuggestions(content: string | null | undefined, candidates:
     const categoryId = cand.category_id ?? pickCategory(categories, item.category, cand.type)
     if (!terms.length || !categoryId) continue
     // Mesma regra sugerida por dois grupos (ex: "pagamento fatura" em duas variações): uma só.
-    const dedupeKey = `${cand.type}|${categoryId}|${terms.map((t) => t.toLowerCase()).sort().join(',')}`
+    const dedupeKey = `${cand.type}|${categoryId}|${terms.map((t) => t.toLowerCase()).sort((a, b) => a.localeCompare(b)).join(',')}`
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)
     drafts.push({

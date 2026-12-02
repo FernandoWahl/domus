@@ -306,7 +306,7 @@ const startCamera = async () => {
     if (!videoRef.value) throw new Error('Elemento de vídeo não encontrado.');
     codeReader = new BrowserMultiFormatReader(SCAN_HINTS);
     controls = await codeReader.decodeFromVideoDevice(undefined, videoRef.value, (result) => {
-      if (result && state.value === 'scanning') handleCode(result.getText());
+      if (result && state.value === 'scanning') void handleCode(result.getText());
     });
     state.value = 'scanning';
   } catch (err: any) {
@@ -381,7 +381,7 @@ const submitManualCode = () => {
   const code = manualCode.value.trim();
   if (!code) return;
   manualCode.value = '';
-  handleCode(code);
+  void handleCode(code);
 };
 
 const resumeScanning = () => {
@@ -389,7 +389,7 @@ const resumeScanning = () => {
   foundLotes.value = [];
   foundItemPhotoUrl.value = null;
   pendingEan.value = '';
-  startCamera();
+  void startCamera();
 };
 
 const onItemSavedContinue = (summary: { name: string; quantity: number; unit: string }) => {
@@ -430,7 +430,7 @@ watch(() => props.show, (isShown) => {
     lastSavedToast.value = null;
     foundItem.value = null;
     torchAvailable.value = true;
-    startCamera();
+    void startCamera();
   } else {
     stopCamera();
   }

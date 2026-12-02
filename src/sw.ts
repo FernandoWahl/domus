@@ -100,7 +100,7 @@ registerRoute(
 // posta essa mensagem no worker em espera; sem esse listener o SW nunca
 // assume e o usuário fica preso na versão antiga mesmo confirmando o update.
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
+  if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()
 })
 
 // Web Push — evento disparado pelo push service (FCM/Mozilla/etc) quando a

@@ -382,7 +382,7 @@ const loadIndexRates = async () => {
   (data ?? []).forEach((r) => next[r.index as 'tr' | 'ipca']?.push({ ref_date: r.ref_date, value: Number(r.value) }));
   indexRates.value = next;
 };
-watch(() => props.show && isFinancing.value, (need) => { if (need && !indexRates.value.tr.length) loadIndexRates(); }, { immediate: true });
+watch(() => props.show && isFinancing.value, (need) => { if (need && !indexRates.value.tr.length) void loadIndexRates(); }, { immediate: true });
 
 const currentRates = computed(() => (fin.value.indexer === 'none' ? [] : indexRates.value[fin.value.indexer]));
 const indexInfo = computed(() => {

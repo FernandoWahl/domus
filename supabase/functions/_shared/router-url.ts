@@ -4,6 +4,7 @@
 // precisa ser pública — e, como é digitada pelo usuário, não pode apontar para
 // a rede interna da plataforma (SSRF): exige https, bloqueia localhost, IPs
 // privados/loopback/link-local e o endpoint de metadados de nuvem.
+import { trimEndChars } from './text-utils.ts'
 
 export type RouterUrlCheck =
   | { ok: true; baseUrl: string }
@@ -62,7 +63,7 @@ export async function checkRouterUrl(raw: string): Promise<RouterUrlCheck> {
     // resolveDns indisponível/sem registro A — segue; a chamada em si falha se não resolver.
   }
 
-  const path = url.pathname.replace(/\/+$/, '')
+  const path = trimEndChars(url.pathname, '/')
   if (!path.endsWith('/v1')) {
     return { ok: false, code: 'v1', message: 'O endereço precisa terminar em /v1 (ex.: https://ia.seudominio.com/v1).' }
   }

@@ -777,9 +777,9 @@ const deleteGoal = async () => {
 };
 
 watch(currentWorkspace, () => {
-  fetchAccounts();
-  fetchCategories();
-  fetchGoals();
+  void fetchAccounts();
+  void fetchCategories();
+  void fetchGoals();
 }, { immediate: true });
 
 // Modal de Detalhes (Detalhes / Transações ou Depósitos, conforme o modo) —
@@ -919,7 +919,7 @@ watch(() => route.path, (newPath) => {
     const id = goalDetailIdFromPath(newPath);
     if (id) {
       const g = goals.value.find(x => x.id === id);
-      if (g) goToGoalDetail(g);
+      if (g) void goToGoalDetail(g);
     }
   }
 }, { immediate: true });
@@ -934,7 +934,7 @@ watch(goals, () => {
   const id = goalDetailIdFromPath(route.path);
   if (id && !goalDetailModal.value.show) {
     const g = goals.value.find(x => x.id === id);
-    if (g) goToGoalDetail(g);
+    if (g) void goToGoalDetail(g);
   }
 });
 </script>

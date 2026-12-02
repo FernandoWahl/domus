@@ -112,7 +112,7 @@ const dropdownRef = ref(null)
 
 const toggleDropdown = () => {
   dropdownOpen.value = !dropdownOpen.value
-  if (dropdownOpen.value && currentWorkspace.value) fetchNotifications(currentWorkspace.value.id)
+  if (dropdownOpen.value && currentWorkspace.value) void fetchNotifications(currentWorkspace.value.id)
 }
 
 const closeDropdown = () => {
@@ -126,7 +126,7 @@ const handleClickOutside = (event: MouseEvent) => {
 }
 
 const handleItemClick = (notification: AppNotification) => {
-  markAsRead(notification.id)
+  void markAsRead(notification.id)
   const link = notificationLink(notification)
   closeDropdown()
   if (link) router.push(link)
@@ -135,7 +135,7 @@ const handleItemClick = (notification: AppNotification) => {
 watch(currentWorkspace, (ws) => {
   stopPolling()
   if (ws) {
-    fetchNotifications(ws.id)
+    void fetchNotifications(ws.id)
     startPolling(ws.id)
   }
 }, { immediate: true })

@@ -1,9 +1,10 @@
 import PostalMime from "postal-mime";
 import type { Env, Service } from "./types";
 import { identifyService, extractCode, extractForwardedSender, stripForwardedHeaderBlock } from "./parsers";
+import { stripTags } from "./text";
 
 function stripHtml(html: string): string {
-  return html.replace(/<[^>]+>/g, " ");
+  return stripTags(html, " ");
 }
 
 async function handleEmail(message: ForwardableEmailMessage, env: Env): Promise<void> {

@@ -1156,7 +1156,7 @@ const initCards = async () => {
   await resolveCurrentPeriod();
   const p = currentPeriod.value;
   if (p && !samePeriod(selectedMonth.value, p)) selectedMonth.value = new Date(p.year, p.month - 1, 1);
-  else fetchCards();
+  else void fetchCards();
 };
 
 
@@ -1394,10 +1394,10 @@ const fetchCards = async () => {
 
     if (error) throw error;
     cards.value = data || [];
-    fetchLimitUsage();
-    fetchPreviousInvoicesTotal();
-    fetchBenefitBalances();
-    fetchBenefitFlows();
+    void fetchLimitUsage();
+    void fetchPreviousInvoicesTotal();
+    void fetchBenefitBalances();
+    void fetchBenefitFlows();
     await fetchInvoiceBreakdowns(cards.value.map((c: any) => c.invoices?.[0]?.id).filter(Boolean));
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
@@ -2031,7 +2031,7 @@ const handleCardTransactionSaved = () => {
   cardTransactionPresetId.value = undefined;
   cardTransactionPrefilledAmount.value = undefined;
   cardTransactionPrefilledDescription.value = undefined;
-  fetchCards();
+  void fetchCards();
 };
 
 const adjustBenefitBalance = (cardId: string) => {
@@ -2117,8 +2117,8 @@ const handleAdjustBenefitBalanceSave = async ({ option, diff: rawDiff }: Balance
       }
       toastSuccess('Saldo inicial atualizado!');
       closeAdjustBenefitBalanceModal();
-      fetchCards();
-      fetchBenefitBalances();
+      void fetchCards();
+      void fetchBenefitBalances();
     } catch (err: unknown) {
       toastError(err instanceof Error ? err.message : 'Erro ao alterar saldo inicial.');
     } finally {
@@ -2169,8 +2169,8 @@ const handleAdjustBenefitBalanceSave = async ({ option, diff: rawDiff }: Balance
     await supabase.from('invoices').update({ total_amount: (Number(currentInvoice?.total_amount) || 0) + invoiceDelta }).eq('id', invoiceId);
     toastSuccess('Saldo reajustado com sucesso!');
     closeAdjustBenefitBalanceModal();
-    fetchCards();
-    fetchBenefitBalances();
+    void fetchCards();
+    void fetchBenefitBalances();
   } catch (err: unknown) {
     toastError(err instanceof Error ? err.message : 'Erro ao reajustar saldo.');
   } finally {
@@ -2248,7 +2248,7 @@ const handleAdjustInvoiceSave = async ({ option, newBalance, diff }: BalanceAdju
     }
     toastSuccess('Fatura reajustada com sucesso!');
     closeAdjustInvoiceModal();
-    fetchCards();
+    void fetchCards();
   } catch (err: any) {
     toastError(err?.message || 'Erro ao reajustar fatura.');
   } finally {
@@ -2279,7 +2279,7 @@ const handleGoToParcelarFromPayment = () => {
 
 const handleRegisterPaymentSaved = () => {
   closeRegisterPaymentModal();
-  fetchCards();
+  void fetchCards();
 };
 
 const openParcelarFatura = (card: any, invoice: any) => {
@@ -2292,7 +2292,7 @@ const closeParcelarFaturaModal = () => {
 
 const handleParcelarFaturaSaved = () => {
   closeParcelarFaturaModal();
-  fetchCards();
+  void fetchCards();
 };
 
 const installInvoice = (cardId: string) => {
@@ -2417,9 +2417,9 @@ const formatArchivedDate = (isoDate: string | null) => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    initCards();
-    fetchInstitutions();
-    fetchAccounts();
+    void initCards();
+    void fetchInstitutions();
+    void fetchAccounts();
   }
   
   // Inicializar lista de bandeiras
@@ -2468,19 +2468,19 @@ onMounted(() => {
 // Watcher para buscar cartões quando workspace for carregado
 watch(currentWorkspace, (newWorkspace) => {
   if (newWorkspace) {
-    initCards();
-    fetchInstitutions();
-    fetchAccounts();
+    void initCards();
+    void fetchInstitutions();
+    void fetchAccounts();
   }
 });
 
 // Recarrega a fatura exibida quando o usuário troca de mês no carousel
 watch(selectedMonth, () => {
-  fetchCards();
+  void fetchCards();
 });
 
 watch(statusFilter, () => {
-  fetchCards();
+  void fetchCards();
 });
 
 // Watcher para controlar modal via rotas

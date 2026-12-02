@@ -6,6 +6,7 @@
 //
 // Fonte única: o app web usa este mesmo arquivo (src/utils/recipes.ts só
 // reexporta). Por isso nada aqui pode depender de Deno nem do navegador.
+import { trimChars } from './text-utils.ts'
 
 export const RECIPES_APP_URL = 'https://domus.fwahl.me/kitchen/recipes'
 export const recipeUrl = (id: string) => `${RECIPES_APP_URL}/${id}`
@@ -60,11 +61,10 @@ const DIFFICULTY_ALIASES: Record<string, string> = { medio: 'media', facilimo: '
 // "Frutos do Mar" → "frutos_do_mar" (sem acento, minúsculas).
 export function enumKey(value: unknown): string {
   if (typeof value !== 'string') return ''
-  return value
+  return trimChars(value
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .toLowerCase().trim()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
+    .replace(/[^a-z0-9]+/g, '_'), '_')
 }
 
 function normalizeEnum(value: unknown, labels: Record<string, string>, aliases: Record<string, string>): string | null {
@@ -114,7 +114,9 @@ const stripAccents = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 // Unidade gravada quando não há quantidade: "Sal a gosto", "pimenta (q.b.)".
 export const TO_TASTE_UNIT = 'a gosto'
 const TO_TASTE_RE = /^(?:a\s+gosto|q\.?\s*b\.?|quanto\s+baste)$/i
-const TO_TASTE_TAIL_RE = /[\s,;–-]*\(?\b(?:a\s+gosto|q\.?\s*b\.?|quanto\s+baste)\)?\s*$/i
+// O lookbehind faz a busca começar só no início da sequência de separadores
+// (sem ele, cada posição dentro dela era uma tentativa nova: tempo quadrático).
+const TO_TASTE_TAIL_RE = /(?<![\s,;–-])[\s,;–-]*\(?\b(?:a\s+gosto|q\.?\s*b\.?|quanto\s+baste)\)?\s*$/i
 
 // "uma xícara", "meia lata", "duas e meia" → dígitos, só no começo da linha.
 const NUMBER_WORDS: Record<string, string> = {
@@ -474,7 +476,7 @@ function cleanList(v: unknown, max: number, lower: boolean): string[] {
 }
 
 function intInRange(v: unknown, min: number, max: number): number | null {
-  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(v) ? Number(v.replace(',', '.')) : NaN
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+([.,]\d+)?\s*$/.test(v) ? Number(v.replace(',', '.')) : Number.NaN
   if (!Number.isFinite(n)) return null
   const r = Math.round(n)
   return r >= min && r <= max ? r : null
@@ -486,7 +488,7 @@ export function parseMinutes(v: unknown): number | null {
   if (typeof v !== 'string') return null
   const s = stripAccents(v.toLowerCase()).trim()
   if (!s) return null
-  const h = s.match(/(\d+)\s*h(?:oras?|rs?)?\s*(?:e\s*)?(\d+)?\s*(?:min(?:utos?)?)?/)
+  const h = s.match(/(?<!\d)(\d+)\s*h(?:oras?|rs?)?(?:\s*(?:e\s*)?(\d+))?/)
   if (h) return intInRange(Number(h[1]) * 60 + (h[2] ? Number(h[2]) : 0), 1, 2880)
   const m = s.match(/^(\d+)\s*(?:min(?:utos?)?)?$/)
   return m ? intInRange(Number(m[1]), 1, 2880) : null

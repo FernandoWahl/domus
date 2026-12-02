@@ -466,7 +466,7 @@ const loadExamples = async () => {
   }
 };
 
-watch(examplesOpen, (open) => { if (open && exampleOptions.value.length === 0) loadExamples(); });
+watch(examplesOpen, (open) => { if (open && exampleOptions.value.length === 0) void loadExamples(); });
 watch(examplesSearch, () => {
   clearTimeout(examplesTimer);
   examplesTimer = setTimeout(loadExamples, 300);

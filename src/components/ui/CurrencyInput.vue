@@ -92,7 +92,7 @@ const handleInput = (e: Event) => {
   const numbers = input.value.replace(/\D/g, "");
   const negative = props.allowNegative && input.value.includes("-");
   negativePending.value = negative && !numbers;
-  const value = numbers ? parseInt(numbers, 10) / 100 : 0;
+  const value = numbers ? Number.parseInt(numbers, 10) / 100 : 0;
   emit("update:modelValue", negative ? -value : value);
   // Sem dígitos o valor segue 0 e o :value não muda — força o campo a refletir.
   if (input.value !== formatted.value) input.value = formatted.value;

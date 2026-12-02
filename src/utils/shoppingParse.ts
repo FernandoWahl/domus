@@ -36,20 +36,32 @@ const toNumber = (raw: string) => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
+// "(...)" no fim do texto, sem ")" dentro: o primeiro "(" depois do penúltimo ")".
+// O texto já vem com espaços normalizados e sem espaço nas pontas.
+function trailingParenthesis(text: string): { index: number; inner: string } | null {
+  if (!text.endsWith(')')) return null;
+  const close = text.length - 1;
+  const previousClose = text.lastIndexOf(')', close - 1);
+  const open = text.indexOf('(', previousClose + 1);
+  if (open === -1 || open >= close) return null;
+  return { index: open, inner: text.slice(open + 1, close) };
+}
+
 export function parseShoppingItem(input: string): ParsedShoppingItem {
   let text = input.replace(/\s+/g, ' ').trim();
   let note: string | null = null;
 
   // Observação: "(sem açúcar)" ou "arroz - tio joão"
-  const paren = text.match(/\(([^)]*)\)\s*$/);
+  // (sem regex: /\(([^)]*)\)\s*$/ e /\s+-\s+(.+)$/ têm backtracking quadrático)
+  const paren = trailingParenthesis(text);
   if (paren) {
-    note = paren[1].trim() || null;
+    note = paren.inner.trim() || null;
     text = text.slice(0, paren.index).trim();
   } else {
-    const dash = text.match(/\s+-\s+(.+)$/);
-    if (dash) {
-      note = dash[1].trim() || null;
-      text = text.slice(0, dash.index).trim();
+    const dashAt = text.indexOf(' - ');
+    if (dashAt !== -1 && dashAt + 3 < text.length) {
+      note = text.slice(dashAt + 3).trim() || null;
+      text = text.slice(0, dashAt).trim();
     }
   }
 

@@ -661,7 +661,7 @@ const inviteMember = async () => {
 
     success(result.message);
     closeInviteModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao enviar convite:', err);
     error('Erro ao enviar convite');
@@ -705,7 +705,7 @@ const updateMemberRole = async () => {
 
     success(result.message);
     closeRoleModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao alterar função:', err);
     error('Erro ao alterar função');
@@ -747,7 +747,7 @@ const removeMember = async () => {
 
     success('Membro removido com sucesso');
     closeRemoveModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao remover membro:', err);
     error('Erro ao remover membro');
@@ -797,7 +797,7 @@ const leaveWorkspace = async () => {
 const banMember = async () => {
   if (!memberToBan.value) return;
 
-  const hours = parseInt(banHours.value);
+  const hours = Number.parseInt(banHours.value);
   if (!hours || hours <= 0) {
     warning('Digite um número válido de horas');
     return;
@@ -830,7 +830,7 @@ const banMember = async () => {
 
     success(result.message);
     closeBanModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao banir membro:', err);
     error('Erro ao banir membro');
@@ -864,7 +864,7 @@ const unbanMember = async (member: any) => {
     }
 
     success(result.message);
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao desbanir membro:', err);
     error('Erro ao desbanir membro');
@@ -873,7 +873,7 @@ const unbanMember = async (member: any) => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchMembers();
+    void fetchMembers();
   }
 
   // Verificar se veio de um convite
@@ -889,7 +889,7 @@ onMounted(() => {
 // então precisa reagir a essa mudança em vez de só checar uma vez no onMounted.
 watch(currentWorkspace, (newWorkspace) => {
   if (newWorkspace) {
-    fetchMembers();
+    void fetchMembers();
   }
 });
 </script>

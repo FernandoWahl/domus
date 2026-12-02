@@ -872,7 +872,7 @@ const closeModal = () => {
   showItemModal.value = false;
   if (route.params.id || route.path === '/inventory/items/new') router.push('/inventory/items');
 };
-const handleItemSaved = () => { closeModal(); fetchItems(); };
+const handleItemSaved = () => { closeModal(); void fetchItems(); };
 
 // Scanner de código de barras — FAB mobile abre direto, sem submenu. Cobre
 // câmera e digitação manual — o campo de código já vive dentro do próprio
@@ -1096,7 +1096,7 @@ const confirmDeleteItem = async () => {
     if (error) throw error;
     toastSuccess('Item excluído.');
     deleteModal.value.show = false;
-    fetchItems();
+    void fetchItems();
   } catch (err: any) {
     toastError(err?.message || 'Não foi possível excluir o item.');
   } finally {
@@ -1104,7 +1104,7 @@ const confirmDeleteItem = async () => {
   }
 };
 
-watch(currentWorkspace, () => { fetchCategories(); fetchLocations(); fetchBrands(); fetchTags(); fetchItems(); }, { immediate: true });
+watch(currentWorkspace, () => { void fetchCategories(); void fetchLocations(); void fetchBrands(); void fetchTags(); void fetchItems(); }, { immediate: true });
 
 // "+" do menu (Novo item no estoque).
 useQuickCreate(() => openNewItem());

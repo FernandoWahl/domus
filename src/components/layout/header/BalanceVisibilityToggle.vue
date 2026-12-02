@@ -18,6 +18,6 @@ const { showBalances, toggleBalanceVisibility } = useBalanceVisibility()
 
 const handleToggle = () => {
   if (!user.value) return
-  toggleBalanceVisibility(user.value.id)
+  void toggleBalanceVisibility(user.value.id)
 }
 </script>

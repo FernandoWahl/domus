@@ -93,7 +93,7 @@ export const balanceAt = (p: ChartPayable, date: string, today: string): number 
     bal -= p.amortizations.filter((a) => a.date >= ref && a.date <= date).reduce((s, a) => s + Number(a.amount), 0);
     return Math.max(0, round2(bal));
   }
-  const dues = p.items.map((i) => i.due_date).filter((d): d is string => !!d).sort();
+  const dues = p.items.map((i) => i.due_date).filter((d): d is string => !!d).sort((a, b) => a.localeCompare(b));
   const start = dues[0] ?? p.created_at.slice(0, 10);
   if (date < start) return 0;
   let bal = 0;

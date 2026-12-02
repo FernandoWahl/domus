@@ -749,8 +749,8 @@ const handleTransactionTypeChange = (type: 'income' | 'expense') => {
 };
 
 const handleTransactionSaved = () => {
-    fetchAccounts();
-    fetchMonthlyBalances();
+    void fetchAccounts();
+    void fetchMonthlyBalances();
 };
 
 const selectedMonth = ref(new Date());
@@ -884,16 +884,16 @@ const fetchMonthlyBalances = async () => {
 };
 
 watch(selectedMonth, () => {
-  fetchMonthlyBalances();
+  void fetchMonthlyBalances();
 });
 
 watch(statusFilter, () => {
-  fetchAccounts();
+  void fetchAccounts();
 });
 
 watch(accounts, () => {
   if (accounts.value.length > 0) {
-    fetchMonthlyBalances();
+    void fetchMonthlyBalances();
   }
 });
 
@@ -906,8 +906,8 @@ onMounted(() => {
   }
   
   if (currentWorkspace.value) {
-    fetchAccounts();
-    fetchInstitutions();
+    void fetchAccounts();
+    void fetchInstitutions();
   }
 });
 
@@ -1558,8 +1558,8 @@ const unarchiveAccount = async (account: any) => {
 // Watcher para buscar contas quando workspace for carregado
 watch(currentWorkspace, (newWorkspace) => {
   if (newWorkspace) {
-    fetchAccounts();
-    fetchInstitutions();
+    void fetchAccounts();
+    void fetchInstitutions();
   }
 });
 </script>

@@ -364,10 +364,10 @@ const fetchTimeline = async () => {
 };
 
 watch(currentWorkspace, (workspace) => {
-  if (workspace) fetchTimeline();
+  if (workspace) void fetchTimeline();
 }, { immediate: true });
 
 watch(selectedMonth, () => {
-  fetchTimeline();
+  void fetchTimeline();
 });
 </script>

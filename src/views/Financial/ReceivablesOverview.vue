@@ -525,7 +525,7 @@ const loadFormOptions = async () => {
     });
 };
 
-watch(currentWorkspace, () => { load(); loadFormOptions(); }, { immediate: true });
+watch(currentWorkspace, () => { void load(); void loadFormOptions(); }, { immediate: true });
 
 const monthLabel = (occ: OccurrenceRow) => (occ.invoices ? `fatura ${MONTHS[occ.invoices.month - 1]}/${occ.invoices.year}` : formatDateBR(occ.date));
 const dueOf = (occ: OccurrenceRow) => (occ.invoices?.due_date ?? occ.due_date ?? occ.date).slice(0, 10);

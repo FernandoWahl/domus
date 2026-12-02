@@ -1,4 +1,5 @@
 import { aiChat, aiMessageContent, DOMUS_DEFAULT_MODELS, getWorkspaceAi } from './ai-client.ts'
+import { trimChars } from './text-utils.ts'
 
 // Transcrição de áudio do Telegram (mensagem de voz). Tarefa "transcription"
 // do ai-client: segue o provedor do espaço como as outras — modelo/combo do
@@ -57,7 +58,7 @@ export function cleanTranscript(raw: string | null | undefined): string {
   let text = (raw ?? '').trim()
   if (!text || text.includes(NO_SPEECH)) return ''
   text = text.replace(/^(transcri[çc][aã]o|transcript)\s*:\s*/i, '')
-  text = text.replace(/^["'“”«»]+|["'“”«»]+$/g, '')
+  text = trimChars(text, '"\'“”«»')
   return text.replace(/\s+/g, ' ').trim()
 }
 

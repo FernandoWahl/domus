@@ -1379,7 +1379,7 @@ const openConvert = (tx: any) => {
 };
 const handleConverted = () => {
   convertingTransaction.value = null;
-  fetchTransactions();
+  void fetchTransactions();
 };
 
 const handleTransactionSaved = () => {
@@ -1389,7 +1389,7 @@ const handleTransactionSaved = () => {
   fabTransactionType.value = null;
   resetCardTransactionPrefill();
   closeToList();
-  fetchTransactions();
+  void fetchTransactions();
   void fetchCardLimitUsed();
 };
 
@@ -1558,7 +1558,7 @@ const confirmCardExpense = async () => {
     toast.success('Transação convertida para despesa de cartão!');
     showCardExpenseModal.value = false;
     cardExpenseTransaction.value = null;
-    fetchTransactions();
+    void fetchTransactions();
   } catch (err: any) {
     toast.error(err?.message || 'Erro ao converter para cartão.');
   } finally {
@@ -1794,9 +1794,9 @@ const statementFetchKey = computed(() => JSON.stringify([
 watch(
   statementFetchKey,
   () => {
-    fetchCurrentCard();
-    fetchPreviousBalance();
-    fetchTransactions();
+    void fetchCurrentCard();
+    void fetchPreviousBalance();
+    void fetchTransactions();
   },
   { immediate: true }
 );
@@ -1846,7 +1846,10 @@ useTagQueryFilter({
 // route.query). Embutido não tem rota própria — não mexe na URL.
 const categoryIdsFromQuery = (value: unknown): string[] =>
     (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === 'string' && id.length > 0);
-const sameIds = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+const sameIds = (a: string[], b: string[]) => {
+  const sorted = (ids: string[]) => [...ids].sort((x, y) => x.localeCompare(y));
+  return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+};
 
 watch(() => route.query.category, (value) => {
     if (props.embedded) return;

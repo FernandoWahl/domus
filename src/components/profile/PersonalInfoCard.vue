@@ -44,11 +44,11 @@ import { useProfile } from '@/composables/useProfile'
 const { profile, firstName, lastName, loading, fetchProfile } = useProfile()
 
 const handleProfileUpdate = () => {
-  fetchProfile()
+  void fetchProfile()
 }
 
 onMounted(() => {
-  fetchProfile()
+  void fetchProfile()
   window.addEventListener('profile-updated', handleProfileUpdate)
 })
 
