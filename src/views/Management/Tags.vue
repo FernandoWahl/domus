@@ -276,6 +276,8 @@
 </template>
 
 <script setup lang="ts">
+import { monthlyTotals, monthlyBarOptions } from '@/utils/monthlyBarChart';
+import { useTransactionDetailLoader } from '@/composables/useTransactionDetailLoader';
 import { ref, onMounted, computed, watch } from "vue";
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
@@ -488,40 +490,8 @@ const transactionsModal = ref<{ show: boolean; loading: boolean; tag: any; trans
 
 // Gasto (despesas) por mês, últimos 6 meses — a partir dos lançamentos já
 // carregados no modal (não busca de novo).
-const tagMonthlyChartSeries = computed(() => {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
-  transactionsModal.value.transactions.forEach((tx: any) => {
-    if (tx.type !== 'expense') return;
-    const key = tx.date?.slice(0, 7);
-    if (key in totals) totals[key] += Number(tx.amount) || 0;
-  });
-  return [{ name: 'Gasto', data: months.map(m => totals[m]) }];
-});
-
-const tagMonthlyChartOptions = computed(() => {
-  const now = new Date();
-  const labels: string[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
-  }
-  return {
-    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-    colors: ['#ef4444'],
-    dataLabels: { enabled: false },
-    xaxis: { categories: labels },
-    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
-    grid: { strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
-  };
-});
+const tagMonthlyChartSeries = computed(() => [{ name: 'Gasto', data: monthlyTotals(transactionsModal.value.transactions.filter((tx: any) => tx.type === 'expense')) }]);
+const tagMonthlyChartOptions = computed(() => monthlyBarOptions('#ef4444', formatCurrency));
 
 // Tag vale tanto pra conta quanto cartão (e qualquer tipo — receita, despesa,
 // transferência), então não filtra por account_id/credit_card_id nem type,
@@ -653,34 +623,7 @@ const formatShortDate = (value: string) => {
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
-const selectedTransactionDetail = ref<any>(null);
-const showTransactionDetail = ref(false);
-
-const openTransactionDetail = async (txId: string) => {
-  showTransactionDetail.value = true;
-  selectedTransactionDetail.value = null;
-  const { data, error: err } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      categories:category_resolved(id, name, color, icon_slug),
-      accounts:accounts!transactions_account_id_fkey (id, name),
-      credit_cards (id, name, brand, last_4_digits),
-      invoices (id, month, year, status),
-      transaction_tags (
-        tags (id, name, color)
-      )
-    `)
-    .eq('id', txId)
-    .single();
-  if (err) {
-    console.error('Erro ao buscar detalhes da transação:', err);
-    error('Erro', 'Erro ao carregar detalhes da transação.');
-    showTransactionDetail.value = false;
-    return;
-  }
-  selectedTransactionDetail.value = data;
-};
+const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => error('Erro', message));
 
 const confirmDelete = (tag: any) => {
   deleteModal.value.tag = tag;

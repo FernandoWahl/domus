@@ -403,6 +403,8 @@
 </template>
 
 <script setup lang="ts">
+import { monthlyTotals, monthlyBarOptions } from '@/utils/monthlyBarChart';
+import { useTransactionDetailLoader } from '@/composables/useTransactionDetailLoader';
 import { ref, onMounted, computed, watch } from "vue";
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
@@ -758,71 +760,15 @@ const categoryChildrenNames = computed(() => {
 
 // Gasto/recebido por mês, últimos 6 meses — a partir dos lançamentos já
 // carregados no modal (não busca de novo).
-const categoryMonthlyChartSeries = computed(() => {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
-  transactionsModal.value.transactions.forEach((tx: any) => {
-    const key = tx.date?.slice(0, 7);
-    if (key in totals) totals[key] += Number(tx.amount) || 0;
-  });
-  return [{ name: transactionsModal.value.category?.type === 'income' ? 'Recebido' : 'Gasto', data: months.map(m => totals[m]) }];
-});
-
-const categoryMonthlyChartOptions = computed(() => {
-  const now = new Date();
-  const labels: string[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
-  }
-  const isIncome = transactionsModal.value.category?.type === 'income';
-  return {
-    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-    colors: [isIncome ? '#10b981' : '#ef4444'],
-    dataLabels: { enabled: false },
-    xaxis: { categories: labels },
-    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
-    grid: { strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
-  };
-});
+const categoryIsIncome = computed(() => transactionsModal.value.category?.type === 'income');
+const categoryMonthlyChartSeries = computed(() => [
+  { name: categoryIsIncome.value ? 'Recebido' : 'Gasto', data: monthlyTotals(transactionsModal.value.transactions) },
+]);
+const categoryMonthlyChartOptions = computed(() => monthlyBarOptions(categoryIsIncome.value ? '#10b981' : '#ef4444', formatCurrency));
 
 // Mesmo componente de detalhe usado em Transactions.vue/Budgets.vue — busca
 // a transação completa (com relacionamentos) sob demanda ao clicar.
-const selectedTransactionDetail = ref<any>(null);
-const showTransactionDetail = ref(false);
-
-const openTransactionDetail = async (txId: string) => {
-  showTransactionDetail.value = true;
-  selectedTransactionDetail.value = null;
-  const { data, error: err } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      categories:category_resolved(id, name, color, icon_slug),
-      accounts:accounts!transactions_account_id_fkey (id, name),
-      credit_cards (id, name, brand, last_4_digits),
-      invoices (id, month, year, status),
-      transaction_tags (
-        tags (id, name, color)
-      )
-    `)
-    .eq('id', txId)
-    .single();
-  if (err) {
-    console.error('Erro ao buscar detalhes da transação:', err);
-    error('Erro', 'Erro ao carregar detalhes da transação.');
-    showTransactionDetail.value = false;
-    return;
-  }
-  selectedTransactionDetail.value = data;
-};
+const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => error('Erro', message));
 
 const closeModal = () => {
   router.push('/categories');

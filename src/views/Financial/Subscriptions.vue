@@ -355,6 +355,8 @@
 </template>
 
 <script setup lang="ts">
+import { monthlyTotals, monthlyBarOptions } from '@/utils/monthlyBarChart';
+import { useTransactionDetailLoader } from '@/composables/useTransactionDetailLoader';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useQuickCreate } from '@/composables/useQuickCreate';
 import { useRoute, useRouter } from 'vue-router';
@@ -429,64 +431,12 @@ const goToTransactions = async (subscription: any) => {
   }
 };
 
-const selectedTransactionDetail = ref<any>(null);
-const showTransactionDetail = ref(false);
-
-const openTransactionDetail = async (txId: string) => {
-  showTransactionDetail.value = true;
-  selectedTransactionDetail.value = null;
-  const { data } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      categories:category_resolved(id, name, color, icon_slug),
-      accounts:accounts!transactions_account_id_fkey (id, name),
-      credit_cards (id, name, brand, last_4_digits),
-      invoices (id, month, year, status),
-      transaction_tags ( tags (id, name, color) )
-    `)
-    .eq('id', txId)
-    .maybeSingle();
-  selectedTransactionDetail.value = data;
-};
+const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => showToastError(message));
 
 // Gasto por mês, últimos 6 meses — a partir dos lançamentos já carregados
 // no modal (não busca de novo).
-const subscriptionMonthlyChartSeries = computed(() => {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
-  transactionsModal.value.transactions.forEach((tx: any) => {
-    const key = tx.date?.slice(0, 7);
-    if (key in totals) totals[key] += Number(tx.amount) || 0;
-  });
-  return [{ name: 'Pago', data: months.map(m => totals[m]) }];
-});
-
-const subscriptionMonthlyChartOptions = computed(() => ({
-  chart: { toolbar: { show: false }, fontFamily: 'inherit' },
-  plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-  colors: ['#ef4444'],
-  dataLabels: { enabled: false },
-  xaxis: {
-    categories: (() => {
-      const now = new Date();
-      const labels: string[] = [];
-      for (let i = 5; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
-      }
-      return labels;
-    })(),
-  },
-  yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
-  grid: { strokeDashArray: 4 },
-  tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
-}));
+const subscriptionMonthlyChartSeries = computed(() => [{ name: 'Pago', data: monthlyTotals(transactionsModal.value.transactions) }]);
+const subscriptionMonthlyChartOptions = computed(() => monthlyBarOptions('#ef4444', formatCurrency));
 
 const currentWorkspace = computed(() => workspaceStore.currentWorkspace);
 

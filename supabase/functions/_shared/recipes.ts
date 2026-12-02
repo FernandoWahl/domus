@@ -4,10 +4,8 @@
 // log_recipe_cooked, add_recipe_to_shopping). v1 sem Estoque: nada aqui lê
 // ou grava estoque_*. Plano: docs/14-receitas.md.
 //
-// ESPELHO: este arquivo existe igual em supabase/functions/_shared/recipes.ts
-// (edge functions, Deno) e src/utils/recipes.ts (app web) — não há bundle
-// compartilhado. Mudou um, copie pro outro; tests/unit/recipesMirror.test.ts
-// falha se divergirem.
+// Fonte única: o app web usa este mesmo arquivo (src/utils/recipes.ts só
+// reexporta). Por isso nada aqui pode depender de Deno nem do navegador.
 
 export const RECIPES_APP_URL = 'https://domus.fwahl.me/kitchen/recipes'
 export const recipeUrl = (id: string) => `${RECIPES_APP_URL}/${id}`

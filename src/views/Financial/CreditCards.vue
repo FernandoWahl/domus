@@ -1240,6 +1240,47 @@ const isBenefitForm = computed(() => modal.value.form.card_type === 'benefit');
 // Estados para dropdown customizado de bandeiras
 const showBrandDropdown = ref(false);
 const brandSearch = ref('');
+
+// last_4_digits pode vir como texto JSON ("[\"1234\"]"), texto simples ou array.
+const parseCardDigits = (digits: unknown): string[] => {
+  if (typeof digits === 'string' && digits.startsWith('[')) {
+    try {
+      return JSON.parse(digits);
+    } catch {
+      return [digits];
+    }
+  }
+  return Array.isArray(digits) ? digits : [(digits as string) || ''];
+};
+
+// Abre o modal de edição com os dados do cartão (rota /credit-cards/edit/:id).
+const openEditCardModal = (card: (typeof cards.value)[number]) => {
+  brandSearch.value = card.brand || '';
+  modal.value = {
+    show: true,
+    loading: false,
+    isEdit: true,
+    cardId: card.id,
+    form: {
+      name: card.name,
+      limit_amount: card.limit_amount,
+      closing_day: card.closing_day,
+      due_day: card.due_day,
+      last_4_digits: parseCardDigits(card.last_4_digits),
+      brand: card.brand || '',
+      is_main: card.is_main,
+      institution_id: card.institution_id,
+      default_payment_account_id: card.default_payment_account_id,
+      color: card.color || '#000000',
+      adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
+      is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
+      closing_days_buffer: card.closing_days_buffer || null,
+      initial_balance: 0,
+      ...benefitFieldsFromCard(card)
+    }
+  };
+};
+
 const filteredBrands = ref<any[]>([]);
 
 // Estado para input de novos dígitos
@@ -2417,40 +2458,7 @@ onMounted(() => {
       setTimeout(() => {
         const card = cards.value.find(c => c.id === cardId);
         if (card) {
-          brandSearch.value = card.brand || '';
-          modal.value = {
-            show: true,
-            loading: false,
-            isEdit: true,
-            cardId: card.id,
-            form: {
-              name: card.name,
-              limit_amount: card.limit_amount,
-              closing_day: card.closing_day,
-              due_day: card.due_day,
-              last_4_digits: (() => {
-                const digits = card.last_4_digits;
-                if (typeof digits === 'string' && digits.startsWith('[')) {
-                  try {
-                    return JSON.parse(digits);
-                  } catch {
-                    return [digits];
-                  }
-                }
-                return Array.isArray(digits) ? digits : [digits || ''];
-              })(),
-              brand: card.brand || '',
-              is_main: card.is_main,
-              institution_id: card.institution_id,
-              default_payment_account_id: card.default_payment_account_id,
-              color: card.color || '#000000',
-              adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
-              is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-              closing_days_buffer: card.closing_days_buffer || null,
-              initial_balance: 0,
-              ...benefitFieldsFromCard(card)
-            }
-          };
+          openEditCardModal(card);
         }
       }, 100);
     }
@@ -2506,33 +2514,7 @@ watch(() => route.path, (newPath) => {
     if (cardId && cards.value.length > 0) {
       const card = cards.value.find(c => c.id === cardId);
       if (card) {
-        const brand = brands.find(b => b.name === card.brand);
-
-        brandSearch.value = brand?.name || '';
-
-        modal.value = {
-          show: true,
-          loading: false,
-          isEdit: true,
-          cardId: card.id,
-          form: {
-            name: card.name,
-            limit_amount: card.limit_amount,
-            closing_day: card.closing_day,
-            due_day: card.due_day,
-            last_4_digits: card.last_4_digits,
-            brand: card.brand || '',
-            is_main: card.is_main,
-            institution_id: card.institution_id,
-            default_payment_account_id: card.default_payment_account_id,
-            color: card.color || '#000000',
-            adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
-            is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-            closing_days_buffer: card.closing_days_buffer || null,
-            initial_balance: 0,
-            ...benefitFieldsFromCard(card)
-          }
-        };
+        openEditCardModal(card);
       }
     }
   } else if (newPath === '/credit-cards') {
@@ -2548,43 +2530,7 @@ watch(cards, async () => {
     if (cardId && cards.value.length > 0) {
       const card = cards.value.find(c => c.id === cardId);
       if (card) {
-        const brand = brands.find(b => b.name === card.brand);
-
-        brandSearch.value = brand?.name || '';
-
-        modal.value = {
-          show: true,
-          loading: false,
-          isEdit: true,
-          cardId: card.id,
-          form: {
-            name: card.name,
-            limit_amount: card.limit_amount,
-            closing_day: card.closing_day,
-            due_day: card.due_day,
-            last_4_digits: (() => {
-              const digits = card.last_4_digits;
-              if (typeof digits === 'string' && digits.startsWith('[')) {
-                try {
-                  return JSON.parse(digits);
-                } catch {
-                  return [digits];
-                }
-              }
-              return Array.isArray(digits) ? digits : [digits || ''];
-            })(),
-            brand: card.brand || '',
-            is_main: card.is_main,
-            institution_id: card.institution_id,
-            default_payment_account_id: card.default_payment_account_id,
-            color: card.color || '#000000',
-            adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
-            is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-            closing_days_buffer: card.closing_days_buffer || null,
-            initial_balance: 0,
-            ...benefitFieldsFromCard(card)
-          }
-        };
+        openEditCardModal(card);
       }
     } else if (cardId && cards.value.length === 0) {
       // Aguardar cartões serem carregados

@@ -421,8 +421,8 @@ import AiButton from '@/components/ui/AiButton.vue';
 import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
 import { useRulePrefill } from '@/composables/useRulePrefill';
 import { offerRuleFromCorrection } from '@/composables/useRulePrompt';
-import { ref, computed, watch, onMounted, onBeforeUnmount, toRef } from 'vue';
-import { useOverlayHistory } from '@/composables/useOverlayHistory';
+import { ref, computed, watch, onMounted, toRef } from 'vue';
+import { useReceiptPicker, useExplicitModalClose, useRecurrenceEditScope } from '@/composables/useTransactionFormShared';
 import { useSaveAndNew } from '@/composables/useSaveAndNew';
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
@@ -617,8 +617,6 @@ watch(
 
 const selectedReceiptFile = ref<File | null>(null);
 const removeExistingReceipt = ref(false);
-const RECEIPT_MAX_SIZE_BYTES = 10 * 1024 * 1024;
-const RECEIPT_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 const formatCurrencyShort = (value: number) => {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -1014,61 +1012,10 @@ const fetchDependencies = async () => {
     }
 };
 
-const isDraggingReceipt = ref(false);
-const receiptFileInputRef = ref<HTMLInputElement | null>(null);
-
-const validateReceiptFile = (file: File): boolean => {
-    if (!RECEIPT_ACCEPTED_TYPES.includes(file.type)) {
-        showError('Formato inválido. Envie uma imagem (JPG, PNG, WEBP) ou PDF.');
-        return false;
-    }
-    if (file.size > RECEIPT_MAX_SIZE_BYTES) {
-        showError('Arquivo muito grande. Tamanho máximo: 10MB.');
-        return false;
-    }
-    return true;
-};
-
-const onReceiptFileSelected = (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] || null;
-    if (!file) {
-        selectedReceiptFile.value = null;
-        return;
-    }
-    if (!validateReceiptFile(file)) {
-        input.value = '';
-        return;
-    }
-    selectedReceiptFile.value = file;
-};
-
-const onReceiptDrop = (event: DragEvent) => {
-    isDraggingReceipt.value = false;
-    const file = event.dataTransfer?.files?.[0] || null;
-    if (!file || !validateReceiptFile(file)) return;
-    selectedReceiptFile.value = file;
-};
-
-const clearSelectedReceiptFile = () => {
-    selectedReceiptFile.value = null;
-    if (receiptFileInputRef.value) receiptFileInputRef.value.value = '';
-};
-
-// Bucket "receipts" é privado — preview inline precisa de uma signed URL
-// gerada assim que o recibo existente aparece no form. TTL de 5min cobre o
-// tempo editando o modal.
-const receiptSignedUrl = ref<string | null>(null);
-const isReceiptPdf = computed(() => !!form.value.receipt_url?.toLowerCase().endsWith('.pdf'));
-const fetchReceiptSignedUrl = async () => {
-    receiptSignedUrl.value = null;
-    const path = form.value.receipt_url;
-    if (!path) return;
-    const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 300);
-    if (error || !data) return;
-    receiptSignedUrl.value = data.signedUrl;
-};
-watch(() => form.value.receipt_url, fetchReceiptSignedUrl, { immediate: true });
+const {
+    isDraggingReceipt, receiptFileInputRef, onReceiptFileSelected, onReceiptDrop,
+    clearSelectedReceiptFile, receiptSignedUrl, isReceiptPdf,
+} = useReceiptPicker({ receiptUrl: () => form.value.receipt_url, selectedFile: selectedReceiptFile, onError: showError });
 
 // Fatura escolhida no seletor — se já existe, usa o id direto; senão pega/cria
 // via get_or_create_invoice_for_card_period (RPC que resolve por mês/ano
@@ -1125,22 +1072,10 @@ const isRecurringPurchase = computed(() =>
 const recurrenceFirstDate = computed(() => form.value.due_date || form.value.date);
 
 // Edição de parcela/ocorrência: "só esta" × "esta e as próximas".
-const editScope = ref<'one' | 'forward' | null>(null);
-const editScopeOpen = ref(false);
-const editingRecurrenceKind = ref<'fixed' | 'installment' | null>(null);
-
-watch(() => props.transactionToEdit?.recurrence_id, async (recurrenceId) => {
-    editingRecurrenceKind.value = null;
-    if (!recurrenceId) return;
-    const { data } = await supabase.from('recurrences').select('kind').eq('id', recurrenceId).maybeSingle();
-    editingRecurrenceKind.value = (data?.kind as 'fixed' | 'installment') ?? null;
-}, { immediate: true });
-
-const onEditScopeChosen = (scope: 'one' | 'forward') => {
-    editScope.value = scope;
-    editScopeOpen.value = false;
-    handleSubmit();
-};
+const { editScope, editScopeOpen, editingRecurrenceKind, onEditScopeChosen } = useRecurrenceEditScope(
+    () => props.transactionToEdit?.recurrence_id,
+    () => handleSubmit(),
+);
 
 const applyForwardChanges = async (transactionId: string) => {
     const { error } = await supabase.rpc('update_recurrence_forward', {
@@ -1488,25 +1423,8 @@ const startNextEntry = () => {
     setTimeout(() => amountInput.value?.focus(), 100);
 };
 
-// Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
-const overlay = useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
-
-// Clicar FORA do modal não fecha a transação: um clique perdido apagava o que
-// estava sendo digitado (e, com um modal de dentro aberto como "Parcelar ou
-// repetir", Concluir/Cancelar também caíam como "clique fora"). O Dialog do
-// Headless UI exige um @close, então ele recebe este que não faz nada; a
-// transação fecha só por ação explícita: X, Cancelar, voltar do sistema ou Esc.
-const ignoreDialogClose = () => {};
-
-// Esc fecha a transação, menos com um modal de dentro aberto por cima (Esc não
-// o fecha; é pelo Concluir/Cancelar dele) e quando outro campo já tratou o Esc
-// (a lista de sugestões da descrição, por exemplo, só fecha a lista).
-const onEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !props.isOpen || event.defaultPrevented || overlay.hasOverlayAbove()) return;
-    closeModal();
-};
-onMounted(() => window.addEventListener('keydown', onEscape));
-onBeforeUnmount(() => window.removeEventListener('keydown', onEscape));
+// Voltar do sistema e Esc fecham; clique fora não (apagava o que estava sendo digitado).
+const { ignoreDialogClose } = useExplicitModalClose(toRef(props, 'isOpen'), () => closeModal());
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) showMoreDetails.value = !!(props.transactionToEdit && (props.transactionToEdit.notes || props.transactionToEdit.receipt_url));
