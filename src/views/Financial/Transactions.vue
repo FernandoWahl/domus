@@ -31,7 +31,7 @@
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input
+            <input aria-label="Buscar por nome, conta ou categoria"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar por nome, conta ou categoria..."
@@ -307,8 +307,7 @@ import { useRoute, useRouter } from "vue-router";
 import { supabase } from "@/lib/supabase";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { storeToRefs } from "pinia";
-import { useToast } from "@/composables/useToast";
-import { callEdgeFunction } from "@/composables/useEdgeFunction";
+import { useTransactionRowActions, usePendingAiActions, useTagQueryFilter, useRouteDrivenModals } from "@/composables/useTransactionListPage";
 import AdminLayout from "@/components/layout/AdminLayout.vue";
 import PageBreadcrumb from "@/components/common/PageBreadcrumb.vue";
 import PageAddButton from '@/components/common/PageAddButton.vue';
@@ -346,7 +345,6 @@ const route = useRoute();
 const router = useRouter();
 const workspaceStore = useWorkspaceStore();
 const { currentWorkspace, hasOpenRouterKey } = storeToRefs(workspaceStore);
-const toast = useToast();
 
 // State
 const loading = ref(false);
@@ -364,11 +362,13 @@ const fabTransactionType = ref<'income' | 'expense' | 'transfer' | null>(null);
 const initialDateFromQuery = ref<string | null>(null);
 
 // Exclusão
-const deleteModal = ref<{ show: boolean; loading: boolean; transaction: any }>({ show: false, loading: false, transaction: null });
+const {
+  deleteModal, recurrenceDelete, handleDelete, closeDeleteModal, confirmDeleteTransaction,
+  duplicateModal, openDuplicateModal, closeDuplicateModal, confirmDuplicateTransaction,
+  showValueCalculator, valueCalculatorTransaction, handleChangeValue, closeValueCalculator, confirmValueChange,
+} = useTransactionRowActions({ closeToList: () => closeToList(), refresh: () => fetchTransactions() });
 
 // Alterar valor (calculadora rápida)
-const showValueCalculator = ref(false);
-const valueCalculatorTransaction = ref<any>(null);
 
 // Mover para cartão (mesma linha, revisada no modal de cartão)
 const convertingTransaction = ref<any>(null);
@@ -381,14 +381,12 @@ const accountCardFilter = ref<AccountCardFilterValue>(
   initialAccountQuery ? { scope: 'account', id: initialAccountQuery }
   : { scope: 'all', id: null }
 );
-const lastProcessedTag = ref<string | null>(null);
 
 // Category Filter State
 const selectedCategories = ref<string[]>([]);
 
 // IA — categorizar/tag pendentes em lote + busca em linguagem natural
-const categorizingPending = ref(false);
-const suggestingTagsPending = ref(false);
+const { categorizingPending, suggestingTagsPending, handleCategorizePending, handleSuggestTagsPending } = usePendingAiActions(() => fetchTransactions());
 // Computed Logic
 // Todas as tags do workspace (não só as que aparecem nas transações já
 // carregadas) — senão um filtro passado por parâmetro (?tag=/?category=) de
@@ -661,11 +659,11 @@ const GetTransactionActions = (tx: any) => [
 // a rota atual realmente tem o :id (evita push redundante quando a origem
 // foi o FAB "Nova Transação", que nunca muda a rota).
 const closeToList = () => {
-  if (route.params.id) router.push({ path: `/transactions/${transactionType.value}`, query: route.query });
+  if (route.params.id) void router.push({ path: `/transactions/${transactionType.value}`, query: route.query });
 };
 
 const handleEdit = (tx: any) => {
-  router.push({ path: `/transactions/${transactionType.value}/${tx.id}/edit`, query: route.query });
+  void router.push({ path: `/transactions/${transactionType.value}/${tx.id}/edit`, query: route.query });
 };
 
 // Troca pra outra perna de uma transferência sem depender dela estar na lista
@@ -673,140 +671,11 @@ const handleEdit = (tx: any) => {
 // completo buscado direto no banco.
 const handleSwitchTransaction = (tx: any) => {
   selectedTransaction.value = tx;
-  router.replace({ path: `/transactions/transfer/${tx.id}`, query: route.query });
+  void router.replace({ path: `/transactions/transfer/${tx.id}`, query: route.query });
 };
 
-// Transação de série: escolhe o escopo (só esta / próximas / todas).
-const recurrenceDelete = ref<any | null>(null);
 
-const handleDelete = (tx: any) => {
-  closeToList();
-  if (tx.recurrence_id) {
-    recurrenceDelete.value = tx;
-    return;
-  }
-  deleteModal.value = { show: true, loading: false, transaction: tx };
-};
 
-const closeDeleteModal = () => {
-  deleteModal.value.show = false;
-};
-
-const confirmDeleteTransaction = async () => {
-  const tx = deleteModal.value.transaction;
-  if (!tx) return;
-  deleteModal.value.loading = true;
-  try {
-    const { error } = await supabase.from('transactions').delete().eq('id', tx.id);
-    if (error) throw error;
-
-    // total_amount da fatura não é recalculado por trigger nenhum — cada
-    // lugar que grava/apaga transação é responsável por ajustar manualmente
-    // (mesmo padrão do delete_transaction do Cato, cato-core.ts). Faltava
-    // aqui: apagar transação de cartão por essa tela deixava a fatura com o
-    // valor antigo.
-    if (tx.invoice_id) {
-      const signedAmount = tx.type === 'expense' ? -Number(tx.amount) : Number(tx.amount);
-      const { data: inv } = await supabase.from('invoices').select('total_amount').eq('id', tx.invoice_id).single();
-      if (inv) await supabase.from('invoices').update({ total_amount: Number(inv.total_amount) + signedAmount }).eq('id', tx.invoice_id);
-    }
-
-    toast.success('Transação excluída com sucesso!');
-    deleteModal.value.show = false;
-    fetchTransactions();
-  } catch (err: any) {
-    const msg = err?.code === '23503'
-      ? 'Não é possível excluir: esta transação está vinculada a outro registro (ex: saldo inicial de uma conta).'
-      : (err?.message || 'Erro ao excluir transação.');
-    toast.error(msg);
-  } finally {
-    deleteModal.value.loading = false;
-  }
-};
-
-const handleChangeValue = (tx: any) => {
-  closeToList();
-  valueCalculatorTransaction.value = tx;
-  showValueCalculator.value = true;
-};
-
-const closeValueCalculator = () => {
-  showValueCalculator.value = false;
-  valueCalculatorTransaction.value = null;
-};
-
-const confirmValueChange = async (value: number) => {
-  const tx = valueCalculatorTransaction.value;
-  if (!tx) return;
-  try {
-    // Transferência guarda sinal (origem negativa/destino positiva) — o
-    // calculator só devolve magnitude, então preserva o sinal que a
-    // transação já tinha (senão inverte origem/destino sem querer).
-    const amount = tx.type === 'transfer' ? Math.abs(value) * Math.sign(tx.amount || 1) : value;
-    const { error } = await supabase.from('transactions').update({ amount }).eq('id', tx.id);
-    if (error) throw error;
-    toast.success('Valor atualizado com sucesso!');
-    showValueCalculator.value = false;
-    valueCalculatorTransaction.value = null;
-    fetchTransactions();
-  } catch (err: any) {
-    toast.error(err?.message || 'Erro ao atualizar valor.');
-  }
-};
-
-const duplicateModal = ref<{ show: boolean; loading: boolean; transaction: any }>({ show: false, loading: false, transaction: null });
-
-const openDuplicateModal = (tx: any) => {
-  closeToList();
-  if (tx.type === 'transfer') {
-    toast.warning('Duplicar transferências não é suportado.');
-    return;
-  }
-  duplicateModal.value = { show: true, loading: false, transaction: tx };
-};
-
-const closeDuplicateModal = () => {
-  duplicateModal.value.show = false;
-};
-
-const confirmDuplicateTransaction = async () => {
-  const tx = duplicateModal.value.transaction;
-  if (!tx) return;
-  duplicateModal.value.loading = true;
-  try {
-    let invoiceId: string | null = null;
-    if (tx.credit_card_id) {
-      const { data, error: invErr } = await supabase.rpc('get_or_create_invoice_for_card', {
-        p_card_id: tx.credit_card_id,
-        p_date: tx.date
-      });
-      if (invErr) throw invErr;
-      invoiceId = data;
-    }
-    const { error } = await supabase.from('transactions').insert({
-      workspace_id: tx.workspace_id,
-      account_id: tx.account_id,
-      credit_card_id: tx.credit_card_id,
-      category_id: tx.category_id,
-      amount: tx.amount,
-      type: tx.type,
-      date: tx.date,
-      merchant_name: tx.merchant_name,
-      notes: tx.notes,
-      fees: tx.fees || 0,
-      invoice_id: invoiceId,
-      done: false
-    });
-    if (error) throw error;
-    toast.success('Transação duplicada com sucesso!');
-    duplicateModal.value.show = false;
-    fetchTransactions();
-  } catch (err: any) {
-    toast.error(err?.message || 'Erro ao duplicar transação.');
-  } finally {
-    duplicateModal.value.loading = false;
-  }
-};
 
 const openConvert = (tx: any) => {
   closeToList();
@@ -815,11 +684,11 @@ const openConvert = (tx: any) => {
 
 const handleConverted = () => {
   convertingTransaction.value = null;
-  fetchTransactions();
+  void fetchTransactions();
 };
 
 const openDetailsModal = (tx: any) => {
-    router.push({ path: `/transactions/${transactionType.value}/${tx.id}`, query: route.query });
+    void router.push({ path: `/transactions/${transactionType.value}/${tx.id}`, query: route.query });
 };
 
 
@@ -857,40 +726,6 @@ const filterSections = computed<FilterSection[]>(() => {
   ];
 });
 
-// IA — categorizar pendentes / sugerir tags
-const handleCategorizePending = async () => {
-  if (!currentWorkspace.value) return;
-  categorizingPending.value = true;
-  try {
-    const r = await callEdgeFunction<{ processed: number; categorized: number; byRules?: number; remaining: number }>(
-      'categorize-pending-transactions',
-      { workspaceId: currentWorkspace.value.id },
-    );
-    toast.success(`${r.byRules ? `${r.byRules} por regras. ` : ''}${r.categorized} de ${r.processed} transações categorizadas por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
-    await fetchTransactions();
-  } catch (err: any) {
-    toast.error(err?.message || 'Erro ao categorizar pendentes.');
-  } finally {
-    categorizingPending.value = false;
-  }
-};
-
-const handleSuggestTagsPending = async () => {
-  if (!currentWorkspace.value) return;
-  suggestingTagsPending.value = true;
-  try {
-    const r = await callEdgeFunction<{ processed: number; tagged: number; remaining: number }>(
-      'suggest-tags-pending-transactions',
-      { workspaceId: currentWorkspace.value.id },
-    );
-    toast.success(`${r.tagged} de ${r.processed} transações receberam tags por IA.${r.remaining ? ` ${r.remaining} ainda pendentes.` : ''}`);
-    await fetchTransactions();
-  } catch (err: any) {
-    toast.error(err?.message || 'Erro ao sugerir tags.');
-  } finally {
-    suggestingTagsPending.value = false;
-  }
-};
 
 // Todas as tags/categorias do workspace (independente do mês) — usadas pelos
 // filtros e pela validação de ?tag=/?category= vindo por URL.
@@ -971,7 +806,7 @@ const fetchTransactions = async () => {
 
     if (error) throw error;
     transactions.value = data || [];
-    fetchPreviousMonthTotal();
+    void fetchPreviousMonthTotal();
 
   } catch (err) {
     console.error('Erro ao buscar transações:', err);
@@ -988,7 +823,7 @@ const openNewTransaction = (type: 'income' | 'expense' | 'transfer') => {
 };
 
 const handleCloseTransactionModal = () => {
-  modalOpenedByRoute = false;
+  forgetRouteModal();
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
@@ -997,17 +832,17 @@ const handleCloseTransactionModal = () => {
 };
 
 const handleTransactionSaved = () => {
-  modalOpenedByRoute = false;
+  forgetRouteModal();
   showTransactionModal.value = false;
   editingTransaction.value = null;
   fabTransactionType.value = null;
   closeToList();
-  fetchTransactions();
+  void fetchTransactions();
 };
 
 // Watches
 watch([currentWorkspace, selectedMonth, transactionType, accountCardFilter], () => {
-    fetchTransactions();
+    void fetchTransactions();
 }, { immediate: true, deep: true });
 
 // Sincroniza os modais de detalhe/edição com a URL (/transactions/<tipo>/:id
@@ -1015,46 +850,18 @@ watch([currentWorkspace, selectedMonth, transactionType, accountCardFilter], () 
 // botão voltar do navegador fechar o modal em vez de sair da página. Só abre
 // se a transação já estiver na lista carregada (mês atual); um link direto
 // pra uma transação de outro mês não abre sozinho (limitação conhecida).
-// O modal de transação foi aberto pela ROTA (/edit) e não por um botão ("Novo",
-// "Despesa de cartão", etc.)? Só nesse caso a sincronização com a rota pode
-// fechá-lo. Antes ela fechava qualquer modal sempre que a lista recarregava
-// (watch(transactions)) e a rota não tinha id, a menos que fabTransactionType
-// estivesse preenchido: modais abertos por botão que não o preenchem (despesa de
-// cartão no extrato) fechavam sozinhos meio segundo depois de fechar um modal de
-// dentro, porque o voltar dele faz a tela refazer a busca.
-let modalOpenedByRoute = false;
-
-const syncModalsWithRoute = () => {
-  const id = route.params.id as string | undefined;
-  if (!id) {
-    isDetailsModalOpen.value = false;
-    if (modalOpenedByRoute) {
-      modalOpenedByRoute = false;
-      showTransactionModal.value = false;
-      editingTransaction.value = null;
-    }
-    return;
-  }
-  const tx = transactions.value.find((t: any) => t.id === id);
-  if (!tx) return;
-  if (route.path.endsWith('/edit')) {
-    isDetailsModalOpen.value = false;
-    selectedTransaction.value = null;
-    editingTransaction.value = tx;
-    modalOpenedByRoute = true;
-    showTransactionModal.value = true;
-  } else {
-    selectedTransaction.value = tx;
-    isDetailsModalOpen.value = true;
-    modalOpenedByRoute = false;
-    showTransactionModal.value = false;
-  }
-};
-watch(transactions, syncModalsWithRoute);
-watch(() => [route.params.id, route.path], syncModalsWithRoute, { immediate: true });
+// /:id abre o detalhe e /:id/edit a edição, depois que a lista carrega.
+const { forgetRouteModal } = useRouteDrivenModals({
+  transactionId: () => route.params.id as string | undefined,
+  transactions,
+  selectedTransaction,
+  isDetailsModalOpen,
+  editingTransaction,
+  showTransactionModal,
+});
 
 watch(currentWorkspace, (w) => {
-    if (w) fetchFilterOptions();
+    if (w) void fetchFilterOptions();
 }, { immediate: true });
 
 // Reset filters when changing views (transaction type) — a menos que a
@@ -1071,50 +878,15 @@ watch([transactionType, () => route.query.account], ([, accountQuery]) => {
     }
 });
 
-// Handle URL Tag Parameter
-watch([() => route.query.tag, tags], ([newTagQuery, currentTags]) => {
-    // Determine the string representation of the new query for comparison
-    const newQueryStr = newTagQuery ? (Array.isArray(newTagQuery) ? newTagQuery.join(',') : String(newTagQuery)) : null;
-
-    if (newTagQuery && currentTags.length) {
-        // Prevent re-processing the same query if we already handled it (e.g. on month change)
-        if (newQueryStr === lastProcessedTag.value) {
-            return;
-        }
-
-        const tagNames = Array.isArray(newTagQuery) ? newTagQuery : [newTagQuery];
-        const newSelectedIds: string[] = [];
-        const missingTags: string[] = [];
-        
-        tagNames.forEach((name: any) => {
-            if (typeof name === 'string') {
-                const foundTag = currentTags.find(t => t.name.toLowerCase() === name.toLowerCase());
-                if (foundTag) {
-                    newSelectedIds.push(foundTag.id);
-                } else {
-                    missingTags.push(name);
-                }
-            }
-        });
-
-        if (missingTags.length > 0) {
-            toast.warning(`As seguintes tags não foram encontradas: ${missingTags.join(', ')}`);
-        }
-
-        // Only update if different to avoid loops/reactivity issues
-        if (newSelectedIds.length > 0 && JSON.stringify(newSelectedIds.sort()) !== JSON.stringify(selectedTags.value.sort())) {
-            selectedTags.value = newSelectedIds;
-            isFiltersModalOpen.value = true;
-            filterInitialSection.value = 'tags';
-        }
-        
-        // Mark as processed
-        lastProcessedTag.value = newQueryStr;
-    } else if (!newTagQuery) {
-        // Reset processed tag if URL param is cleared
-        lastProcessedTag.value = null;
-    }
-}, { immediate: true });
+// ?tag= na URL (ex.: link de uma tag) seleciona e abre os filtros.
+useTagQueryFilter({
+  tags,
+  selectedTags,
+  onApplied: () => {
+    isFiltersModalOpen.value = true;
+    filterInitialSection.value = 'tags';
+  },
+});
 
 // Handle URL Category Parameter (ex: link "Ver lançamentos" de um orçamento)
 const lastProcessedCategory = ref<string | null>(null);
@@ -1129,7 +901,8 @@ watch([() => route.query.category, categoriesInView], ([newCategoryQuery, curren
         const categoryIds = Array.isArray(newCategoryQuery) ? newCategoryQuery : [newCategoryQuery];
         const validIds: string[] = categoryIds.filter((id: any) => typeof id === 'string' && currentCategories.some(c => c.id === id)) as string[];
 
-        if (validIds.length > 0 && JSON.stringify(validIds.sort()) !== JSON.stringify(selectedCategories.value.sort())) {
+        const sortedIds = (ids: string[]) => [...ids].sort((a, b) => a.localeCompare(b));
+        if (validIds.length > 0 && JSON.stringify(sortedIds(validIds)) !== JSON.stringify(sortedIds(selectedCategories.value))) {
             selectedCategories.value = validIds;
         }
 

@@ -17,7 +17,7 @@
           <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
           </svg>
-          <input
+          <input aria-label="Buscar por nome ou código (ex.: 336)"
             v-model="searchQuery"
             type="text"
             placeholder="Buscar por nome ou código (ex.: 336)..."
@@ -126,8 +126,8 @@
     <BaseModal :show="modal.show" size="lg" :title="modal.isEdit ? 'Editar Instituição' : 'Nova Instituição'" @close="closeModal" :footer-close="false">
         <form id="institution-form" @submit.prevent="saveInstitution" class="space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
-            <input
+            <label for="institutions-nome" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
+            <input id="institutions-nome"
               v-model="modal.form.name"
               type="text"
               required
@@ -151,8 +151,8 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Logo SVG</label>
-            <textarea
+            <label for="institutions-logo-svg" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Logo SVG</label>
+            <textarea id="institutions-logo-svg"
               v-model="modal.form.svg"
               rows="6"
               required
@@ -513,7 +513,7 @@ const openEditModal = (institution: any) => {
 const closeModal = () => {
   modal.value.show = false;
   if (route.name === 'InstitutionsNew' || route.name === 'InstitutionsEdit') {
-    router.push('/settings/institutions');
+    void router.push('/settings/institutions');
   }
 };
 
@@ -523,7 +523,7 @@ type ViewTab = 'detalhes' | 'contas';
 const ACCOUNT_TYPE_LABELS: Record<string, string> = { checking: 'Corrente', investment: 'Investimento', cash: 'Dinheiro' };
 const viewTab = computed<ViewTab>(() => (route.query.tab === 'contas' ? 'contas' : 'detalhes'));
 const setViewTab = (tab: string) => {
-  router.replace({ query: { ...route.query, tab: tab === 'contas' ? 'contas' : undefined } });
+  void router.replace({ query: { ...route.query, tab: tab === 'contas' ? 'contas' : undefined } });
 };
 
 interface LinkedAccount { id: string; name: string; type: string; archived: boolean }
@@ -644,13 +644,13 @@ const formatDate = (isoDate: string): string => {
 };
 
 const openViewModal = (institution: { id: string }) => {
-  router.push(`/settings/institutions/${institution.id}/view`);
+  void router.push(`/settings/institutions/${institution.id}/view`);
 };
 
 const closeViewModal = () => {
   viewModal.value = { show: false, institution: null };
   linked.value = { institutionId: null, loading: false, accounts: [], cards: [] };
-  if (route.name === 'InstitutionsView') router.push('/settings/institutions');
+  if (route.name === 'InstitutionsView') void router.push('/settings/institutions');
 };
 
 const confirmDelete = (institution: any) => {
@@ -693,7 +693,7 @@ const deleteInstitution = async () => {
 };
 
 onMounted(() => {
-  fetchInstitutions();
+  void fetchInstitutions();
 });
 </script>
 

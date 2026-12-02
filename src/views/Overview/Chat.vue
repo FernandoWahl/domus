@@ -105,7 +105,7 @@
             <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input v-model="historySearch" type="text" placeholder="Buscar" class="w-full min-w-0 bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-600 focus:outline-none" />
+            <input aria-label="Buscar" v-model="historySearch" type="text" placeholder="Buscar" class="w-full min-w-0 bg-transparent text-sm text-gray-900 dark:text-white placeholder-gray-600 focus:outline-none" />
           </div>
         </div>
         <div class="flex-1 min-h-0 overflow-y-auto">
@@ -287,7 +287,7 @@
             </div>
 
             <form @submit.prevent="sendMessage" class="flex items-end gap-1 rounded-[28px] border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 py-1.5 pl-2 pr-1.5">
-              <input ref="fileInput" type="file" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileSelected" />
+              <input ref="fileInput" type="file" aria-label="Anexar arquivo" class="hidden" accept="image/jpeg,image/png,image/webp,application/pdf" @change="handleFileSelected" />
               <button
                 type="button"
                 @click="fileInput?.click()"
@@ -309,7 +309,7 @@
               >
                 /
               </button>
-              <textarea
+              <textarea aria-label="Como posso ajudar?"
                 ref="textareaRef"
                 v-model="newMessage"
                 rows="1"
@@ -365,7 +365,7 @@
             <svg class="h-4.5 w-4.5 shrink-0 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M18 11a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input v-model="historySearch" type="text" placeholder="Buscar nas conversas" class="w-full min-w-0 bg-transparent text-[15px] text-gray-900 dark:text-white placeholder-gray-600 focus:outline-none" />
+            <input aria-label="Buscar nas conversas" v-model="historySearch" type="text" placeholder="Buscar nas conversas" class="w-full min-w-0 bg-transparent text-[15px] text-gray-900 dark:text-white placeholder-gray-600 focus:outline-none" />
           </div>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto">
@@ -608,7 +608,7 @@ const AttachmentPreview = defineComponent({
     const signedUrl = ref<string | null>(null);
     const isImage = /\.(png|jpe?g|gif|webp)$/i.test(props.name || props.url);
 
-    supabase.storage.from('chat-attachments').createSignedUrl(props.url, 3600).then(({ data }) => {
+    void supabase.storage.from('chat-attachments').createSignedUrl(props.url, 3600).then(({ data }) => {
       if (data?.signedUrl) signedUrl.value = data.signedUrl;
     });
 
@@ -682,7 +682,7 @@ const autoResizeTextarea = () => {
 const handleTextareaKeydown = (e: KeyboardEvent) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
-    sendMessage();
+    void sendMessage();
   }
 };
 
@@ -714,7 +714,7 @@ const onPickCommand = async (info: CatoCommand) => {
 
 const sendSuggestion = (text: string) => {
   newMessage.value = text;
-  sendMessage();
+  void sendMessage();
 };
 
 const sendMessage = async () => {
@@ -1099,7 +1099,7 @@ async function loadSharedContent() {
   const shared = await takeSharedPayload();
   const query = { ...route.query };
   delete query.shared;
-  router.replace({ query });
+  void router.replace({ query });
   if (!shared) return;
   if (!(await aiKeyChecked())) {
     showError('Configure a chave de IA do Cato pra enviar o que você compartilhou.');

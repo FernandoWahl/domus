@@ -3,7 +3,7 @@
     <span class="absolute left-0 top-1/2 -translate-y-1/2 px-2.5 py-2 text-gray-500 dark:text-gray-400">
       <VIcon :name="getBrandIcon(selectedCard?.brand)" class="w-4 h-4" />
     </span>
-    <input
+    <input aria-label="Buscar cartão"
       v-model="search"
       @focus="onFocus"
       @blur="onBlur"

@@ -670,7 +670,7 @@ watch(
   ([isShown]) => {
     insight.value = props.transaction?.cato_comment ?? null;
     insightError.value = null;
-    if (isShown) requestInsight();
+    if (isShown) void requestInsight();
   },
   { immediate: true },
 );
@@ -712,6 +712,6 @@ const transactionPath = computed(() => {
   return `/transactions/${tx.type}/${tx.id}`;
 });
 const goToTransaction = () => {
-  if (transactionPath.value) router.push(transactionPath.value);
+  if (transactionPath.value) void router.push(transactionPath.value);
 };
 </script>

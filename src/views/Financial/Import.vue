@@ -25,19 +25,19 @@
       <div class="space-y-6">
         <!-- Conta -->
         <div v-if="importType === 'account'" class="max-w-md">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</span>
           <AccountPicker v-model="targetId" :accounts="accounts" />
         </div>
 
         <!-- Cartão de Crédito -->
         <div v-else class="max-w-md">
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</span>
           <CreditCardPicker v-model="targetId" :cards="creditCards" />
         </div>
 
         <!-- Upload -->
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Arquivo preenchido</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Arquivo preenchido</span>
 
           <div v-if="selectedFile" class="flex items-center justify-between px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl max-w-md">
             <span class="text-sm text-gray-600 dark:text-gray-300 truncate">{{ selectedFile.name }}</span>
@@ -164,6 +164,7 @@
                     <td class="px-3 py-3">
                       <input
                         type="checkbox"
+                        :aria-label="`Importar a linha ${row.rowNumber}`"
                         class="h-4 w-4 rounded border-gray-300 accent-brand-500 dark:border-gray-600"
                         :disabled="row.status === 'error'"
                         v-model="selectedRows[row.rowNumber]"

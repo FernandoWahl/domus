@@ -144,7 +144,7 @@ const load = async () => {
   }
 };
 
-watch(() => [props.show, props.ruleId] as const, ([show]) => { if (show) load(); }, { immediate: true });
+watch(() => [props.show, props.ruleId] as const, ([show]) => { if (show) void load(); }, { immediate: true });
 
 interface Group { categoryId: string; name: string; color: string | null; items: RuleConflict[] }
 const groups = computed<Group[]>(() => {

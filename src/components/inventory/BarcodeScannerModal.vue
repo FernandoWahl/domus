@@ -45,7 +45,7 @@
             <p class="text-white/60 text-sm">{{ permissionErrorMessage || 'Pra ler o código de barras o app precisa da câmera. Você pode liberar agora ou digitar o código na mão.' }}</p>
             <Button variant="primary" size="sm" class="w-full" :on-click="startCamera" icon="camera">Permitir acesso à câmera</Button>
             <form @submit.prevent="submitManualCode" class="w-full flex gap-2">
-              <input
+              <input aria-label="Ou digite o código"
                 v-model="manualCode"
                 type="text" inputmode="numeric" placeholder="Ou digite o código"
                 class="flex-1 px-3 py-2 rounded-lg border border-white/30 bg-white/10 text-white placeholder-white/40 focus:ring-2 focus:ring-red-500 focus:border-red-500"
@@ -79,7 +79,7 @@
             <p class="text-xs text-gray-400 uppercase tracking-wider">Aguardando código</p>
             <h3 class="text-base font-bold text-gray-900 dark:text-white">Aponte a câmera pro código de barras</h3>
             <form @submit.prevent="submitManualCode" class="flex items-center gap-2">
-              <input
+              <input aria-label="Ou digite o código"
                 v-model="manualCode"
                 type="text" inputmode="numeric" placeholder="Ou digite o código"
                 class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -276,7 +276,7 @@ const foundBalance = computed(() => foundLotes.value.reduce((sum, l) => sum + Nu
 const soonestLoteId = computed(() => {
   const withExpiry = foundLotes.value.filter((l) => l.expiration_date);
   if (!withExpiry.length) return null;
-  return withExpiry.reduce((min, l) => (l.expiration_date < min.expiration_date ? l : min)).id;
+  return withExpiry.reduce((min, l) => (l.expiration_date < min.expiration_date ? l : min), withExpiry[0]).id;
 });
 
 // Só EAN-13/EAN-8/UPC (código de produto) — não precisa ler QR/Datamatrix,
@@ -306,7 +306,7 @@ const startCamera = async () => {
     if (!videoRef.value) throw new Error('Elemento de vídeo não encontrado.');
     codeReader = new BrowserMultiFormatReader(SCAN_HINTS);
     controls = await codeReader.decodeFromVideoDevice(undefined, videoRef.value, (result) => {
-      if (result && state.value === 'scanning') handleCode(result.getText());
+      if (result && state.value === 'scanning') void handleCode(result.getText());
     });
     state.value = 'scanning';
   } catch (err: any) {
@@ -381,7 +381,7 @@ const submitManualCode = () => {
   const code = manualCode.value.trim();
   if (!code) return;
   manualCode.value = '';
-  handleCode(code);
+  void handleCode(code);
 };
 
 const resumeScanning = () => {
@@ -389,7 +389,7 @@ const resumeScanning = () => {
   foundLotes.value = [];
   foundItemPhotoUrl.value = null;
   pendingEan.value = '';
-  startCamera();
+  void startCamera();
 };
 
 const onItemSavedContinue = (summary: { name: string; quantity: number; unit: string }) => {
@@ -430,7 +430,7 @@ watch(() => props.show, (isShown) => {
     lastSavedToast.value = null;
     foundItem.value = null;
     torchAvailable.value = true;
-    startCamera();
+    void startCamera();
   } else {
     stopCamera();
   }

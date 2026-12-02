@@ -25,7 +25,7 @@
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <input
+              <input aria-label="Buscar categorias"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar categorias..."
@@ -166,10 +166,10 @@
     <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Categoria' : 'Nova Categoria'" @close="closeModal" :footer-close="false">
         <form id="category-form" @submit.prevent="saveCategory" class="space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="categories-nome-da-categoria" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome da Categoria
             </label>
-            <input
+            <input id="categories-nome-da-categoria"
               v-model="modal.form.name"
               type="text"
               required
@@ -188,9 +188,9 @@
           <IconSelector v-model="modal.form.icon_slug" />
 
           <div v-if="!modal.parentCategory && !modal.category?.is_global && !editingParent">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Tipo
-            </label>
+            </span>
             <PillTabs
               v-model="modal.form.type"
               :options="[
@@ -203,9 +203,9 @@
           </div>
 
           <div v-if="modal.parentCategory">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Categoria Pai
-            </label>
+            </span>
             <div class="px-3 py-2 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 flex items-center gap-3">
               <VIcon 
                 v-if="modal.parentCategory.icon_slug" 
@@ -240,9 +240,9 @@
 
           <div>
             <div class="flex items-center justify-between mb-2">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Instruções pra IA (opcional)
-              </label>
+              </span>
               <AiButton
                 v-if="hasOpenRouterKey !== false"
                 :loading="generatingInstructions"
@@ -252,7 +252,7 @@
                 {{ generatingInstructions ? 'Gerando...' : 'Gerar com IA' }}
               </AiButton>
             </div>
-            <textarea
+            <textarea aria-label="Instruções pra IA (opcional)"
               v-model="modal.form.ai_instructions"
               rows="2"
               placeholder="Ex: Uber, 99, combustível, estacionamento"
@@ -403,6 +403,8 @@
 </template>
 
 <script setup lang="ts">
+import { monthlyTotals, monthlyBarOptions } from '@/utils/monthlyBarChart';
+import { useTransactionDetailLoader } from '@/composables/useTransactionDetailLoader';
 import { ref, onMounted, computed, watch } from "vue";
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
@@ -691,21 +693,21 @@ const fetchCategorySpending = async () => {
 
 // Re-fetch spending when month changes
 watch(selectedMonth, () => {
-    fetchCategorySpending();
+    void fetchCategorySpending();
 });
 
 const openCreateModal = () => {
-  router.push('/categories/new');
+  void router.push('/categories/new');
 };
 
 const openCreateChildModal = (parentCategory: any) => {
   // Armazenar temporariamente a categoria pai
   sessionStorage.setItem('parentCategory', JSON.stringify(parentCategory));
-  router.push('/categories/new');
+  void router.push('/categories/new');
 };
 
 const openEditModal = (category: any) => {
-  router.push(`/categories/edit/${category.id}`);
+  void router.push(`/categories/edit/${category.id}`);
 };
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -758,74 +760,18 @@ const categoryChildrenNames = computed(() => {
 
 // Gasto/recebido por mês, últimos 6 meses — a partir dos lançamentos já
 // carregados no modal (não busca de novo).
-const categoryMonthlyChartSeries = computed(() => {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
-  transactionsModal.value.transactions.forEach((tx: any) => {
-    const key = tx.date?.slice(0, 7);
-    if (key in totals) totals[key] += Number(tx.amount) || 0;
-  });
-  return [{ name: transactionsModal.value.category?.type === 'income' ? 'Recebido' : 'Gasto', data: months.map(m => totals[m]) }];
-});
-
-const categoryMonthlyChartOptions = computed(() => {
-  const now = new Date();
-  const labels: string[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
-  }
-  const isIncome = transactionsModal.value.category?.type === 'income';
-  return {
-    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-    colors: [isIncome ? '#10b981' : '#ef4444'],
-    dataLabels: { enabled: false },
-    xaxis: { categories: labels },
-    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
-    grid: { strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
-  };
-});
+const categoryIsIncome = computed(() => transactionsModal.value.category?.type === 'income');
+const categoryMonthlyChartSeries = computed(() => [
+  { name: categoryIsIncome.value ? 'Recebido' : 'Gasto', data: monthlyTotals(transactionsModal.value.transactions) },
+]);
+const categoryMonthlyChartOptions = computed(() => monthlyBarOptions(categoryIsIncome.value ? '#10b981' : '#ef4444', formatCurrency));
 
 // Mesmo componente de detalhe usado em Transactions.vue/Budgets.vue — busca
 // a transação completa (com relacionamentos) sob demanda ao clicar.
-const selectedTransactionDetail = ref<any>(null);
-const showTransactionDetail = ref(false);
-
-const openTransactionDetail = async (txId: string) => {
-  showTransactionDetail.value = true;
-  selectedTransactionDetail.value = null;
-  const { data, error: err } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      categories:category_resolved(id, name, color, icon_slug),
-      accounts:accounts!transactions_account_id_fkey (id, name),
-      credit_cards (id, name, brand, last_4_digits),
-      invoices (id, month, year, status),
-      transaction_tags (
-        tags (id, name, color)
-      )
-    `)
-    .eq('id', txId)
-    .single();
-  if (err) {
-    console.error('Erro ao buscar detalhes da transação:', err);
-    error('Erro', 'Erro ao carregar detalhes da transação.');
-    showTransactionDetail.value = false;
-    return;
-  }
-  selectedTransactionDetail.value = data;
-};
+const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => error('Erro', message));
 
 const closeModal = () => {
-  router.push('/categories');
+  void router.push('/categories');
 };
 
 // Só preenche o textarea — usuário ainda revisa/edita antes de "Salvar" (só
@@ -936,7 +882,7 @@ const confirmDelete = (category: any) => {
 const deleteFromDetail = () => {
   const category = transactionsModal.value.category;
   if (!category) return;
-  router.push('/categories');
+  void router.push('/categories');
   confirmDelete(category);
 };
 
@@ -1108,7 +1054,7 @@ watch(() => route.path, async (newPath) => {
     const categoryId = route.params.id as string | undefined;
     if (categoryId) {
       const category = categories.value.find(c => c.id === categoryId);
-      if (category) goToTransactions(category);
+      if (category) void goToTransactions(category);
     } else {
       transactionsModal.value.show = false;
     }
@@ -1124,7 +1070,7 @@ watch(categories, () => {
     const categoryId = route.params.id as string | undefined;
     if (categoryId && !transactionsModal.value.show) {
       const category = categories.value.find(c => c.id === categoryId);
-      if (category) goToTransactions(category);
+      if (category) void goToTransactions(category);
     }
     return;
   }
@@ -1148,14 +1094,14 @@ watch(categories, () => {
         }
       };
     } else if (!category) {
-      router.push('/categories');
+      void router.push('/categories');
     }
   }
 });
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchCategories();
+    void fetchCategories();
   }
 });
 </script>

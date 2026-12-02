@@ -525,7 +525,7 @@ const loadFormOptions = async () => {
     });
 };
 
-watch(currentWorkspace, () => { load(); loadFormOptions(); }, { immediate: true });
+watch(currentWorkspace, () => { void load(); void loadFormOptions(); }, { immediate: true });
 
 const monthLabel = (occ: OccurrenceRow) => (occ.invoices ? `fatura ${MONTHS[occ.invoices.month - 1]}/${occ.invoices.year}` : formatDateBR(occ.date));
 const dueOf = (occ: OccurrenceRow) => (occ.invoices?.due_date ?? occ.due_date ?? occ.date).slice(0, 10);
@@ -558,7 +558,7 @@ const items = computed(() => {
     const lastReceivedAt = r.receivable_payments
       .map((p) => p.received_at?.slice(0, 10))
       .filter((d): d is string => !!d)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
       .pop() ?? null;
     return {
       id: r.id,

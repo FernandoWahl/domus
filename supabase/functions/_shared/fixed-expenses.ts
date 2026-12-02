@@ -9,6 +9,7 @@
 //   "a confirmar"; itens com prazo já vencido saem.
 // - Linha do tempo: só os meses em que o total comprometido muda, com os itens
 //   que saem naquele mês (o item sai no mês seguinte ao do seu ends_on).
+import { groupThousands } from './text-utils.ts'
 
 export type FixedKind = 'fixed' | 'term'
 export type FixedSource = 'subscription' | 'recurrence' | 'installment' | 'payable' | 'merchant' | 'manual'
@@ -138,7 +139,7 @@ export const monthLabel = (ym: string, long = false): string => {
 // R$ com espaço comum (o Intl usa espaço inseparável, que atrapalha em texto).
 export const brl = (value: number): string => {
   const [int, dec] = Math.abs(value).toFixed(2).split('.')
-  return `${value < 0 ? '-' : ''}R$ ${int.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${dec}`
+  return `${value < 0 ? '-' : ''}R$ ${groupThousands(int)},${dec}`
 }
 
 const keyOf = (i: { source: string; source_ref: string }) => `${i.source}|${i.source_ref}`
@@ -179,7 +180,7 @@ function buildTimeline(items: ReportItem[], refMonth: string): TimelinePoint[] {
   // Meses em que algo sai: o mês seguinte ao do último pagamento.
   const exits = [...new Set(items.filter((i) => i.kind === 'term' && i.ends_on).map((i) => addMonths(monthKey(i.ends_on!), 1)))]
     .filter((ym) => ym > start)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
   for (const ym of exits) {
     const ending = items
       .filter((i) => i.kind === 'term' && i.ends_on && addMonths(monthKey(i.ends_on), 1) === ym)

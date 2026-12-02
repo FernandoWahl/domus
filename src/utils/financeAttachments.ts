@@ -2,6 +2,7 @@
 // Banco: supabase/migrations/20261113190000_finance_attachments.sql — o
 // bucket repete o limite de tamanho e os tipos aceitos; aqui é só pra
 // avisar antes do upload, com mensagem em português.
+import { trimChars } from '../../supabase/functions/_shared/text-utils.ts';
 
 export const FINANCE_DOCUMENTS_BUCKET = 'finance-documents';
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
@@ -76,12 +77,11 @@ export const sanitizeFileName = (name: string): string => {
   const dot = trimmed.lastIndexOf('.');
   const base = dot > 0 ? trimmed.slice(0, dot) : trimmed;
   const ext = dot > 0 ? trimmed.slice(dot + 1) : '';
-  const clean = (s: string) => s
+  const clean = (s: string) => trimChars(s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '');
+    .replace(/-+/g, '-'), '-.');
   const safeBase = clean(base).slice(0, 80) || 'arquivo';
   const safeExt = clean(ext).toLowerCase().slice(0, 10);
   return safeExt ? `${safeBase}.${safeExt}` : safeBase;

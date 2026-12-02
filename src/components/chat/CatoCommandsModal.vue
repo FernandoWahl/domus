@@ -79,7 +79,7 @@ const load = async () => {
 watch(
   () => props.show,
   (open) => {
-    if (open && commands.value.length === 0) load();
+    if (open && commands.value.length === 0) void load();
   },
 );
 </script>

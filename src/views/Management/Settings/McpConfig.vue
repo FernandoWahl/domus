@@ -456,7 +456,7 @@ const confirmOAuthRevoke = async () => {
 
 watch(() => currentWorkspace.value?.id, fetchTokens);
 onMounted(() => {
-  fetchTokens();
-  fetchOAuthApps();
+  void fetchTokens();
+  void fetchOAuthApps();
 });
 </script>

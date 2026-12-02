@@ -2,22 +2,22 @@
   <BaseModal :show="show" size="sm" :full-screen-on-mobile="false" :title="loteToEdit ? 'Editar Lote' : 'Novo Lote'" @close="$emit('close')" :footer-close="false">
     <div class="space-y-4">
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Quantidade</label>
+        <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Quantidade</span>
         <QuantityStepper v-model="form.quantity" :unit="unit" />
       </div>
 
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Validade (opcional)</label>
+        <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Validade (opcional)</span>
         <DateInput v-model="form.expiration_date" />
       </div>
 
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Comprado em</label>
+        <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Comprado em</span>
         <DateInput v-model="form.purchased_at" />
       </div>
 
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Preço por unidade (opcional)</label>
+        <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Preço por unidade (opcional)</span>
         <CurrencyInput v-model="form.unit_price" />
         <p v-if="form.unit_price > 0 && form.quantity > 0" class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
           Total do lote: {{ formatBRL(form.unit_price * form.quantity) }}

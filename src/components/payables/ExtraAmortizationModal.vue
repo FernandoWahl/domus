@@ -35,7 +35,7 @@
         </select>
       </div>
       <div v-if="source === 'account'">
-        <label :class="LABEL">Conta</label>
+        <span :class="LABEL">Conta</span>
         <AccountPicker :model-value="accountId" :accounts="accounts" @update:model-value="accountId = $event ?? ''" />
       </div>
       <div v-if="source === 'linked'">
@@ -133,7 +133,7 @@ const loadCandidates = async () => {
 };
 
 watch([source, date], () => {
-  if (source.value === 'linked') loadCandidates();
+  if (source.value === 'linked') void loadCandidates();
 });
 
 const save = async () => {

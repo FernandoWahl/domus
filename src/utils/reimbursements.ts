@@ -87,7 +87,7 @@ export const suggestDescription = (creditor: string, items: RequestableItem[], s
   const dates = items
     .filter((i) => ids.has(i.id) && i.due_date)
     .map((i) => (i.due_date as string).slice(0, 10))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
   const base = `Reembolso · ${creditor.trim()}`;
   if (!dates.length) return base;
   const first = monthLabel(dates[0]);

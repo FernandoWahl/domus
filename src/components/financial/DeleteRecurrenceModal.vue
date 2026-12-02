@@ -182,7 +182,7 @@ watch(() => [props.show, props.transaction?.id], () => {
   scope.value = 'one';
   acknowledged.value = false;
   rows.value = [];
-  load();
+  void load();
 }, { immediate: true });
 
 const currentNumber = computed(() => props.transaction?.installment_number ?? 0);

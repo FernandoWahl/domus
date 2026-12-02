@@ -199,7 +199,7 @@ const handleSubmit = async () => {
     
     if (error) throw error
     
-    router.push('/signin?success=password-updated')
+    void router.push('/signin?success=password-updated')
   } catch (error: any) {
     errorMessage.value = translateError(error)
   } finally {

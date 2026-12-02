@@ -1,6 +1,7 @@
 // Dedupe de update do Telegram: o mesmo update_id chega de novo quando o
 // webhook demora ou falha (reenvio automático do Telegram). Registra o id em
 // telegram_processed_updates; só quem conseguiu inserir processa.
+import { trimEndChars } from './text-utils.ts'
 
 const UNIQUE_VIOLATION = '23505'
 const RETENTION_MS = 3 * 24 * 60 * 60 * 1000
@@ -30,7 +31,7 @@ export async function claimTelegramUpdate(supabase: any, updateId: unknown): Pro
 const AFFIRMATIVE = /^\/?(sim|s|ss|confirma|confirmar|confirmado|confirmo|ok|okay|yes|y|isso|pode|pod|pode sim|pode lan[çc]ar|pod lan[çc]ar|pode registrar|pode salvar|pode criar|pode seguir|pode mandar|lan[çc]a|lance|manda|manda ver|bora|beleza|blz|certo|perfeito|fechado)$/i
 const NEGATIVE = /^\/?(não|nao|n|cancela|cancelar|cancelado|no|deixa|esquece|deixa pra l[áa])$/i
 
-const normalizeAnswer = (text: string) => text.trim().replace(/[\s.!…👍✅]+$/u, '').replace(/\s+/g, ' ')
+const normalizeAnswer = (text: string) => trimEndChars(text.trim(), '.!…👍✅', { whitespace: true }).replace(/\s+/g, ' ')
 
 export const isAffirmative = (text: string): boolean => AFFIRMATIVE.test(normalizeAnswer(text))
 export const isNegative = (text: string): boolean => NEGATIVE.test(normalizeAnswer(text))

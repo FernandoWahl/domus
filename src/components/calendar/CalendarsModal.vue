@@ -293,7 +293,7 @@ const toggleEnabled = (cal: CalendarRow, enabled: boolean) => run(async () => {
 });
 const setGoogleColor = (cal: CalendarRow, color: string | null) => {
   if (!color) return;
-  run(() => props.saveCalendar({ id: cal.id, name: cal.name, color }));
+  void run(() => props.saveCalendar({ id: cal.id, name: cal.name, color }));
 };
 
 const setDefault = (calendarId: string) => run(() => props.setDefaultCalendar(calendarId));

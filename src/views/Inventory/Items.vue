@@ -32,7 +32,7 @@
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input
+            <input aria-label="Buscar por nome, marca ou EAN"
               v-model="searchQuery"
               type="text"
               placeholder="Buscar por nome, marca ou EAN..."
@@ -867,12 +867,12 @@ const showItemModal = ref(false);
 const editingItem = ref<EstoqueItem | null>(null);
 
 const openNewItem = () => { editingItem.value = null; showItemModal.value = true; };
-const openEditItem = (item: EstoqueItem) => router.push(`/inventory/items/${item.id}/edit`);
+const openEditItem = (item: EstoqueItem) => void router.push(`/inventory/items/${item.id}/edit`);
 const closeModal = () => {
   showItemModal.value = false;
-  if (route.params.id || route.path === '/inventory/items/new') router.push('/inventory/items');
+  if (route.params.id || route.path === '/inventory/items/new') void router.push('/inventory/items');
 };
-const handleItemSaved = () => { closeModal(); fetchItems(); };
+const handleItemSaved = () => { closeModal(); void fetchItems(); };
 
 // Scanner de código de barras — FAB mobile abre direto, sem submenu. Cobre
 // câmera e digitação manual — o campo de código já vive dentro do próprio
@@ -889,9 +889,9 @@ const openScanFromFab = () => {
     domusNative.postMessage(JSON.stringify({ action: 'openScanner' }));
     return;
   }
-  router.push('/inventory/scan');
+  void router.push('/inventory/scan');
 };
-const closeScanner = () => { router.push('/inventory/items'); };
+const closeScanner = () => { void router.push('/inventory/items'); };
 
 // Detalhe do item (clique no card) — mostra visão geral + lista de lotes.
 const showDetailModal = ref(false);
@@ -900,10 +900,10 @@ const detailLotes = ref<Lote[]>([]);
 const loteModalOpen = ref(false);
 const editingLote = ref<Lote | null>(null);
 
-const openDetailItem = (item: EstoqueItem) => router.push(`/inventory/items/${item.id}`);
+const openDetailItem = (item: EstoqueItem) => void router.push(`/inventory/items/${item.id}`);
 const closeDetail = () => {
   showDetailModal.value = false;
-  if (route.params.id) router.push('/inventory/items');
+  if (route.params.id) void router.push('/inventory/items');
 };
 
 const fetchDetailLotes = async (itemId: string) => {
@@ -1084,7 +1084,7 @@ const confirmDelete = (item: EstoqueItem) => { deleteModal.value = { show: true,
 const deleteFromDetail = () => {
   if (!detailItem.value) return;
   const item = detailItem.value;
-  router.push('/inventory/items');
+  void router.push('/inventory/items');
   confirmDelete(item);
 };
 const confirmDeleteItem = async () => {
@@ -1096,7 +1096,7 @@ const confirmDeleteItem = async () => {
     if (error) throw error;
     toastSuccess('Item excluído.');
     deleteModal.value.show = false;
-    fetchItems();
+    void fetchItems();
   } catch (err: any) {
     toastError(err?.message || 'Não foi possível excluir o item.');
   } finally {
@@ -1104,7 +1104,7 @@ const confirmDeleteItem = async () => {
   }
 };
 
-watch(currentWorkspace, () => { fetchCategories(); fetchLocations(); fetchBrands(); fetchTags(); fetchItems(); }, { immediate: true });
+watch(currentWorkspace, () => { void fetchCategories(); void fetchLocations(); void fetchBrands(); void fetchTags(); void fetchItems(); }, { immediate: true });
 
 // "+" do menu (Novo item no estoque).
 useQuickCreate(() => openNewItem());

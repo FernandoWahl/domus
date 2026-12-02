@@ -394,7 +394,7 @@ const yearTotal = computed(() => yearInvoices.value.reduce((s, i) => s + valueOf
 const yearHint = computed(() => {
   const withValue = yearInvoices.value.filter((i) => valueOf(i) > 0.005);
   if (!withValue.length) return 'Nenhum gasto no ano.';
-  const top = withValue.reduce((a, b) => (valueOf(b) > valueOf(a) ? b : a));
+  const top = withValue.reduce((a, b) => (valueOf(b) > valueOf(a) ? b : a), withValue[0]);
   return `média ${mask(yearTotal.value / withValue.length)}/mês · maior: ${monthName(top.month).toLowerCase()}`;
 });
 
@@ -520,7 +520,7 @@ watch(selectedYear, () => { focusedMonth.value = null; });
 // ─── Ações ──────────────────────────────────────────────────────────────────
 const openStatement = (row: MonthRow) => {
   if (!row.invoice) return;
-  router.push(`/credit-cards/${cardId}/statement?invoice=${row.invoice.id}`);
+  void router.push(`/credit-cards/${cardId}/statement?invoice=${row.invoice.id}`);
 };
 
 const payment = ref<{ show: boolean; invoice: InvoiceRow | null }>({ show: false, invoice: null });
@@ -545,10 +545,10 @@ const onChanged = () => {
   payment.value.show = false;
   parcelar.value.show = false;
   closing.value.show = false;
-  load();
+  void load();
 };
 const onExpenseSaved = () => {
   showExpenseModal.value = false;
-  load();
+  void load();
 };
 </script>

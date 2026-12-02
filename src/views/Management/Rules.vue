@@ -445,7 +445,7 @@ const openEdit = (rule: CategorizationRule) => {
 const editDraft = (draft: RuleDraft) => openCreate(draftToInput(draft), draft.origin);
 const closeForm = () => {
   form.value.show = false;
-  if (route.query.draft) router.replace({ query: {} });
+  if (route.query.draft) void router.replace({ query: {} });
 };
 const handleSaved = async ({ applied }: { id: string; applied: number }) => {
   success(`Regra salva${applied ? ` e aplicada em ${applied} lançamento${applied === 1 ? '' : 's'}` : ''}.`);

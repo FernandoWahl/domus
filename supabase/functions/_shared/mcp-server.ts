@@ -14,6 +14,7 @@
 //
 // Transporte: Streamable HTTP stateless — cada POST é um JSON-RPC (ou lote)
 // respondido em application/json; sem sessão nem SSE.
+import { trimEndChars } from './text-utils.ts'
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05']
 export const MCP_SERVER_INFO = { name: 'domus', title: 'Domus', version: '1.0.0' }
@@ -68,7 +69,7 @@ export function mcpNameFor(catoName: string): string {
 // → "Criar X. Grava na hora (sem etapa de confirmação no Domus)."
 export function adaptWriteDescription(description: string): string {
   const withoutConfirm = description
-    .replace(/\s*Retorna um resumo (?:pro usuário |para o usuário |pra )?confirmar antes de gravar\.?/gi, '')
+    .replace(/(?<!\s)\s*Retorna um resumo (?:pro usuário |para o usuário |pra )?confirmar antes de gravar\.?/gi, '')
     .trim()
   const verb = withoutConfirm.replace(/^Propõe\s+(\S)/, (_m, first: string) => first.toUpperCase())
   return `${verb} Grava na hora (sem etapa de confirmação no Domus).`
@@ -269,10 +270,10 @@ export interface OAuthEndpoints {
 }
 
 export function oauthEndpoints(supabaseUrl: string, publicUrl?: string | null, issuer?: string | null): OAuthEndpoints {
-  const base = supabaseUrl.replace(/\/+$/, '')
+  const base = trimEndChars(supabaseUrl, '/')
   return {
-    resource: (publicUrl || `${base}/functions/v1/mcp`).replace(/\/+$/, ''),
-    authorizationServer: (issuer || `${base}/auth/v1`).replace(/\/+$/, ''),
+    resource: trimEndChars(publicUrl || `${base}/functions/v1/mcp`, '/'),
+    authorizationServer: trimEndChars(issuer || `${base}/auth/v1`, '/'),
   }
 }
 

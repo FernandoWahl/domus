@@ -94,26 +94,26 @@ const CARD_HEADERS = {
 }
 
 function parseDateBR(raw: unknown): string | null {
-  if (raw instanceof Date && !isNaN(raw.getTime())) {
+  if (raw instanceof Date && !Number.isNaN(raw.getTime())) {
     return raw.toISOString().split('T')[0]
   }
   if (typeof raw === 'number') {
     // Excel armazena datas como serial a partir de 1899-12-30.
     const epoch = new Date(Date.UTC(1899, 11, 30))
     const d = new Date(epoch.getTime() + raw * 86400000)
-    return isNaN(d.getTime()) ? null : d.toISOString().split('T')[0]
+    return Number.isNaN(d.getTime()) ? null : d.toISOString().split('T')[0]
   }
   const str = (raw ?? '').toString().trim()
   const match = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/)
   if (!match) return null
   const [, dd, mm, yyyy] = match
-  const day = parseInt(dd, 10)
-  const month = parseInt(mm, 10)
-  const year = parseInt(yyyy, 10)
+  const day = Number.parseInt(dd, 10)
+  const month = Number.parseInt(mm, 10)
+  const year = Number.parseInt(yyyy, 10)
   if (month < 1 || month > 12 || day < 1 || day > 31) return null
   const iso = `${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`
   const d = new Date(iso + 'T00:00:00Z')
-  if (isNaN(d.getTime())) return null
+  if (Number.isNaN(d.getTime())) return null
   return iso
 }
 
@@ -144,7 +144,7 @@ function parseRows(sheet: XLSX.WorkSheet, type: ImportType): ParsedRow[] {
     const paid = paidRaw === '' || paidRaw === 'sim'
 
     const installmentsRaw = type === 'credit_card' ? line[(headers as typeof CARD_HEADERS).installments] : 1
-    const installmentsParsed = parseInt((installmentsRaw ?? '1').toString().trim() || '1', 10)
+    const installmentsParsed = Number.parseInt((installmentsRaw ?? '1').toString().trim() || '1', 10)
 
     const invoiceRaw = type === 'credit_card' ? (line[(headers as typeof CARD_HEADERS).invoice] ?? '').toString().trim() : ''
 
@@ -193,8 +193,8 @@ function validateRow(
     if (!match) {
       errors.push('Fatura inválida (use o formato MM/AAAA).')
     } else {
-      const month = parseInt(match[1], 10)
-      const year = parseInt(match[2], 10)
+      const month = Number.parseInt(match[1], 10)
+      const year = Number.parseInt(match[2], 10)
       if (month < 1 || month > 12) {
         errors.push('Fatura inválida (mês deve ser entre 01 e 12).')
       } else if (row.installments > 1) {
@@ -347,7 +347,7 @@ serve(async (req) => {
         .eq('workspace_id', workspaceId)
 
       const validRows = parsedRows.filter((r) => r.date)
-      const dates = validRows.map((r) => r.date as string).sort()
+      const dates = validRows.map((r) => r.date as string).sort((a, b) => a.localeCompare(b))
       const targetColumn = type === 'account' ? 'account_id' : 'credit_card_id'
 
       let existing: { amount: number; date: string; merchant_name: string | null }[] = []

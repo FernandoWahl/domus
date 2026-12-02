@@ -7,6 +7,7 @@
 // E o botão "Gerar com IA" do form de localização/marca (1 nome, não salva).
 // Só prompt + parse aqui (puro, testável); a edge function enrich-catalog
 // faz a chamada e grava.
+import { trimChars } from './text-utils.ts';
 
 export type CatalogEntity = 'tags' | 'estoque_locations' | 'estoque_brands' | 'categories';
 
@@ -135,7 +136,7 @@ export const DESCRIPTIONS_SCHEMA = {
 };
 
 export function cleanDescription(text: string): string {
-  return text.replace(/^["'\s]+|["'\s]+$/g, '').replace(/\s+/g, ' ').slice(0, MAX_DESCRIPTION_CHARS).trim();
+  return trimChars(text, '"\'', { whitespace: true }).replace(/\s+/g, ' ').slice(0, MAX_DESCRIPTION_CHARS).trim();
 }
 
 // index -> descrição limpa. Ignora index fora do lote e texto vazio.

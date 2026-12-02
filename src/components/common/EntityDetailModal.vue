@@ -19,7 +19,7 @@
     <template #subheader>
       <div class="flex items-center gap-1 border-b border-gray-100 dark:border-gray-800">
         <button
-          v-for="tab in tabs"
+          v-for="tab in tabList"
           :key="tab.key"
           @click="activeTab = tab.key"
           class="px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors"
@@ -99,7 +99,7 @@ const defaultTabs = computed(() => props.tabs || [
   { key: 'transactions', label: 'Transações' },
 ]);
 const extraTabs = computed(() => defaultTabs.value.filter(t => t.key !== 'details' && t.key !== 'transactions'));
-const tabs = computed(() => defaultTabs.value);
+const tabList = computed(() => defaultTabs.value);
 
 const activeTab = ref(props.initialTab || 'details');
 // Reabrir sempre na aba padrão (evita herdar a aba da última vez que abriu

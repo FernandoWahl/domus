@@ -53,10 +53,10 @@
                 <option value="yearly">Anual</option>
               </select>
             </label>
-            <label class="block text-sm">
+            <span class="block text-sm">
               <span class="mb-1 block font-medium text-gray-700 dark:text-gray-300">Próxima cobrança</span>
               <DateInput v-model="row.draft.next_due_date" />
-            </label>
+            </span>
           </div>
 
           <div class="flex justify-end gap-2">

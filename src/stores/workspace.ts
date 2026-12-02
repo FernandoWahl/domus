@@ -86,7 +86,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     localStorage.setItem('activeWorkspace', JSON.stringify(workspace))
     hasOpenRouterKey.value = null
     currentRole.value = null
-    refreshOpenRouterKeyStatus()
+    void refreshOpenRouterKeyStatus()
     void refreshRole()
   }
 

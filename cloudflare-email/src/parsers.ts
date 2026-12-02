@@ -1,4 +1,5 @@
 import type { ExtractedCode, Service } from "./types";
+import { trimEndChars } from "./text";
 
 // Domínios conhecidos de remetente por serviço — ajustar/expandir conforme
 // aparecerem remetentes reais (nem sempre bate com o domínio do produto).
@@ -21,7 +22,7 @@ export function identifyService(fromAddress: string): Service | null {
 // encaminhou — o remetente original só sobrevive como texto dentro do corpo,
 // no bloco "---------- Forwarded message ---------" / "De:"/"From:". Usado só
 // como fallback quando o From direto não bate com nenhum domínio conhecido.
-const FORWARDED_SENDER_REGEX = /^(?:De|From):\s*(?:.*<([^<>\s]+@[^<>\s]+)>|([^\s<>]+@[^\s<>]+))/im;
+const FORWARDED_SENDER_REGEX = /^(?:De|From):(?:[^\n<]*<([^<>\s@]+@[^<>\s]+)>|\s*([^\s<>@]+@[^\s<>]+))/im;
 
 export function extractForwardedSender(text: string): string | null {
   const match = text.match(FORWARDED_SENDER_REGEX);
@@ -32,11 +33,49 @@ export function extractForwardedSender(text: string): string | null {
 // Mesmo bloco de forward carrega metadado (Data: com ano de 4 dígitos, etc.)
 // que engana o GENERIC_DIGIT_REGEX do extractCode — removido antes de extrair
 // código. Não afeta email direto (sem esse bloco, replace vira no-op).
-const FORWARDED_HEADER_BLOCK_REGEX =
-  /-{2,}\s*(?:Forwarded message|Mensagem encaminhada)\s*-{2,}[\s\S]*?(?:\n[ \t]*\n|$)/i;
+// Equivale a trocar /-{2,}\s*(?:Forwarded message|Mensagem encaminhada)\s*-{2,}
+// [\s\S]*?(?:\n[ \t]*\n|$)/i por "\n", sem regex (aquela tinha backtracking
+// quadrático): acha o marcador entre traços e corta até a primeira linha em branco.
+const FORWARD_MARKERS = ["forwarded message", "mensagem encaminhada"];
+const isSpace = (ch: string | undefined) => ch !== undefined && /\s/.test(ch);
+
+function forwardedBlockAt(text: string, at: number, marker: string): { start: number; end: number } | null {
+  let before = at;
+  while (isSpace(text[before - 1])) before--;
+  let start = before;
+  while (text[start - 1] === "-") start--;
+  if (before - start < 2) return null;
+
+  let after = at + marker.length;
+  while (isSpace(text[after])) after++;
+  let dashesEnd = after;
+  while (text[dashesEnd] === "-") dashesEnd++;
+  if (dashesEnd - after < 2) return null;
+
+  let end = text.length;
+  for (let nl = text.indexOf("\n", dashesEnd); nl !== -1; nl = text.indexOf("\n", nl + 1)) {
+    let k = nl + 1;
+    while (text[k] === " " || text[k] === "\t") k++;
+    if (text[k] === "\n") {
+      end = k + 1;
+      break;
+    }
+  }
+  return { start, end };
+}
 
 export function stripForwardedHeaderBlock(text: string): string {
-  return text.replace(FORWARDED_HEADER_BLOCK_REGEX, "\n");
+  const lower = text.toLowerCase();
+  const hits = FORWARD_MARKERS.flatMap((marker) => {
+    const found: Array<{ at: number; marker: string }> = [];
+    for (let at = lower.indexOf(marker); at !== -1; at = lower.indexOf(marker, at + 1)) found.push({ at, marker });
+    return found;
+  }).sort((a, b) => a.at - b.at);
+  for (const { at, marker } of hits) {
+    const block = forwardedBlockAt(text, at, marker);
+    if (block) return text.slice(0, block.start) + "\n" + text.slice(block.end);
+  }
+  return text;
 }
 
 // Regex "com contexto" primeiro (mais preciso), cai pro genérico se não achar.
@@ -48,10 +87,10 @@ const LINK_REGEX_GLOBAL = /https?:\/\/\S+/gi;
 // convertendo HTML pra texto) — \S+ é guloso e engole o "]" de fechamento
 // junto com a URL. Mesma coisa pode sobrar ")" / "." / "," de pontuação ao
 // redor do link no corpo do email. Tira do final antes de devolver.
-const TRAILING_PUNCTUATION_REGEX = /[\]\)>,.;:'"]+$/;
+const TRAILING_PUNCTUATION = "])>,.;:'\"";
 
 function stripTrailingPunctuation(url: string): string {
-  return url.replace(TRAILING_PUNCTUATION_REGEX, "");
+  return trimEndChars(url, TRAILING_PUNCTUATION);
 }
 
 export function extractCode(subject: string, text: string): ExtractedCode | null {

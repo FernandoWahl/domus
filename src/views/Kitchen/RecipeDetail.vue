@@ -494,7 +494,7 @@ const doDelete = async () => {
   try {
     await deleteRecipe(currentWorkspace.value.id, r.id, r.photo_path);
     toast.success('Receita apagada.');
-    router.replace('/kitchen/recipes');
+    void router.replace('/kitchen/recipes');
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Não foi possível apagar.');
   } finally {

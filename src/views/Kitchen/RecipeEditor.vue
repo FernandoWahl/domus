@@ -459,7 +459,7 @@ const save = async () => {
     if (editingId.value) {
       await saveRecipe(ws, { id: editingId.value, ...normalized.recipe });
       toast.success('Receita atualizada.');
-      router.replace(`/kitchen/recipes/${editingId.value}`);
+      void router.replace(`/kitchen/recipes/${editingId.value}`);
       return;
     }
     const res = await saveRecipe(ws, { ...normalized.recipe, source: sourceForMode(mode.value) });
@@ -471,7 +471,7 @@ const save = async () => {
       }
     }
     toast.success('Receita salva na Cozinha.');
-    router.replace(`/kitchen/recipes/${res.id}`);
+    void router.replace(`/kitchen/recipes/${res.id}`);
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Não foi possível salvar a receita.');
   } finally {
@@ -489,14 +489,14 @@ const loadForEdit = async () => {
     draft.value = draftFromRecipe(r);
   } catch (err) {
     toast.error(err instanceof Error ? err.message : 'Receita não encontrada.');
-    router.replace('/kitchen/recipes');
+    void router.replace('/kitchen/recipes');
   } finally {
     loading.value = false;
   }
 };
 
 watch(mode, (m) => {
-  router.replace({ query: { ...route.query, modo: m } });
+  void router.replace({ query: { ...route.query, modo: m } });
   warnings.value = [];
   if (m === 'manual' && !hasDraft.value) draft.value = emptyDraft();
 });

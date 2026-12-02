@@ -28,7 +28,7 @@
       </div>
 
       <div v-if="source === 'account'">
-        <label :class="LABEL">De qual conta</label>
+        <span :class="LABEL">De qual conta</span>
         <AccountPicker :model-value="accountId" :accounts="accounts" @update:model-value="accountId = $event ?? ''" />
       </div>
 
@@ -205,7 +205,7 @@ const fillFromItem = () => {
   };
   if (item?.due_date && item.due_date < todayIso()) date.value = todayIso();
   fillCharges();
-  if (source.value === 'linked') loadCandidates();
+  if (source.value === 'linked') void loadCandidates();
 };
 
 // Despesas perto do vencimento, ainda sem vínculo; as de valor mais próximo primeiro.
@@ -251,7 +251,7 @@ const onLinkedChange = () => {
 };
 
 const onSourceChange = () => {
-  if (source.value === 'linked') loadCandidates();
+  if (source.value === 'linked') void loadCandidates();
 };
 
 watch(() => props.card, (card) => {

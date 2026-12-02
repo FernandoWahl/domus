@@ -5,6 +5,42 @@ import { roleAllows, type RoleRequirement } from '@/composables/useWorkspaceRole
 import { useWorkspaceStore } from '@/stores/workspace'
 import { saveAuthRedirect, takeAuthRedirect } from '@/utils/authRedirect'
 
+import type { RouteMeta, RouteRecordRaw, RouteRecordSingleView } from 'vue-router'
+
+// Tela que exige login: uma linha por rota, com requiresAuth implícito.
+const page = (
+  path: string,
+  name: string,
+  component: RouteRecordSingleView['component'],
+  meta: RouteMeta = {},
+): RouteRecordRaw => ({ path, name, component, meta: { ...meta, requiresAuth: true } })
+
+// Rota pública (sem login): login, cadastro, convite, páginas legais etc.
+const publicPage = (
+  path: string,
+  name: string,
+  component: RouteRecordSingleView['component'],
+  title: string,
+): RouteRecordRaw => ({ path, name, component, meta: { title } })
+
+// Lista + detalhe (/:id) + edição (/:id/edit) da mesma tela: o modal abre
+// pela rota. Editar exige permissão de finanças.
+const listWithDetail = (
+  base: string,
+  name: string,
+  component: RouteRecordSingleView['component'],
+  title: string,
+  editTitle: string,
+  param = 'id',
+): RouteRecordRaw[] => [
+  page(base, name, component, { title }),
+  page(`${base}/:${param}`, `${name}Detail`, component, { title }),
+  page(`${base}/:${param}/edit`, `${name}Edit`, component, { requires: 'finance', title: editTitle }),
+]
+
+const transactionsView = () => import('../views/Financial/Transactions.vue')
+const statementView = () => import('../views/Financial/Statement.vue')
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -14,675 +50,117 @@ const router = createRouter({
       redirect: '/dashboard'
     },
     // Domus Routes - VISÃO GERAL
-    {
-      path: '/dashboard',
-      name: 'Dashboard',
-      component: () => import('../views/Overview/Dashboard.vue'),
-      meta: { title: 'Resumo', requiresAuth: true }
-    },
-    {
-      path: '/timeline',
-      name: 'Timeline',
-      component: () => import('../views/Overview/Timeline.vue'),
-      meta: { title: 'Timeline', requiresAuth: true }
-    },
-    {
-      path: '/chat',
-      name: 'Chat',
-      component: () => import('../views/Overview/Chat.vue'),
-      meta: { title: 'Chat', requiresAuth: true }
-    },
-    {
-      path: '/calendar',
-      name: 'Calendar',
-      component: () => import('../views/Overview/Calendar.vue'),
-      meta: { title: 'Calendário', requiresAuth: true }
-    },
-    {
-      path: '/graphs',
-      name: 'Graphs',
-      component: () => import('../views/Overview/Graphs.vue'),
-      meta: { title: 'Gráficos', requiresAuth: true }
-    },
+    page('/dashboard', 'Dashboard', () => import('../views/Overview/Dashboard.vue'), { title: 'Resumo' }),
+    page('/timeline', 'Timeline', () => import('../views/Overview/Timeline.vue'), { title: 'Timeline' }),
+    page('/chat', 'Chat', () => import('../views/Overview/Chat.vue'), { title: 'Chat' }),
+    page('/calendar', 'Calendar', () => import('../views/Overview/Calendar.vue'), { title: 'Calendário' }),
+    page('/graphs', 'Graphs', () => import('../views/Overview/Graphs.vue'), { title: 'Gráficos' }),
     // Domus Routes - FINANCEIRO
-    {
-      path: '/transactions/income',
-      name: 'TransactionsIncome',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { title: 'Receitas', requiresAuth: true }
-    },
-    {
-      path: '/transactions/income/:id',
-      name: 'TransactionsIncomeDetail',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { title: 'Receitas', requiresAuth: true }
-    },
-    {
-      path: '/transactions/income/:id/edit',
-      name: 'TransactionsIncomeEdit',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { requires: 'finance', title: 'Editar Receita', requiresAuth: true }
-    },
-    {
-      path: '/transactions/expense',
-      name: 'TransactionsExpense',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { title: 'Despesas', requiresAuth: true }
-    },
-    {
-      path: '/transactions/expense/:id',
-      name: 'TransactionsExpenseDetail',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { title: 'Despesas', requiresAuth: true }
-    },
-    {
-      path: '/transactions/expense/:id/edit',
-      name: 'TransactionsExpenseEdit',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { requires: 'finance', title: 'Editar Despesa', requiresAuth: true }
-    },
-    {
-      path: '/transactions/transfer',
-      name: 'TransactionsTransfer',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { title: 'Transferências', requiresAuth: true }
-    },
-    {
-      path: '/transactions/transfer/:id',
-      name: 'TransactionsTransferDetail',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { title: 'Transferências', requiresAuth: true }
-    },
-    {
-      path: '/transactions/transfer/:id/edit',
-      name: 'TransactionsTransferEdit',
-      component: () => import('../views/Financial/Transactions.vue'),
-      meta: { requires: 'finance', title: 'Editar Transferência', requiresAuth: true }
-    },
-    {
-      path: '/transactions/statement',
-      name: 'TransactionsStatement',
-      component: () => import('../views/Financial/Statement.vue'),
-      meta: { title: 'Extrato', requiresAuth: true }
-    },
-    {
-      path: '/transactions/statement/:txId',
-      name: 'TransactionsStatementDetail',
-      component: () => import('../views/Financial/Statement.vue'),
-      meta: { title: 'Extrato', requiresAuth: true }
-    },
-    {
-      path: '/transactions/statement/:txId/edit',
-      name: 'TransactionsStatementEdit',
-      component: () => import('../views/Financial/Statement.vue'),
-      meta: { requires: 'finance', title: 'Editar Transação', requiresAuth: true }
-    },
-    {
-      path: '/transactions/bank-feed',
-      name: 'BankFeed',
-      component: () => import('../views/Financial/BankFeed.vue'),
-      meta: { title: 'A conferir', requiresAuth: true }
-    },
-    {
-      path: '/transactions/receivables',
-      name: 'Receivables',
-      component: () => import('../views/Financial/ReceivablesOverview.vue'),
-      meta: { title: 'A receber', requiresAuth: true }
-    },
-    {
-      path: '/transactions/payables',
-      name: 'Payables',
-      component: () => import('../views/Financial/PayablesOverview.vue'),
-      meta: { title: 'A pagar', requiresAuth: true }
-    },
-    {
-      path: '/transactions/series/:id',
-      name: 'RecurrenceSeries',
-      component: () => import('../views/Financial/RecurrenceSeries.vue'),
-      meta: { title: 'Série de transações', requiresAuth: true }
-    },
-    {
-      path: '/transactions/import',
-      name: 'TransactionsImport',
-      component: () => import('../views/Financial/Import.vue'),
-      meta: { requires: 'finance', title: 'Importar Transações', requiresAuth: true }
-    },
-    {
-      path: '/subscriptions',
-      name: 'Subscriptions',
-      component: () => import('../views/Financial/Subscriptions.vue'),
-      meta: { title: 'Assinaturas', requiresAuth: true }
-    },
-    {
-      path: '/subscriptions/new',
-      name: 'SubscriptionsNew',
-      component: () => import('../views/Financial/Subscriptions.vue'),
-      meta: { requires: 'finance', title: 'Nova Assinatura', requiresAuth: true }
-    },
-    {
-      path: '/subscriptions/:id',
-      name: 'SubscriptionsDetail',
-      component: () => import('../views/Financial/Subscriptions.vue'),
-      meta: { title: 'Assinaturas', requiresAuth: true }
-    },
-    {
-      path: '/subscriptions/:id/edit',
-      name: 'SubscriptionsEdit',
-      component: () => import('../views/Financial/Subscriptions.vue'),
-      meta: { requires: 'finance', title: 'Editar Assinatura', requiresAuth: true }
-    },
-    {
-      path: '/inventory/items',
-      name: 'Inventory',
-      component: () => import('../views/Inventory/Items.vue'),
-      meta: { title: 'Estoque', requiresAuth: true }
-    },
-    {
-      path: '/kitchen/recipes',
-      name: 'KitchenRecipes',
-      component: () => import('../views/Kitchen/Recipes.vue'),
-      meta: { title: 'Receitas', requiresAuth: true }
-    },
-    {
-      path: '/kitchen/recipes/new',
-      name: 'KitchenRecipeNew',
-      component: () => import('../views/Kitchen/RecipeEditor.vue'),
-      meta: { title: 'Nova receita', requiresAuth: true }
-    },
-    {
-      path: '/kitchen/recipes/:id',
-      name: 'KitchenRecipe',
-      component: () => import('../views/Kitchen/RecipeDetail.vue'),
-      meta: { title: 'Receita', requiresAuth: true }
-    },
-    {
-      path: '/kitchen/recipes/:id/edit',
-      name: 'KitchenRecipeEdit',
-      component: () => import('../views/Kitchen/RecipeEditor.vue'),
-      meta: { title: 'Editar receita', requiresAuth: true }
-    },
-    {
-      path: '/shopping',
-      name: 'ShoppingLists',
-      component: () => import('../views/Shopping/ShoppingLists.vue'),
-      meta: { title: 'Listas de compras', requiresAuth: true }
-    },
-    {
-      path: '/shopping/:id',
-      name: 'ShoppingList',
-      component: () => import('../views/Shopping/ShoppingListDetail.vue'),
-      meta: { title: 'Lista de compras', requiresAuth: true }
-    },
-    {
-      path: '/streaming-codes',
-      name: 'StreamingCodesHome',
-      component: () => import('../views/Streaming/Codes.vue'),
-      meta: { title: 'Streaming', requiresAuth: true }
-    },
-    {
-      path: '/shopping/:id/market',
-      name: 'ShoppingMarket',
-      component: () => import('../views/Shopping/ShoppingMarket.vue'),
-      meta: { title: 'Modo mercado', requiresAuth: true }
-    },
-    {
-      path: '/shopping/:id/complete',
-      name: 'ShoppingComplete',
-      component: () => import('../views/Shopping/ShoppingComplete.vue'),
-      meta: { title: 'Concluir compra', requiresAuth: true }
-    },
-    {
-      path: '/inventory/items/new',
-      name: 'InventoryNew',
-      component: () => import('../views/Inventory/Items.vue'),
-      meta: { title: 'Novo Item', requiresAuth: true }
-    },
-    {
-      path: '/inventory/items/:id',
-      name: 'InventoryDetail',
-      component: () => import('../views/Inventory/Items.vue'),
-      meta: { title: 'Estoque', requiresAuth: true }
-    },
-    {
-      path: '/inventory/items/:id/edit',
-      name: 'InventoryEdit',
-      component: () => import('../views/Inventory/Items.vue'),
-      meta: { title: 'Editar Item', requiresAuth: true }
-    },
-    {
-      path: '/inventory/scan',
-      name: 'InventoryScan',
-      component: () => import('../views/Inventory/Items.vue'),
-      meta: { title: 'Escanear', requiresAuth: true }
-    },
-    {
-      path: '/inventory/catalogs',
-      name: 'InventoryCatalogs',
-      component: () => import('../views/Inventory/Catalogs.vue'),
-      meta: { title: 'Cadastros de Estoque', requiresAuth: true }
-    },
-    {
-      path: '/inventory/catalogs/new',
-      name: 'InventoryCatalogsNew',
-      component: () => import('../views/Inventory/Catalogs.vue'),
-      meta: { title: 'Novo Cadastro', requiresAuth: true }
-    },
-    {
-      path: '/inventory/catalogs/:id/edit',
-      name: 'InventoryCatalogsEdit',
-      component: () => import('../views/Inventory/Catalogs.vue'),
-      meta: { title: 'Editar Cadastro', requiresAuth: true }
-    },
-    {
-      path: '/accounts',
-      name: 'Accounts',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { title: 'Contas', requiresAuth: true }
-    },
-    {
-      path: '/accounts/new',
-      name: 'AccountsNew',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { requires: 'finance', title: 'Nova Conta', requiresAuth: true }
-    },
-    {
-      path: '/accounts/:id/edit',
-      name: 'AccountEdit',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { requires: 'finance', title: 'Editar Conta', requiresAuth: true }
-    },
-    {
-      path: '/credit-cards',
-      name: 'CreditCards',
-      component: () => import('../views/Financial/CreditCards.vue'),
-      meta: { title: 'Cartões', requiresAuth: true }
-    },
-    {
-      path: '/credit-cards/installments',
-      name: 'CreditCardInstallments',
-      component: () => import('../views/Financial/InstallmentsOverview.vue'),
-      meta: { title: 'Parcelas', requiresAuth: true }
-    },
-    {
-      path: '/credit-cards/new',
-      name: 'CreditCardsNew',
-      component: () => import('../views/Financial/CreditCards.vue'),
-      meta: { requires: 'finance', title: 'Novo Cartão', requiresAuth: true }
-    },
-    {
-      path: '/credit-cards/edit/:id',
-      name: 'CreditCardsEdit',
-      component: () => import('../views/Financial/CreditCards.vue'),
-      meta: { requires: 'finance', title: 'Editar Cartão', requiresAuth: true }
-    },
-    {
-      path: '/credit-cards/:id/view',
-      name: 'CreditCardView',
-      component: () => import('../views/Financial/CreditCards.vue'),
-      meta: { title: 'Detalhes do Cartão', requiresAuth: true, parent: 'Cartões' }
-    },
-    {
-      path: '/credit-cards/:id/invoices',
-      name: 'CreditCardInvoices',
-      component: () => import('../views/Financial/Invoices.vue'),
-      meta: { title: 'Faturas do Cartão', requiresAuth: true, parent: 'Cartões' }
-    },
-    {
-      path: '/credit-cards/:id/statement',
-      name: 'CreditCardStatement',
-      component: () => import('../views/Financial/Statement.vue'),
-      meta: { title: 'Extrato do Cartão', requiresAuth: true, parent: 'Cartões' }
-    },
-    {
-      path: '/credit-cards/:id/statement/:txId',
-      name: 'CreditCardStatementDetail',
-      component: () => import('../views/Financial/Statement.vue'),
-      meta: { title: 'Extrato do Cartão', requiresAuth: true, parent: 'Cartões' }
-    },
-    {
-      path: '/credit-cards/:id/statement/:txId/edit',
-      name: 'CreditCardStatementEdit',
-      component: () => import('../views/Financial/Statement.vue'),
-      meta: { requires: 'finance', title: 'Editar Transação', requiresAuth: true, parent: 'Cartões' }
-    },
-    {
-      path: '/accounts/:id/transactions/statement',
-      name: 'AccountStatement',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { title: 'Extrato da Conta', requiresAuth: true, parent: 'Contas' }
-    },
-    {
-      path: '/accounts/:id/view',
-      name: 'AccountView',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { title: 'Visualizar Conta', requiresAuth: true, parent: 'Contas' }
-    },
-    {
-      path: '/accounts/transactions/statement/income',
-      name: 'AccountTransactionIncome',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { title: 'Nova Receita', requiresAuth: true, parent: 'Contas' }
-    },
-    {
-      path: '/accounts/transactions/statement/expense',
-      name: 'AccountTransactionExpense',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { title: 'Nova Despesa', requiresAuth: true, parent: 'Contas' }
-    },
-    {
-      path: '/accounts/transactions/statement/transfer',
-      name: 'AccountTransactionTransfer',
-      component: () => import('../views/Financial/Accounts.vue'),
-      meta: { title: 'Nova Transferência', requiresAuth: true, parent: 'Contas' }
-    },
+    ...listWithDetail('/transactions/income', 'TransactionsIncome', transactionsView, 'Receitas', 'Editar Receita'),
+    ...listWithDetail('/transactions/expense', 'TransactionsExpense', transactionsView, 'Despesas', 'Editar Despesa'),
+    ...listWithDetail('/transactions/transfer', 'TransactionsTransfer', transactionsView, 'Transferências', 'Editar Transferência'),
+    ...listWithDetail('/transactions/statement', 'TransactionsStatement', statementView, 'Extrato', 'Editar Transação', 'txId'),
+    page('/transactions/bank-feed', 'BankFeed', () => import('../views/Financial/BankFeed.vue'), { title: 'A conferir' }),
+    page('/transactions/receivables', 'Receivables', () => import('../views/Financial/ReceivablesOverview.vue'), { title: 'A receber' }),
+    page('/transactions/payables', 'Payables', () => import('../views/Financial/PayablesOverview.vue'), { title: 'A pagar' }),
+    page('/transactions/series/:id', 'RecurrenceSeries', () => import('../views/Financial/RecurrenceSeries.vue'), { title: 'Série de transações' }),
+    page('/transactions/import', 'TransactionsImport', () => import('../views/Financial/Import.vue'), { requires: 'finance', title: 'Importar Transações' }),
+    page('/subscriptions', 'Subscriptions', () => import('../views/Financial/Subscriptions.vue'), { title: 'Assinaturas' }),
+    page('/subscriptions/new', 'SubscriptionsNew', () => import('../views/Financial/Subscriptions.vue'), { requires: 'finance', title: 'Nova Assinatura' }),
+    page('/subscriptions/:id', 'SubscriptionsDetail', () => import('../views/Financial/Subscriptions.vue'), { title: 'Assinaturas' }),
+    page('/subscriptions/:id/edit', 'SubscriptionsEdit', () => import('../views/Financial/Subscriptions.vue'), { requires: 'finance', title: 'Editar Assinatura' }),
+    page('/inventory/items', 'Inventory', () => import('../views/Inventory/Items.vue'), { title: 'Estoque' }),
+    page('/kitchen/recipes', 'KitchenRecipes', () => import('../views/Kitchen/Recipes.vue'), { title: 'Receitas' }),
+    page('/kitchen/recipes/new', 'KitchenRecipeNew', () => import('../views/Kitchen/RecipeEditor.vue'), { title: 'Nova receita' }),
+    page('/kitchen/recipes/:id', 'KitchenRecipe', () => import('../views/Kitchen/RecipeDetail.vue'), { title: 'Receita' }),
+    page('/kitchen/recipes/:id/edit', 'KitchenRecipeEdit', () => import('../views/Kitchen/RecipeEditor.vue'), { title: 'Editar receita' }),
+    page('/shopping', 'ShoppingLists', () => import('../views/Shopping/ShoppingLists.vue'), { title: 'Listas de compras' }),
+    page('/shopping/:id', 'ShoppingList', () => import('../views/Shopping/ShoppingListDetail.vue'), { title: 'Lista de compras' }),
+    page('/streaming-codes', 'StreamingCodesHome', () => import('../views/Streaming/Codes.vue'), { title: 'Streaming' }),
+    page('/shopping/:id/market', 'ShoppingMarket', () => import('../views/Shopping/ShoppingMarket.vue'), { title: 'Modo mercado' }),
+    page('/shopping/:id/complete', 'ShoppingComplete', () => import('../views/Shopping/ShoppingComplete.vue'), { title: 'Concluir compra' }),
+    page('/inventory/items/new', 'InventoryNew', () => import('../views/Inventory/Items.vue'), { title: 'Novo Item' }),
+    page('/inventory/items/:id', 'InventoryDetail', () => import('../views/Inventory/Items.vue'), { title: 'Estoque' }),
+    page('/inventory/items/:id/edit', 'InventoryEdit', () => import('../views/Inventory/Items.vue'), { title: 'Editar Item' }),
+    page('/inventory/scan', 'InventoryScan', () => import('../views/Inventory/Items.vue'), { title: 'Escanear' }),
+    page('/inventory/catalogs', 'InventoryCatalogs', () => import('../views/Inventory/Catalogs.vue'), { title: 'Cadastros de Estoque' }),
+    page('/inventory/catalogs/new', 'InventoryCatalogsNew', () => import('../views/Inventory/Catalogs.vue'), { title: 'Novo Cadastro' }),
+    page('/inventory/catalogs/:id/edit', 'InventoryCatalogsEdit', () => import('../views/Inventory/Catalogs.vue'), { title: 'Editar Cadastro' }),
+    page('/accounts', 'Accounts', () => import('../views/Financial/Accounts.vue'), { title: 'Contas' }),
+    page('/accounts/new', 'AccountsNew', () => import('../views/Financial/Accounts.vue'), { requires: 'finance', title: 'Nova Conta' }),
+    page('/accounts/:id/edit', 'AccountEdit', () => import('../views/Financial/Accounts.vue'), { requires: 'finance', title: 'Editar Conta' }),
+    page('/credit-cards', 'CreditCards', () => import('../views/Financial/CreditCards.vue'), { title: 'Cartões' }),
+    page('/credit-cards/installments', 'CreditCardInstallments', () => import('../views/Financial/InstallmentsOverview.vue'), { title: 'Parcelas' }),
+    page('/credit-cards/new', 'CreditCardsNew', () => import('../views/Financial/CreditCards.vue'), { requires: 'finance', title: 'Novo Cartão' }),
+    page('/credit-cards/edit/:id', 'CreditCardsEdit', () => import('../views/Financial/CreditCards.vue'), { requires: 'finance', title: 'Editar Cartão' }),
+    page('/credit-cards/:id/view', 'CreditCardView', () => import('../views/Financial/CreditCards.vue'), { title: 'Detalhes do Cartão', parent: 'Cartões' }),
+    page('/credit-cards/:id/invoices', 'CreditCardInvoices', () => import('../views/Financial/Invoices.vue'), { title: 'Faturas do Cartão', parent: 'Cartões' }),
+    page('/credit-cards/:id/statement', 'CreditCardStatement', () => import('../views/Financial/Statement.vue'), { title: 'Extrato do Cartão', parent: 'Cartões' }),
+    page('/credit-cards/:id/statement/:txId', 'CreditCardStatementDetail', () => import('../views/Financial/Statement.vue'), { title: 'Extrato do Cartão', parent: 'Cartões' }),
+    page('/credit-cards/:id/statement/:txId/edit', 'CreditCardStatementEdit', () => import('../views/Financial/Statement.vue'), { requires: 'finance', title: 'Editar Transação', parent: 'Cartões' }),
+    page('/accounts/:id/transactions/statement', 'AccountStatement', () => import('../views/Financial/Accounts.vue'), { title: 'Extrato da Conta', parent: 'Contas' }),
+    page('/accounts/:id/view', 'AccountView', () => import('../views/Financial/Accounts.vue'), { title: 'Visualizar Conta', parent: 'Contas' }),
+    page('/accounts/transactions/statement/income', 'AccountTransactionIncome', () => import('../views/Financial/Accounts.vue'), { title: 'Nova Receita', parent: 'Contas' }),
+    page('/accounts/transactions/statement/expense', 'AccountTransactionExpense', () => import('../views/Financial/Accounts.vue'), { title: 'Nova Despesa', parent: 'Contas' }),
+    page('/accounts/transactions/statement/transfer', 'AccountTransactionTransfer', () => import('../views/Financial/Accounts.vue'), { title: 'Nova Transferência', parent: 'Contas' }),
 
-    {
-      path: '/planning/fixed-expenses',
-      name: 'FixedExpenses',
-      component: () => import('../views/Financial/FixedExpenses.vue'),
-      meta: { title: 'Gastos fixos', requiresAuth: true }
-    },
-    {
-      path: '/planning',
-      name: 'Planning',
-      component: () => import('../views/Financial/Planning.vue'),
-      meta: { title: 'Planejamento', requiresAuth: true }
-    },
+    page('/planning/fixed-expenses', 'FixedExpenses', () => import('../views/Financial/FixedExpenses.vue'), { title: 'Gastos fixos' }),
+    page('/planning', 'Planning', () => import('../views/Financial/Planning.vue'), { title: 'Planejamento' }),
     // Domus Routes - GESTÃO
-    {
-      path: '/categories',
-      name: 'Categories',
-      component: () => import('../views/Management/Categories.vue'),
-      meta: { title: 'Categorias', requiresAuth: true }
-    },
-    {
-      path: '/categories/new',
-      name: 'CategoriesNew',
-      component: () => import('../views/Management/Categories.vue'),
-      meta: { requires: 'finance', title: 'Nova Categoria', requiresAuth: true }
-    },
-    {
-      path: '/categories/edit/:id',
-      name: 'CategoriesEdit',
-      component: () => import('../views/Management/Categories.vue'),
-      meta: { requires: 'finance', title: 'Editar Categoria', requiresAuth: true }
-    },
-    {
-      path: '/categories/:id',
-      name: 'CategoriesDetail',
-      component: () => import('../views/Management/Categories.vue'),
-      meta: { title: 'Categorias', requiresAuth: true }
-    },
-    {
-      path: '/rules',
-      name: 'Rules',
-      component: () => import('../views/Management/Rules.vue'),
-      meta: { title: 'Regras', requiresAuth: true }
-    },
-    {
-      path: '/tags',
-      name: 'Tags',
-      component: () => import('../views/Management/Tags.vue'),
-      meta: { title: 'Tags', requiresAuth: true }
-    },
-    {
-      path: '/tags/new',
-      name: 'TagsNew',
-      component: () => import('../views/Management/Tags.vue'),
-      meta: { requires: 'finance', title: 'Nova Tag', requiresAuth: true }
-    },
-    {
-      path: '/tags/edit/:id',
-      name: 'TagsEdit',
-      component: () => import('../views/Management/Tags.vue'),
-      meta: { requires: 'finance', title: 'Editar Tag', requiresAuth: true }
-    },
-    {
-      path: '/tags/:id',
-      name: 'TagsDetail',
-      component: () => import('../views/Management/Tags.vue'),
-      meta: { title: 'Tags', requiresAuth: true }
-    },
-    {
-      path: '/budgets',
-      name: 'Budgets',
-      component: () => import('../views/Management/Budgets.vue'),
-      meta: { title: 'Orçamentos', requiresAuth: true }
-    },
-    {
-      path: '/goals',
-      name: 'Goals',
-      component: () => import('../views/Management/Goals.vue'),
-      meta: { title: 'Objetivos', requiresAuth: true }
-    },
-    {
-      path: '/goals/new',
-      name: 'GoalsNew',
-      component: () => import('../views/Management/Goals.vue'),
-      meta: { requires: 'finance', title: 'Novo Objetivo', requiresAuth: true }
-    },
-    {
-      path: '/goals/:id',
-      name: 'GoalsDetail',
-      component: () => import('../views/Management/Goals.vue'),
-      meta: { title: 'Objetivos', requiresAuth: true }
-    },
-    {
-      path: '/goals/:id/edit',
-      name: 'GoalsEdit',
-      component: () => import('../views/Management/Goals.vue'),
-      meta: { requires: 'finance', title: 'Editar Objetivo', requiresAuth: true }
-    },
-    {
-      path: '/budgets/new',
-      name: 'BudgetsNew',
-      component: () => import('../views/Management/Budgets.vue'),
-      meta: { requires: 'finance', title: 'Novo Orçamento', requiresAuth: true }
-    },
-    {
-      path: '/budgets/edit/:id',
-      name: 'BudgetsEdit',
-      component: () => import('../views/Management/Budgets.vue'),
-      meta: { requires: 'finance', title: 'Editar Orçamento', requiresAuth: true }
-    },
-    {
-      path: '/budgets/:id',
-      name: 'BudgetsDetail',
-      component: () => import('../views/Management/Budgets.vue'),
-      meta: { title: 'Orçamentos', requiresAuth: true }
-    },
+    page('/categories', 'Categories', () => import('../views/Management/Categories.vue'), { title: 'Categorias' }),
+    page('/categories/new', 'CategoriesNew', () => import('../views/Management/Categories.vue'), { requires: 'finance', title: 'Nova Categoria' }),
+    page('/categories/edit/:id', 'CategoriesEdit', () => import('../views/Management/Categories.vue'), { requires: 'finance', title: 'Editar Categoria' }),
+    page('/categories/:id', 'CategoriesDetail', () => import('../views/Management/Categories.vue'), { title: 'Categorias' }),
+    page('/rules', 'Rules', () => import('../views/Management/Rules.vue'), { title: 'Regras' }),
+    page('/tags', 'Tags', () => import('../views/Management/Tags.vue'), { title: 'Tags' }),
+    page('/tags/new', 'TagsNew', () => import('../views/Management/Tags.vue'), { requires: 'finance', title: 'Nova Tag' }),
+    page('/tags/edit/:id', 'TagsEdit', () => import('../views/Management/Tags.vue'), { requires: 'finance', title: 'Editar Tag' }),
+    page('/tags/:id', 'TagsDetail', () => import('../views/Management/Tags.vue'), { title: 'Tags' }),
+    page('/budgets', 'Budgets', () => import('../views/Management/Budgets.vue'), { title: 'Orçamentos' }),
+    page('/goals', 'Goals', () => import('../views/Management/Goals.vue'), { title: 'Objetivos' }),
+    page('/goals/new', 'GoalsNew', () => import('../views/Management/Goals.vue'), { requires: 'finance', title: 'Novo Objetivo' }),
+    page('/goals/:id', 'GoalsDetail', () => import('../views/Management/Goals.vue'), { title: 'Objetivos' }),
+    page('/goals/:id/edit', 'GoalsEdit', () => import('../views/Management/Goals.vue'), { requires: 'finance', title: 'Editar Objetivo' }),
+    page('/budgets/new', 'BudgetsNew', () => import('../views/Management/Budgets.vue'), { requires: 'finance', title: 'Novo Orçamento' }),
+    page('/budgets/edit/:id', 'BudgetsEdit', () => import('../views/Management/Budgets.vue'), { requires: 'finance', title: 'Editar Orçamento' }),
+    page('/budgets/:id', 'BudgetsDetail', () => import('../views/Management/Budgets.vue'), { title: 'Orçamentos' }),
     // Configurações
-    {
-      path: '/settings',
-      name: 'Settings',
-      component: () => import('../views/Management/Settings.vue'),
-      meta: { title: 'Configurações', requiresAuth: true }
-    },
-    {
-      path: '/settings/user-profile',
-      name: 'UserProfile',
-      component: () => import('../views/Management/Settings/UserProfile.vue'),
-      meta: { title: 'Perfil do Usuário', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/my-spaces',
-      name: 'MySpaces',
-      component: () => import('../views/Management/Settings/MySpaces.vue'),
-      meta: { title: 'Meus Espaços', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/my-spaces/new',
-      name: 'MySpacesNew',
-      component: () => import('../views/Management/Settings/MySpaces.vue'),
-      meta: { title: 'Novo Espaço', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/my-spaces/:id/edit',
-      name: 'MySpacesEdit',
-      component: () => import('../views/Management/Settings/MySpaces.vue'),
-      meta: { requires: 'admin', title: 'Editar Espaço', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/preferences',
-      name: 'Preferences',
-      component: () => import('../views/Management/Settings/Preferences.vue'),
-      meta: { title: 'Preferências', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/members',
-      name: 'Members',
-      component: () => import('../views/Management/Settings/Members.vue'),
-      meta: { title: 'Membros', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/members/invite',
-      name: 'MembersInvite',
-      component: () => import('../views/Management/Settings/Members.vue'),
-      meta: { title: 'Convidar Membro', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/members/:id/role',
-      name: 'MembersRole',
-      component: () => import('../views/Management/Settings/Members.vue'),
-      meta: { title: 'Alterar Função', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/members/:id/ban',
-      name: 'MembersBan',
-      component: () => import('../views/Management/Settings/Members.vue'),
-      meta: { title: 'Banir Usuário', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/institutions',
-      name: 'Institutions',
-      component: () => import('../views/Management/Settings/Institutions.vue'),
-      meta: { title: 'Instituições', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/institutions/new',
-      name: 'InstitutionsNew',
-      component: () => import('../views/Management/Settings/Institutions.vue'),
-      meta: { requires: 'finance', title: 'Nova Instituição', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/institutions/:id/view',
-      name: 'InstitutionsView',
-      component: () => import('../views/Management/Settings/Institutions.vue'),
-      meta: { title: 'Detalhes da Instituição', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/institutions/:id/edit',
-      name: 'InstitutionsEdit',
-      component: () => import('../views/Management/Settings/Institutions.vue'),
-      meta: { requires: 'finance', title: 'Editar Instituição', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/openrouter',
-      name: 'SettingsOpenRouter',
-      component: () => import('../views/Management/Settings/OpenRouterConfig.vue'),
-      meta: { title: 'Inteligência Artificial', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/memory',
-      name: 'SettingsMemory',
-      component: () => import('../views/Management/Settings/MemoryConfig.vue'),
-      meta: { title: 'Memória do Cato', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/mcp',
-      name: 'SettingsMcp',
-      component: () => import('../views/Management/Settings/McpConfig.vue'),
-      meta: { title: 'Integrações (MCP)', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/telegram',
-      name: 'SettingsTelegram',
-      component: () => import('../views/Management/Settings/TelegramConfig.vue'),
-      meta: { title: 'Telegram', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/notifications',
-      name: 'SettingsNotifications',
-      component: () => import('../views/Management/Settings/NotificationsConfig.vue'),
-      meta: { title: 'Notificações', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/settings/streaming-share',
-      name: 'SettingsStreamingShare',
-      component: () => import('../views/Management/Settings/StreamingShare.vue'),
-      meta: { title: 'Compartilhar streaming', requiresAuth: true, parent: 'Configurações' }
-    },
-    {
-      path: '/notifications',
-      name: 'Notifications',
-      component: () => import('../views/Management/Notifications.vue'),
-      meta: { title: 'Notificações', requiresAuth: true }
-    },
-    {
-      path: '/signin',
-      name: 'Signin',
-      component: () => import('../views/Auth/Signin.vue'),
-      meta: { title: 'Signin' }
-    },
-    {
-      // Consentimento do OAuth 2.1 do Supabase Auth (conector MCP do claude.ai).
-      // Exige login; sem sessão vai pro /signin e volta (utils/authRedirect.ts).
-      path: '/oauth/consent',
-      name: 'OAuthConsent',
-      component: () => import('../views/Auth/OAuthConsent.vue'),
-      meta: { title: 'Autorizar app' }
-    },
-    {
-      path: '/invite',
-      name: 'Invite',
-      component: () => import('../views/Auth/Invite.vue'),
-      meta: { title: 'Aceitar Convite' }
-    },
-    {
-      path: '/signup',
-      name: 'Signup',
-      component: () => import('../views/Auth/Signup.vue'),
-      meta: { title: 'Signup' }
-    },
-    {
-      path: '/reset-password',
-      name: 'ResetPassword',
-      component: () => import('../views/Auth/ResetPassword.vue'),
-      meta: { title: 'Reset Password' }
-    },
-    {
-      path: '/update-password',
-      name: 'UpdatePassword',
-      component: () => import('../views/Auth/UpdatePassword.vue'),
-      meta: { title: 'Update Password' }
-    },
-    {
-      path: '/terms',
-      name: 'Terms',
-      component: () => import('../views/Legal/Terms.vue'),
-      meta: { title: 'Termos de Uso' }
-    },
-    {
-      path: '/privacy',
-      name: 'Privacy',
-      component: () => import('../views/Legal/Privacy.vue'),
-      meta: { title: 'Política de Privacidade' }
-    },
-    {
-      // Pública de propósito — amigo sem conta no Domus vê só o código atual
-      // de streaming (token na URL é a autenticação). Sem AdminLayout, sem
-      // sidebar, sem link pra mais nada do app (ver router.beforeEach).
-      path: '/streaming/:token',
-      name: 'StreamingCodesPublic',
-      component: () => import('../views/Public/StreamingCodes.vue'),
-      meta: { title: 'Códigos de streaming' }
-    },
-    {
-      path: '/error-404',
-      name: 'Error404',
-      component: () => import('../views/Errors/FourZeroFour.vue'),
-      meta: { title: 'Error 404' }
-    },
+    page('/settings', 'Settings', () => import('../views/Management/Settings.vue'), { title: 'Configurações' }),
+    page('/settings/user-profile', 'UserProfile', () => import('../views/Management/Settings/UserProfile.vue'), { title: 'Perfil do Usuário', parent: 'Configurações' }),
+    page('/settings/my-spaces', 'MySpaces', () => import('../views/Management/Settings/MySpaces.vue'), { title: 'Meus Espaços', parent: 'Configurações' }),
+    page('/settings/my-spaces/new', 'MySpacesNew', () => import('../views/Management/Settings/MySpaces.vue'), { title: 'Novo Espaço', parent: 'Configurações' }),
+    page('/settings/my-spaces/:id/edit', 'MySpacesEdit', () => import('../views/Management/Settings/MySpaces.vue'), { requires: 'admin', title: 'Editar Espaço', parent: 'Configurações' }),
+    page('/settings/preferences', 'Preferences', () => import('../views/Management/Settings/Preferences.vue'), { title: 'Preferências', parent: 'Configurações' }),
+    page('/settings/members', 'Members', () => import('../views/Management/Settings/Members.vue'), { title: 'Membros', parent: 'Configurações' }),
+    page('/settings/members/invite', 'MembersInvite', () => import('../views/Management/Settings/Members.vue'), { title: 'Convidar Membro', parent: 'Configurações' }),
+    page('/settings/members/:id/role', 'MembersRole', () => import('../views/Management/Settings/Members.vue'), { title: 'Alterar Função', parent: 'Configurações' }),
+    page('/settings/members/:id/ban', 'MembersBan', () => import('../views/Management/Settings/Members.vue'), { title: 'Banir Usuário', parent: 'Configurações' }),
+    page('/settings/institutions', 'Institutions', () => import('../views/Management/Settings/Institutions.vue'), { title: 'Instituições', parent: 'Configurações' }),
+    page('/settings/institutions/new', 'InstitutionsNew', () => import('../views/Management/Settings/Institutions.vue'), { requires: 'finance', title: 'Nova Instituição', parent: 'Configurações' }),
+    page('/settings/institutions/:id/view', 'InstitutionsView', () => import('../views/Management/Settings/Institutions.vue'), { title: 'Detalhes da Instituição', parent: 'Configurações' }),
+    page('/settings/institutions/:id/edit', 'InstitutionsEdit', () => import('../views/Management/Settings/Institutions.vue'), { requires: 'finance', title: 'Editar Instituição', parent: 'Configurações' }),
+    page('/settings/openrouter', 'SettingsOpenRouter', () => import('../views/Management/Settings/OpenRouterConfig.vue'), { title: 'Inteligência Artificial', parent: 'Configurações' }),
+    page('/settings/memory', 'SettingsMemory', () => import('../views/Management/Settings/MemoryConfig.vue'), { title: 'Memória do Cato', parent: 'Configurações' }),
+    page('/settings/mcp', 'SettingsMcp', () => import('../views/Management/Settings/McpConfig.vue'), { title: 'Integrações (MCP)', parent: 'Configurações' }),
+    page('/settings/telegram', 'SettingsTelegram', () => import('../views/Management/Settings/TelegramConfig.vue'), { title: 'Telegram', parent: 'Configurações' }),
+    page('/settings/notifications', 'SettingsNotifications', () => import('../views/Management/Settings/NotificationsConfig.vue'), { title: 'Notificações', parent: 'Configurações' }),
+    page('/settings/streaming-share', 'SettingsStreamingShare', () => import('../views/Management/Settings/StreamingShare.vue'), { title: 'Compartilhar streaming', parent: 'Configurações' }),
+    page('/notifications', 'Notifications', () => import('../views/Management/Notifications.vue'), { title: 'Notificações' }),
+    publicPage('/signin', 'Signin', () => import('../views/Auth/Signin.vue'), 'Signin'),
+    // Consentimento do OAuth 2.1 do Supabase Auth (conector MCP do claude.ai).
+    // Exige login; sem sessão vai pro /signin e volta (utils/authRedirect.ts).
+    publicPage('/oauth/consent', 'OAuthConsent', () => import('../views/Auth/OAuthConsent.vue'), 'Autorizar app'),
+    publicPage('/invite', 'Invite', () => import('../views/Auth/Invite.vue'), 'Aceitar Convite'),
+    publicPage('/signup', 'Signup', () => import('../views/Auth/Signup.vue'), 'Signup'),
+    publicPage('/reset-password', 'ResetPassword', () => import('../views/Auth/ResetPassword.vue'), 'Reset Password'),
+    publicPage('/update-password', 'UpdatePassword', () => import('../views/Auth/UpdatePassword.vue'), 'Update Password'),
+    publicPage('/terms', 'Terms', () => import('../views/Legal/Terms.vue'), 'Termos de Uso'),
+    publicPage('/privacy', 'Privacy', () => import('../views/Legal/Privacy.vue'), 'Política de Privacidade'),
+    // Pública de propósito — amigo sem conta no Domus vê só o código atual
+    // de streaming (token na URL é a autenticação). Sem AdminLayout, sem
+    // sidebar, sem link pra mais nada do app (ver router.beforeEach).
+    publicPage('/streaming/:token', 'StreamingCodesPublic', () => import('../views/Public/StreamingCodes.vue'), 'Códigos de streaming'),
+    publicPage('/error-404', 'Error404', () => import('../views/Errors/FourZeroFour.vue'), 'Error 404'),
     {
       path: '/:pathMatch(.*)*',
       redirect: '/error-404'

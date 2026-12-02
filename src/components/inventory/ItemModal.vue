@@ -3,9 +3,9 @@
     <div ref="formTopRef" class="space-y-5">
       <!-- EAN -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Código de barras (EAN)</label>
+        <label for="itemmodal-codigo-de-barras-ean" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Código de barras (EAN)</label>
         <div class="flex gap-2">
-          <input
+          <input id="itemmodal-codigo-de-barras-ean"
             v-model="form.ean"
             type="text" inputmode="numeric" placeholder="Ex: 7891000100103"
             class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -23,14 +23,14 @@
       <!-- Nome / Categoria -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
-          <input
+          <label for="itemmodal-nome" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
+          <input id="itemmodal-nome"
             v-model="form.name" type="text" required placeholder="Ex: Leite Integral"
             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
           />
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</span>
           <div class="flex items-center gap-1.5">
             <div class="flex-1 min-w-0">
               <CategoryPicker v-model="form.category_id" :categories="categories" type="estoque" />
@@ -53,11 +53,11 @@
         <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Lote inicial (opcional)</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Quantidade</label>
+            <span class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Quantidade</span>
             <QuantityStepper v-model="initialQuantity" :unit="unitLabel(form.unit)" />
           </div>
           <div>
-            <label class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Validade</label>
+            <span class="block text-xs text-gray-500 dark:text-gray-400 mb-2">Validade</span>
             <DateInput v-model="initialExpiration" />
           </div>
         </div>
@@ -67,7 +67,7 @@
            com "Criar ..." inline pra não precisar de outra tela. -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Marca</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Marca</span>
           <ColorEntityPicker
             v-model="form.brand_id"
             :options="brands"
@@ -78,7 +78,7 @@
           />
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Localização</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Localização</span>
           <div class="flex items-center gap-1.5">
             <div class="flex-1 min-w-0">
               <ColorEntityPicker
@@ -105,18 +105,18 @@
       <!-- Unidade / Estoque mínimo -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Unidade</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Unidade</span>
           <UnitSelect v-model="form.unit" :options="UNIT_OPTIONS" />
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Estoque mínimo (avisa quando ficar abaixo)</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Estoque mínimo (avisa quando ficar abaixo)</span>
           <QuantityStepper v-model="form.min_quantity" :unit="unitLabel(form.unit)" />
         </div>
       </div>
 
       <!-- Tags -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags</label>
+        <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tags</span>
         <div class="flex items-center gap-1.5">
           <div class="flex-1 min-w-0">
             <TagMultiSelect v-model="form.tag_ids" :options="availableTags" />
@@ -136,7 +136,7 @@
            Facts) até o item existir de verdade; handleSave sobe pro bucket
            logo depois do insert. Na edição, upload é imediato. -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Foto</label>
+        <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Foto</span>
 
         <!-- Preview: já salva (edição), arquivo escolhido (pendente) ou achada no lookup por EAN (pendente) -->
         <div
@@ -185,8 +185,8 @@
 
       <!-- Notas -->
       <div>
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
-        <textarea
+        <label for="itemmodal-observacoes" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observações</label>
+        <textarea id="itemmodal-observacoes"
           v-model="form.notes" rows="2"
           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
         ></textarea>
@@ -674,7 +674,7 @@ const onPhotoFileSelected = (event: Event) => {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
-  if (props.itemToEdit) uploadPhoto(file);
+  if (props.itemToEdit) void uploadPhoto(file);
   else setPendingPhotoFile(file);
 };
 
@@ -682,7 +682,7 @@ const onPhotoDrop = (event: DragEvent) => {
   isDraggingPhoto.value = false;
   const file = event.dataTransfer?.files?.[0];
   if (!file) return;
-  if (props.itemToEdit) uploadPhoto(file);
+  if (props.itemToEdit) void uploadPhoto(file);
   else setPendingPhotoFile(file);
 };
 

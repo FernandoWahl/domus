@@ -149,7 +149,7 @@ export function useMenuSummary(workspaceId: Ref<string | undefined | null>) {
     if (!id) return;
     const fresh = cache.value && cache.value.workspaceId === id && Date.now() - cache.value.at < TTL_MS;
     if (fresh && !force) return;
-    if (inFlight) return;
+    if (inFlight !== null) return;
     inFlight = load(id).finally(() => { inFlight = null; });
   };
   watch(workspaceId, () => refresh(), { immediate: true });

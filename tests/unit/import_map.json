@@ -1,0 +1,12 @@
+{
+  "imports": {
+    "@/lib/supabase": "./fakes/supabase.ts",
+    "@/composables/useToast": "./fakes/toast.ts",
+    "@/composables/useEdgeFunction": "./fakes/edgeFunction.ts",
+    "@/composables/useOverlayHistory": "./fakes/overlayHistory.ts",
+    "@/stores/workspace": "./fakes/workspaceStore.ts",
+    "@/": "../../src/",
+    "vue-router": "./fakes/vueRouter.ts",
+    "pinia": "./fakes/pinia.ts"
+  }
+}

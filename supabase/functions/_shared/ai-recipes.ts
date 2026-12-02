@@ -36,7 +36,8 @@ const LONG_BUDGET_MS = 135_000
 // bloco de código ou com texto em volta: pega do primeiro "{" ao último "}".
 export function jsonFromContent(content: string | null | undefined): string | null {
   if (!content) return null
-  const t = content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  const unfenced = content.trim().replace(/^```(?:json)?\s*/i, '')
+  const t = unfenced.endsWith('```') ? unfenced.slice(0, -3).trimEnd() : unfenced
   const a = t.indexOf('{')
   const b = t.lastIndexOf('}')
   return a >= 0 && b > a ? t.slice(a, b + 1) : null

@@ -178,7 +178,7 @@ watch(() => props.show, (isShown) => {
   defaultLastDay.value = null;
   preview.value = null;
   previewError.value = '';
-  loadPreview();
+  void loadPreview();
 });
 
 watch([mode, customDate], loadPreview);

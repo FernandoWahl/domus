@@ -80,9 +80,9 @@ const { currentWorkspace } = storeToRefs(workspaceStore);
 const { notifications, loading, unreadCount, fetchNotifications, markAsRead, dismiss, dismissAll, formatRelativeTime, notificationIcon, severityColor, notificationLink } = useUserNotifications();
 
 const handleItemClick = (n: AppNotification) => {
-  markAsRead(n.id);
+  void markAsRead(n.id);
   const link = notificationLink(n);
-  if (link) router.push(link);
+  if (link) void router.push(link);
 };
 
 const activeFilter = ref<'all' | 'unread'>('all');
@@ -111,6 +111,6 @@ const filteredGroups = computed(() => {
 });
 
 watch(currentWorkspace, (ws) => {
-  if (ws) fetchNotifications(ws.id);
+  if (ws) void fetchNotifications(ws.id);
 }, { immediate: true });
 </script>

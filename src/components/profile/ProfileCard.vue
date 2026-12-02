@@ -95,10 +95,10 @@
       <form id="profile-info-form" class="flex flex-col" @submit.prevent="saveProfile">
         <div class="grid grid-cols-1 gap-x-6 gap-y-5">
           <div>
-            <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+            <label for="profilecard-nome-completo" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
               Nome Completo
             </label>
-            <input
+            <input id="profilecard-nome-completo"
               v-model="editForm.full_name"
               type="text"
               class="dark:bg-dark-900 h-11 w-full rounded-lg border border-gray-300 bg-transparent bg-none px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
@@ -106,10 +106,10 @@
           </div>
 
           <div>
-            <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+            <label for="profilecard-email" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
               Email
             </label>
-            <input
+            <input id="profilecard-email"
               :value="profile.email"
               type="email"
               disabled
@@ -133,10 +133,10 @@
       </p>
       <form id="change-password-form" @submit.prevent="changePassword" class="space-y-5">
         <div>
-          <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+          <label for="profilecard-senha-atual" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
             Senha Atual
           </label>
-          <input
+          <input id="profilecard-senha-atual"
             v-model="currentPassword"
             type="password"
             placeholder="Digite sua senha atual"
@@ -146,10 +146,10 @@
         </div>
 
         <div>
-          <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+          <label for="profilecard-nova-senha" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
             Nova Senha
           </label>
-          <input
+          <input id="profilecard-nova-senha"
             v-model="newPassword"
             type="password"
             placeholder="Digite sua nova senha"
@@ -159,10 +159,10 @@
         </div>
 
         <div>
-          <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+          <label for="profilecard-confirmar-nova-senha" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
             Confirmar Nova Senha
           </label>
-          <input
+          <input id="profilecard-confirmar-nova-senha"
             v-model="confirmPassword"
             type="password"
             placeholder="Confirme sua nova senha"
@@ -291,7 +291,7 @@ const changePassword = async () => {
 
 // Carregar dados do perfil ao montar o componente
 onMounted(() => {
-  fetchProfile()
+  void fetchProfile()
 })
 
 // Atualizar formulário quando profile mudar

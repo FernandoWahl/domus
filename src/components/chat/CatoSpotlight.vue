@@ -196,7 +196,7 @@ const handleNewConversation = () => {
 
 const openFullScreen = () => {
   close()
-  router.push('/chat')
+  void router.push('/chat')
 }
 
 watch(isOpen, async (open) => {

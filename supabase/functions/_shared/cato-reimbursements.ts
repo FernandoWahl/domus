@@ -18,6 +18,7 @@
 // confirmação). Tipo conferido pelos bytes, não pelo nome.
 
 import { brasiliaToday } from './cato-cashflow.ts'
+import { trimChars } from './text-utils.ts'
 
 const EPS = 0.005
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -229,9 +230,9 @@ export function decodeBase64File(input: unknown, maxBytes = MCP_ATTACHMENT_MAX_B
 export function safeFileName(name: unknown, mime: string): string {
   const raw = (typeof name === 'string' ? name : '').split(/[\\/]/).pop() ?? ''
   const dot = raw.lastIndexOf('.')
-  const base = (dot > 0 ? raw.slice(0, dot) : raw)
+  const base = trimChars((dot > 0 ? raw.slice(0, dot) : raw)
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/-+/g, '-').replace(/^[-.]+|[-.]+$/g, '')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/-+/g, '-'), '-.')
     .slice(0, 80) || 'arquivo'
   return `${base}.${EXT_BY_MIME[mime] ?? 'bin'}`
 }
@@ -324,7 +325,7 @@ const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]}/${is
 
 /** Mesma regra de src/utils/reimbursements.ts (suggestDescription). */
 export function suggestDescription(creditor: string, items: { due_date: string | null }[]): string {
-  const dates = items.map((i) => i.due_date?.slice(0, 10)).filter((d): d is string => !!d).sort()
+  const dates = items.map((i) => i.due_date?.slice(0, 10)).filter((d): d is string => !!d).sort((a, b) => a.localeCompare(b))
   const base = `Reembolso · ${creditor.trim()}`
   if (!dates.length) return base
   const first = monthLabel(dates[0])

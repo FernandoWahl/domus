@@ -1,0 +1,56 @@
+name: sonar
+
+# SonarQube Cloud com cobertura: roda os testes Deno (edge functions e
+# tests/unit), gera coverage/lcov.info e envia a análise.
+# Sem segredo guardado: a "secretless analysis" troca o token OIDC do GitHub por
+# um token do Sonar que vale 30 min e só para este projeto. Requer, no SonarQube
+# Cloud, a secretless analysis ligada na organização e a análise automática
+# desligada no projeto. Não roda em PR de fork (o GitHub não dá OIDC a fork).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  id-token: write # token OIDC para a secretless analysis
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # o Sonar usa o histórico para detectar o código novo
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Alguns utilitários testados importam pacotes npm (ex.: supabase-js).
+      - run: npm ci
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      # --no-lock: o esm.sh às vezes reconstrói um arquivo (ex.: tslib) e o hash
+      # muda; o deno.lock acusaria "integrity check failed" sem nada errado no código.
+      - name: Testes com cobertura
+        run: |
+          deno test --no-lock --allow-read --allow-env --allow-net --coverage=coverage/functions \
+            --ignore=supabase/functions/_shared/fcm.test.ts supabase/functions/_shared
+          # tests/unit roda sem checagem de tipos (código do app usa import.meta.env do
+          # Vite) e com import map: troca Supabase, router, store e toasts por versões
+          # falsas (tests/unit/fakes) para testar os composables.
+          deno test --no-lock --no-check --allow-read --allow-env --allow-net \
+            --import-map=tests/unit/import_map.json --coverage=coverage/unit tests/unit
+          deno coverage coverage/functions coverage/unit --lcov --output=coverage/lcov.info
+
+      # Logo antes do scan: o token do Sonar expira em 30 minutos.
+      - uses: SonarSource/sonarqube-auth-action@v1
+
+      - uses: SonarSource/sonarqube-scan-action@v8

@@ -188,10 +188,10 @@
           </p>
           <form id="invite-member-form" @submit.prevent="inviteMember" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Email *
               </label>
-              <input
+              <input id="members-email"
                 v-model="inviteForm.email"
                 type="email"
                 required
@@ -201,10 +201,10 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-funcao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Função *
               </label>
-              <select
+              <select id="members-funcao"
                 v-model="inviteForm.role"
                 required
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -238,10 +238,10 @@
           </p>
           <form id="update-role-form" @submit.prevent="updateMemberRole" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-nova-funcao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Nova Função
               </label>
-              <select
+              <select id="members-nova-funcao"
                 v-model="roleForm.role"
                 required
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -287,10 +287,10 @@
           </p>
           <form id="ban-member-form" @submit.prevent="banMember" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-duracao-horas" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Duração (horas)
               </label>
-              <input
+              <input id="members-duracao-horas"
                 v-model="banHours"
                 type="number"
                 min="1"
@@ -562,7 +562,7 @@ const closeInviteModal = () => {
     email: '',
     role: 'viewer'
   };
-  if (route.name === 'MembersInvite') router.push('/settings/members');
+  if (route.name === 'MembersInvite') void router.push('/settings/members');
 };
 
 const openRoleModal = (member: any) => {
@@ -575,7 +575,7 @@ const closeRoleModal = () => {
   isRoleModalOpen.value = false;
   editingMember.value = null;
   roleForm.value.role = 'viewer';
-  if (route.name === 'MembersRole') router.push('/settings/members');
+  if (route.name === 'MembersRole') void router.push('/settings/members');
 };
 
 const confirmRemove = (member: any) => {
@@ -606,7 +606,7 @@ const closeBanModal = () => {
   isBanModalOpen.value = false;
   memberToBan.value = null;
   banHours.value = '24';
-  if (route.name === 'MembersBan') router.push('/settings/members');
+  if (route.name === 'MembersBan') void router.push('/settings/members');
 };
 
 // Abre o modal certo com base na rota — cobre link direto (a lista já
@@ -661,7 +661,7 @@ const inviteMember = async () => {
 
     success(result.message);
     closeInviteModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao enviar convite:', err);
     error('Erro ao enviar convite');
@@ -705,7 +705,7 @@ const updateMemberRole = async () => {
 
     success(result.message);
     closeRoleModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao alterar função:', err);
     error('Erro ao alterar função');
@@ -747,7 +747,7 @@ const removeMember = async () => {
 
     success('Membro removido com sucesso');
     closeRemoveModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao remover membro:', err);
     error('Erro ao remover membro');
@@ -785,7 +785,7 @@ const leaveWorkspace = async () => {
     closeLeaveModal();
     
     // Redirecionar para seleção de workspace
-    router.push('/settings/my-spaces');
+    void router.push('/settings/my-spaces');
   } catch (err) {
     console.error('Erro ao sair do workspace:', err);
     error('Erro ao sair do workspace');
@@ -797,7 +797,7 @@ const leaveWorkspace = async () => {
 const banMember = async () => {
   if (!memberToBan.value) return;
 
-  const hours = parseInt(banHours.value);
+  const hours = Number.parseInt(banHours.value);
   if (!hours || hours <= 0) {
     warning('Digite um número válido de horas');
     return;
@@ -830,7 +830,7 @@ const banMember = async () => {
 
     success(result.message);
     closeBanModal();
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao banir membro:', err);
     error('Erro ao banir membro');
@@ -864,7 +864,7 @@ const unbanMember = async (member: any) => {
     }
 
     success(result.message);
-    fetchMembers();
+    void fetchMembers();
   } catch (err) {
     console.error('Erro ao desbanir membro:', err);
     error('Erro ao desbanir membro');
@@ -873,7 +873,7 @@ const unbanMember = async (member: any) => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchMembers();
+    void fetchMembers();
   }
 
   // Verificar se veio de um convite
@@ -889,7 +889,7 @@ onMounted(() => {
 // então precisa reagir a essa mudança em vez de só checar uma vez no onMounted.
 watch(currentWorkspace, (newWorkspace) => {
   if (newWorkspace) {
-    fetchMembers();
+    void fetchMembers();
   }
 });
 </script>

@@ -32,7 +32,7 @@
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <input
+              <input aria-label="Buscar tags"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar tags..."
@@ -127,12 +127,12 @@
     <BaseModal :show="modal.show" size="sm" :title="modal.isEdit ? 'Editar Tag' : 'Nova Tag'" @close="closeModal" :footer-close="false">
         <form id="tag-form" @submit.prevent="saveTag" class="space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="tags-nome-da-tag" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome da Tag
             </label>
             <div class="relative">
               <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">#</span>
-              <input
+              <input id="tags-nome-da-tag"
                 v-model="modal.form.name"
                 type="text"
                 required
@@ -150,9 +150,9 @@
 
           <div>
             <div class="flex items-center justify-between mb-2">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Instruções pra IA (opcional)
-              </label>
+              </span>
               <AiButton
                 v-if="hasOpenRouterKey !== false"
                 :loading="generatingInstructions"
@@ -162,7 +162,7 @@
                 {{ generatingInstructions ? 'Gerando...' : 'Gerar com IA' }}
               </AiButton>
             </div>
-            <textarea
+            <textarea aria-label="Instruções pra IA (opcional)"
               v-model="modal.form.ai_instructions"
               rows="2"
               placeholder="Ex: viagens, hospedagem, passagem aérea"
@@ -276,6 +276,8 @@
 </template>
 
 <script setup lang="ts">
+import { monthlyTotals, monthlyBarOptions } from '@/utils/monthlyBarChart';
+import { useTransactionDetailLoader } from '@/composables/useTransactionDetailLoader';
 import { ref, onMounted, computed, watch } from "vue";
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from "@/components/layout/AdminLayout.vue";
@@ -488,40 +490,8 @@ const transactionsModal = ref<{ show: boolean; loading: boolean; tag: any; trans
 
 // Gasto (despesas) por mês, últimos 6 meses — a partir dos lançamentos já
 // carregados no modal (não busca de novo).
-const tagMonthlyChartSeries = computed(() => {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
-  transactionsModal.value.transactions.forEach((tx: any) => {
-    if (tx.type !== 'expense') return;
-    const key = tx.date?.slice(0, 7);
-    if (key in totals) totals[key] += Number(tx.amount) || 0;
-  });
-  return [{ name: 'Gasto', data: months.map(m => totals[m]) }];
-});
-
-const tagMonthlyChartOptions = computed(() => {
-  const now = new Date();
-  const labels: string[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
-  }
-  return {
-    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-    colors: ['#ef4444'],
-    dataLabels: { enabled: false },
-    xaxis: { categories: labels },
-    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
-    grid: { strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
-  };
-});
+const tagMonthlyChartSeries = computed(() => [{ name: 'Gasto', data: monthlyTotals(transactionsModal.value.transactions.filter((tx: any) => tx.type === 'expense')) }]);
+const tagMonthlyChartOptions = computed(() => monthlyBarOptions('#ef4444', formatCurrency));
 
 // Tag vale tanto pra conta quanto cartão (e qualquer tipo — receita, despesa,
 // transferência), então não filtra por account_id/credit_card_id nem type,
@@ -597,7 +567,7 @@ watch(() => route.path, (newPath) => {
     const tagId = detailIdFromPath(newPath);
     if (tagId) {
       const tag = tags.value.find(t => t.id === tagId);
-      if (tag) goToTransactions(tag);
+      if (tag) void goToTransactions(tag);
     } else {
       transactionsModal.value.show = false;
     }
@@ -634,16 +604,16 @@ watch(tags, async () => {
   const tagId = detailIdFromPath(route.path);
   if (tagId && !transactionsModal.value.show) {
     const tag = tags.value.find(t => t.id === tagId);
-    if (tag) goToTransactions(tag);
+    if (tag) void goToTransactions(tag);
   }
 });
 
 const openCreateModal = () => {
-  router.push('/tags/new');
+  void router.push('/tags/new');
 };
 
 const openEditModal = (tag: any) => {
-  router.push(`/tags/edit/${tag.id}`);
+  void router.push(`/tags/edit/${tag.id}`);
 };
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -653,34 +623,7 @@ const formatShortDate = (value: string) => {
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
-const selectedTransactionDetail = ref<any>(null);
-const showTransactionDetail = ref(false);
-
-const openTransactionDetail = async (txId: string) => {
-  showTransactionDetail.value = true;
-  selectedTransactionDetail.value = null;
-  const { data, error: err } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      categories:category_resolved(id, name, color, icon_slug),
-      accounts:accounts!transactions_account_id_fkey (id, name),
-      credit_cards (id, name, brand, last_4_digits),
-      invoices (id, month, year, status),
-      transaction_tags (
-        tags (id, name, color)
-      )
-    `)
-    .eq('id', txId)
-    .single();
-  if (err) {
-    console.error('Erro ao buscar detalhes da transação:', err);
-    error('Erro', 'Erro ao carregar detalhes da transação.');
-    showTransactionDetail.value = false;
-    return;
-  }
-  selectedTransactionDetail.value = data;
-};
+const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => error('Erro', message));
 
 const confirmDelete = (tag: any) => {
   deleteModal.value.tag = tag;
@@ -692,12 +635,12 @@ const confirmDelete = (tag: any) => {
 const deleteFromDetail = () => {
   const tag = transactionsModal.value.tag;
   if (!tag) return;
-  router.push('/tags');
+  void router.push('/tags');
   confirmDelete(tag);
 };
 
 const closeModal = () => {
-  router.push('/tags');
+  void router.push('/tags');
 };
 
 const saveTag = async () => {
@@ -777,7 +720,7 @@ const deleteTag = async () => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    fetchTags();
+    void fetchTags();
   }
 });
 </script>

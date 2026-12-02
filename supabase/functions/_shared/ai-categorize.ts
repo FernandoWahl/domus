@@ -65,7 +65,7 @@ export interface CategoryExample {
 // Espelho de public.normalize_merchant_key (SQL) — mudou lá, muda aqui.
 export function normalizeMerchantKey(text: unknown): string {
   const cleaned = (text ?? '').toString().toLowerCase()
-    .replace(/\S*\d\S*/g, ' ')
+    .replace(/\S+/g, (token) => (/\d/.test(token) ? ' ' : token))
     .replace(/[^a-zà-öø-ÿ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

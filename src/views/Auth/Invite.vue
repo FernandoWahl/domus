@@ -37,10 +37,10 @@
 
               <form @submit.prevent="completeInvite" class="space-y-4">
                 <div>
-                  <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+                  <label for="invite-email" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
                     Email
                   </label>
-                  <input
+                  <input id="invite-email"
                     :value="inviteEmail"
                     disabled
                     class="h-11 w-full rounded-lg border border-gray-300 bg-gray-50 py-2.5 pl-4 pr-4 text-sm text-gray-500 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-400"
@@ -48,10 +48,10 @@
                 </div>
 
                 <div>
-                  <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+                  <label for="invite-nome-completo" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
                     Nome Completo<span class="text-error-500">*</span>
                   </label>
-                  <input
+                  <input id="invite-nome-completo"
                     v-model="fullName"
                     type="text"
                     required
@@ -61,11 +61,11 @@
                 </div>
 
                 <div>
-                  <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+                  <label for="invite-senha" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
                     Senha<span class="text-error-500">*</span>
                   </label>
                   <div class="relative">
-                    <input
+                    <input id="invite-senha"
                       v-model="password"
                       :type="showPassword ? 'text' : 'password'"
                       autocomplete="new-password"
@@ -92,10 +92,10 @@
                 </div>
 
                 <div>
-                  <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
+                  <label for="invite-confirmar-senha" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">
                     Confirmar Senha<span class="text-error-500">*</span>
                   </label>
-                  <input
+                  <input id="invite-confirmar-senha"
                     v-model="confirmPassword"
                     type="password"
                     autocomplete="new-password"
@@ -206,7 +206,7 @@ const completeInvite = async () => {
     successMessage.value = 'Convite aceito com sucesso! Redirecionando...'
     
     setTimeout(() => {
-      router.push('/dashboard')
+      void router.push('/dashboard')
     }, 2000)
 
   } catch (err: any) {
@@ -221,7 +221,7 @@ onMounted(async () => {
   const { data: { user } } = await supabase.auth.getUser()
   
   if (!user) {
-    router.push('/signin')
+    void router.push('/signin')
     return
   }
 

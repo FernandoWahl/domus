@@ -25,7 +25,7 @@
           <div class="flex items-center justify-between">
             <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Ativado</span>
             <label class="relative inline-flex items-center cursor-pointer">
-              <input type="checkbox" v-model="rows[type.value].enabled" class="sr-only peer" />
+              <input type="checkbox" v-model="rows[type.value].enabled" :aria-label="`Ativar ${type.label}`" class="sr-only peer" />
               <div
                 class="w-11 h-6 rounded-full transition-colors duration-200 relative peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600"
                 :class="rows[type.value].enabled ? 'bg-brand-500 after:translate-x-full rtl:after:-translate-x-full after:border-white' : 'bg-gray-200 dark:bg-gray-700'"
@@ -34,7 +34,7 @@
           </div>
 
           <div v-if="type.hasLeadDays">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Avisar com quantos dias de antecedência</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Avisar com quantos dias de antecedência</span>
             <div class="flex gap-2">
               <button
                 v-for="d in [7, 3, 1]"
@@ -52,8 +52,8 @@
           </div>
 
           <div v-if="type.hasThresholdPct">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Avisar a partir de quantos % usado</label>
-            <input
+            <label :for="`notificationsconfig-avisar-a-partir-de-quantos-usado-${type.value}`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Avisar a partir de quantos % usado</label>
+            <input :id="`notificationsconfig-avisar-a-partir-de-quantos-usado-${type.value}`"
               v-model.number="rows[type.value].config.threshold_pct"
               type="number" min="1" max="200"
               class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -61,13 +61,13 @@
           </div>
 
           <div v-if="type.hasThresholdAmount">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Avisar quando o saldo ficar abaixo de</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Avisar quando o saldo ficar abaixo de</span>
             <CurrencyInput v-model="rows[type.value].config.threshold_amount" />
           </div>
 
           <div v-if="type.hasStaleDays">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Considerar "parada" depois de quantos dias</label>
-            <input
+            <label :for="`notificationsconfig-considerar-parada-depois-de-quantos-dias-${type.value}`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Considerar "parada" depois de quantos dias</label>
+            <input :id="`notificationsconfig-considerar-parada-depois-de-quantos-dias-${type.value}`"
               v-model.number="rows[type.value].config.stale_days"
               type="number" min="1" max="90"
               class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -76,16 +76,16 @@
 
           <div v-if="type.hasAnomalyConfig" class="grid grid-cols-2 gap-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Múltiplo da média</label>
-              <input
+              <label :for="`notificationsconfig-multiplo-da-media-${type.value}`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Múltiplo da média</label>
+              <input :id="`notificationsconfig-multiplo-da-media-${type.value}`"
                 v-model.number="rows[type.value].config.multiplier"
                 type="number" min="1.5" step="0.5"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
               />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Mínimo de lançamentos</label>
-              <input
+              <label :for="`notificationsconfig-minimo-de-lancamentos-${type.value}`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Mínimo de lançamentos</label>
+              <input :id="`notificationsconfig-minimo-de-lancamentos-${type.value}`"
                 v-model.number="rows[type.value].config.min_samples"
                 type="number" min="1"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -232,9 +232,9 @@ let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 watch(rows, () => {
   if (!initialized) return;
   if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => { save(); }, 600);
+  saveTimeout = setTimeout(() => { void save(); }, 600);
 }, { deep: true });
 
 watch(currentWorkspace, () => fetchSettings(), { immediate: true });
-checkPushSubscription();
+void checkPushSubscription();
 </script>

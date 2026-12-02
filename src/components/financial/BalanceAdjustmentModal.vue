@@ -11,7 +11,7 @@
           </div>
         </div>
 
-        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ balanceLabel }}</label>
+        <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ balanceLabel }}</span>
         <div class="mb-2">
           <CurrencyInput v-model="newBalance" allow-negative :aria-label="balanceLabel" />
         </div>

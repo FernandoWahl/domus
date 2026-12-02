@@ -35,7 +35,7 @@
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <input
+              <input aria-label="Buscar cartão"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar cartão..."
@@ -497,13 +497,13 @@
           </p>
 
           <div v-if="!isBenefitForm">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta para Pagamento</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta para Pagamento</span>
             <AccountPicker v-model="modal.form.default_payment_account_id" :accounts="accounts" />
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome do Cartão</label>
-            <input
+            <label for="creditcards-nome-do-cartao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome do Cartão</label>
+            <input id="creditcards-nome-do-cartao"
               v-model="modal.form.name"
               type="text"
               required
@@ -512,9 +512,9 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bandeira</label>
+            <label for="creditcards-bandeira" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bandeira</label>
             <div class="relative">
-              <input
+              <input id="creditcards-bandeira"
                 v-model="brandSearch"
                 @focus="showBrandDropdown = true"
                 @blur="hideBrandDropdown"
@@ -551,7 +551,7 @@
           </div>
 
           <div v-if="!isBenefitForm">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite</span>
             <CurrencyInput v-model="modal.form.limit_amount" required />
           </div>
 
@@ -559,7 +559,7 @@
           <div v-else class="space-y-4 rounded-xl border border-teal-500/30 bg-teal-500/[0.04] p-4">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Crédito mensal</label>
+                <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Crédito mensal</span>
                 <CurrencyInput v-model="modal.form.benefit_amount" required />
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Pode mudar depois (reajuste).</p>
               </div>
@@ -585,7 +585,7 @@
           </div>
 
           <div v-if="!modal.isEdit">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ isBenefitForm ? 'Saldo inicial disponível' : 'Saldo Inicial da Fatura' }}</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ isBenefitForm ? 'Saldo inicial disponível' : 'Saldo Inicial da Fatura' }}</span>
             <CurrencyInput v-model="modal.form.initial_balance" />
             <p v-if="isBenefitForm" class="mt-1 text-xs text-gray-500 dark:text-gray-400">O que já tem no cartão hoje — entra como primeiro crédito.</p>
           </div>
@@ -611,10 +611,10 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label for="creditcards-dia-fechamento" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   {{ modal.form.is_closing_date_dynamic ? 'Dias antes do vencimento' : 'Dia Fechamento' }}
                 </label>
-                <input
+                <input id="creditcards-dia-fechamento"
                   v-if="modal.form.is_closing_date_dynamic"
                   v-model.number="modal.form.closing_days_buffer"
                   type="number"
@@ -623,7 +623,7 @@
                   required
                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
                 />
-                <input
+                <input id="creditcards-dia-fechamento"
                   v-else
                   v-model.number="modal.form.closing_day"
                   type="number"
@@ -634,8 +634,8 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dia Vencimento</label>
-                <input
+                <label for="creditcards-dia-vencimento" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dia Vencimento</label>
+                <input id="creditcards-dia-vencimento"
                   v-model.number="modal.form.due_day"
                   type="number"
                   min="1"
@@ -648,9 +648,9 @@
           </template>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Últimos 4 Dígitos</label>
+            <label for="creditcards-ultimos-4-digitos" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Últimos 4 Dígitos</label>
             <div class="relative">
-              <input
+              <input id="creditcards-ultimos-4-digitos"
                 v-model="newDigits"
                 @keydown.enter.prevent="addDigitsFromInput"
                 type="text"
@@ -1055,7 +1055,7 @@ const viewModal = ref<{ show: boolean; card: any }>({
 // Contas: abrir = navegar, e o watch de rota abre o modal (syncViewModalWithRoute).
 const openViewModal = (card: any) => {
   activeActionsDropdown.value = null;
-  router.push(`/credit-cards/${card.id}/view`);
+  void router.push(`/credit-cards/${card.id}/view`);
 };
 
 // Só zera o estado — usar quando o próximo passo já navega pra outro lugar
@@ -1068,7 +1068,7 @@ const resetViewModal = () => {
 // Fechar pela UI: volta a URL pra lista.
 const closeViewModal = () => {
   resetViewModal();
-  if (/^\/credit-cards\/[^/]+\/view$/.test(route.path)) router.push('/credit-cards');
+  if (/^\/credit-cards\/[^/]+\/view$/.test(route.path)) void router.push('/credit-cards');
 };
 
 const syncViewModalWithRoute = () => {
@@ -1156,7 +1156,7 @@ const initCards = async () => {
   await resolveCurrentPeriod();
   const p = currentPeriod.value;
   if (p && !samePeriod(selectedMonth.value, p)) selectedMonth.value = new Date(p.year, p.month - 1, 1);
-  else fetchCards();
+  else void fetchCards();
 };
 
 
@@ -1240,6 +1240,47 @@ const isBenefitForm = computed(() => modal.value.form.card_type === 'benefit');
 // Estados para dropdown customizado de bandeiras
 const showBrandDropdown = ref(false);
 const brandSearch = ref('');
+
+// last_4_digits pode vir como texto JSON ("[\"1234\"]"), texto simples ou array.
+const parseCardDigits = (digits: unknown): string[] => {
+  if (typeof digits === 'string' && digits.startsWith('[')) {
+    try {
+      return JSON.parse(digits);
+    } catch {
+      return [digits];
+    }
+  }
+  return Array.isArray(digits) ? digits : [(digits as string) || ''];
+};
+
+// Abre o modal de edição com os dados do cartão (rota /credit-cards/edit/:id).
+const openEditCardModal = (card: (typeof cards.value)[number]) => {
+  brandSearch.value = card.brand || '';
+  modal.value = {
+    show: true,
+    loading: false,
+    isEdit: true,
+    cardId: card.id,
+    form: {
+      name: card.name,
+      limit_amount: card.limit_amount,
+      closing_day: card.closing_day,
+      due_day: card.due_day,
+      last_4_digits: parseCardDigits(card.last_4_digits),
+      brand: card.brand || '',
+      is_main: card.is_main,
+      institution_id: card.institution_id,
+      default_payment_account_id: card.default_payment_account_id,
+      color: card.color || '#000000',
+      adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
+      is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
+      closing_days_buffer: card.closing_days_buffer || null,
+      initial_balance: 0,
+      ...benefitFieldsFromCard(card)
+    }
+  };
+};
+
 const filteredBrands = ref<any[]>([]);
 
 // Estado para input de novos dígitos
@@ -1353,10 +1394,10 @@ const fetchCards = async () => {
 
     if (error) throw error;
     cards.value = data || [];
-    fetchLimitUsage();
-    fetchPreviousInvoicesTotal();
-    fetchBenefitBalances();
-    fetchBenefitFlows();
+    void fetchLimitUsage();
+    void fetchPreviousInvoicesTotal();
+    void fetchBenefitBalances();
+    void fetchBenefitFlows();
     await fetchInvoiceBreakdowns(cards.value.map((c: any) => c.invoices?.[0]?.id).filter(Boolean));
   } catch (err) {
     console.error('Erro ao buscar cartões:', err);
@@ -1795,7 +1836,7 @@ const removeDigits = (index: number) => {
 
 const closeModal = () => {
   modal.value.show = false;
-  router.push('/credit-cards');
+  void router.push('/credit-cards');
 };
 
 // credit_cards.last_4_digits é text[] (físico, virtual, adicional...). O form
@@ -1919,41 +1960,41 @@ const saveCard = async () => {
 };
 
 const openCreateModal = () => {
-  router.push('/credit-cards/new');
+  void router.push('/credit-cards/new');
 };
 
 const openEditModal = (card: any) => {
-  router.push(`/credit-cards/edit/${card.id}`);
+  void router.push(`/credit-cards/edit/${card.id}`);
 };
 
 const goToInvoices = (cardId: string) => {
-  router.push(`/credit-cards/${cardId}/invoices`);
+  void router.push(`/credit-cards/${cardId}/invoices`);
 };
 
 const goToStatement = (card: any) => {
   const invoiceId = card?.invoices?.[0]?.id;
   if (invoiceId) {
-    router.push(`/credit-cards/${card.id}/statement?invoice=${invoiceId}`);
+    void router.push(`/credit-cards/${card.id}/statement?invoice=${invoiceId}`);
     return;
   }
   // Sem fatura no mês do carousel — ainda assim abre o extrato no contexto
   // daquele mês/ano pra tela mostrar empty state coerente.
   const month = selectedMonth.value.getMonth() + 1;
   const year = selectedMonth.value.getFullYear();
-  router.push(`/credit-cards/${card.id}/statement?month=${month}&year=${year}`);
+  void router.push(`/credit-cards/${card.id}/statement?month=${month}&year=${year}`);
 };
 
 // Benefício: o "mês" dele é o do calendário (o mesmo da seção Benefícios),
 // não o mês da fatura selecionada no topo.
 const goToBenefitStatement = (card: { id: string }) => {
   const d = benefitMonth.value;
-  router.push(`/credit-cards/${card.id}/statement?month=${d.getMonth() + 1}&year=${d.getFullYear()}`);
+  void router.push(`/credit-cards/${card.id}/statement?month=${d.getMonth() + 1}&year=${d.getFullYear()}`);
 };
 
 const goToAccount = (accountId: string) => {
   const account = accounts.value.find(a => a.id === accountId);
   if (account) {
-    router.push(`/accounts?search=${encodeURIComponent(account.name)}`);
+    void router.push(`/accounts?search=${encodeURIComponent(account.name)}`);
   }
 };
 
@@ -1990,7 +2031,7 @@ const handleCardTransactionSaved = () => {
   cardTransactionPresetId.value = undefined;
   cardTransactionPrefilledAmount.value = undefined;
   cardTransactionPrefilledDescription.value = undefined;
-  fetchCards();
+  void fetchCards();
 };
 
 const adjustBenefitBalance = (cardId: string) => {
@@ -2076,8 +2117,8 @@ const handleAdjustBenefitBalanceSave = async ({ option, diff: rawDiff }: Balance
       }
       toastSuccess('Saldo inicial atualizado!');
       closeAdjustBenefitBalanceModal();
-      fetchCards();
-      fetchBenefitBalances();
+      void fetchCards();
+      void fetchBenefitBalances();
     } catch (err: unknown) {
       toastError(err instanceof Error ? err.message : 'Erro ao alterar saldo inicial.');
     } finally {
@@ -2128,8 +2169,8 @@ const handleAdjustBenefitBalanceSave = async ({ option, diff: rawDiff }: Balance
     await supabase.from('invoices').update({ total_amount: (Number(currentInvoice?.total_amount) || 0) + invoiceDelta }).eq('id', invoiceId);
     toastSuccess('Saldo reajustado com sucesso!');
     closeAdjustBenefitBalanceModal();
-    fetchCards();
-    fetchBenefitBalances();
+    void fetchCards();
+    void fetchBenefitBalances();
   } catch (err: unknown) {
     toastError(err instanceof Error ? err.message : 'Erro ao reajustar saldo.');
   } finally {
@@ -2207,7 +2248,7 @@ const handleAdjustInvoiceSave = async ({ option, newBalance, diff }: BalanceAdju
     }
     toastSuccess('Fatura reajustada com sucesso!');
     closeAdjustInvoiceModal();
-    fetchCards();
+    void fetchCards();
   } catch (err: any) {
     toastError(err?.message || 'Erro ao reajustar fatura.');
   } finally {
@@ -2238,7 +2279,7 @@ const handleGoToParcelarFromPayment = () => {
 
 const handleRegisterPaymentSaved = () => {
   closeRegisterPaymentModal();
-  fetchCards();
+  void fetchCards();
 };
 
 const openParcelarFatura = (card: any, invoice: any) => {
@@ -2251,7 +2292,7 @@ const closeParcelarFaturaModal = () => {
 
 const handleParcelarFaturaSaved = () => {
   closeParcelarFaturaModal();
-  fetchCards();
+  void fetchCards();
 };
 
 const installInvoice = (cardId: string) => {
@@ -2376,9 +2417,9 @@ const formatArchivedDate = (isoDate: string | null) => {
 
 onMounted(() => {
   if (currentWorkspace.value) {
-    initCards();
-    fetchInstitutions();
-    fetchAccounts();
+    void initCards();
+    void fetchInstitutions();
+    void fetchAccounts();
   }
   
   // Inicializar lista de bandeiras
@@ -2417,40 +2458,7 @@ onMounted(() => {
       setTimeout(() => {
         const card = cards.value.find(c => c.id === cardId);
         if (card) {
-          brandSearch.value = card.brand || '';
-          modal.value = {
-            show: true,
-            loading: false,
-            isEdit: true,
-            cardId: card.id,
-            form: {
-              name: card.name,
-              limit_amount: card.limit_amount,
-              closing_day: card.closing_day,
-              due_day: card.due_day,
-              last_4_digits: (() => {
-                const digits = card.last_4_digits;
-                if (typeof digits === 'string' && digits.startsWith('[')) {
-                  try {
-                    return JSON.parse(digits);
-                  } catch {
-                    return [digits];
-                  }
-                }
-                return Array.isArray(digits) ? digits : [digits || ''];
-              })(),
-              brand: card.brand || '',
-              is_main: card.is_main,
-              institution_id: card.institution_id,
-              default_payment_account_id: card.default_payment_account_id,
-              color: card.color || '#000000',
-              adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
-              is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-              closing_days_buffer: card.closing_days_buffer || null,
-              initial_balance: 0,
-              ...benefitFieldsFromCard(card)
-            }
-          };
+          openEditCardModal(card);
         }
       }, 100);
     }
@@ -2460,19 +2468,19 @@ onMounted(() => {
 // Watcher para buscar cartões quando workspace for carregado
 watch(currentWorkspace, (newWorkspace) => {
   if (newWorkspace) {
-    initCards();
-    fetchInstitutions();
-    fetchAccounts();
+    void initCards();
+    void fetchInstitutions();
+    void fetchAccounts();
   }
 });
 
 // Recarrega a fatura exibida quando o usuário troca de mês no carousel
 watch(selectedMonth, () => {
-  fetchCards();
+  void fetchCards();
 });
 
 watch(statusFilter, () => {
-  fetchCards();
+  void fetchCards();
 });
 
 // Watcher para controlar modal via rotas
@@ -2506,33 +2514,7 @@ watch(() => route.path, (newPath) => {
     if (cardId && cards.value.length > 0) {
       const card = cards.value.find(c => c.id === cardId);
       if (card) {
-        const brand = brands.find(b => b.name === card.brand);
-
-        brandSearch.value = brand?.name || '';
-
-        modal.value = {
-          show: true,
-          loading: false,
-          isEdit: true,
-          cardId: card.id,
-          form: {
-            name: card.name,
-            limit_amount: card.limit_amount,
-            closing_day: card.closing_day,
-            due_day: card.due_day,
-            last_4_digits: card.last_4_digits,
-            brand: card.brand || '',
-            is_main: card.is_main,
-            institution_id: card.institution_id,
-            default_payment_account_id: card.default_payment_account_id,
-            color: card.color || '#000000',
-            adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
-            is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-            closing_days_buffer: card.closing_days_buffer || null,
-            initial_balance: 0,
-            ...benefitFieldsFromCard(card)
-          }
-        };
+        openEditCardModal(card);
       }
     }
   } else if (newPath === '/credit-cards') {
@@ -2548,43 +2530,7 @@ watch(cards, async () => {
     if (cardId && cards.value.length > 0) {
       const card = cards.value.find(c => c.id === cardId);
       if (card) {
-        const brand = brands.find(b => b.name === card.brand);
-
-        brandSearch.value = brand?.name || '';
-
-        modal.value = {
-          show: true,
-          loading: false,
-          isEdit: true,
-          cardId: card.id,
-          form: {
-            name: card.name,
-            limit_amount: card.limit_amount,
-            closing_day: card.closing_day,
-            due_day: card.due_day,
-            last_4_digits: (() => {
-              const digits = card.last_4_digits;
-              if (typeof digits === 'string' && digits.startsWith('[')) {
-                try {
-                  return JSON.parse(digits);
-                } catch {
-                  return [digits];
-                }
-              }
-              return Array.isArray(digits) ? digits : [digits || ''];
-            })(),
-            brand: card.brand || '',
-            is_main: card.is_main,
-            institution_id: card.institution_id,
-            default_payment_account_id: card.default_payment_account_id,
-            color: card.color || '#000000',
-            adjust_due_date_to_business_day: card.adjust_due_date_to_business_day ?? true,
-            is_closing_date_dynamic: card.is_closing_date_dynamic ?? false,
-            closing_days_buffer: card.closing_days_buffer || null,
-            initial_balance: 0,
-            ...benefitFieldsFromCard(card)
-          }
-        };
+        openEditCardModal(card);
       }
     } else if (cardId && cards.value.length === 0) {
       // Aguardar cartões serem carregados

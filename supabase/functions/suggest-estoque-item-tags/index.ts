@@ -1,8 +1,7 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { notConfiguredResponse } from '../_shared/openrouter.ts'
 import { getWorkspaceAi } from '../_shared/ai-client.ts'
 import { resolveBrandLabel, resolveOrCreateTags, suggestEstoqueTagsForBatch, type NewTagBudget, type Tag } from '../_shared/ai-estoque.ts'
+import { serveWorkspaceMember, jsonResponse, corsHeaders } from '../_shared/workspace-member-handler.ts'
 
 // Sugere tags por IA pra 1 item de estoque — botão "IA" ao lado do
 // TagMultiSelect em ItemModal.vue, mesmo espírito de suggest-transaction-tags.
@@ -12,84 +11,40 @@ import { resolveBrandLabel, resolveOrCreateTags, suggestEstoqueTagsForBatch, typ
 // Segurança: mesmo padrão das outras functions de IA — client SERVICE_ROLE_KEY
 // + auth.getUser(token) + checagem manual de workspace_members.
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+serveWorkspaceMember('suggest-estoque-item-tags', async ({ supabase: supabaseClient, workspaceId, body }) => {
+  const name = (body.name ?? '').toString().trim()
+  const brand = (body.brand ?? '').toString().trim()
+  const notes = (body.notes ?? '').toString().trim()
 
-const jsonResponse = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  })
+  if (!name) return jsonResponse({ error: 'name é obrigatório' }, 400)
 
-serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
 
-  try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
-    )
+  const { data: tags } = await supabaseClient
+    .from('tags')
+    .select('id, name, ai_instructions')
+    .eq('workspace_id', workspaceId)
+  const tagList: (Tag & { ai_instructions?: string | null })[] = tags ?? []
 
-    const authHeader = req.headers.get('Authorization')!
-    const token = authHeader.replace('Bearer ', '')
+  const ai = await getWorkspaceAi(workspaceId)
+  if (!ai.configured('classification')) return notConfiguredResponse(corsHeaders)
 
-    const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token)
-    if (authError || !user) {
-      return jsonResponse({ error: 'Não autorizado' }, 401)
-    }
+  const tagHints = tagList.map((t) => ({ name: t.name, aiInstructions: t.ai_instructions }))
+  const suggestions = await suggestEstoqueTagsForBatch(
+    [{ rowNumber: 1, id: 'single', name, brand: await resolveBrandLabel(supabaseClient, workspaceId, brand), notes }],
+    tagHints,
+    ai,
+    workspaceId,
+    'suggest-estoque-item-tags',
+  )
 
-    const body = await req.json().catch(() => ({}))
-    const workspaceId = body.workspaceId?.toString()
-    const name = (body.name ?? '').toString().trim()
-    const brand = (body.brand ?? '').toString().trim()
-    const notes = (body.notes ?? '').toString().trim()
+  const suggestedNames = suggestions.get(1)
+  if (!suggestedNames?.length) return jsonResponse({ tags: [] })
 
-    if (!workspaceId) return jsonResponse({ error: 'workspaceId é obrigatório' }, 400)
-    if (!name) return jsonResponse({ error: 'name é obrigatório' }, 400)
+  // 1 clique manual — orçamento pequeno (no máximo 2 tags novas por
+  // sugestão) já é suficiente, evita a IA criar uma lista inteira de tags
+  // de uma vez só num item.
+  const newTagBudget: NewTagBudget = { remaining: 2 }
+  const resolved = await resolveOrCreateTags(supabaseClient, workspaceId, suggestedNames, tagList, newTagBudget)
 
-    const { data: membership } = await supabaseClient
-      .from('workspace_members')
-      .select('user_id')
-      .eq('workspace_id', workspaceId)
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    if (!membership) return jsonResponse({ error: 'Acesso negado a esse workspace' }, 403)
-
-    const { data: tags } = await supabaseClient
-      .from('tags')
-      .select('id, name, ai_instructions')
-      .eq('workspace_id', workspaceId)
-    const tagList: (Tag & { ai_instructions?: string | null })[] = tags ?? []
-
-    const ai = await getWorkspaceAi(workspaceId)
-    if (!ai.configured('classification')) return notConfiguredResponse(corsHeaders)
-
-    const tagHints = tagList.map((t) => ({ name: t.name, aiInstructions: t.ai_instructions }))
-    const suggestions = await suggestEstoqueTagsForBatch(
-      [{ rowNumber: 1, id: 'single', name, brand: await resolveBrandLabel(supabaseClient, workspaceId, brand), notes }],
-      tagHints,
-      ai,
-      workspaceId,
-      'suggest-estoque-item-tags',
-    )
-
-    const suggestedNames = suggestions.get(1)
-    if (!suggestedNames?.length) return jsonResponse({ tags: [] })
-
-    // 1 clique manual — orçamento pequeno (no máximo 2 tags novas por
-    // sugestão) já é suficiente, evita a IA criar uma lista inteira de tags
-    // de uma vez só num item.
-    const newTagBudget: NewTagBudget = { remaining: 2 }
-    const resolved = await resolveOrCreateTags(supabaseClient, workspaceId, suggestedNames, tagList, newTagBudget)
-
-    return jsonResponse({ tags: resolved })
-  } catch (err) {
-    console.error('Erro em suggest-estoque-item-tags:', err)
-    return jsonResponse({ error: err instanceof Error ? err.message : 'Erro interno' }, 500)
-  }
+  return jsonResponse({ tags: resolved })
 })

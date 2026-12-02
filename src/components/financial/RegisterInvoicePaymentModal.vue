@@ -8,7 +8,7 @@
             <p class="font-medium text-gray-900 dark:text-white">{{ card?.name }}</p>
           </div>
 
-          <label class="block text-sm text-gray-500 dark:text-gray-400 mb-2 text-center">Quanto você quer pagar?</label>
+          <span class="block text-sm text-gray-500 dark:text-gray-400 mb-2 text-center">Quanto você quer pagar?</span>
           <div class="mb-5">
             <CurrencyInput v-model="amount" variant="hero" aria-label="Valor do pagamento" />
           </div>
@@ -46,22 +46,22 @@
 
           <div class="grid grid-cols-2 gap-3 mb-3">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data pagamento</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data pagamento</span>
               <DateInput v-model="date" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Encargos</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Encargos</span>
               <CurrencyInput v-model="fees" />
             </div>
           </div>
 
           <div class="mb-3">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Observações</label>
-            <input v-model="notes" type="text" placeholder="Observações e hashtags" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm dark:bg-gray-800 dark:border-gray-600 dark:text-white" />
+            <label for="registerinvoicepaymentmodal-observacoes" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Observações</label>
+            <input id="registerinvoicepaymentmodal-observacoes" v-model="notes" type="text" placeholder="Observações e hashtags" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm dark:bg-gray-800 dark:border-gray-600 dark:text-white" />
           </div>
 
           <div class="mb-2">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Conta</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Conta</span>
             <AccountPicker v-model="accountId" :accounts="accounts" />
           </div>
           <div class="flex items-center gap-2 mb-4">
@@ -159,7 +159,7 @@ watch(() => props.show, (isShown) => {
     accountId.value = props.card?.default_payment_account_id || '';
     keepAccount.value = false;
     rollRemainder.value = false;
-    fetchAccounts();
+    void fetchAccounts();
   }
 });
 

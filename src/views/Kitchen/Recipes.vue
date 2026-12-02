@@ -198,7 +198,7 @@ const chip = (on: boolean) => [
 ];
 
 const update = (patch: Partial<RecipeFilters>) => {
-  router.replace({ query: filtersToQuery({ ...filters.value, ...patch }) });
+  void router.replace({ query: filtersToQuery({ ...filters.value, ...patch }) });
 };
 
 function toggle<K extends 'protein' | 'mealType' | 'maxMinutes' | 'minRating'>(key: K, value: RecipeFilters[K]) {
@@ -215,10 +215,10 @@ const addIngredient = () => {
 
 const clearFilters = () => {
   search.value = '';
-  router.replace({ query: {} });
+  void router.replace({ query: {} });
 };
 
-const goNew = (modo: 'cato' | 'colar' | 'manual') => router.push({ path: '/kitchen/recipes/new', query: { modo } });
+const goNew = (modo: 'cato' | 'colar' | 'manual') => void router.push({ path: '/kitchen/recipes/new', query: { modo } });
 
 const loadPhotos = async (list: RecipeSummary[]) => {
   const urls = await recipePhotoUrls(list.map((r) => r.photo_path));

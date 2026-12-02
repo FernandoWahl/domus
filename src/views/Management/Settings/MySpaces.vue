@@ -102,10 +102,10 @@
     <BaseModal :show="editModal.show" size="sm" title="Editar Workspace" @close="closeEditModal" :footer-close="false">
         <form id="workspace-edit-form" @submit.prevent="saveWorkspace" class="space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="myspaces-nome-do-workspace" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome do Workspace
             </label>
-            <input
+            <input id="myspaces-nome-do-workspace"
               v-model="editModal.form.name"
               type="text"
               required
@@ -116,10 +116,10 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="myspaces-modo-do-cato" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Modo do Cato
             </label>
-            <select
+            <select id="myspaces-modo-do-cato"
               v-model="editModal.form.cato_mode"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
             >
@@ -130,10 +130,10 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="myspaces-objetivos-financeiros" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Objetivos Financeiros
             </label>
-            <textarea
+            <textarea id="myspaces-objetivos-financeiros"
               v-model="editModal.form.financial_goals"
               rows="3"
               placeholder="Descreva seus objetivos financeiros..."
@@ -156,10 +156,10 @@
     <BaseModal :show="createModal.show" size="sm" title="Novo Workspace" @close="closeCreateModal" :footer-close="false">
         <form id="workspace-create-form" @submit.prevent="createWorkspace" class="space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="myspaces-nome-do-workspace-2" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Nome do Workspace
             </label>
-            <input
+            <input id="myspaces-nome-do-workspace-2"
               v-model="createModal.form.name"
               type="text"
               required
@@ -171,10 +171,10 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="myspaces-modo-do-cato-2" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Modo do Cato
             </label>
-            <select
+            <select id="myspaces-modo-do-cato-2"
               v-model="createModal.form.cato_mode"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
             >
@@ -185,10 +185,10 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label for="myspaces-objetivos-financeiros-2" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Objetivos Financeiros
             </label>
-            <textarea
+            <textarea id="myspaces-objetivos-financeiros-2"
               v-model="createModal.form.financial_goals"
               rows="3"
               placeholder="Descreva seus objetivos financeiros..."
@@ -368,7 +368,7 @@ const selectWorkspace = (workspace: any) => {
   showSuccess(`Workspace "${workspace.name}" selecionado!`);
   console.log('Workspace selecionado:', workspace.name);
   // 3. Redireciona para o resumo
-  router.push('/dashboard');
+  void router.push('/dashboard');
 };
 
 const openEditModal = (workspace: any) => {
@@ -389,7 +389,7 @@ const closeEditModal = () => {
     cato_mode: 'standard',
     financial_goals: ''
   };
-  if (route.name === 'MySpacesEdit') router.push('/settings/my-spaces');
+  if (route.name === 'MySpacesEdit') void router.push('/settings/my-spaces');
 };
 
 const saveWorkspace = async () => {
@@ -430,7 +430,7 @@ const saveWorkspace = async () => {
     
     // Se editou o workspace atual, vai para home
     if (isCurrentWorkspace) {
-      router.push('/');
+      void router.push('/');
     }
   } catch (err) {
     console.error('Erro ao salvar workspace:', err);
@@ -442,7 +442,7 @@ const saveWorkspace = async () => {
 const openCreateModal = () => {
   if (workspaces.value.length >= 3) {
     showWarning('Você já atingiu o limite de 3 workspaces.');
-    if (route.name === 'MySpacesNew') router.push('/settings/my-spaces');
+    if (route.name === 'MySpacesNew') void router.push('/settings/my-spaces');
     return;
   }
   createModal.value.show = true;
@@ -455,7 +455,7 @@ const closeCreateModal = () => {
     cato_mode: 'standard',
     financial_goals: ''
   };
-  if (route.name === 'MySpacesNew') router.push('/settings/my-spaces');
+  if (route.name === 'MySpacesNew') void router.push('/settings/my-spaces');
 };
 
 // Abre o modal certo com base na rota — cobre link direto (a lista já
@@ -543,7 +543,7 @@ const deleteWorkspace = async () => {
     // Se o workspace excluído era o atual, limpa da store e vai para home
     if (isCurrentWorkspace) {
       workspaceStore.clearWorkspace();
-      router.push('/');
+      void router.push('/');
       return;
     }
 
@@ -559,6 +559,6 @@ const deleteWorkspace = async () => {
 };
 
 onMounted(() => {
-  fetchWorkspaces();
+  void fetchWorkspaces();
 });
 </script>

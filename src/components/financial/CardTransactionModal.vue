@@ -119,7 +119,7 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <!-- Cartão de Crédito -->
                       <div>
-                     <label :class="fieldLabel">Cartão de Crédito</label>
+                     <span :class="fieldLabel">Cartão de Crédito</span>
 
                      <!-- Travado (preset via botão "Adicionar Despesa/Estorno" de um cartão específico) -->
                      <div
@@ -152,7 +152,7 @@
                 </div>
                       <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
                 <div v-if="!isRecurringPurchase">
-                     <label :class="fieldLabel">Fatura</label>
+                     <span :class="fieldLabel">Fatura</span>
                      <InvoicePicker
                        v-model="selectedInvoiceKey"
                        :options="invoiceOptions"
@@ -164,7 +164,7 @@
                 </div>
                       <!-- Category -->
                     <div>
-                      <label :class="fieldLabel">Categoria</label>
+                      <span :class="fieldLabel">Categoria</span>
                       <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type" allow-create @created="(c) => categories.push(c as Category)" />
                       <p v-if="ruleMatch && ruleMatch.category_id && form.category_id === ruleMatch.category_id" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Preenchida por uma <router-link to="/rules" class="font-medium text-brand-600 hover:underline dark:text-brand-400">regra</router-link>
@@ -172,7 +172,7 @@
                     </div>
                       <!-- Vencimento + Efetivada -->
                       <div>
-                        <label :class="fieldLabel">Vencimento</label>
+                        <span :class="fieldLabel">Vencimento</span>
                         <div class="flex gap-2">
                           <div class="min-w-0 flex-1">
                             <DateInput v-model="form.due_date" />
@@ -236,7 +236,7 @@
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
                       <div>
-                        <label :class="fieldLabel">Tags</label>
+                        <span :class="fieldLabel">Tags</span>
                         <TagMultiSelect
                           v-model="form.tags"
                           :options="availableTags"
@@ -245,7 +245,7 @@
                         />
                       </div>
                       <div>
-                        <label :class="fieldLabel">Juros / Multa</label>
+                        <span :class="fieldLabel">Juros / Multa</span>
                         <CurrencyInput v-model="form.fees" />
                       </div>
                     </div>
@@ -281,12 +281,12 @@
                       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <!-- Data Efetivação só editável quando Efetivada (o Vencimento é quem dispara a efetivação). -->
                         <div>
-                          <label :class="fieldLabel">Data de efetivação</label>
+                          <span :class="fieldLabel">Data de efetivação</span>
                           <DateInput v-model="form.date" :disabled="!form.done" />
                           <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
                         </div>
                         <div>
-                          <label :class="fieldLabel">Data de lançamento</label>
+                          <span :class="fieldLabel">Data de lançamento</span>
                           <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
                           <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
                         </div>
@@ -294,8 +294,8 @@
 
                       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="flex flex-col">
-                       <label :class="fieldLabel">Observações</label>
-                       <textarea
+                       <label for="cardtransactionmodal-observacoes" :class="fieldLabel">Observações</label>
+                       <textarea id="cardtransactionmodal-observacoes"
                          v-model="form.notes"
                          rows="3"
                          class="w-full flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white resize-none"
@@ -304,7 +304,7 @@
                     </div>
 
                     <div class="flex flex-col">
-                       <label :class="fieldLabel">Recibo / Comprovante</label>
+                       <span :class="fieldLabel">Recibo / Comprovante</span>
 
                        <!-- Recibo já existente (edição) -->
                        <div
@@ -421,8 +421,8 @@ import AiButton from '@/components/ui/AiButton.vue';
 import { useTransactionAiFill, canAiFill, describeAiFill, mergeTagIds } from '@/composables/useTransactionAiFill';
 import { useRulePrefill } from '@/composables/useRulePrefill';
 import { offerRuleFromCorrection } from '@/composables/useRulePrompt';
-import { ref, computed, watch, onMounted, onBeforeUnmount, toRef } from 'vue';
-import { useOverlayHistory } from '@/composables/useOverlayHistory';
+import { ref, computed, watch, onMounted, toRef } from 'vue';
+import { useReceiptPicker, useExplicitModalClose, useRecurrenceEditScope } from '@/composables/useTransactionFormShared';
 import { useSaveAndNew } from '@/composables/useSaveAndNew';
 import ToggleSwitch from '@/components/ui/ToggleSwitch.vue';
 import { TransitionRoot, TransitionChild, Dialog, DialogPanel, DialogTitle } from '@headlessui/vue';
@@ -617,8 +617,6 @@ watch(
 
 const selectedReceiptFile = ref<File | null>(null);
 const removeExistingReceipt = ref(false);
-const RECEIPT_MAX_SIZE_BYTES = 10 * 1024 * 1024;
-const RECEIPT_ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 const formatCurrencyShort = (value: number) => {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -848,7 +846,7 @@ const isInsufficientBalanceError = (message: string) => message.startsWith('Sald
 
 const handleCreditCardSelect = (cardId: string | null) => {
     form.value.credit_card_id = cardId;
-    loadInvoiceOptions(cardId);
+    void loadInvoiceOptions(cardId);
 };
 
 // Criação sem cartão pré-definido: já vem com o cartão principal (is_main).
@@ -908,7 +906,7 @@ const categoryDisplayName = (id: string) => {
 const maybeOfferRule = (previousCategoryId: string | null) => {
     const categoryId = form.value.category_id;
     if (!currentWorkspace.value || !categoryId || categoryId === previousCategoryId) return;
-    offerRuleFromCorrection({
+    void offerRuleFromCorrection({
         workspaceId: currentWorkspace.value.id,
         description: form.value.description,
         amount: Number(form.value.amount) || 0,
@@ -1014,61 +1012,10 @@ const fetchDependencies = async () => {
     }
 };
 
-const isDraggingReceipt = ref(false);
-const receiptFileInputRef = ref<HTMLInputElement | null>(null);
-
-const validateReceiptFile = (file: File): boolean => {
-    if (!RECEIPT_ACCEPTED_TYPES.includes(file.type)) {
-        showError('Formato inválido. Envie uma imagem (JPG, PNG, WEBP) ou PDF.');
-        return false;
-    }
-    if (file.size > RECEIPT_MAX_SIZE_BYTES) {
-        showError('Arquivo muito grande. Tamanho máximo: 10MB.');
-        return false;
-    }
-    return true;
-};
-
-const onReceiptFileSelected = (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] || null;
-    if (!file) {
-        selectedReceiptFile.value = null;
-        return;
-    }
-    if (!validateReceiptFile(file)) {
-        input.value = '';
-        return;
-    }
-    selectedReceiptFile.value = file;
-};
-
-const onReceiptDrop = (event: DragEvent) => {
-    isDraggingReceipt.value = false;
-    const file = event.dataTransfer?.files?.[0] || null;
-    if (!file || !validateReceiptFile(file)) return;
-    selectedReceiptFile.value = file;
-};
-
-const clearSelectedReceiptFile = () => {
-    selectedReceiptFile.value = null;
-    if (receiptFileInputRef.value) receiptFileInputRef.value.value = '';
-};
-
-// Bucket "receipts" é privado — preview inline precisa de uma signed URL
-// gerada assim que o recibo existente aparece no form. TTL de 5min cobre o
-// tempo editando o modal.
-const receiptSignedUrl = ref<string | null>(null);
-const isReceiptPdf = computed(() => !!form.value.receipt_url?.toLowerCase().endsWith('.pdf'));
-const fetchReceiptSignedUrl = async () => {
-    receiptSignedUrl.value = null;
-    const path = form.value.receipt_url;
-    if (!path) return;
-    const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 300);
-    if (error || !data) return;
-    receiptSignedUrl.value = data.signedUrl;
-};
-watch(() => form.value.receipt_url, fetchReceiptSignedUrl, { immediate: true });
+const {
+    isDraggingReceipt, receiptFileInputRef, onReceiptFileSelected, onReceiptDrop,
+    clearSelectedReceiptFile, receiptSignedUrl, isReceiptPdf,
+} = useReceiptPicker({ receiptUrl: () => form.value.receipt_url, selectedFile: selectedReceiptFile, onError: showError });
 
 // Fatura escolhida no seletor — se já existe, usa o id direto; senão pega/cria
 // via get_or_create_invoice_for_card_period (RPC que resolve por mês/ano
@@ -1125,22 +1072,10 @@ const isRecurringPurchase = computed(() =>
 const recurrenceFirstDate = computed(() => form.value.due_date || form.value.date);
 
 // Edição de parcela/ocorrência: "só esta" × "esta e as próximas".
-const editScope = ref<'one' | 'forward' | null>(null);
-const editScopeOpen = ref(false);
-const editingRecurrenceKind = ref<'fixed' | 'installment' | null>(null);
-
-watch(() => props.transactionToEdit?.recurrence_id, async (recurrenceId) => {
-    editingRecurrenceKind.value = null;
-    if (!recurrenceId) return;
-    const { data } = await supabase.from('recurrences').select('kind').eq('id', recurrenceId).maybeSingle();
-    editingRecurrenceKind.value = (data?.kind as 'fixed' | 'installment') ?? null;
-}, { immediate: true });
-
-const onEditScopeChosen = (scope: 'one' | 'forward') => {
-    editScope.value = scope;
-    editScopeOpen.value = false;
-    handleSubmit();
-};
+const { editScope, editScopeOpen, editingRecurrenceKind, onEditScopeChosen } = useRecurrenceEditScope(
+    () => props.transactionToEdit?.recurrence_id,
+    () => handleSubmit(),
+);
 
 const applyForwardChanges = async (transactionId: string) => {
     const { error } = await supabase.rpc('update_recurrence_forward', {
@@ -1410,12 +1345,12 @@ const handleSubmit = async () => {
 const confirmClosedInvoiceAndSubmit = () => {
     confirmedClosedInvoice.value = true;
     pendingConfirmClosedInvoice.value = false;
-    handleSubmit();
+    void handleSubmit();
 };
 
 onMounted(() => {
-    fetchDependencies();
-    fetchBenefitBalances();
+    void fetchDependencies();
+    void fetchBenefitBalances();
 });
 
 watch(() => [form.value.amount, form.value.fees, form.value.type, form.value.credit_card_id], () => {
@@ -1454,7 +1389,7 @@ const resetCreateForm = (opts: { type?: typeof props.initialType; cardId?: strin
     selectedReceiptFile.value = null;
     removeExistingReceipt.value = false;
 
-    loadInvoiceOptions(form.value.credit_card_id);
+    void loadInvoiceOptions(form.value.credit_card_id);
     applyDefaultCard();
 
     // Prefill vindo do "Reajustar Fatura" (Cartões): tenta achar uma
@@ -1488,25 +1423,8 @@ const startNextEntry = () => {
     setTimeout(() => amountInput.value?.focus(), 100);
 };
 
-// Voltar (botão/gesto do sistema) fecha o modal em vez de sair da página.
-const overlay = useOverlayHistory(toRef(props, 'isOpen'), () => closeModal());
-
-// Clicar FORA do modal não fecha a transação: um clique perdido apagava o que
-// estava sendo digitado (e, com um modal de dentro aberto como "Parcelar ou
-// repetir", Concluir/Cancelar também caíam como "clique fora"). O Dialog do
-// Headless UI exige um @close, então ele recebe este que não faz nada; a
-// transação fecha só por ação explícita: X, Cancelar, voltar do sistema ou Esc.
-const ignoreDialogClose = () => {};
-
-// Esc fecha a transação, menos com um modal de dentro aberto por cima (Esc não
-// o fecha; é pelo Concluir/Cancelar dele) e quando outro campo já tratou o Esc
-// (a lista de sugestões da descrição, por exemplo, só fecha a lista).
-const onEscape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !props.isOpen || event.defaultPrevented || overlay.hasOverlayAbove()) return;
-    closeModal();
-};
-onMounted(() => window.addEventListener('keydown', onEscape));
-onBeforeUnmount(() => window.removeEventListener('keydown', onEscape));
+// Voltar do sistema e Esc fecham; clique fora não (apagava o que estava sendo digitado).
+const { ignoreDialogClose } = useExplicitModalClose(toRef(props, 'isOpen'), () => closeModal());
 
 watch(() => props.isOpen, (newVal) => {
     if (newVal) showMoreDetails.value = !!(props.transactionToEdit && (props.transactionToEdit.notes || props.transactionToEdit.receipt_url));
@@ -1519,7 +1437,7 @@ watch(() => props.isOpen, (newVal) => {
         resetRuleMatch();
         ruleCategoryApplied = null;
         balanceError.value = '';
-        fetchBenefitBalances();
+        void fetchBenefitBalances();
         recurrence.value = defaultRecurrence();
         editScope.value = null;
         editScopeOpen.value = false;
@@ -1553,9 +1471,9 @@ watch(() => props.isOpen, (newVal) => {
 
             // Vindo da conta não tem cartão: começa no cartão principal.
             if (props.convert) applyDefaultCard();
-            else loadInvoiceOptions(form.value.credit_card_id, tx.invoice_id);
+            else void loadInvoiceOptions(form.value.credit_card_id, tx.invoice_id);
 
-            (async () => {
+            void (async () => {
                 const { data } = await supabase
                     .from('transaction_tags')
                     .select('tag_id')

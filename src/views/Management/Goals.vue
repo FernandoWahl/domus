@@ -27,7 +27,7 @@
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input
+            <input aria-label="Buscar objetivos"
               v-model="searchQuery"
               type="text"
               placeholder="Buscar objetivos..."
@@ -204,8 +204,8 @@
         <form id="goal-form" @submit.prevent="saveGoal" class="space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 md:items-start">
             <div class="md:col-span-2">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
-              <input
+              <label for="goals-nome" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
+              <input id="goals-nome"
                 v-model="modal.form.name"
                 type="text"
                 required
@@ -215,7 +215,7 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Como acompanhar o progresso</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Como acompanhar o progresso</span>
               <PillTabs
                 v-model="modal.form.mode"
                 :options="[
@@ -228,36 +228,36 @@
             <IconSelector v-model="modal.form.icon_slug" />
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria (opcional)</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria (opcional)</span>
               <CategoryPicker v-model="modal.form.category_id" :categories="categories" type="goal" />
             </div>
 
             <div v-if="modal.form.mode === 'account'">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</span>
               <AccountPicker v-model="modal.form.account_id" :accounts="accounts" />
               <p class="text-xs text-gray-500 mt-1">O progresso é o saldo real dessa conta — todas as transações contam.</p>
             </div>
 
             <div v-else>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Saldo inicial</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Saldo inicial</span>
               <CurrencyInput v-model="modal.form.initial_balance" />
             </div>
 
             <ColorSwatchPicker v-model="modal.form.color" optional />
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</span>
               <CurrencyInput v-model="modal.form.target_amount" required />
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data que espera alcançar</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data que espera alcançar</span>
               <DateInput v-model="modal.form.target_date" />
             </div>
 
             <div class="md:col-span-2">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Motivação</label>
-              <textarea
+              <label for="goals-motivacao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Motivação</label>
+              <textarea id="goals-motivacao"
                 v-model="modal.form.motivation"
                 rows="2"
                 placeholder="Por que esse objetivo importa pra você?"
@@ -288,7 +288,7 @@
 
       <form id="deposit-form" @submit.prevent="saveDeposit" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</span>
           <PillTabs
             :model-value="depositModal.form.is_withdrawal ? 'withdrawal' : 'deposit'"
             @update:model-value="(v) => (depositModal.form.is_withdrawal = v === 'withdrawal')"
@@ -300,18 +300,18 @@
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</span>
           <CurrencyInput v-model="depositModal.form.amount" required />
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data</label>
+          <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Data</span>
           <DateInput v-model="depositModal.form.date" />
         </div>
 
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observação</label>
-          <textarea
+          <label for="goals-observacao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Observação</label>
+          <textarea id="goals-observacao"
             v-model="depositModal.form.notes"
             rows="2"
             class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -593,7 +593,7 @@ const openEditModal = (g: Goal) => {
 };
 
 const closeModal = () => {
-  if (route.path.includes('/edit') || route.path === '/goals/new') router.push('/goals');
+  if (route.path.includes('/edit') || route.path === '/goals/new') void router.push('/goals');
   modal.value.show = false;
 };
 
@@ -756,7 +756,7 @@ const confirmDelete = (g: Goal) => { deleteModal.value = { show: true, loading: 
 const deleteFromDetail = () => {
   const g = goalDetailModal.value.goal;
   if (!g) return;
-  router.push('/goals');
+  void router.push('/goals');
   confirmDelete(g);
 };
 
@@ -777,9 +777,9 @@ const deleteGoal = async () => {
 };
 
 watch(currentWorkspace, () => {
-  fetchAccounts();
-  fetchCategories();
-  fetchGoals();
+  void fetchAccounts();
+  void fetchCategories();
+  void fetchGoals();
 }, { immediate: true });
 
 // Modal de Detalhes (Detalhes / Transações ou Depósitos, conforme o modo) —
@@ -919,7 +919,7 @@ watch(() => route.path, (newPath) => {
     const id = goalDetailIdFromPath(newPath);
     if (id) {
       const g = goals.value.find(x => x.id === id);
-      if (g) goToGoalDetail(g);
+      if (g) void goToGoalDetail(g);
     }
   }
 }, { immediate: true });
@@ -934,7 +934,7 @@ watch(goals, () => {
   const id = goalDetailIdFromPath(route.path);
   if (id && !goalDetailModal.value.show) {
     const g = goals.value.find(x => x.id === id);
-    if (g) goToGoalDetail(g);
+    if (g) void goToGoalDetail(g);
   }
 });
 </script>

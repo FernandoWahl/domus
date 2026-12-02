@@ -32,7 +32,7 @@ export const fold = (text: string): string =>
 /** "1.234,56" -> 1234.56; "50" -> 50. NaN se não for número. */
 export const parseBrl = (raw: string): number => {
   const cleaned = raw.replace(/\./g, '').replace(',', '.')
-  return /^\d+(\.\d{1,2})?$/.test(cleaned) ? Number(cleaned) : NaN
+  return /^\d+(\.\d{1,2})?$/.test(cleaned) ? Number(cleaned) : Number.NaN
 }
 
 const AMOUNT_RE = /R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d+(?:,\d{2})?)/g
@@ -82,7 +82,7 @@ const detectKind = (folded: string, direction: Direction | null): Kind => {
   return 'other'
 }
 
-const LAST4_RE = /(?:final|cart[aã]o|\*{2,4}|•{2,4}|x{4})\s*(?:de\s*)?[:#]?\s*(\d{4})\b/i
+const LAST4_RE = /(?:final|cart[aã]o|\*{2,4}|•{2,4}|x{4})\s*(?:de\s*)?(?:[:#]\s*)?(\d{4})\b/i
 
 export const detectCardLast4 = (text: string): string | null => text.match(LAST4_RE)?.[1] ?? null
 

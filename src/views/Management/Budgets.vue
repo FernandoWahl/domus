@@ -35,7 +35,7 @@
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input
+            <input aria-label="Buscar orçamentos"
               v-model="searchQuery"
               type="text"
               placeholder="Buscar orçamentos..."
@@ -131,7 +131,7 @@
 
           <!-- Vincular a: categoria ou tag -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vincular a</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vincular a</span>
             <PillTabs
               class="mb-3"
               :model-value="modal.form.linkMode"
@@ -167,7 +167,7 @@
 
               <div v-if="isTagPickerOpen" class="absolute left-0 top-full mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2">
                 <div class="relative mb-2">
-                  <input
+                  <input aria-label="Buscar tags"
                     v-model="tagPickerSearch"
                     type="text"
                     placeholder="Buscar tags..."
@@ -198,8 +198,8 @@
 
           <!-- Período -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Período</label>
-            <select v-model="modal.form.period" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+            <label for="budgets-periodo" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Período</label>
+            <select id="budgets-periodo" v-model="modal.form.period" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
               <option value="weekly">Semanal</option>
               <option value="biweekly">Quinzenal</option>
               <option value="monthly">Mensal</option>
@@ -210,7 +210,7 @@
 
           <!-- Meta -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</span>
             <PillTabs
               class="mb-2"
               :model-value="modal.form.limitMode"
@@ -223,7 +223,7 @@
 
             <CurrencyInput v-if="modal.form.limitMode === 'fixed'" v-model="modal.form.amount_limit" required />
             <div v-else class="space-y-3">
-              <select v-model="modal.form.income_budget_id" required class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+              <select aria-label="Meta" v-model="modal.form.income_budget_id" required class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
                 <option value="" disabled>Selecione um orçamento de receita</option>
                 <option v-for="opt in incomeBudgetChoices" :key="opt.id" :value="opt.id">{{ opt.name }}</option>
               </select>
@@ -233,7 +233,7 @@
                   <span class="text-xs text-gray-500 dark:text-gray-400">Percentual</span>
                   <span class="text-sm font-semibold text-gray-800 dark:text-white">{{ modal.form.percentage_of_income }}%</span>
                 </div>
-                <input
+                <input aria-label="Percentual"
                   v-model.number="modal.form.percentage_of_income"
                   type="range"
                   min="0"
@@ -363,6 +363,8 @@
 </template>
 
 <script setup lang="ts">
+import { monthlyTotals, monthlyBarOptions } from '@/utils/monthlyBarChart';
+import { useTransactionDetailLoader } from '@/composables/useTransactionDetailLoader';
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import AdminLayout from '@/components/layout/AdminLayout.vue';
@@ -601,15 +603,15 @@ const fetchAll = async () => {
 };
 
 const openNewBudget = (type: 'income' | 'expense') => {
-  router.push(`/budgets/new?type=${type}`);
+  void router.push(`/budgets/new?type=${type}`);
 };
 
 const openEditModal = (b: any) => {
-  router.push(`/budgets/edit/${b.budget_id}`);
+  void router.push(`/budgets/edit/${b.budget_id}`);
 };
 
 const closeModal = () => {
-  router.push('/budgets');
+  void router.push('/budgets');
 };
 
 const populateEditForm = async (id: string) => {
@@ -701,7 +703,7 @@ watch(() => route.path, (newPath) => {
     modal.value = { show: true, loading: false, isEdit: false, budget: null, form: defaultForm(type) };
   } else if (newPath.startsWith('/budgets/edit/')) {
     const id = newPath.split('/').pop();
-    if (id) populateEditForm(id);
+    if (id) void populateEditForm(id);
   } else if (newPath === '/budgets') {
     modal.value.show = false;
   } else {
@@ -709,7 +711,7 @@ watch(() => route.path, (newPath) => {
     const id = budgetDetailIdFromPath(newPath);
     if (id) {
       const b = activeBudgets.value.find((x: any) => x.budget_id === id) || rawBudgets.value.find((x: any) => x.id === id);
-      if (b) goToTransactions(b);
+      if (b) void goToTransactions(b);
     }
   }
 }, { immediate: true });
@@ -717,13 +719,13 @@ watch(() => route.path, (newPath) => {
 watch(rawBudgets, () => {
   if (route.path.startsWith('/budgets/edit/')) {
     const id = route.path.split('/').pop();
-    if (id) populateEditForm(id);
+    if (id) void populateEditForm(id);
     return;
   }
   const id = budgetDetailIdFromPath(route.path);
   if (id && !transactionsModal.value.show) {
     const b = activeBudgets.value.find((x: any) => x.budget_id === id) || rawBudgets.value.find((x: any) => x.id === id);
-    if (b) goToTransactions(b);
+    if (b) void goToTransactions(b);
   }
 });
 
@@ -790,8 +792,8 @@ const confirmDelete = async (b: any) => {
 const deleteFromDetail = () => {
   const b = transactionsModal.value.budget;
   if (!b) return;
-  router.push('/budgets');
-  confirmDelete(b);
+  void router.push('/budgets');
+  void confirmDelete(b);
 };
 
 const closeDeleteModal = () => {
@@ -817,83 +819,27 @@ const deleteBudget = async () => {
 
 // Gasto/recebido por mês, últimos 6 meses — a partir dos lançamentos já
 // carregados no modal (não busca de novo).
-const budgetMonthlyChartSeries = computed(() => {
-  const months: string[] = [];
-  const now = new Date();
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
-  }
-  const totals: Record<string, number> = Object.fromEntries(months.map(m => [m, 0]));
-  transactionsModal.value.transactions.forEach((tx: any) => {
-    const key = tx.date?.slice(0, 7);
-    if (key in totals) totals[key] += Number(tx.amount) || 0;
-  });
-  return [{ name: transactionsModal.value.budget?.category_type === 'income' ? 'Recebido' : 'Gasto', data: months.map(m => totals[m]) }];
-});
-
-const budgetMonthlyChartOptions = computed(() => {
-  const now = new Date();
-  const labels: string[] = [];
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    labels.push(d.toLocaleDateString('pt-BR', { month: 'short' }));
-  }
-  const isIncome = transactionsModal.value.budget?.category_type === 'income';
-  return {
-    chart: { toolbar: { show: false }, fontFamily: 'inherit' },
-    plotOptions: { bar: { borderRadius: 4, columnWidth: '50%' } },
-    colors: [isIncome ? '#10b981' : '#ef4444'],
-    dataLabels: { enabled: false },
-    xaxis: { categories: labels },
-    yaxis: { labels: { formatter: (v: number) => formatCurrency(v) } },
-    grid: { strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v: number) => formatCurrency(v) } },
-  };
-});
+const budgetIsIncome = computed(() => transactionsModal.value.budget?.category_type === 'income');
+const budgetMonthlyChartSeries = computed(() => [
+  { name: budgetIsIncome.value ? 'Recebido' : 'Gasto', data: monthlyTotals(transactionsModal.value.transactions) },
+]);
+const budgetMonthlyChartOptions = computed(() => monthlyBarOptions(budgetIsIncome.value ? '#10b981' : '#ef4444', formatCurrency));
 
 // get_budget_transactions só devolve colunas planas (id, date, amount...) —
 // pro modal de detalhes (mesmo componente de Transactions.vue) precisa dos
 // relacionamentos (categoria, conta, cartão, fatura, tags), então busca a
 // transação completa de novo, sob demanda, só quando o usuário clica.
-const selectedTransactionDetail = ref<any>(null);
-const showTransactionDetail = ref(false);
-
-const openTransactionDetail = async (txId: string) => {
-  showTransactionDetail.value = true;
-  selectedTransactionDetail.value = null;
-  const { data, error: err } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      categories:category_resolved(id, name, color, icon_slug),
-      accounts:accounts!transactions_account_id_fkey (id, name),
-      credit_cards (id, name, brand, last_4_digits),
-      invoices (id, month, year, status),
-      transaction_tags (
-        tags (id, name, color)
-      )
-    `)
-    .eq('id', txId)
-    .single();
-  if (err) {
-    console.error('Erro ao buscar detalhes da transação:', err);
-    error('Erro', 'Erro ao carregar detalhes da transação.');
-    showTransactionDetail.value = false;
-    return;
-  }
-  selectedTransactionDetail.value = data;
-};
+const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => error('Erro', message));
 
 watch(selectedMonth, () => {
-  fetchAll();
+  void fetchAll();
 });
 
 watch(currentWorkspace, (w) => {
-  if (w) fetchAll();
+  if (w) void fetchAll();
 });
 
 onMounted(() => {
-  if (currentWorkspace.value) fetchAll();
+  if (currentWorkspace.value) void fetchAll();
 });
 </script>

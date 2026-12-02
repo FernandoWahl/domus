@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getWorkspaceOpenRouterKey, logAIUsage, extractUsage } from './openrouter.ts'
+import { trimEndChars } from './text-utils.ts'
 
 // Cliente único de IA (chat/completions) do Domus.
 //
@@ -61,7 +62,7 @@ interface ProviderSettingsRow {
 }
 
 // Endereço do 9Router termina em /v1 (validado ao salvar) — sem barra final.
-export const routerChatUrl = (baseUrl: string) => `${baseUrl.replace(/\/+$/, '')}/chat/completions`
+export const routerChatUrl = (baseUrl: string) => `${trimEndChars(baseUrl, '/')}/chat/completions`
 
 export async function getWorkspaceAi(workspaceId: string): Promise<WorkspaceAi> {
   const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
