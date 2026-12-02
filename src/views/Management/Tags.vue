@@ -609,11 +609,11 @@ watch(tags, async () => {
 });
 
 const openCreateModal = () => {
-  router.push('/tags/new');
+  void router.push('/tags/new');
 };
 
 const openEditModal = (tag: any) => {
-  router.push(`/tags/edit/${tag.id}`);
+  void router.push(`/tags/edit/${tag.id}`);
 };
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -635,12 +635,12 @@ const confirmDelete = (tag: any) => {
 const deleteFromDetail = () => {
   const tag = transactionsModal.value.tag;
   if (!tag) return;
-  router.push('/tags');
+  void router.push('/tags');
   confirmDelete(tag);
 };
 
 const closeModal = () => {
-  router.push('/tags');
+  void router.push('/tags');
 };
 
 const saveTag = async () => {

@@ -744,7 +744,7 @@ const goBack = () => {
     router.back();
     return;
   }
-  router.push(isCardStatement.value ? '/credit-cards' : '/accounts');
+  void router.push(isCardStatement.value ? '/credit-cards' : '/accounts');
 };
 
 // Troca a fatura exibida (mês anterior/seguinte) — navega por ?month=&year=
@@ -779,7 +779,7 @@ const goToInvoiceOffset = (offset: number) => {
   delete query.invoice;
   query.month = String(d.getMonth() + 1);
   query.year = String(d.getFullYear());
-  router.push({ path: statementBasePath.value, query });
+  void router.push({ path: statementBasePath.value, query });
 };
 
 // true quando ?month=/?year=/?invoice= aponta pra uma fatura diferente da
@@ -800,7 +800,7 @@ const goToCurrentInvoice = () => {
   delete query.invoice;
   delete query.month;
   delete query.year;
-  router.push({ path: statementBasePath.value, query });
+  void router.push({ path: statementBasePath.value, query });
 };
 
 const invoiceStatusMeta: Record<string, { text: string; class: string; icon: string }> = {
@@ -1287,7 +1287,7 @@ const openDetails = (tx: any) => {
         isDetailsModalOpen.value = true;
         return;
     }
-    router.push({ path: `${statementBasePath.value}/${tx.id}`, query: route.query });
+    void router.push({ path: `${statementBasePath.value}/${tx.id}`, query: route.query });
 };
 
 // Fecha o modal de detalhe voltando a URL pra lista (sem :txId) — só navega
@@ -1298,7 +1298,7 @@ const closeToList = () => {
         isDetailsModalOpen.value = false;
         return;
     }
-    if (transactionIdParam.value) router.push({ path: statementBasePath.value, query: route.query });
+    if (transactionIdParam.value) void router.push({ path: statementBasePath.value, query: route.query });
 };
 
 
@@ -1345,7 +1345,7 @@ const handleEdit = (tx: any) => {
     showTransactionModal.value = true;
     return;
   }
-  router.push({ path: `${statementBasePath.value}/${tx.id}/edit`, query: route.query });
+  void router.push({ path: `${statementBasePath.value}/${tx.id}/edit`, query: route.query });
 };
 
 
@@ -1859,7 +1859,7 @@ watch(selectedCategories, (ids) => {
     const query: LocationQueryRaw = { ...route.query };
     if (ids.length > 0) query.category = ids;
     else delete query.category;
-    router.replace({ path: route.path, query });
+    void router.replace({ path: route.path, query });
 });
 
 onMounted(() => {

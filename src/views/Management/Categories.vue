@@ -697,17 +697,17 @@ watch(selectedMonth, () => {
 });
 
 const openCreateModal = () => {
-  router.push('/categories/new');
+  void router.push('/categories/new');
 };
 
 const openCreateChildModal = (parentCategory: any) => {
   // Armazenar temporariamente a categoria pai
   sessionStorage.setItem('parentCategory', JSON.stringify(parentCategory));
-  router.push('/categories/new');
+  void router.push('/categories/new');
 };
 
 const openEditModal = (category: any) => {
-  router.push(`/categories/edit/${category.id}`);
+  void router.push(`/categories/edit/${category.id}`);
 };
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0);
@@ -771,7 +771,7 @@ const categoryMonthlyChartOptions = computed(() => monthlyBarOptions(categoryIsI
 const { selectedTransactionDetail, showTransactionDetail, openTransactionDetail } = useTransactionDetailLoader((message) => error('Erro', message));
 
 const closeModal = () => {
-  router.push('/categories');
+  void router.push('/categories');
 };
 
 // Só preenche o textarea — usuário ainda revisa/edita antes de "Salvar" (só
@@ -882,7 +882,7 @@ const confirmDelete = (category: any) => {
 const deleteFromDetail = () => {
   const category = transactionsModal.value.category;
   if (!category) return;
-  router.push('/categories');
+  void router.push('/categories');
   confirmDelete(category);
 };
 
@@ -1094,7 +1094,7 @@ watch(categories, () => {
         }
       };
     } else if (!category) {
-      router.push('/categories');
+      void router.push('/categories');
     }
   }
 });

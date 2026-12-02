@@ -1055,7 +1055,7 @@ const viewModal = ref<{ show: boolean; card: any }>({
 // Contas: abrir = navegar, e o watch de rota abre o modal (syncViewModalWithRoute).
 const openViewModal = (card: any) => {
   activeActionsDropdown.value = null;
-  router.push(`/credit-cards/${card.id}/view`);
+  void router.push(`/credit-cards/${card.id}/view`);
 };
 
 // Só zera o estado — usar quando o próximo passo já navega pra outro lugar
@@ -1068,7 +1068,7 @@ const resetViewModal = () => {
 // Fechar pela UI: volta a URL pra lista.
 const closeViewModal = () => {
   resetViewModal();
-  if (/^\/credit-cards\/[^/]+\/view$/.test(route.path)) router.push('/credit-cards');
+  if (/^\/credit-cards\/[^/]+\/view$/.test(route.path)) void router.push('/credit-cards');
 };
 
 const syncViewModalWithRoute = () => {
@@ -1836,7 +1836,7 @@ const removeDigits = (index: number) => {
 
 const closeModal = () => {
   modal.value.show = false;
-  router.push('/credit-cards');
+  void router.push('/credit-cards');
 };
 
 // credit_cards.last_4_digits é text[] (físico, virtual, adicional...). O form
@@ -1960,41 +1960,41 @@ const saveCard = async () => {
 };
 
 const openCreateModal = () => {
-  router.push('/credit-cards/new');
+  void router.push('/credit-cards/new');
 };
 
 const openEditModal = (card: any) => {
-  router.push(`/credit-cards/edit/${card.id}`);
+  void router.push(`/credit-cards/edit/${card.id}`);
 };
 
 const goToInvoices = (cardId: string) => {
-  router.push(`/credit-cards/${cardId}/invoices`);
+  void router.push(`/credit-cards/${cardId}/invoices`);
 };
 
 const goToStatement = (card: any) => {
   const invoiceId = card?.invoices?.[0]?.id;
   if (invoiceId) {
-    router.push(`/credit-cards/${card.id}/statement?invoice=${invoiceId}`);
+    void router.push(`/credit-cards/${card.id}/statement?invoice=${invoiceId}`);
     return;
   }
   // Sem fatura no mês do carousel — ainda assim abre o extrato no contexto
   // daquele mês/ano pra tela mostrar empty state coerente.
   const month = selectedMonth.value.getMonth() + 1;
   const year = selectedMonth.value.getFullYear();
-  router.push(`/credit-cards/${card.id}/statement?month=${month}&year=${year}`);
+  void router.push(`/credit-cards/${card.id}/statement?month=${month}&year=${year}`);
 };
 
 // Benefício: o "mês" dele é o do calendário (o mesmo da seção Benefícios),
 // não o mês da fatura selecionada no topo.
 const goToBenefitStatement = (card: { id: string }) => {
   const d = benefitMonth.value;
-  router.push(`/credit-cards/${card.id}/statement?month=${d.getMonth() + 1}&year=${d.getFullYear()}`);
+  void router.push(`/credit-cards/${card.id}/statement?month=${d.getMonth() + 1}&year=${d.getFullYear()}`);
 };
 
 const goToAccount = (accountId: string) => {
   const account = accounts.value.find(a => a.id === accountId);
   if (account) {
-    router.push(`/accounts?search=${encodeURIComponent(account.name)}`);
+    void router.push(`/accounts?search=${encodeURIComponent(account.name)}`);
   }
 };
 

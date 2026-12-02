@@ -659,11 +659,11 @@ const GetTransactionActions = (tx: any) => [
 // a rota atual realmente tem o :id (evita push redundante quando a origem
 // foi o FAB "Nova Transação", que nunca muda a rota).
 const closeToList = () => {
-  if (route.params.id) router.push({ path: `/transactions/${transactionType.value}`, query: route.query });
+  if (route.params.id) void router.push({ path: `/transactions/${transactionType.value}`, query: route.query });
 };
 
 const handleEdit = (tx: any) => {
-  router.push({ path: `/transactions/${transactionType.value}/${tx.id}/edit`, query: route.query });
+  void router.push({ path: `/transactions/${transactionType.value}/${tx.id}/edit`, query: route.query });
 };
 
 // Troca pra outra perna de uma transferência sem depender dela estar na lista
@@ -671,7 +671,7 @@ const handleEdit = (tx: any) => {
 // completo buscado direto no banco.
 const handleSwitchTransaction = (tx: any) => {
   selectedTransaction.value = tx;
-  router.replace({ path: `/transactions/transfer/${tx.id}`, query: route.query });
+  void router.replace({ path: `/transactions/transfer/${tx.id}`, query: route.query });
 };
 
 
@@ -688,7 +688,7 @@ const handleConverted = () => {
 };
 
 const openDetailsModal = (tx: any) => {
-    router.push({ path: `/transactions/${transactionType.value}/${tx.id}`, query: route.query });
+    void router.push({ path: `/transactions/${transactionType.value}/${tx.id}`, query: route.query });
 };
 
 

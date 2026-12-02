@@ -668,7 +668,7 @@ const openEditModal = (subscription: any) => {
 };
 
 const closeModal = () => {
-  if (route.path.includes('/edit') || route.path === '/subscriptions/new') router.push('/subscriptions');
+  if (route.path.includes('/edit') || route.path === '/subscriptions/new') void router.push('/subscriptions');
   resetModal();
 };
 
@@ -761,7 +761,7 @@ const confirmDelete = (subscription: any) => {
 const deleteFromDetail = () => {
   const subscription = transactionsModal.value.subscription;
   if (!subscription) return;
-  router.push('/subscriptions');
+  void router.push('/subscriptions');
   confirmDelete(subscription);
 };
 

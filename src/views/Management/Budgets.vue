@@ -603,15 +603,15 @@ const fetchAll = async () => {
 };
 
 const openNewBudget = (type: 'income' | 'expense') => {
-  router.push(`/budgets/new?type=${type}`);
+  void router.push(`/budgets/new?type=${type}`);
 };
 
 const openEditModal = (b: any) => {
-  router.push(`/budgets/edit/${b.budget_id}`);
+  void router.push(`/budgets/edit/${b.budget_id}`);
 };
 
 const closeModal = () => {
-  router.push('/budgets');
+  void router.push('/budgets');
 };
 
 const populateEditForm = async (id: string) => {
@@ -792,7 +792,7 @@ const confirmDelete = async (b: any) => {
 const deleteFromDetail = () => {
   const b = transactionsModal.value.budget;
   if (!b) return;
-  router.push('/budgets');
+  void router.push('/budgets');
   confirmDelete(b);
 };
 
