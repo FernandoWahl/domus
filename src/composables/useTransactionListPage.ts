@@ -239,7 +239,12 @@ export function useTagQueryFilter(options: {
       toast.warning(`As seguintes tags não foram encontradas: ${missingTags.join(', ')}`);
     }
 
-    if (newSelectedIds.length > 0 && JSON.stringify(newSelectedIds.sort()) !== JSON.stringify(options.selectedTags.value.sort())) {
+    // Compara cópias ordenadas, sem reordenar a seleção atual da tela.
+    const sameIds = (a: string[], b: string[]) => {
+      const sorted = (ids: string[]) => [...ids].sort((x, y) => x.localeCompare(y));
+      return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+    };
+    if (newSelectedIds.length > 0 && !sameIds(newSelectedIds, options.selectedTags.value)) {
       options.selectedTags.value = newSelectedIds;
       options.onApplied();
     }
