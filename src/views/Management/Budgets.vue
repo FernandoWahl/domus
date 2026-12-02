@@ -35,7 +35,7 @@
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input
+            <input aria-label="Buscar orçamentos"
               v-model="searchQuery"
               type="text"
               placeholder="Buscar orçamentos..."
@@ -131,7 +131,7 @@
 
           <!-- Vincular a: categoria ou tag -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vincular a</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Vincular a</span>
             <PillTabs
               class="mb-3"
               :model-value="modal.form.linkMode"
@@ -167,7 +167,7 @@
 
               <div v-if="isTagPickerOpen" class="absolute left-0 top-full mt-2 w-64 bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-100 dark:border-gray-700 z-50 p-2">
                 <div class="relative mb-2">
-                  <input
+                  <input aria-label="Buscar tags"
                     v-model="tagPickerSearch"
                     type="text"
                     placeholder="Buscar tags..."
@@ -198,8 +198,8 @@
 
           <!-- Período -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Período</label>
-            <select v-model="modal.form.period" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+            <label for="budgets-periodo" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Período</label>
+            <select id="budgets-periodo" v-model="modal.form.period" class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
               <option value="weekly">Semanal</option>
               <option value="biweekly">Quinzenal</option>
               <option value="monthly">Mensal</option>
@@ -210,7 +210,7 @@
 
           <!-- Meta -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Meta</span>
             <PillTabs
               class="mb-2"
               :model-value="modal.form.limitMode"
@@ -223,7 +223,7 @@
 
             <CurrencyInput v-if="modal.form.limitMode === 'fixed'" v-model="modal.form.amount_limit" required />
             <div v-else class="space-y-3">
-              <select v-model="modal.form.income_budget_id" required class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
+              <select aria-label="Meta" v-model="modal.form.income_budget_id" required class="w-full px-3 py-2 border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white">
                 <option value="" disabled>Selecione um orçamento de receita</option>
                 <option v-for="opt in incomeBudgetChoices" :key="opt.id" :value="opt.id">{{ opt.name }}</option>
               </select>
@@ -233,7 +233,7 @@
                   <span class="text-xs text-gray-500 dark:text-gray-400">Percentual</span>
                   <span class="text-sm font-semibold text-gray-800 dark:text-white">{{ modal.form.percentage_of_income }}%</span>
                 </div>
-                <input
+                <input aria-label="Percentual"
                   v-model.number="modal.form.percentage_of_income"
                   type="range"
                   min="0"

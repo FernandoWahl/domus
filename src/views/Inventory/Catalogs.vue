@@ -30,6 +30,7 @@
                 v-model="searchQuery"
                 type="text"
                 :placeholder="activeTab === 'locations' ? 'Buscar localizações...' : 'Buscar marcas...'"
+                :aria-label="activeTab === 'locations' ? 'Buscar localizações' : 'Buscar marcas'"
                 class="h-11 w-full pl-10 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
               />
               <button
@@ -116,8 +117,8 @@
     <BaseModal :show="modal.show" size="sm" :title="modalTitle" @close="closeModal" :footer-close="false">
       <form id="catalog-form" @submit.prevent="handleSave" class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
-          <input
+          <label for="catalogs-nome" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
+          <input id="catalogs-nome"
             v-model="modal.form.name"
             type="text"
             required
@@ -130,9 +131,9 @@
 
         <div>
           <div class="flex items-center justify-between mb-2">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300">
               Instruções pra IA (opcional)
-            </label>
+            </span>
             <AiButton
               v-if="hasOpenRouterKey !== false"
               :loading="describing"
@@ -142,7 +143,7 @@
               {{ describing ? 'Gerando...' : 'Gerar com IA' }}
             </AiButton>
           </div>
-          <textarea
+          <textarea aria-label="Instruções pra IA (opcional)"
             v-model="modal.form.ai_instructions"
             rows="2"
             :placeholder="activeTab === 'locations' ? 'Ex: refrigerados, laticínios, carnes e sobras' : 'Ex: produtos de limpeza, lava-louças e sabão em pó'"

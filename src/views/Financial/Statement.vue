@@ -71,7 +71,7 @@
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input
+            <input aria-label="Buscar por nome, conta ou categoria"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar por nome, conta ou categoria..."
@@ -528,6 +528,7 @@
         <p class="text-sm text-gray-700 dark:text-gray-300 mb-3">Escolha o cartão que vai receber esta despesa. A transação sai da conta bancária e entra na fatura do cartão escolhido.</p>
         <select
           v-model="cardExpenseSelectedCardId"
+          aria-label="Cartão de crédito"
           class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg dark:bg-gray-800 dark:border-gray-600 dark:text-white"
         >
           <option value="" disabled>Selecione um cartão</option>

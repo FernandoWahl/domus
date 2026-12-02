@@ -25,7 +25,7 @@
             <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <input
+            <input aria-label="Buscar assinaturas"
               v-model="searchQuery"
               type="text"
               placeholder="Buscar assinaturas..."
@@ -224,8 +224,8 @@
         <form id="subscription-form" @submit.prevent="saveSubscription" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
-              <input
+              <label for="subscriptions-nome" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
+              <input id="subscriptions-nome"
                 v-model="modal.form.name"
                 type="text"
                 required
@@ -235,18 +235,18 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Categoria</span>
               <CategoryPicker v-model="modal.form.category_id" :categories="categories" type="expense" />
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Valor</span>
               <CurrencyInput v-model="modal.form.amount" required />
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Frequência</label>
-              <select
+              <label for="subscriptions-frequencia" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Frequência</label>
+              <select id="subscriptions-frequencia"
                 v-model="modal.form.frequency"
                 required
                 class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -258,7 +258,7 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Próximo Vencimento</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Próximo Vencimento</span>
               <div class="relative">
                 <flat-pickr
                   v-model="modal.form.next_due_date"
@@ -279,8 +279,8 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Método de Pagamento</label>
-              <select
+              <label for="subscriptions-metodo-de-pagamento" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Método de Pagamento</label>
+              <select id="subscriptions-metodo-de-pagamento"
                 v-model="paymentMethod"
                 @change="updatePaymentMethod"
                 required
@@ -294,12 +294,12 @@
           </div>
 
           <div v-if="paymentMethod === 'account'">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta</span>
             <AccountPicker v-model="modal.form.account_id" :accounts="accounts" />
           </div>
 
           <div v-if="paymentMethod === 'credit_card'">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Cartão de Crédito</span>
             <CreditCardPicker v-model="modal.form.credit_card_id" :cards="creditCards" />
           </div>
 

@@ -28,7 +28,7 @@
       </div>
 
       <div v-if="source === 'account'">
-        <label :class="LABEL">De qual conta</label>
+        <span :class="LABEL">De qual conta</span>
         <AccountPicker :model-value="accountId" :accounts="accounts" @update:model-value="accountId = $event ?? ''" />
       </div>
 

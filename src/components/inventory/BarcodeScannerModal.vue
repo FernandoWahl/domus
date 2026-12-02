@@ -45,7 +45,7 @@
             <p class="text-white/60 text-sm">{{ permissionErrorMessage || 'Pra ler o código de barras o app precisa da câmera. Você pode liberar agora ou digitar o código na mão.' }}</p>
             <Button variant="primary" size="sm" class="w-full" :on-click="startCamera" icon="camera">Permitir acesso à câmera</Button>
             <form @submit.prevent="submitManualCode" class="w-full flex gap-2">
-              <input
+              <input aria-label="Ou digite o código"
                 v-model="manualCode"
                 type="text" inputmode="numeric" placeholder="Ou digite o código"
                 class="flex-1 px-3 py-2 rounded-lg border border-white/30 bg-white/10 text-white placeholder-white/40 focus:ring-2 focus:ring-red-500 focus:border-red-500"
@@ -79,7 +79,7 @@
             <p class="text-xs text-gray-400 uppercase tracking-wider">Aguardando código</p>
             <h3 class="text-base font-bold text-gray-900 dark:text-white">Aponte a câmera pro código de barras</h3>
             <form @submit.prevent="submitManualCode" class="flex items-center gap-2">
-              <input
+              <input aria-label="Ou digite o código"
                 v-model="manualCode"
                 type="text" inputmode="numeric" placeholder="Ou digite o código"
                 class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"

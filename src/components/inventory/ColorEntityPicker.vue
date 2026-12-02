@@ -11,6 +11,7 @@
       @input="filter"
       type="text"
       :placeholder="placeholder"
+      :aria-label="placeholder.replace(/\.+$/, '')"
       autocomplete="off"
       class="h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-2 text-sm text-gray-800 focus:border-brand-500 focus:outline-hidden focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-800 dark:text-white/90"
     />

@@ -35,7 +35,7 @@
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <input
+              <input aria-label="Buscar cartão"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar cartão..."
@@ -497,13 +497,13 @@
           </p>
 
           <div v-if="!isBenefitForm">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta para Pagamento</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Conta para Pagamento</span>
             <AccountPicker v-model="modal.form.default_payment_account_id" :accounts="accounts" />
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome do Cartão</label>
-            <input
+            <label for="creditcards-nome-do-cartao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome do Cartão</label>
+            <input id="creditcards-nome-do-cartao"
               v-model="modal.form.name"
               type="text"
               required
@@ -512,9 +512,9 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bandeira</label>
+            <label for="creditcards-bandeira" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Bandeira</label>
             <div class="relative">
-              <input
+              <input id="creditcards-bandeira"
                 v-model="brandSearch"
                 @focus="showBrandDropdown = true"
                 @blur="hideBrandDropdown"
@@ -551,7 +551,7 @@
           </div>
 
           <div v-if="!isBenefitForm">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite</span>
             <CurrencyInput v-model="modal.form.limit_amount" required />
           </div>
 
@@ -559,7 +559,7 @@
           <div v-else class="space-y-4 rounded-xl border border-teal-500/30 bg-teal-500/[0.04] p-4">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Crédito mensal</label>
+                <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Crédito mensal</span>
                 <CurrencyInput v-model="modal.form.benefit_amount" required />
                 <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Pode mudar depois (reajuste).</p>
               </div>
@@ -585,7 +585,7 @@
           </div>
 
           <div v-if="!modal.isEdit">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ isBenefitForm ? 'Saldo inicial disponível' : 'Saldo Inicial da Fatura' }}</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{{ isBenefitForm ? 'Saldo inicial disponível' : 'Saldo Inicial da Fatura' }}</span>
             <CurrencyInput v-model="modal.form.initial_balance" />
             <p v-if="isBenefitForm" class="mt-1 text-xs text-gray-500 dark:text-gray-400">O que já tem no cartão hoje — entra como primeiro crédito.</p>
           </div>
@@ -611,10 +611,10 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label for="creditcards-dia-fechamento" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   {{ modal.form.is_closing_date_dynamic ? 'Dias antes do vencimento' : 'Dia Fechamento' }}
                 </label>
-                <input
+                <input id="creditcards-dia-fechamento"
                   v-if="modal.form.is_closing_date_dynamic"
                   v-model.number="modal.form.closing_days_buffer"
                   type="number"
@@ -623,7 +623,7 @@
                   required
                   class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
                 />
-                <input
+                <input id="creditcards-dia-fechamento"
                   v-else
                   v-model.number="modal.form.closing_day"
                   type="number"
@@ -634,8 +634,8 @@
                 />
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dia Vencimento</label>
-                <input
+                <label for="creditcards-dia-vencimento" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Dia Vencimento</label>
+                <input id="creditcards-dia-vencimento"
                   v-model.number="modal.form.due_day"
                   type="number"
                   min="1"
@@ -648,9 +648,9 @@
           </template>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Últimos 4 Dígitos</label>
+            <label for="creditcards-ultimos-4-digitos" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Últimos 4 Dígitos</label>
             <div class="relative">
-              <input
+              <input id="creditcards-ultimos-4-digitos"
                 v-model="newDigits"
                 @keydown.enter.prevent="addDigitsFromInput"
                 type="text"

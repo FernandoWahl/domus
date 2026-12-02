@@ -2,6 +2,7 @@
   <div class="relative">
     <input
       ref="inputRef"
+      aria-label="Descrição"
       v-bind="$attrs"
       :value="modelValue"
       type="text"

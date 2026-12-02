@@ -119,8 +119,8 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <!-- Método (quando a tela permite conta e cartão) -->
                       <div v-if="allowedMethods.length > 1 && form.type !== 'transfer'">
-                        <label :class="fieldLabel">Método de pagamento</label>
-                        <select
+                        <label for="transactionmodal-metodo-de-pagamento" :class="fieldLabel">Método de pagamento</label>
+                        <select id="transactionmodal-metodo-de-pagamento"
                           v-model="paymentMethod"
                           @change="handlePaymentMethodChange"
                           required
@@ -133,21 +133,21 @@
                       </div>
 
                       <div v-if="(paymentMethod === 'account' || form.type === 'transfer') && !initialAccountId">
-                        <label :class="fieldLabel">{{ form.type === 'transfer' ? 'Conta de origem' : 'Conta' }}</label>
+                        <span :class="fieldLabel">{{ form.type === 'transfer' ? 'Conta de origem' : 'Conta' }}</span>
                         <AccountPicker v-model="form.account_id" :accounts="accounts" />
                       </div>
 
                       <div v-if="paymentMethod === 'credit_card' && form.type !== 'transfer'">
-                        <label :class="fieldLabel">Cartão de crédito</label>
+                        <span :class="fieldLabel">Cartão de crédito</span>
                         <CreditCardPicker v-model="form.credit_card_id" :cards="creditCards" />
                       </div>
 
                       <div v-if="form.type === 'transfer'">
-                        <label :class="fieldLabel">Conta de destino</label>
+                        <span :class="fieldLabel">Conta de destino</span>
                         <AccountPicker v-model="form.destination_account_id" :accounts="destinationAccountOptions" />
                       </div>
                       <div v-else>
-                        <label :class="fieldLabel">Categoria</label>
+                        <span :class="fieldLabel">Categoria</span>
                         <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="categoryType" allow-create @created="(c) => categories.push(c as Category)" />
                         <p v-if="ruleMatch && ruleMatch.category_id && form.category_id === ruleMatch.category_id" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                           Preenchida por uma <router-link to="/rules" class="font-medium text-brand-600 hover:underline dark:text-brand-400">regra</router-link>
@@ -156,7 +156,7 @@
 
                       <!-- Vencimento (transferência: data) + Efetivada -->
                       <div>
-                        <label :class="fieldLabel">{{ form.type === 'transfer' ? 'Data' : 'Vencimento' }}</label>
+                        <span :class="fieldLabel">{{ form.type === 'transfer' ? 'Data' : 'Vencimento' }}</span>
                         <div class="flex gap-2">
                           <div class="min-w-0 flex-1">
                             <DateInput v-if="form.type === 'transfer'" v-model="form.date" />
@@ -212,7 +212,7 @@
 
                     <div class="grid grid-cols-1 gap-3" :class="form.type !== 'transfer' ? 'sm:grid-cols-[2fr_1fr]' : ''">
                       <div>
-                        <label :class="fieldLabel">Tags</label>
+                        <span :class="fieldLabel">Tags</span>
                         <TagMultiSelect
                           v-model="form.tags"
                           :options="availableTags"
@@ -221,7 +221,7 @@
                         />
                       </div>
                       <div v-if="form.type !== 'transfer'">
-                        <label :class="fieldLabel">Juros / Multa</label>
+                        <span :class="fieldLabel">Juros / Multa</span>
                         <CurrencyInput v-model="form.fees" />
                       </div>
                     </div>
@@ -240,12 +240,12 @@
                       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <!-- Data Efetivação só editável quando Efetivada (o Vencimento é quem dispara a efetivação). -->
                         <div v-if="form.type !== 'transfer'">
-                          <label :class="fieldLabel">Data de efetivação</label>
+                          <span :class="fieldLabel">Data de efetivação</span>
                           <DateInput v-model="form.date" :disabled="!form.done" />
                           <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
                         </div>
                         <div>
-                          <label :class="fieldLabel">Data de lançamento</label>
+                          <span :class="fieldLabel">Data de lançamento</span>
                           <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
                           <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
                         </div>
@@ -253,8 +253,8 @@
 
                       <div class="grid grid-cols-1 gap-4" :class="form.type !== 'transfer' ? 'sm:grid-cols-2' : ''">
                         <div class="flex flex-col">
-                          <label :class="fieldLabel">Observações</label>
-                          <textarea
+                          <label for="transactionmodal-observacoes" :class="fieldLabel">Observações</label>
+                          <textarea id="transactionmodal-observacoes"
                             v-model="form.notes"
                             rows="3"
                             class="w-full flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white resize-none"
@@ -263,7 +263,7 @@
                         </div>
 
                         <div v-if="form.type !== 'transfer'" class="flex flex-col">
-                          <label :class="fieldLabel">Comprovante</label>
+                          <span :class="fieldLabel">Comprovante</span>
                            <!-- Recibo já existente (edição) -->
                            <div
                              v-if="form.receipt_url && !removeExistingReceipt"

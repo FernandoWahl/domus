@@ -73,10 +73,10 @@
       </div>
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1.4fr_1fr_1fr]">
-        <label class="flex flex-col gap-1.5">
+        <span class="flex flex-col gap-1.5">
           <span :class="LABEL">Data</span>
           <DateInput v-model="form.starts_on" />
-        </label>
+        </span>
         <label class="flex flex-col gap-1.5">
           <span :class="LABEL">Início</span>
           <input v-model="form.start_time" type="time" :disabled="allDay" :class="INPUT" />
@@ -98,10 +98,10 @@
             <option v-for="option in REPEAT_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
         </label>
-        <label v-if="form.repeat !== 'none'" class="flex flex-col gap-1.5">
+        <span v-if="form.repeat !== 'none'" class="flex flex-col gap-1.5">
           <span :class="LABEL">Até (opcional)</span>
           <DateInput v-model="repeatUntil" />
-        </label>
+        </span>
       </div>
 
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -128,10 +128,10 @@
           A despesa ligada já foi paga ou está numa fatura fechada: mudanças no custo não serão aplicadas a ela.
         </p>
         <div v-if="hasCost" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label class="flex flex-col gap-1.5">
+          <span class="flex flex-col gap-1.5">
             <span :class="LABEL">Valor</span>
             <CurrencyInput v-model="cost.amount" aria-label="Valor do custo" />
-          </label>
+          </span>
           <label class="flex flex-col gap-1.5">
             <span :class="LABEL">Pagar com</span>
             <select v-model="cost.source" required :class="INPUT">

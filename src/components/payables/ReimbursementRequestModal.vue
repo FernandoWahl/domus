@@ -33,7 +33,7 @@
       </div>
 
       <div>
-        <label :class="LABEL">Valor pedido</label>
+        <span :class="LABEL">Valor pedido</span>
         <CurrencyInput v-model="total" required aria-label="Valor pedido" @update:model-value="totalTouched = true" />
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
           Soma dos itens: {{ formatBRL(itemsTotal) }}.

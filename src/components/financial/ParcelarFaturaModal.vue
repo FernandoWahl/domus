@@ -9,12 +9,12 @@
           </div>
 
           <div class="mb-3">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valor entrada</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valor entrada</span>
             <CurrencyInput :model-value="entrada" @update:model-value="(v) => { entrada = v; suggestParcela(); }" />
           </div>
 
           <div class="mb-3">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Quantidade</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Quantidade</span>
             <div class="flex items-center gap-3">
               <button type="button" @click="setQuantidade(quantidade - 1)" class="w-9 h-9 flex items-center justify-center rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">−</button>
               <span class="w-10 text-center font-medium text-gray-900 dark:text-white">{{ quantidade }}</span>
@@ -23,17 +23,17 @@
           </div>
 
           <div class="mb-3">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valor da parcela</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Valor da parcela</span>
             <CurrencyInput v-model="valorParcela" />
           </div>
 
           <div class="grid grid-cols-2 gap-3 mb-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data pagamento</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Data pagamento</span>
               <DateInput v-model="date" />
             </div>
             <div v-if="entrada > 0">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Conta</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Conta</span>
               <AccountPicker v-model="accountId" :accounts="accounts" />
             </div>
           </div>

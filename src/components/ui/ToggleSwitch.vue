@@ -1,5 +1,5 @@
 <template>
-  <label class="inline-flex cursor-pointer select-none items-center gap-2.5" :class="{ 'cursor-not-allowed opacity-50': disabled }">
+  <span class="inline-flex cursor-pointer select-none items-center gap-2.5" :class="{ 'cursor-not-allowed opacity-50': disabled }">
     <button
       type="button"
       role="switch"
@@ -16,7 +16,7 @@
       ></span>
     </button>
     <span class="text-sm text-gray-700 dark:text-gray-300">{{ label }}</span>
-  </label>
+  </span>
 </template>
 
 <script setup lang="ts">

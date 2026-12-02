@@ -63,7 +63,7 @@
           </span>
         </label>
         <div v-if="form.inCashflow">
-          <label :class="LABEL">Conta de onde sai</label>
+          <span :class="LABEL">Conta de onde sai</span>
           <AccountPicker :model-value="form.paymentAccountId" :accounts="accounts" @update:model-value="form.paymentAccountId = $event ?? ''" />
         </div>
       </div>

@@ -53,7 +53,7 @@
               <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
-              <input
+              <input aria-label="Buscar conta"
                 v-model="searchQuery"
                 type="text"
                 placeholder="Buscar conta..."
@@ -324,8 +324,8 @@
         <form id="account-form" @submit.prevent="saveAccount" class="space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
-            <select
+            <label for="accounts-tipo" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Tipo</label>
+            <select id="accounts-tipo"
               v-model="modal.form.type"
               required
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white"
@@ -337,7 +337,7 @@
           </div>
 
           <div v-if="modal.form.type === 'checking' || modal.form.type === 'investment'">
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Instituição</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Instituição</span>
             <div class="relative">
               <span class="absolute left-0 top-1/2 -translate-y-1/2 border-r border-gray-200 px-3.5 py-3 text-gray-500 dark:border-gray-800 dark:text-gray-400">
                 <div v-if="modal.form.institution_id" class="w-5 h-5 rounded overflow-hidden">
@@ -347,7 +347,7 @@
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                 </svg>
               </span>
-              <input
+              <input aria-label="Buscar instituição"
                 v-model="institutionSearch"
                 @focus="showInstitutionDropdown = true"
                 @blur="hideInstitutionDropdown"
@@ -390,8 +390,8 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
-            <input
+            <label for="accounts-nome" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Nome</label>
+            <input id="accounts-nome"
               v-model="modal.form.name"
               type="text"
               required
@@ -400,21 +400,21 @@
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Saldo Inicial</label>
+            <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Saldo Inicial</span>
             <CurrencyInput v-model="modal.form.initial_balance" />
           </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div v-if="modal.form.type === 'checking'">
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite de Cheque Especial</label>
+              <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Limite de Cheque Especial</span>
               <CurrencyInput v-model="modal.form.overdraft_limit" />
             </div>
           </div>
 
           <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Informações Adicionais</label>
-            <textarea
+            <label for="accounts-informacoes-adicionais" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Informações Adicionais</label>
+            <textarea id="accounts-informacoes-adicionais"
               v-model="modal.form.additional_info"
               rows="3"
               placeholder="Agência, PIX, observações..."
@@ -554,6 +554,7 @@
                 <input
                   type="checkbox"
                   :checked="viewModal.account.is_default"
+                  aria-label="Conta padrão"
                   @change="updateAccountFlag('is_default', ($event.target as HTMLInputElement).checked)"
                   class="sr-only peer"
                 >
@@ -570,6 +571,7 @@
                 <input
                   type="checkbox"
                   :checked="viewModal.account.exclude_from_totals"
+                  aria-label="Excluir dos totais"
                   @change="updateAccountFlag('exclude_from_totals', ($event.target as HTMLInputElement).checked)"
                   class="sr-only peer"
                 >

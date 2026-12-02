@@ -119,7 +119,7 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <!-- Cartão de Crédito -->
                       <div>
-                     <label :class="fieldLabel">Cartão de Crédito</label>
+                     <span :class="fieldLabel">Cartão de Crédito</span>
 
                      <!-- Travado (preset via botão "Adicionar Despesa/Estorno" de um cartão específico) -->
                      <div
@@ -152,7 +152,7 @@
                 </div>
                       <!-- Fatura (parcelamento decide as faturas sozinho, não mostra aqui) -->
                 <div v-if="!isRecurringPurchase">
-                     <label :class="fieldLabel">Fatura</label>
+                     <span :class="fieldLabel">Fatura</span>
                      <InvoicePicker
                        v-model="selectedInvoiceKey"
                        :options="invoiceOptions"
@@ -164,7 +164,7 @@
                 </div>
                       <!-- Category -->
                     <div>
-                      <label :class="fieldLabel">Categoria</label>
+                      <span :class="fieldLabel">Categoria</span>
                       <CategoryPicker :model-value="form.category_id" @update:model-value="(v) => (form.category_id = v || '')" :categories="categories" :type="form.type" allow-create @created="(c) => categories.push(c as Category)" />
                       <p v-if="ruleMatch && ruleMatch.category_id && form.category_id === ruleMatch.category_id" class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         Preenchida por uma <router-link to="/rules" class="font-medium text-brand-600 hover:underline dark:text-brand-400">regra</router-link>
@@ -172,7 +172,7 @@
                     </div>
                       <!-- Vencimento + Efetivada -->
                       <div>
-                        <label :class="fieldLabel">Vencimento</label>
+                        <span :class="fieldLabel">Vencimento</span>
                         <div class="flex gap-2">
                           <div class="min-w-0 flex-1">
                             <DateInput v-model="form.due_date" />
@@ -236,7 +236,7 @@
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr]">
                       <div>
-                        <label :class="fieldLabel">Tags</label>
+                        <span :class="fieldLabel">Tags</span>
                         <TagMultiSelect
                           v-model="form.tags"
                           :options="availableTags"
@@ -245,7 +245,7 @@
                         />
                       </div>
                       <div>
-                        <label :class="fieldLabel">Juros / Multa</label>
+                        <span :class="fieldLabel">Juros / Multa</span>
                         <CurrencyInput v-model="form.fees" />
                       </div>
                     </div>
@@ -281,12 +281,12 @@
                       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <!-- Data Efetivação só editável quando Efetivada (o Vencimento é quem dispara a efetivação). -->
                         <div>
-                          <label :class="fieldLabel">Data de efetivação</label>
+                          <span :class="fieldLabel">Data de efetivação</span>
                           <DateInput v-model="form.date" :disabled="!form.done" />
                           <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Só o dia — define saldo e mês</p>
                         </div>
                         <div>
-                          <label :class="fieldLabel">Data de lançamento</label>
+                          <span :class="fieldLabel">Data de lançamento</span>
                           <DateTimeInput v-model="form.created_at" time-label="Hora do lançamento" />
                           <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Quando aconteceu · padrão: agora</p>
                         </div>
@@ -294,8 +294,8 @@
 
                       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div class="flex flex-col">
-                       <label :class="fieldLabel">Observações</label>
-                       <textarea
+                       <label for="cardtransactionmodal-observacoes" :class="fieldLabel">Observações</label>
+                       <textarea id="cardtransactionmodal-observacoes"
                          v-model="form.notes"
                          rows="3"
                          class="w-full flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white resize-none"
@@ -304,7 +304,7 @@
                     </div>
 
                     <div class="flex flex-col">
-                       <label :class="fieldLabel">Recibo / Comprovante</label>
+                       <span :class="fieldLabel">Recibo / Comprovante</span>
 
                        <!-- Recibo já existente (edição) -->
                        <div

@@ -188,10 +188,10 @@
           </p>
           <form id="invite-member-form" @submit.prevent="inviteMember" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Email *
               </label>
-              <input
+              <input id="members-email"
                 v-model="inviteForm.email"
                 type="email"
                 required
@@ -201,10 +201,10 @@
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-funcao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Função *
               </label>
-              <select
+              <select id="members-funcao"
                 v-model="inviteForm.role"
                 required
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -238,10 +238,10 @@
           </p>
           <form id="update-role-form" @submit.prevent="updateMemberRole" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-nova-funcao" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Nova Função
               </label>
-              <select
+              <select id="members-nova-funcao"
                 v-model="roleForm.role"
                 required
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
@@ -287,10 +287,10 @@
           </p>
           <form id="ban-member-form" @submit.prevent="banMember" class="space-y-4">
             <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label for="members-duracao-horas" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Duração (horas)
               </label>
-              <input
+              <input id="members-duracao-horas"
                 v-model="banHours"
                 type="number"
                 min="1"

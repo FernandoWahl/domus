@@ -10,6 +10,7 @@
     </button>
     <div class="flex-1 flex items-center justify-center gap-1 h-11 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-800 px-2">
       <input
+        aria-label="Quantidade"
         type="number" min="0" step="0.01"
         :value="modelValue"
         @input="onInput"

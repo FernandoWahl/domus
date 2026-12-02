@@ -47,7 +47,7 @@
           <option v-for="i in items" :key="i.id" :value="i.id">{{ i.label }}</option>
         </select>
       </div>
-      <input
+      <input aria-label="Item (opcional)"
         ref="fileInput"
         type="file"
         class="hidden"

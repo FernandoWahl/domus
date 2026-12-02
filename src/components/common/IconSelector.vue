@@ -1,8 +1,8 @@
 <template>
   <div class="relative">
-    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+    <span class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
       Ícone (opcional)
-    </label>
+    </span>
     
     <button
       type="button"
@@ -42,7 +42,7 @@
 
         <!-- Busca -->
         <div class="mb-4 shrink-0">
-          <input
+          <input aria-label="Buscar ícones"
             v-model="searchQuery"
             type="text"
             placeholder="Buscar ícones..."
