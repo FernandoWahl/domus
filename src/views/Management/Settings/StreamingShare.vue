@@ -179,7 +179,7 @@ const copiedLink = ref(false);
 const share = ref<StreamingShareRow | null>(null);
 const unidentified = ref<UnidentifiedRow[]>([]);
 
-const inboundAddress = computed(() => (share.value ? `${share.value.inbound_slug}@fwahl.me` : ''));
+const inboundAddress = computed(() => (share.value ? `${share.value.inbound_slug}@usedomus.app` : ''));
 const shareUrl = computed(() => (share.value ? `${window.location.origin}/streaming/${share.value.share_token}` : ''));
 
 const formatAgo = (iso: string) => {

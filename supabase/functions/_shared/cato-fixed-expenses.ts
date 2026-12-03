@@ -272,7 +272,7 @@ export function buildFixedExpenseCommitHandlers(supabase: any, workspaceId: stri
         const { error } = await supabase.from('fixed_expense_items').upsert(rows, { onConflict: 'workspace_id,source,source_ref' })
         if (error) throw new Error(error.message)
       }
-      return `${ops.length} ${ops.length === 1 ? 'gasto fixo classificado' : 'gastos fixos classificados'}. https://domus.fwahl.me/planning/fixed-expenses`
+      return `${ops.length} ${ops.length === 1 ? 'gasto fixo classificado' : 'gastos fixos classificados'}. https://my.usedomus.app/planning/fixed-expenses`
     },
 
     save_fixed_expense_report: async (payload: any) => {
@@ -280,7 +280,7 @@ export function buildFixedExpenseCommitHandlers(supabase: any, workspaceId: stri
         month: payload.month, generatedBy: 'mcp', summaryMd: payload.summary_md, model: payload.model, notify: true,
       })
       if (result.status !== 'saved') throw new Error('Relatório não gravado.')
-      return `Relatório de gastos fixos de ${result.month.slice(0, 7)} gravado (comprometido R$ ${result.report.totals.committed.toFixed(2)}). https://domus.fwahl.me/planning/fixed-expenses`
+      return `Relatório de gastos fixos de ${result.month.slice(0, 7)} gravado (comprometido R$ ${result.report.totals.committed.toFixed(2)}). https://my.usedomus.app/planning/fixed-expenses`
     },
   }
 }

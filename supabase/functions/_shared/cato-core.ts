@@ -1242,7 +1242,7 @@ async function resolveAccountOrCard(supabase: any, workspaceId: string, args: an
     const { data: existingCards } = await supabase.from('credit_cards').select('name').eq('workspace_id', workspaceId).eq('archived', false);
     const candidate_cards = (existingCards || []).map((c: any) => c.name).slice(0, 4);
     return {
-      error: `Nenhum cartão ${parts.length ? parts.join(' nem ') : 'encontrado'} cadastrado. Cadastre em https://domus.fwahl.me/credit-cards/new antes de lançar essa transação.`,
+      error: `Nenhum cartão ${parts.length ? parts.join(' nem ') : 'encontrado'} cadastrado. Cadastre em https://my.usedomus.app/credit-cards/new antes de lançar essa transação.`,
       ...(candidate_cards.length ? { candidate_cards } : {}),
     };
   }
@@ -1385,7 +1385,7 @@ async function invoicePreview(supabase: any, cardId: string, dateIso: string, ar
   const label = `${period.label}${forced}`;
   // Mesma rota que o app usa pra abrir o extrato filtrado na fatura (Statement.vue
   // lê ?month=&year= e foca direto nela) — dá pra clicar no nome da fatura e abrir.
-  const url = `https://domus.fwahl.me/credit-cards/${cardId}/statement?month=${period.month}&year=${period.year}`;
+  const url = `https://my.usedomus.app/credit-cards/${cardId}/statement?month=${period.month}&year=${period.year}`;
   const status = inv
     ? `vence ${formatDateTimeBR(inv.due_date)} · fatura ${inv.status === 'closed' ? 'fechada' : 'aberta'}`
     : 'fatura nova';
@@ -2480,8 +2480,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       // (essa tela só lista as de conta — filtra credit_card_id is null),
       // o link tem que apontar pro extrato do cartão/fatura em vez disso.
       const link = payload.credit_card_id
-        ? `https://domus.fwahl.me/credit-cards/${payload.credit_card_id}/statement/${tx.id}?invoice=${invoice_id}`
-        : `https://domus.fwahl.me/transactions/${payload.type === 'income' ? 'income' : 'expense'}/${tx.id}`;
+        ? `https://my.usedomus.app/credit-cards/${payload.credit_card_id}/statement/${tx.id}?invoice=${invoice_id}`
+        : `https://my.usedomus.app/transactions/${payload.type === 'income' ? 'income' : 'expense'}/${tx.id}`;
       return `${payload.type === 'income' ? 'Receita' : 'Despesa'} de R$ ${Number(payload.amount).toFixed(2)} criada com sucesso. ${link}`;
     },
 
@@ -2558,8 +2558,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       }
 
       const link = recurrenceId
-        ? `https://domus.fwahl.me/transactions/series/${recurrenceId}`
-        : `https://domus.fwahl.me/transactions/transfer/${originTxId}`;
+        ? `https://my.usedomus.app/transactions/series/${recurrenceId}`
+        : `https://my.usedomus.app/transactions/transfer/${originTxId}`;
       return `Transferência de R$ ${Number(payload.amount).toFixed(2)} criada com sucesso. ${link}`;
     },
 
@@ -2572,7 +2572,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
       if (error) throw new Error(error.message);
       const moved = Number(data?.moved_count) || 0;
       return `Fechamento da fatura ${periodLabel(data.month, data.year)} ${payload.closing_date ? `alterado: compras até ${dayLabel(data.last_day)}` : 'voltou ao padrão do cartão'}; fatura ${data.status === 'closed' ? 'fechada' : 'aberta'}`
-        + `${moved ? `, ${moved} lançamento${moved === 1 ? '' : 's'} mudou${moved === 1 ? '' : 'aram'} de fatura` : ''}. https://domus.fwahl.me/credit-cards/${inv.credit_card_id}/invoices`;
+        + `${moved ? `, ${moved} lançamento${moved === 1 ? '' : 's'} mudou${moved === 1 ? '' : 'aram'} de fatura` : ''}. https://my.usedomus.app/credit-cards/${inv.credit_card_id}/invoices`;
     },
 
     pay_invoice: async (payload: any) => {
@@ -2588,7 +2588,7 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
         },
       });
       if (error) throw new Error(error.message);
-      return `Pagamento de R$ ${Number(data.paid).toFixed(2)} registrado; fatura ${data.status === 'paid' ? 'paga' : `com R$ ${Number(data.remaining).toFixed(2)} a pagar`}${Number(data.rolled) > 0 ? ` (R$ ${Number(data.rolled).toFixed(2)} rolados pra próxima)` : ''}. https://domus.fwahl.me/credit-cards/${inv.credit_card_id}/invoices`;
+      return `Pagamento de R$ ${Number(data.paid).toFixed(2)} registrado; fatura ${data.status === 'paid' ? 'paga' : `com R$ ${Number(data.remaining).toFixed(2)} a pagar`}${Number(data.rolled) > 0 ? ` (R$ ${Number(data.rolled).toFixed(2)} rolados pra próxima)` : ''}. https://my.usedomus.app/credit-cards/${inv.credit_card_id}/invoices`;
     },
 
     create_installment_purchase: async (payload: any) => {
@@ -2651,8 +2651,8 @@ export function buildCommitHandlers(supabase: any, workspaceId: string, userId: 
 
       const n = payload.total_count - payload.start_number + 1;
       const link = payload.credit_card_id
-        ? `https://domus.fwahl.me/credit-cards/${payload.credit_card_id}/statement`
-        : `https://domus.fwahl.me/transactions/series/${data.recurrence_id}`;
+        ? `https://my.usedomus.app/credit-cards/${payload.credit_card_id}/statement`
+        : `https://my.usedomus.app/transactions/series/${data.recurrence_id}`;
       return `Compra parcelada criada: ${n} parcela${n === 1 ? '' : 's'} de "${payload.merchant_name}" lançada${n === 1 ? '' : 's'} com sucesso. ${link}`;
     },
 

@@ -14,7 +14,7 @@ import {
 // (ingest_devices.token_hash = sha256 do Bearer). verify_jwt = false no
 // config.toml. NUNCA logar o texto da notificação (dado sensível).
 
-const OWN_PACKAGE = 'me.fwahl.domus'
+const OWN_PACKAGE = 'app.usedomus.domus'
 const MAX_BODY_BYTES = 4096
 const MAX_PER_MINUTE = 60
 const STORED_TEXT_MAX = 500

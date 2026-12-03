@@ -37,7 +37,7 @@
             <p class="text-xs text-gray-400 dark:text-gray-500">
               Versão completa sempre disponível em
               <router-link :to="type === 'terms' ? '/terms' : '/privacy'" class="text-brand-500 hover:underline" @click="$emit('close')">
-                {{ type === 'terms' ? 'domus.fwahl.me/terms' : 'domus.fwahl.me/privacy' }}
+                {{ type === 'terms' ? 'my.usedomus.app/terms' : 'my.usedomus.app/privacy' }}
               </router-link>.
             </p>
           </div>

@@ -579,7 +579,7 @@ Deno.test('propose_create_transaction: cartão mostra a fatura no resumo e no ca
   assertEquals(result.summary.includes('2026-09-30'), false, result.summary)
   // Fatura como link markdown clicável (Telegram converte pra <a href>, web
   // chat já renderiza markdown) + vencimento em pt-BR, não ISO.
-  assertEquals(result.summary.includes('[nov/2026](https://domus.fwahl.me/credit-cards/card-a/statement?month=11&year=2026)'), true, result.summary)
+  assertEquals(result.summary.includes('[nov/2026](https://my.usedomus.app/credit-cards/card-a/statement?month=11&year=2026)'), true, result.summary)
   assertEquals(result.summary.includes('vence 05/11/2026'), true, result.summary)
   assertEquals(result.card.items.some((i: any) => i.label === 'Data' && i.value === '30/09/2026'), true)
   assertEquals(result.card.items.some((i: any) => i.label === 'Fatura' && i.value.includes('nov/2026') && !i.value.includes('[')), true)

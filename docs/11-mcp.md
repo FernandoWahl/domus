@@ -74,7 +74,7 @@ Configurações › Integrações lista os apps conectados e desconecta (`auth.o
 - Authentication › OAuth Server: ligar, caminho `/oauth/consent`, registro dinâmico ligado.
 - Authentication › URL Configuration: Site URL = domínio do app (é ele + `/oauth/consent`).
 - JWT com chave assimétrica (o projeto já usa ES256).
-- Secret `MCP_PUBLIC_URL=https://api-domus.fwahl.me/functions/v1/mcp`: o app mostra o endereço do proxy, e o `resource` anunciado precisa bater com a URL que o cliente usou. `MCP_AUTH_ISSUER` só se o issuer mudar (padrão `<SUPABASE_URL>/auth/v1`).
+- Secret `MCP_PUBLIC_URL=https://api.usedomus.app/functions/v1/mcp`: o app mostra o endereço do proxy, e o `resource` anunciado precisa bater com a URL que o cliente usou. `MCP_AUTH_ISSUER` só se o issuer mudar (padrão `<SUPABASE_URL>/auth/v1`).
 
 ## Arquivos
 

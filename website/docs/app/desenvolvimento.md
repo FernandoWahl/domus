@@ -26,7 +26,7 @@ O `.env` não é versionado. As variáveis ficam em `lib/config/app_config.dart`
 
 | Variável | O que é |
 |---|---|
-| `WEB_APP_BASE_URL` | Endereço do app web que o WebView carrega. No emulador, `http://10.0.2.2:<porta do npm run dev>` (é assim que o emulador enxerga a máquina). Em aparelho físico, o IP da máquina na rede. Em produção, `https://domus.fwahl.me` |
+| `WEB_APP_BASE_URL` | Endereço do app web que o WebView carrega. No emulador, `http://10.0.2.2:<porta do npm run dev>` (é assim que o emulador enxerga a máquina). Em aparelho físico, o IP da máquina na rede. Em produção, `https://my.usedomus.app` |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` | Os mesmos `VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY` do app web (no emulador, `http://10.0.2.2:54321`) |
 | `SUPABASE_STORAGE_KEY` | Opcional. Precisa ser igual ao `VITE_SUPABASE_STORAGE_KEY` do web quando o app usa o [proxy](../cloudflare.md#domus-proxy-o-supabase-com-domínio-próprio) |
 | `GOOGLE_WEB_CLIENT_ID` | Client ID OAuth do tipo **Web** (o mesmo do Supabase). Vazio desliga o botão do Google; e-mail e senha continuam funcionando |
@@ -34,7 +34,7 @@ O `.env` não é versionado. As variáveis ficam em `lib/config/app_config.dart`
 ## Login com Google no Android
 
 1. Reaproveite o client OAuth **Web application** já usado pelo Supabase ([Instalação › Login com Google](../instalacao.md#5-login-com-google-oauth)).
-2. No mesmo projeto do Google Cloud, crie um segundo client do tipo **Android**: pacote `me.fwahl.domus` e o SHA-1 do keystore que assina o app. Para o keystore de debug:
+2. No mesmo projeto do Google Cloud, crie um segundo client do tipo **Android**: pacote `app.usedomus.domus` e o SHA-1 do keystore que assina o app. Para o keystore de debug:
    ```bash
    keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android
    ```

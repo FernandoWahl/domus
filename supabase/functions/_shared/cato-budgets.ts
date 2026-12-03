@@ -441,7 +441,7 @@ export function buildBudgetCommitHandlers(supabase: any, workspaceId: string): R
     if ((data || []).length !== new Set(ids).size) throw new Error('Item não encontrado neste espaço.')
   }
 
-  const link = (id: string) => `https://domus.fwahl.me/budgets/${id}`
+  const link = (id: string) => `https://my.usedomus.app/budgets/${id}`
 
   return {
     create_budget: async (payload: any) => {

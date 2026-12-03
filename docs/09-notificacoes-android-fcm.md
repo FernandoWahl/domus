@@ -122,7 +122,7 @@ foreground — FCM não desenha nada sozinho nesse estado).
 
 ### Config Firebase
 - `domus-app/android/app/google-services.json` (usuário baixa do console
-  depois de criar o app Android com applicationId `me.fwahl.domus`).
+  depois de criar o app Android com applicationId `app.usedomus.domus`).
 - `domus-app/lib/firebase_options.dart` — como é Android-only, monta à mão a
   partir dos valores do `google-services.json` (apiKey/appId/
   messagingSenderId/projectId), sem depender do FlutterFire CLI.
@@ -200,7 +200,7 @@ foreground — FCM não desenha nada sozinho nesse estado).
 ## Pré-requisito antes de implementar
 
 Usuário precisa criar o projeto Firebase (console.firebase.google.com),
-adicionar um app Android com applicationId `me.fwahl.domus`, baixar
+adicionar um app Android com applicationId `app.usedomus.domus`, baixar
 `google-services.json`, gerar uma service account (Project Settings →
 Service Accounts → Generate new private key) e ter o JSON dela em mãos
 pro secret do Vault.

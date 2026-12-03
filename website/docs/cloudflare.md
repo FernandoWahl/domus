@@ -4,20 +4,20 @@ title: Cloudflare
 
 # Cloudflare
 
-Em produção, o Domus usa três Workers da Cloudflare, todos na zona `fwahl.me`. Cada um tem a própria configuração e o próprio deploy. Só o `domus` fica neste repositório.
+Em produção, o Domus usa três Workers da Cloudflare, todos na zona `usedomus.app`. Cada um tem a própria configuração e o próprio deploy. Só o `domus` fica neste repositório.
 
 | Worker | Código | Endereço | Para quê | Deploy |
 |---|---|---|---|---|
-| `domus` | raiz (`wrangler.jsonc`) | `domus.fwahl.me` | Serve o app web (o `dist/` do Vite) | Automático, por push na `main` |
-| `domus-proxy` | repositório privado (opcional) | `api-domus.fwahl.me` | Repassa as chamadas do app para o Supabase | Manual |
-| `domus-streaming-email` | [`usedomus/domus-email`](https://github.com/usedomus/domus-email) | e-mails `<código>@fwahl.me` | Lê os e-mails de código de streaming e manda para o Supabase | Manual |
+| `domus` | raiz (`wrangler.jsonc`) | `my.usedomus.app` | Serve o app web (o `dist/` do Vite) | Automático, por push na `main` |
+| `domus-proxy` | repositório privado (opcional) | `api.usedomus.app` | Repassa as chamadas do app para o Supabase | Automático, por push na `main` |
+| `domus-streaming-email` | [`usedomus/domus-email`](https://github.com/usedomus/domus-email) | e-mails `<código>@usedomus.app` | Lê os e-mails de código de streaming e manda para o Supabase | Automático, por push na `main` |
 
 ```mermaid
 flowchart LR
-  U[Navegador / app Android] -->|domus.fwahl.me| W[Worker domus<br/>app web estático]
-  U -->|api-domus.fwahl.me| P[Worker domus-proxy]
+  U[Navegador / app Android] -->|my.usedomus.app| W[Worker domus<br/>app web estático]
+  U -->|api.usedomus.app| P[Worker domus-proxy]
   P --> S[(Supabase<br/>REST, Auth, Storage,<br/>Functions, Realtime)]
-  E[Netflix, Disney+,<br/>Prime, HBO Max] -->|e-mail encaminhado<br/>slug@fwahl.me| R[Email Routing<br/>catch-all]
+  E[Netflix, Disney+,<br/>Prime, HBO Max] -->|e-mail encaminhado<br/>slug@usedomus.app| R[Email Routing<br/>catch-all]
   R --> M[Worker<br/>domus-streaming-email]
   M -->|streaming-code-intake| S
 ```
@@ -30,20 +30,20 @@ O deploy é feito pela integração Git da Cloudflare (Workers › domus › Set
 
 | Variável | Valor em produção |
 |---|---|
-| `VITE_SUPABASE_URL` | `https://api-domus.fwahl.me` (proxy) ou `https://<ref>.supabase.co` |
+| `VITE_SUPABASE_URL` | `https://api.usedomus.app` (proxy) ou `https://<ref>.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | Chave anon do projeto Supabase |
 | `VITE_SUPABASE_STORAGE_KEY` | `sb-<ref>-auth-token`. Obrigatória com o proxy (ver abaixo) |
 | `VITE_VAPID_PUBLIC_KEY` | Chave pública do Web Push |
 
 ## `domus-proxy`: o Supabase com domínio próprio
 
-O plano Free do Supabase não tem domínio personalizado. O proxy recebe tudo em `https://api-domus.fwahl.me` e repassa, sem alterar, para `<ref>.supabase.co`, inclusive o WebSocket do Realtime usado pela lista de compras.
+O plano Free do Supabase não tem domínio personalizado. O proxy recebe tudo em `https://api.usedomus.app` e repassa, sem alterar, para `<ref>.supabase.co`, inclusive o WebSocket do Realtime usado pela lista de compras.
 
 - Só passam `/auth/v1`, `/rest/v1`, `/storage/v1`, `/functions/v1`, `/realtime/v1` e `/graphql/v1`. O resto responde 404.
 - `/__health` responde 200 sem chamar o Supabase.
 - O IP real do usuário vai em `x-forwarded-for`, para os limites por IP do Auth não tratarem todo mundo como uma pessoa só.
 - **Não é camada de segurança:** a chave anon continua pública, e quem protege os dados é a RLS.
-- O domínio `api-domus.fwahl.me` é criado pelo próprio deploy (`custom_domain = true`), com DNS e certificado. É um nível só porque o certificado gratuito cobre `*.fwahl.me`, mas não `api.domus.fwahl.me`.
+- O domínio `api.usedomus.app` é criado pelo próprio deploy (`custom_domain = true`), com DNS e certificado.
 
 ### Código
 
@@ -52,7 +52,7 @@ O proxy fica num repositório privado, à parte: quem instala o Domus não preci
 ### Passar o app para o proxy
 
 1. Teste com `curl https://<proxy>/auth/v1/health` (401 do Supabase = funcionando) e com o app Android apontando para o proxy (`SUPABASE_URL` no `.env` do repositório `domus-app`).
-2. No Worker `domus`, troque `VITE_SUPABASE_URL` para `https://api-domus.fwahl.me` **e** defina `VITE_SUPABASE_STORAGE_KEY=sb-<ref>-auth-token`. A sessão fica no navegador numa chave derivada do host; sem fixar a chave antiga, todo mundo é deslogado na troca.
+2. No Worker `domus`, troque `VITE_SUPABASE_URL` para `https://api.usedomus.app` **e** defina `VITE_SUPABASE_STORAGE_KEY=sb-<ref>-auth-token`. A sessão fica no navegador numa chave derivada do host; sem fixar a chave antiga, todo mundo é deslogado na troca.
 3. Supabase Auth e Google continuam com as URLs do app; só mude se algum redirect usar o endereço do Supabase.
 4. Webhooks que chamam o Supabase direto (Telegram, Web Push, o worker de e-mail) **não precisam** passar pelo proxy.
 
@@ -68,7 +68,7 @@ Recebe os e-mails de código de login (Netflix, Disney+, Prime Video, HBO Max) e
 
 ### Como funciona
 
-1. Cada espaço tem um **endereço de encaminhamento** `<slug>@fwahl.me`, gerado em Configurações › Compartilhar streaming. O `slug` identifica o espaço.
+1. Cada espaço tem um **endereço de encaminhamento** `<slug>@usedomus.app`, gerado em Configurações › Compartilhar streaming. O `slug` identifica o espaço.
 2. O dono da assinatura cria no Gmail um filtro que encaminha os e-mails do serviço para esse endereço.
 3. O **Email Routing** da Cloudflare recebe o e-mail (regra catch-all) e entrega ao Worker.
 4. O Worker lê o e-mail (`postal-mime`), descobre o serviço pelo remetente (`src/parsers.ts`) e extrai o código ou o link. Se o e-mail veio por encaminhamento manual, ele procura o remetente original no corpo.
@@ -97,7 +97,7 @@ E-mails com código, mas de remetente desconhecido (como a confirmação de enca
 
 ### Adaptar para outro domínio
 
-O domínio do endereço de encaminhamento está fixo como `fwahl.me` em `src/views/Management/Settings/StreamingShare.vue` (`inboundAddress`). Ao instalar em outro domínio, troque ali e configure o Email Routing nessa zona.
+O domínio do endereço de encaminhamento está fixo como `usedomus.app` em `src/views/Management/Settings/StreamingShare.vue` (`inboundAddress`). Ao instalar em outro domínio, troque ali e configure o Email Routing nessa zona.
 
 ### Serviço novo
 
@@ -105,4 +105,4 @@ Os remetentes conhecidos ficam em `SERVICE_DOMAINS`, em `src/parsers.ts` do [`do
 
 ## Regras de segurança da zona
 
-A zona `fwahl.me` tem uma regra personalizada de WAF que bloqueia acessos de fora da América do Sul. Ela vale para todo host com proxy laranja, inclusive os Workers com domínio próprio. Serviços chamados por servidores de fora do Brasil precisam de exceção na regra. Por exemplo, as edge functions do Supabase saem pela Europa e chamam o 9Router em `router.fwahl.me/v1/`. Sem exceção, eles tomam 403. Ver [Provedores de IA](./ia/provedores.md#bloqueio-no-cloudflare).
+Uma regra de WAF que bloqueie países (por exemplo, só América do Sul) vale para todo host com proxy laranja da zona, inclusive os Workers com domínio próprio. Serviços chamados por servidores de fora do Brasil precisam de exceção na regra: as edge functions do Supabase saem pela Europa, e o webhook do Telegram e o Email Routing também vêm de fora. Sem exceção, eles tomam 403. O mesmo vale para um provedor de IA próprio atrás da Cloudflare. Ver [Provedores de IA](./ia/provedores.md#bloqueio-no-cloudflare).

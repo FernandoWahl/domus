@@ -8,7 +8,7 @@
 // reexporta). Por isso nada aqui pode depender de Deno nem do navegador.
 import { trimChars } from './text-utils.ts'
 
-export const RECIPES_APP_URL = 'https://domus.fwahl.me/kitchen/recipes'
+export const RECIPES_APP_URL = 'https://my.usedomus.app/kitchen/recipes'
 export const recipeUrl = (id: string) => `${RECIPES_APP_URL}/${id}`
 
 export const PROTEIN_LABELS: Record<string, string> = {

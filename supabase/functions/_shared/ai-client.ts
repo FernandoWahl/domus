@@ -138,7 +138,7 @@ function buildRequest(route: AiRoute, body: Record<string, unknown>, title: stri
       headers: {
         'Authorization': `Bearer ${route.apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://domus.fwahl.me',
+        'HTTP-Referer': 'https://my.usedomus.app',
         'X-Title': headerSafe(title),
       },
       payload: { ...body, models: route.models, usage: { include: true } },

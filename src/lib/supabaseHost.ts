@@ -1,5 +1,5 @@
 // O Supabase pode ser acessado direto (<ref>.supabase.co) ou por um proxy
-// (api-domus.fwahl.me, Worker domus-proxy). O service worker precisa reconhecer
+// (api.usedomus.app, Worker domus-proxy). O service worker precisa reconhecer
 // os dois: dado de Storage e consultas REST seguem regras próprias (privacidade
 // e cache offline) e não podem escapar só porque o host mudou.
 

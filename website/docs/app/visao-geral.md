@@ -25,7 +25,7 @@ Quando a página web abre dentro do app (com `?embed=1` no endereço), ela escon
 flowchart TB
   subgraph App["App Android (Flutter)"]
     H[Cabeçalho nativo]
-    W[WebView<br/>domus.fwahl.me/rota?embed=1]
+    W[WebView<br/>my.usedomus.app/rota?embed=1]
     N[Barra de navegação nativa]
     C[Telas nativas<br/>Cato, scanner, login]
   end

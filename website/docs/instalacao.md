@@ -291,7 +291,7 @@ O `wrangler.jsonc` da raiz publica o `dist/` como SPA (rotas desconhecidas volta
 
 1. Na Cloudflare, crie o Worker `domus` com a **integração Git** apontando para este repositório e a branch `main`. Comando de build: `npm run build`.
 2. Nas variáveis de build do Worker, defina `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_VAPID_PUBLIC_KEY` e, se usar o proxy, `VITE_SUPABASE_STORAGE_KEY`.
-3. Associe o domínio do app (ex.: `domus.fwahl.me`) em Workers › domus › Domains & Routes.
+3. Associe o domínio do app (ex.: `my.usedomus.app`) em Workers › domus › Domains & Routes.
 
 Daí em diante, todo push na `main` publica o app.
 

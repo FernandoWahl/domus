@@ -6,7 +6,7 @@
 
 export type ShoppingSource = 'cato' | 'telegram' | 'mcp'
 
-export const SHOPPING_APP_URL = 'https://domus.fwahl.me/shopping'
+export const SHOPPING_APP_URL = 'https://my.usedomus.app/shopping'
 const DEFAULT_LIST_NAME = 'Compras'
 
 export const SHOPPING_PROMPT = `
