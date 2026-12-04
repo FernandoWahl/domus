@@ -31,6 +31,29 @@ O `.env` não é versionado. As variáveis ficam em `lib/config/app_config.dart`
 | `SUPABASE_STORAGE_KEY` | Opcional. Precisa ser igual ao `VITE_SUPABASE_STORAGE_KEY` do web quando o app usa o [proxy](../cloudflare.md#domus-proxy-o-supabase-com-domínio-próprio) |
 | `GOOGLE_WEB_CLIENT_ID` | Client ID OAuth do tipo **Web** (o mesmo do Supabase). Vazio desliga o botão do Google; e-mail e senha continuam funcionando |
 
+O `.env` entra no APK como asset (`pubspec.yaml`) e é lido na abertura do app (`lib/main.dart`). Por isso, mudar uma variável só faz efeito depois de compilar de novo.
+
+## Usar com o seu próprio servidor
+
+O app não tem um campo para escolher o servidor. O endereço fica fixo no APK na hora da compilação, e o APK oficial aponta para `my.usedomus.app`. Para usar o app com o Domus instalado no seu servidor, compile a sua versão:
+
+1. Clone o `domus-app` e copie o `.env.example` para `.env`.
+2. Preencha o `.env` com os dados da sua instalação:
+   - `WEB_APP_BASE_URL`: o endereço do seu app web, por exemplo `https://domus.seudominio.com`.
+   - `SUPABASE_URL` e `SUPABASE_ANON_KEY`: os mesmos valores de `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` do seu web.
+   - `SUPABASE_STORAGE_KEY`: só se o seu web define `VITE_SUPABASE_STORAGE_KEY`. Nesse caso, use o mesmo valor.
+   - `GOOGLE_WEB_CLIENT_ID`: o client **Web** do seu projeto no Google Cloud. Se ficar vazio, o login com Google é desligado e o login com e-mail e senha continua funcionando.
+3. Compile e instale: `flutter build apk --release`, ou `flutter run` com o aparelho conectado.
+
+Alguns recursos dependem de contas do projeto original e precisam de configuração própria:
+
+- **Login com Google:** crie o client **Android** com o SHA-1 do seu keystore ([Login com Google no Android](#login-com-google-no-android)).
+- **Push:** gere os arquivos do seu Firebase com `flutterfire configure` e configure o `FCM_SERVICE_ACCOUNT_JSON` no seu Supabase ([Firebase](#firebase-push-e-distribuição)). Sem isso, o resto do app funciona, mas as notificações push não chegam.
+
+:::note[Próximos passos]
+Está nos planos permitir escolher o servidor na tela inicial do app, sem recompilar. Até lá, cada instalação própria precisa compilar o seu APK.
+:::
+
 ## Login com Google no Android
 
 1. Reaproveite o client OAuth **Web application** já usado pelo Supabase ([Instalação › Login com Google](../instalacao.md#5-login-com-google-oauth)).

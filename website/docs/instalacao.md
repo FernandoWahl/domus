@@ -351,3 +351,5 @@ Com o cadastro fechado, a tela de login esconde o "Cadastrar", a de cadastro mos
 ## 12. App Android (Flutter)
 
 O app Android fica no repositório separado [`domus-app`](https://github.com/usedomus/domus-app): Flutter com cabeçalho, navegação e login nativos, carregando as telas deste app web dentro de um WebView. Como funciona, os recursos nativos e como rodar e distribuir estão na seção [App Android](./app/visao-geral.md).
+
+O APK oficial só funciona com `my.usedomus.app`. Para usar o app com a sua instalação, compile o app com o endereço do seu servidor, como explica [Usar com o seu próprio servidor](./app/desenvolvimento.md#usar-com-o-seu-próprio-servidor).

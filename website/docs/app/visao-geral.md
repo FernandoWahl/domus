@@ -7,6 +7,12 @@ sidebar_label: Visão geral
 
 O Domus tem um app Android feito em **Flutter**, no repositório [`domus-app`](https://github.com/usedomus/domus-app). Ele não reescreve as telas: carrega o próprio app web dentro de um **WebView** e põe em volta uma moldura nativa, com cabeçalho, barra de navegação, login e alguns recursos que só funcionam bem no celular.
 
+:::warning[Instalou o Domus no seu próprio servidor? Compile o seu app]
+O endereço do servidor vai **dentro do app na hora da compilação**. O APK distribuído pelo projeto só conversa com `my.usedomus.app` e não enxerga outras instalações. Para usar o app com a sua instância, configure o `.env` com os endereços do seu servidor e compile o seu próprio APK. O passo a passo está em [Usar com o seu próprio servidor](./desenvolvimento.md#usar-com-o-seu-próprio-servidor).
+
+Escolher o servidor pela tela do app, sem recompilar, está nos planos.
+:::
+
 ## O que é nativo e o que é web
 
 | Parte | Onde roda | Por quê |
